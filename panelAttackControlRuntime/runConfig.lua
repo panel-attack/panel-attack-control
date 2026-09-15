@@ -1,0 +1,55 @@
+local json = require("common.lib.dkjson")
+
+-- Reads the save identity, window settings, and queue paths from control.json.
+local runConfig = {}
+
+-- The environment variable naming the run file
+runConfig.ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
+
+---@class ControlRun
+---@field identity string the love save directory the run writes to
+---@field window string? WxH or WxH@X,Y
+---@field queue string the folder the tool queues scripts in
+---@field jobs string the folder each claimed script's log, shots and result go in
+
+---@param run table
+---@param field string
+local function requireString(run, field)
+  if type(run[field]) ~= "string" or #run[field] == 0 then
+    error("the control run has no " .. field)
+  end
+end
+
+-- Parses and checks the text of a run file
+---@param text string
+---@return ControlRun
+function runConfig.decode(text)
+  local run, _, decodeError = json.decode(text)
+  if type(run) ~= "table" then
+    error("the control run is not valid JSON: " .. tostring(decodeError))
+  end
+  requireString(run, "identity")
+  requireString(run, "queue")
+  requireString(run, "jobs")
+
+  return run
+end
+
+-- Reads the run file by its full path, without requiring a LÖVE filesystem mount.
+---@param path string?
+---@return ControlRun
+function runConfig.read(path)
+  if not path or #path == 0 then
+    error(runConfig.ENVIRONMENT .. " is not set: start this folder with tools/panelAttackControl, not with love")
+  end
+  local file = io.open(path, "r")
+  if not file then
+    error("no control run at " .. path)
+  end
+  local text = file:read("*a")
+  file:close()
+
+  return runConfig.decode(text)
+end
+
+return runConfig

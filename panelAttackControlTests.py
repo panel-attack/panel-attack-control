@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Tests for tools/panelAttackControl. Run with: python3 tools/panelAttackControlTests.py"""
+
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+TOOL = Path(__file__).resolve().parent / "panelAttackControl"
+loader = importlib.machinery.SourceFileLoader("panelAttackControl", str(TOOL))
+spec = importlib.util.spec_from_loader("panelAttackControl", loader)
+tool = importlib.util.module_from_spec(spec)
+sys.dont_write_bytecode = True
+loader.exec_module(tool)
+
+TEST_SCRIPT = """--- Runs the unit tests listed in testLauncher.lua.
+--- Only failures are logged.
+--- @arg filter  run only test files whose name contains this text
+--- @flag debug  log at debug level
+return function(bot) end
+"""
+
+OPEN_ENTRY_SCRIPT = """--- Open a main-menu entry
+--- @required entry  The entry's localization key
+--- @arg scene  The scene the entry opens
+return function(bot) end
+"""
+
+
+class HeaderTests(unittest.TestCase):
+    def test_description_lines_come_before_the_arguments(self):
+        header = tool.parse_header(TEST_SCRIPT)
+        self.assertEqual(header["description"], ["Runs the unit tests listed in testLauncher.lua.", "Only failures are logged."])
+
+    def test_arguments_and_flags_are_read_with_their_help(self):
+        header = tool.parse_header(TEST_SCRIPT)
+        self.assertEqual(header["args"], [("filter", "arg", "run only test files whose name contains this text"),
+                                          ("debug", "flag", "log at debug level")])
+
+    def test_a_file_without_a_description_is_not_a_script(self):
+        self.assertIsNone(tool.parse_header("-- Shares menu navigation.\nlocal menus = {}\n"))
+
+    def test_the_header_ends_at_the_first_other_line(self):
+        header = tool.parse_header("--- Does a thing.\nlocal x = 1\n--- @arg late  not part of the header\n")
+        self.assertEqual(header["args"], [])
+
+
+class ScriptArgumentTests(unittest.TestCase):
+    def setUp(self):
+        self.header = tool.parse_header(TEST_SCRIPT)
+
+    def test_values_and_flags_become_script_arguments(self):
+        self.assertEqual(tool.parse_script_args(self.header, ["--filter=Stack", "--debug"], "test"),
+                         {"filter": "Stack", "debug": "true"})
+
+    def test_an_unknown_argument_is_refused_with_the_help(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_script_args(self.header, ["--nope"], "test")
+        self.assertIn("--nope", str(caught.exception))
+        self.assertIn("--filter=VALUE", str(caught.exception))
+
+    def test_an_argument_without_a_value_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_script_args(self.header, ["--filter"], "test")
+        self.assertIn("--filter=VALUE", str(caught.exception))
+
+    def test_a_flag_with_a_value_is_refused(self):
+        with self.assertRaises(tool.ToolError):
+            tool.parse_script_args(self.header, ["--debug=yes"], "test")
+
+    def test_a_required_flag_is_read_from_the_header(self):
+        header = tool.parse_header(OPEN_ENTRY_SCRIPT)
+        self.assertEqual(header["args"][0], ("entry", "required", "The entry's localization key"))
+
+    # the game takes seconds to open, so a missing flag has to be caught before that
+    def test_a_missing_required_flag_is_refused_with_the_help(self):
+        header = tool.parse_header(OPEN_ENTRY_SCRIPT)
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_script_args(header, [], "verify/openMenuEntry")
+        self.assertIn("missing --entry=VALUE", str(caught.exception))
+        self.assertIn("USAGE", str(caught.exception))
+
+    def test_a_required_flag_that_is_given_is_passed_on(self):
+        header = tool.parse_header(OPEN_ENTRY_SCRIPT)
+        self.assertEqual(tool.parse_script_args(header, ["--entry=mm_options"], "verify/openMenuEntry"),
+                         {"entry": "mm_options"})
+
+    def test_help_shows_a_required_flag_in_the_usage(self):
+        header = tool.parse_header(OPEN_ENTRY_SCRIPT)
+        text = tool.game_command_help("verify/openMenuEntry", header)
+        self.assertIn("tools/panelAttackControl verify/openMenuEntry --entry=VALUE [flags]", text)
+
+    def test_a_value_without_its_flag_name_is_refused_with_the_help(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_script_args(self.header, ["mm_options"], "test")
+        self.assertIn("unexpected argument mm_options", str(caught.exception))
+        self.assertIn("USAGE", str(caught.exception))
+
+    def test_a_second_script_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_script_args(self.header, ["verify/bootToMainMenu"], "test")
+        self.assertIn("one command", str(caught.exception))
+
+
+class HelpFlagTests(unittest.TestCase):
+    def test_help_after_a_command_asks_for_that_command(self):
+        self.assertEqual(tool.requested_help("launch", ["--help"]), "launch")
+
+    def test_help_after_an_in_game_command_asks_for_it_rather_than_run(self):
+        self.assertEqual(tool.requested_help("run", ["--queue", "test", "--help"]), "test")
+
+    def test_help_after_run_alone_asks_for_run(self):
+        self.assertEqual(tool.requested_help("run", ["--help"]), "run")
+
+    def test_a_short_help_flag_works_too(self):
+        self.assertEqual(tool.requested_help("queue", ["-h"]), "queue")
+
+    def test_without_a_help_flag_nothing_is_asked(self):
+        self.assertIsNone(tool.requested_help("run", ["test", "--filter=Stack"]))
+
+
+class RunCommandTests(unittest.TestCase):
+    def test_options_before_the_script_belong_to_the_tool(self):
+        self.assertEqual(tool.parse_run(["--queue", "test", "--filter=Stack"]), (True, "test", ["--filter=Stack"]))
+
+    def test_a_run_opens_its_own_game_by_default(self):
+        self.assertEqual(tool.parse_run(["test"]), (False, "test", []))
+
+    def test_a_run_needs_a_script(self):
+        with self.assertRaises(tool.ToolError):
+            tool.parse_run(["--queue"])
+
+    def test_an_unknown_tool_option_is_refused(self):
+        with self.assertRaises(tool.ToolError):
+            tool.parse_run(["--parallel", "test"])
+
+
+class ScriptFolderTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.scripts = self.root / "scripts"
+        (self.scripts / "verify").mkdir(parents=True)
+        (self.scripts / "test.lua").write_text(TEST_SCRIPT)
+        (self.scripts / "verify" / "vsSelfMatch.lua").write_text("--- Starts a Vs Self match.\nreturn function(bot) end\n")
+        (self.scripts / "verify" / "menus.lua").write_text("-- Shares menu navigation.\nreturn {}\n")
+
+    def test_a_name_resolves_inside_the_scripts_folder(self):
+        self.assertEqual(tool.resolve_script("verify/vsSelfMatch", self.root, self.scripts),
+                         self.scripts / "verify" / "vsSelfMatch.lua")
+
+    def test_a_lua_path_resolves_from_the_repository(self):
+        self.assertEqual(tool.resolve_script("scripts/test.lua", self.root, self.scripts), self.scripts / "test.lua")
+
+    def test_a_helper_is_refused_as_not_a_command(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.load_script("verify/menus", self.root, self.scripts)
+        self.assertIn("verify/menus is not a command", str(caught.exception))
+
+    def test_a_command_that_does_not_run_in_a_game_cannot_be_run(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.load_script("launch", self.root, self.scripts)
+        self.assertIn("tools/panelAttackControl launch", str(caught.exception))
+
+    def test_every_command_has_help(self):
+        for name in tool.VERBS:
+            text = tool.command_help(name, self.root, self.scripts)
+            self.assertIn("USAGE\n  tools/panelAttackControl %s" % name, text)
+
+    def test_help_for_an_in_game_command_lists_its_flags(self):
+        text = tool.command_help("test", self.root, self.scripts)
+        self.assertIn("FLAGS\n  --debug", text)
+        self.assertIn("--filter=VALUE", text)
+        self.assertIn("  tools/panelAttackControl test [flags]", text)
+
+    # a command's page is already the "more", and its flags are one list whatever they apply to
+    def test_a_command_page_lists_help_with_its_flags_and_points_nowhere_else(self):
+        for name in list(tool.VERBS) + ["test", "verify/vsSelfMatch"]:
+            text = tool.command_help(name, self.root, self.scripts)
+            self.assertNotIn("LEARN MORE", text)
+            self.assertNotIn("INHERITED", text)
+            self.assertIn("  --help", text.split("FLAGS\n", 1)[1])
+
+    def test_the_overview_groups_the_commands(self):
+        text = tool.overview_help(self.scripts)
+        self.assertIn("CORE COMMANDS\n  help ", text)
+        self.assertIn("IN-GAME COMMANDS\n  test ", text)
+        self.assertNotIn("test:", text)
+        self.assertIn("Runs the unit tests listed in testLauncher.lua", text)
+
+    def test_help_for_an_unknown_command_names_the_list(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.command_help("nope", self.root, self.scripts)
+        self.assertIn("list", str(caught.exception))
+
+    def test_the_command_list_has_every_command(self):
+        names = [name for name, _ in tool.list_commands(self.scripts)]
+        self.assertEqual(names, list(tool.VERBS) + ["test", "verify/vsSelfMatch"])
+
+    def test_a_missing_script_names_the_list_command(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.resolve_script("nope", self.root, self.scripts)
+        self.assertIn("list", str(caught.exception))
+
+    def test_a_script_name_as_the_command_runs_that_script(self):
+        self.assertEqual(tool.parse_command(["test", "--filter=Stack"], self.root, self.scripts),
+                         ("run", ["test", "--filter=Stack"]))
+
+    def test_a_command_keeps_its_arguments(self):
+        self.assertEqual(tool.parse_command(["run", "--queue", "test"], self.root, self.scripts),
+                         ("run", ["--queue", "test"]))
+
+    def test_a_command_that_is_not_a_script_names_both_lists(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_command(["nope"], self.root, self.scripts)
+        self.assertIn("list", str(caught.exception))
+
+    def test_listing_shows_scripts_but_not_helpers(self):
+        self.assertEqual(tool.list_scripts(self.scripts), [("test", "Runs the unit tests listed in testLauncher.lua."),
+                                                           ("verify/vsSelfMatch", "Starts a Vs Self match.")])
+
+
+class SuiteTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.scripts = self.root / "scripts"
+        offline = self.scripts / "verify" / "offline"
+        offline.mkdir(parents=True)
+        (offline / "puzzle.lua").write_text("--- Plays a puzzle.\nreturn function(bot) end\n")
+        (offline / "endless.lua").write_text("--- Plays endless.\nreturn function(bot) end\n")
+        (offline / "flows.lua").write_text("-- Shares flows.\nreturn {}\n")
+        (self.scripts / "verify" / "vsSelfMatch.lua").write_text("--- Starts a Vs Self match.\nreturn function(bot) end\n")
+
+    def test_a_suite_is_every_command_in_the_folder_in_order(self):
+        self.assertEqual(tool.suite_commands("verify/offline", self.scripts),
+                         ["verify/offline/endless", "verify/offline/puzzle"])
+
+    def test_a_folder_without_commands_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.suite_commands("verify/nothing", self.scripts)
+        self.assertIn("verify/nothing", str(caught.exception))
+
+    # one broken feature must not hide the state of every feature after it
+    def test_every_command_runs_even_after_one_fails(self):
+        ran = []
+
+        def run_one(name):
+            ran.append(name)
+            return 1 if name.endswith("endless") else 0
+
+        statuses = tool.run_suite(["verify/offline/endless", "verify/offline/puzzle"], run_one)
+        self.assertEqual(ran, ["verify/offline/endless", "verify/offline/puzzle"])
+        self.assertEqual([status for _, status, _ in statuses], [1, 0])
+
+    def test_the_report_lists_each_command_and_fails_when_one_did(self):
+        text, status = tool.suite_report([("verify/offline/endless", 1, 12.0), ("verify/offline/puzzle", 0, 3.4)])
+        self.assertIn("verify/offline/endless", text)
+        self.assertIn("failed", text)
+        self.assertIn("1 of 2 passed", text)
+        self.assertEqual(status, 1)
+
+    def test_the_report_passes_when_every_command_did(self):
+        _, status = tool.suite_report([("verify/offline/puzzle", 0, 3.4)])
+        self.assertEqual(status, 0)
+
+
+class ToolOptionTests(unittest.TestCase):
+    def test_a_profile_names_the_save_profile(self):
+        identity, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
+        self.assertEqual(identity, "panel-attack-testing-x")
+        self.assertEqual(rest, ["list"])
+
+    # the help is for people running commands, who need neither how the tool is built nor its internal names
+    def test_the_help_does_not_describe_how_the_tool_works_inside(self):
+        texts = [tool.overview_help()] + [tool.command_help(name) for name in tool.VERBS]
+        for text in texts:
+            for word in ("identity", "job", "script", "Lua", "LÖVE", "love", "function(bot)", "---", "/tmp"):
+                self.assertNotIn(word, text)
+
+    def test_there_is_no_timeout_unless_one_is_given(self):
+        _, _, timeout, _ = tool.parse_tool_options(["run", "test"])
+        self.assertIsNone(timeout)
+
+    def test_a_timeout_is_read_in_seconds(self):
+        _, _, timeout, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
+        self.assertEqual(timeout, 30)
+        self.assertEqual(rest, ["run", "test"])
+
+    def test_a_timeout_that_is_not_a_number_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_tool_options(["--timeout=soon", "list"])
+        self.assertIn("--timeout", str(caught.exception))
+
+    def test_a_scale_that_is_not_a_number_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.parse_tool_options(["--scale=big", "list"])
+        self.assertIn("--scale", str(caught.exception))
+
+    def test_a_scale_sizes_the_window_from_the_canvas(self):
+        _, window, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
+        self.assertEqual(window, "640x360@0,0")
+
+
+class SeedTests(unittest.TestCase):
+    def setUp(self):
+        self.saves = Path(tempfile.mkdtemp())
+        self.saved_root = tool.LOVE_SAVE_ROOT
+        tool.LOVE_SAVE_ROOT = self.saves
+        player = self.saves / tool.PLAYER_IDENTITY
+        player.mkdir()
+        (player / "conf.json").write_text(json.dumps({"panels": "pacci", "master_volume": 80, "theme": "mine"}))
+        (player / "keysV3.json").write_text("player keys")
+
+    def tearDown(self):
+        tool.LOVE_SAVE_ROOT = self.saved_root
+
+    def seed(self, identity="panel-attack-testing-x"):
+        instance = tool.Instance(identity, None, None)
+        instance.seed_save_dir()
+        return instance.save_dir
+
+    def test_a_new_profile_skips_first_run_setup_and_is_silent(self):
+        settings = json.loads((self.seed() / "conf.json").read_text())
+        self.assertEqual(settings["language_code"], "EN")
+        self.assertEqual(settings["master_volume"], 0)
+        self.assertFalse(settings["maximizeOnStartup"])
+
+    def test_a_profile_takes_the_players_panels_but_not_their_other_settings(self):
+        settings = json.loads((self.seed() / "conf.json").read_text())
+        self.assertEqual(settings["panels"], "pacci")
+        self.assertNotIn("theme", settings)
+
+    def test_controller_bindings_the_profile_already_has_are_kept(self):
+        save_dir = self.saves / "panel-attack-testing-x"
+        save_dir.mkdir()
+        (save_dir / "keysV3.json").write_text("profile keys")
+        self.seed()
+        self.assertEqual((save_dir / "keysV3.json").read_text(), "profile keys")
+
+    def test_the_players_own_profile_is_left_alone(self):
+        self.seed(tool.PLAYER_IDENTITY)
+        settings = json.loads((self.saves / tool.PLAYER_IDENTITY / "conf.json").read_text())
+        self.assertEqual(settings["master_volume"], 80)
+
+
+class LogTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+
+    def test_the_tail_returns_only_lines_written_since_the_last_read(self):
+        log = self.dir / "script.log"
+        tail = tool.LogTail(log)
+        self.assertEqual(tail.read_new(), [])
+        log.write_text("one\ntwo\n")
+        self.assertEqual(tail.read_new(), ["one", "two"])
+        with open(log, "a") as handle:
+            handle.write("three\npart")
+        self.assertEqual(tail.read_new(), ["three"])
+        with open(log, "a") as handle:
+            handle.write("ial\n")
+        self.assertEqual(tail.read_new(), ["partial"])
+
+    def test_a_queue_job_keeps_only_the_game_log_written_while_it_ran(self):
+        game_log = self.dir / "game.log"
+        game_log.write_text("before the job\n")
+        start = game_log.stat().st_size
+        with open(game_log, "a") as handle:
+            handle.write("during the job\n")
+        tool.copy_log_since(game_log, start, self.dir / "job.log")
+        self.assertEqual((self.dir / "job.log").read_text(), "during the job\n")
+
+    # a script can be taken and finish between two polls, so the tool never sees it claimed
+    def test_a_queue_job_that_finished_between_polls_still_gets_its_game_log(self):
+        saved_root = tool.STATE_ROOT
+        tool.STATE_ROOT = self.dir
+        try:
+            instance = tool.Instance("panel-attack-testing-x", None, None)
+            game_log = self.dir / "shared-game.log"
+            game_log.write_text("an earlier job\n")
+            log_start = (str(game_log), game_log.stat().st_size)
+            with open(game_log, "a") as handle:
+                handle.write("this job\n")
+            job_dir = instance.jobs_dir / "1"
+            job_dir.mkdir(parents=True)
+            (job_dir / "job.json").write_text("{}")
+            (job_dir / "result.json").write_text(json.dumps({"status": 0, "frames": 1}))
+            instance.wait_for_job("1", tool.LogTail(job_dir / "script.log"), log_start)
+            self.assertEqual((job_dir / "game.log").read_text(), "this job\n")
+        finally:
+            tool.STATE_ROOT = saved_root
+
+
+class SiblingTests(unittest.TestCase):
+    def setUp(self):
+        self.state = Path(tempfile.mkdtemp())
+        self.saved_root = tool.STATE_ROOT
+        tool.STATE_ROOT = self.state
+        self.instance = tool.Instance("panel-attack-testing-x", None, None)
+
+    def tearDown(self):
+        tool.STATE_ROOT = self.saved_root
+
+    def test_a_game_another_run_holds_is_skipped(self):
+        held_dir = self.state / "panel-attack-testing-x-2"
+        held_dir.mkdir()
+        held = open(held_dir / "reserved.lock", "w")
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        sibling, lock = self.instance.reserve_sibling()
+        self.assertEqual(sibling.identity, "panel-attack-testing-x-3")
+        lock.close()
+        held.close()
+
+    def test_a_released_game_is_reused(self):
+        first, lock = self.instance.reserve_sibling()
+        lock.close()
+        second, lock = self.instance.reserve_sibling()
+        self.assertEqual(first.identity, second.identity)
+        lock.close()
+
+    # a run that was killed leaves its scripts behind, and nobody is waiting for them any more
+    def test_scripts_left_by_a_killed_run_are_cancelled(self):
+        queue = self.state / "panel-attack-testing-x-2" / "queue"
+        queue.mkdir(parents=True)
+        (queue / "20260913-1.json").write_text(json.dumps({"script": "a.lua", "scriptArgs": {}}))
+        sibling, lock = self.instance.reserve_sibling()
+        self.assertEqual(sibling.identity, "panel-attack-testing-x-2")
+        self.assertEqual(sibling.waiting_jobs(), [])
+        lock.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

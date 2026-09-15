@@ -1,0 +1,857 @@
+#!/usr/bin/env python3
+"""Runs commands in a real Panel Attack game. For how to use it: tools/panelAttackControl help
+
+A few commands are the tool's own (COMMANDS below). Every other command is a script in
+tools/panelAttackControlRuntime/scripts/ that returns function(bot) and runs in a game; the ---
+lines at its top give its summary, details and arguments.
+"""
+
+import fcntl
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME = "tools/panelAttackControlRuntime"
+SCRIPTS = ROOT / RUNTIME / "scripts"
+RUN_ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
+STATE_ROOT = Path("/tmp/panel-verify")
+LOVE_SAVE_ROOT = Path.home() / "Library/Application Support/LOVE"
+IDENTITY_PREFIX = "panel-attack-testing-"
+PLAYER_IDENTITY = "Panel Attack"
+# the game's own canvas (common/engine/consts.lua), which --scale multiplies
+CANVAS_WIDTH, CANVAS_HEIGHT = 1280, 720
+POLL_SECONDS = 0.25
+# the first-run setup scenes a fresh save directory would otherwise push in front of the title screen
+SEED_CONFIG = {"language_code": "EN", "discordCommunityShown": True}
+# written into the config before every launch, whatever the game saved last time: silent, and a
+# window that obeys --window instead of maximizing
+ENFORCED_CONFIG = {"master_volume": 0, "maximizeOnStartup": False}
+# files worth carrying over from the player's own save directory so a controller keeps its bindings
+SEED_FROM_PLAYER = ["keysV3.json"]
+# Copy the player's panel choice before each launch. Keep other existing profile settings.
+CONFIG_FROM_PLAYER = ["panels"]
+HEADER_ARGUMENT = re.compile(r"^@(arg|required|flag)\s+(\S+)\s*(.*)$")
+PROGRAM = "tools/panelAttackControl"
+CORE, MANAGEMENT, IN_GAME = "CORE COMMANDS", "GAME MANAGEMENT COMMANDS", "IN-GAME COMMANDS"
+# the tool's own commands, alphabetical within their group as help lists them
+COMMANDS = {
+    "help": {"group": CORE, "summary": "Show help for a command", "usage": "help [<command>]"},
+    "list": {"group": CORE, "summary": "List every command", "usage": "list"},
+    "run": {"group": CORE, "summary": "Run an in-game command, in a game of its own or in the shared game",
+            "usage": "run [--queue] <command> [flags]",
+            "flags": [("--queue", "Run in the shared game, which stays open for the next --queue command")],
+            "details": "Without --queue the command gets a game of its own that closes when it ends, so commands can\n"
+                       "run side by side and always use the current code. `%s <command>` is the same.\n"
+                       "\n"
+                       "Every command starts at the main menu. Its log is printed as it runs, then the result and\n"
+                       "its results folder: command.log, result.json, game.log and the screenshots in shots/.\n"
+                       "Exits 0 when the command passes." % PROGRAM},
+    "suite": {"group": CORE, "summary": "Run every in-game command in a folder, one after another in one game",
+              "usage": "suite <folder>",
+              "details": "Each command starts at the main menu as usual, and a failing command does not stop the\n"
+                         "ones after it. Ends with a table of every command and whether it passed.\n"
+                         "Exits 0 when every command passes."},
+    "close": {"group": MANAGEMENT, "summary": "Close the profile's games and cancel the commands waiting for them",
+              "usage": "close", "details": "This includes games other runs opened, and the commands running in them fail."},
+    "doctor": {"group": MANAGEMENT, "summary": "Check that the shared game is running and its log has no errors",
+               "usage": "doctor", "details": "Exits 0 when nothing is wrong."},
+    "launch": {"group": MANAGEMENT, "summary": "Open the shared game without running a command", "usage": "launch",
+               "details": "A shared game that is already open keeps its window size and position."},
+    "queue": {"group": MANAGEMENT, "summary": "Show the open games and the commands running and waiting in each",
+              "usage": "queue", "details": "A running command is shown with its results folder."},
+}
+VERBS = tuple(COMMANDS)
+GLOBAL_FLAGS = [
+    ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
+    ("--scale=N", "Open games at N times 1280x720, at the top left"),
+    ("--timeout=SECONDS", "Fail a command that runs longer and close its game (default: no limit)"),
+    ("--window=WxH[@X,Y]", "Open games at this size and position (default: 1280x720@0,0)"),
+]
+HELP_FLAG = [("--help", "Show help for command")]
+LEARN_MORE = "LEARN MORE\n  Use `%s <command> --help` for more information about a command." % PROGRAM
+
+
+class ToolError(Exception):
+    """A mistake in how the tool was called, reported as a message without a traceback."""
+
+
+def default_identity():
+    """Build a save identity from the branch name, or the checkout folder name as a fallback."""
+    try:
+        branch = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
+                                         stderr=subprocess.DEVNULL).decode().strip()
+    except (subprocess.CalledProcessError, OSError):
+        branch = ""
+    label = branch if branch and branch != "HEAD" else ROOT.name
+    label = re.sub(r"[^A-Za-z0-9_-]+", "-", label).strip("-")
+
+    return IDENTITY_PREFIX + label
+
+
+def die(message, status=2):
+    print(message, file=sys.stderr)
+    sys.exit(status)
+
+
+def started_at(pid):
+    """Read the process start time to distinguish the game from a reused PID."""
+    try:
+        return subprocess.check_output(["ps", "-o", "lstart=", "-p", str(pid)],
+                                       stderr=subprocess.DEVNULL).decode().strip()
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+
+def alive(run):
+    if not run:
+        return False
+    now = started_at(run["pid"])
+
+    return bool(now) and now == run["started"]
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def write_json_atomically(path, value):
+    """Replace the file atomically so readers cannot see a partial write."""
+    path = Path(path)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(value, indent=2))
+    os.replace(temporary, path)
+
+
+def new_job_id():
+    """Build a time-ordered ID, with a PID and counter to distinguish concurrent requests."""
+    new_job_id.count += 1
+    now = time.time()
+
+    return "%s-%06d-%d-%d" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(now)),
+                              int((now % 1) * 1000000), os.getpid(), new_job_id.count)
+
+
+new_job_id.count = 0
+
+
+# -- scripts ------------------------------------------------------------------------------------
+
+def parse_header(text):
+    """Read a script's leading --- lines into its description and arguments.
+    Returns None for a file without a description, which is a helper rather than a script."""
+    description, args = [], []
+    for line in text.splitlines():
+        if not line.startswith("---"):
+            break
+        content = line[3:].strip()
+        match = HEADER_ARGUMENT.match(content)
+        if match:
+            args.append((match.group(2), match.group(1), match.group(3)))
+        # other annotations such as ---@class are for the language server
+        elif content and not content.startswith("@"):
+            description.append(content)
+    if not description:
+        return None
+
+    return {"description": description, "args": args}
+
+
+def section(title, rows, width=None):
+    """A titled block of aligned rows, laid out like gh's help."""
+    width = width or max(len(left) for left, _ in rows)
+
+    return "\n".join([title] + ["  %-*s  %s" % (width, left, right) for left, right in rows])
+
+
+def help_page(summary, details, usages, flags):
+    sections = [summary]
+    if details:
+        sections.append(details)
+    sections.append("USAGE\n" + "\n".join("  %s %s" % (PROGRAM, usage) for usage in usages))
+    sections.append(section("FLAGS", sorted((flags or []) + HELP_FLAG)))
+
+    return "\n\n".join(sections)
+
+
+def game_command_help(name, header):
+    flags, required, optional = [], "", False
+    for flag, kind, help_text in header["args"]:
+        if kind == "flag":
+            flags.append(("--%s" % flag, help_text))
+            optional = True
+        elif kind == "required":
+            flags.append(("--%s=VALUE" % flag, help_text + " (required)"))
+            required += " --%s=VALUE" % flag
+        else:
+            flags.append(("--%s=VALUE" % flag, help_text))
+            optional = True
+    command = name + required + (" [flags]" if optional else "")
+
+    return help_page(header["description"][0].rstrip("."), "\n".join(header["description"][1:]),
+                     [command, "run --queue " + command], sorted(flags))
+
+
+def command_help(name, root=ROOT, scripts=SCRIPTS):
+    if name in COMMANDS:
+        command = COMMANDS[name]
+        return help_page(command["summary"], command.get("details"), [command["usage"]], command.get("flags"))
+    _, header = load_script(name, root, scripts)
+
+    return game_command_help(name, header)
+
+
+def requested_help(verb, rest):
+    """The command --help or -h asks about: the in-game command after run when there is one, else the command itself."""
+    if "--help" not in rest and "-h" not in rest:
+        return None
+    if verb == "run":
+        for argument in rest:
+            if not argument.startswith("-"):
+                return argument
+
+    return verb
+
+
+def parse_script_args(header, argv, name):
+    """Turn --name=value and --flag into the values bot:arg reads, refusing anything the header does not name."""
+    kinds = {arg_name: kind for arg_name, kind, _ in header["args"]}
+    values = {}
+
+    def refuse(problem):
+        raise ToolError("%s\n\n%s" % (problem, game_command_help(name, header)))
+
+    for argument in argv:
+        match = re.match(r"^--([^=]+)(=(.*))?$", argument)
+        if not match:
+            refuse("unexpected argument %s; flags are written --name=value, and each call runs one command" % argument)
+        key, value = match.group(1), match.group(3)
+        kind = kinds.get(key)
+        if kind in ("arg", "required") and value is not None:
+            values[key] = value
+        elif kind == "flag" and value is None:
+            values[key] = "true"
+        elif kind is None:
+            refuse("unknown flag %s" % argument)
+        elif kind == "flag":
+            refuse("--%s takes no value" % key)
+        else:
+            refuse("--%s needs a value" % key)
+    missing = ["--%s=VALUE" % key for key, kind in kinds.items() if kind == "required" and key not in values]
+    if missing:
+        refuse("missing " + " and ".join(missing))
+
+    return values
+
+
+def parse_run(argv):
+    """Split run's arguments into the tool's --queue, the script name and the script's own arguments."""
+    rest = list(argv)
+    queue = False
+    while rest and rest[0].startswith("--"):
+        option = rest.pop(0)
+        if option != "--queue":
+            raise ToolError("run takes only --queue before the command, not %s" % option)
+        queue = True
+    if not rest:
+        raise ToolError("run needs a command; see: tools/panelAttackControl list")
+
+    return queue, rest[0], rest[1:]
+
+
+def resolve_script(name, root=ROOT, scripts=SCRIPTS):
+    """A name finds a script in the scripts folder, a path ending in .lua finds one from the repository."""
+    path = root / name if name.endswith(".lua") else scripts / (name + ".lua")
+    if not path.is_file():
+        raise ToolError("no command %s; see: tools/panelAttackControl list" % name)
+
+    return path
+
+
+def load_script(name, root=ROOT, scripts=SCRIPTS):
+    """Find the script behind a command that runs in a game and read its header.
+    A file without one is a helper the scripts share."""
+    if name in COMMANDS:
+        raise ToolError("%s is not an in-game command; use: tools/panelAttackControl %s" % (name, name))
+    path = resolve_script(name, root, scripts)
+    header = parse_header(path.read_text(errors="replace"))
+    if header is None:
+        raise ToolError("%s is not a command; see: tools/panelAttackControl list" % name)
+
+    return path, header
+
+
+def parse_command(args, root=ROOT, scripts=SCRIPTS):
+    """A command is one of the tool's own, or a script's name, which is short for run SCRIPT."""
+    verb, rest = args[0], args[1:]
+    if verb in COMMANDS:
+        return verb, rest
+    resolve_script(verb, root, scripts)
+
+    return "run", args
+
+
+def list_scripts(scripts=SCRIPTS):
+    found = []
+    for path in scripts.rglob("*.lua"):
+        header = parse_header(path.read_text(errors="replace"))
+        if header:
+            found.append((path.relative_to(scripts).with_suffix("").as_posix(), header["description"][0]))
+
+    return sorted(found)
+
+
+def suite_commands(folder, scripts=SCRIPTS):
+    """The in-game commands inside a folder of the scripts folder, in the order list shows them."""
+    prefix = folder.strip("/") + "/"
+    found = [name for name, _ in list_scripts(scripts) if name.startswith(prefix)]
+    if not found:
+        raise ToolError("no in-game commands in %s; see: tools/panelAttackControl list" % folder)
+
+    return found
+
+
+def run_suite(commands, run_one):
+    """Run every command whatever happened to the one before. Returns (command, status, seconds) for each."""
+    statuses = []
+    for name in commands:
+        started = time.time()
+        statuses.append((name, run_one(name), time.time() - started))
+
+    return statuses
+
+
+def suite_report(statuses):
+    """The table printed after a suite, and the exit status it ends with."""
+    passed = sum(1 for _, status, _ in statuses if status == 0)
+    rows = [(name, "%s in %ds" % ("passed" if status == 0 else "failed", seconds)) for name, status, seconds in statuses]
+    text = section("-- suite: %d of %d passed" % (passed, len(statuses)), rows)
+
+    return text, 0 if passed == len(statuses) else 1
+
+
+def list_commands(scripts=SCRIPTS):
+    """Every command with its summary: the tool's own first, then the in-game ones."""
+    return ([(name, command["summary"]) for name, command in COMMANDS.items()]
+            + [(name, summary.rstrip(".")) for name, summary in list_scripts(scripts)])
+
+
+def commands_text(scripts=SCRIPTS):
+    commands = list_commands(scripts)
+    width = max(len(name) for name, _ in commands)
+    groups = {name: command["group"] for name, command in COMMANDS.items()}
+    sections = []
+    for group in (CORE, MANAGEMENT, IN_GAME):
+        rows = [(name, summary) for name, summary in commands if groups.get(name, IN_GAME) == group]
+        if rows:
+            sections.append(section(group, rows, width))
+
+    return "\n\n".join(sections)
+
+
+def overview_help(scripts=SCRIPTS):
+    return "\n\n".join([
+        "Control and test Panel Attack from the command line.",
+        "USAGE\n  %s [global flags] <command> [flags]" % PROGRAM,
+        commands_text(scripts),
+        section("GLOBAL FLAGS, before the command", GLOBAL_FLAGS),
+        section("FLAGS", HELP_FLAG),
+        "EXAMPLES\n  $ {0} test --filter=StackTests\n  $ {0} verify/vsSelfMatch\n"
+        "  $ {0} run --queue verify/openMenuEntry --entry=mm_options --scene=OptionsMenu".format(PROGRAM),
+        LEARN_MORE,
+    ])
+
+
+def option_number(option, parse):
+    """The value of a --name=N option, refusing one that is not a number."""
+    name, value = option.split("=", 1)
+    try:
+        return parse(value)
+    except ValueError:
+        raise ToolError("%s needs a number, not '%s'" % (name, value))
+
+
+def parse_tool_options(args):
+    """Read the options before the command. Returns the identity, window, timeout and the command."""
+    args = list(args)
+    identity, window, timeout = default_identity(), None, None
+    while args and args[0].startswith("-"):
+        option = args.pop(0)
+        if option.startswith("--profile="):
+            identity = option.split("=", 1)[1]
+        elif option.startswith("--timeout="):
+            timeout = option_number(option, int)
+        elif option.startswith("--window="):
+            window = option.split("=", 1)[1]
+            if not re.match(r"^\d+x\d+(@\d+,\d+)?$", window):
+                raise ToolError("invalid window '%s'; expected WxH or WxH@X,Y" % window)
+        elif option.startswith("--scale="):
+            scale = option_number(option, float)
+            window = "%dx%d@0,0" % (CANVAS_WIDTH * scale, CANVAS_HEIGHT * scale)
+        elif option in ("--help", "-h"):
+            return identity, window, timeout, ["help"]
+        else:
+            raise ToolError("unknown option %s; see: tools/panelAttackControl help" % option)
+    if not re.match(r"^[A-Za-z0-9_ -]+$", identity):
+        raise ToolError("a profile name must be letters, digits, spaces, - or _")
+
+    return identity, window, timeout, args
+
+
+# -- logs ---------------------------------------------------------------------------------------
+
+class LogTail:
+    """Reads the complete lines appended to a file since the last read."""
+    def __init__(self, path):
+        self.path = Path(path)
+        self.offset = 0
+        self.partial = b""
+
+    def read_new(self):
+        try:
+            with open(self.path, "rb") as handle:
+                handle.seek(self.offset)
+                data = handle.read()
+        except FileNotFoundError:
+            return []
+        self.offset += len(data)
+        lines = (self.partial + data).split(b"\n")
+        self.partial = lines.pop()
+
+        return [line.decode(errors="replace") for line in lines]
+
+
+def copy_log_since(source, start, target):
+    try:
+        with open(source, "rb") as handle:
+            handle.seek(start)
+            Path(target).write_bytes(handle.read())
+    except FileNotFoundError:
+        pass
+
+
+def file_size(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+class Instance:
+    """Manage one save identity, its game process, and its script queue."""
+    def __init__(self, identity, window, timeout):
+        self.identity = identity
+        self.window = window
+        self.timeout = timeout
+        self.state_dir = STATE_ROOT / identity
+        self.current = self.state_dir / "current.json"
+        self.queue_dir = self.state_dir / "queue"
+        self.jobs_dir = self.state_dir / "jobs"
+        self.save_dir = LOVE_SAVE_ROOT / identity
+        # set when the game belongs to one job, so its whole output lands in that job's folder
+        self.game_log = None
+
+    # -- state ----------------------------------------------------------------------------------
+
+    def load_run(self):
+        return read_json(self.current)
+
+    def open_run(self):
+        run = self.load_run()
+
+        return run if alive(run) else None
+
+    def siblings(self):
+        """Find stored identities with a numeric suffix, including closed games."""
+        found = []
+        if STATE_ROOT.exists():
+            for path in STATE_ROOT.iterdir():
+                if re.fullmatch(re.escape(self.identity) + r"-\d+", path.name):
+                    found.append(Instance(path.name, self.window, self.timeout))
+
+        return sorted(found, key=lambda instance: int(instance.identity.rsplit("-", 1)[1]))
+
+    def waiting_jobs(self):
+        if not self.queue_dir.exists():
+            return []
+
+        return sorted(self.queue_dir.glob("*.json"))
+
+    def running_jobs(self):
+        if not self.jobs_dir.exists():
+            return []
+
+        return sorted(path for path in self.jobs_dir.iterdir()
+                      if (path / "job.json").exists() and not (path / "result.json").exists())
+
+    # -- seed -----------------------------------------------------------------------------------
+
+    def seed_save_dir(self):
+        """Skip first-run setup for new test profiles, mute audio, and copy the player's panels.
+        Copy controller bindings only if missing. Skip these changes for the player's profile.
+        """
+        if self.identity == PLAYER_IDENTITY:
+            return
+        self.save_dir.mkdir(parents=True, exist_ok=True)
+        conf = self.save_dir / "conf.json"
+        settings = read_json(conf)
+        if settings is None:
+            settings = dict(SEED_CONFIG)
+        settings.update(ENFORCED_CONFIG)
+        player = LOVE_SAVE_ROOT / PLAYER_IDENTITY
+        chosen = read_json(player / "conf.json") or {}
+        settings.update({key: chosen[key] for key in CONFIG_FROM_PLAYER if key in chosen})
+        conf.write_text(json.dumps(settings, indent=2))
+        for name in SEED_FROM_PLAYER:
+            source, target = player / name, self.save_dir / name
+            if source.exists() and not target.exists():
+                shutil.copy(source, target)
+
+    # -- the runtime ----------------------------------------------------------------------------
+
+    def new_run_dir(self):
+        """One directory per game, named like a job so two opened at once, even by the same run, stay apart."""
+        run_dir = self.state_dir / "runs" / new_job_id()
+        run_dir.mkdir(parents=True)
+
+        return run_dir
+
+    def runtime_process(self, run_dir, game_args):
+        """Write the run config and return the LÖVE command and environment that use it."""
+        self.queue_dir.mkdir(parents=True, exist_ok=True)
+        self.jobs_dir.mkdir(parents=True, exist_ok=True)
+        control = {"identity": self.identity, "queue": str(self.queue_dir), "jobs": str(self.jobs_dir)}
+        # without one the runtime uses its own default, so the default lives in one place
+        if self.window:
+            control["window"] = self.window
+        control_path = run_dir / "control.json"
+        control_path.write_text(json.dumps(control, indent=2))
+
+        environment = dict(os.environ)
+        environment[RUN_ENVIRONMENT] = str(control_path)
+        command = [os.environ.get("LOVE", "love"), RUNTIME] + list(game_args)
+
+        return command, environment
+
+    # -- the open game --------------------------------------------------------------------------
+
+    def open_game(self, game_args=()):
+        """Return the current game or start one. A lock prevents simultaneous launches."""
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        with open(self.state_dir / "launch.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            run = self.open_run()
+            if run:
+                return run, False
+
+            self.seed_save_dir()
+            run_dir = self.new_run_dir()
+            game_log = self.game_log or run_dir / "game.log"
+            command, environment = self.runtime_process(run_dir, game_args)
+            with open(game_log, "ab") as handle:
+                process = subprocess.Popen(command, cwd=str(ROOT), env=environment, stdout=handle,
+                                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                           start_new_session=True)
+            run = {
+                "identity": self.identity,
+                "pid": process.pid,
+                "started": started_at(process.pid),
+                "command": command,
+                "dir": str(run_dir),
+                "game_log": str(game_log),
+            }
+            self.current.write_text(json.dumps(run, indent=2))
+
+            return run, True
+
+    def stop_process(self, run):
+        if not alive(run):
+            return False
+        os.kill(run["pid"], signal.SIGTERM)
+        for _ in range(30):
+            if not alive(run):
+                return True
+            time.sleep(0.1)
+        os.kill(run["pid"], signal.SIGKILL)
+
+        return True
+
+    def close_game(self):
+        """Stop the game, cancel queued scripts, and fail unfinished jobs."""
+        for waiting in self.waiting_jobs():
+            job_dir = self.jobs_dir / waiting.stem
+            try:
+                waiting.unlink()
+            except FileNotFoundError:
+                continue
+            job_dir.mkdir(parents=True, exist_ok=True)
+            write_json_atomically(job_dir / "result.json", {"status": 1, "frames": 0, "message": "cancelled by close"})
+        run = self.load_run()
+        stopped = self.stop_process(run) if run else False
+        for running in self.running_jobs():
+            write_json_atomically(running / "result.json", {"status": 1, "frames": 0, "message": "the game was closed"})
+        if self.current.exists():
+            self.current.unlink()
+
+        return run, stopped
+
+    def reserve_sibling(self):
+        """Take the first <identity>-N game no other run holds. The lock is held until the returned file closes,
+        and the operating system drops it when a run is killed."""
+        number = 2
+        while True:
+            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout)
+            sibling.state_dir.mkdir(parents=True, exist_ok=True)
+            lock = open(sibling.state_dir / "reserved.lock", "w")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.close()
+                number += 1
+                continue
+            # nobody holds this game, so anything still open or waiting in it was left by a killed run
+            sibling.close_game()
+
+            return sibling, lock
+
+    # -- scripts --------------------------------------------------------------------------------
+
+    def enqueue(self, job_id, name, script, script_args):
+        self.queue_dir.mkdir(parents=True, exist_ok=True)
+        write_json_atomically(self.queue_dir / (job_id + ".json"),
+                              {"command": name, "script": script, "scriptArgs": script_args})
+
+    def wait_for_job(self, job_id, tail, log_start=None):
+        """Print the script's log as it grows and return its result. Fail interrupted jobs and retry
+        startup once for unclaimed jobs. log_start is the shared game's log and its size when the job was
+        queued; the job keeps what was written after that, or after it was claimed when the tool saw that."""
+        job_dir = self.jobs_dir / job_id
+        shared_log = log_start
+        claimed_at = None
+        reopened = False
+        result = None
+        while result is None:
+            for line in tail.read_new():
+                print(line, flush=True)
+            result = read_json(job_dir / "result.json")
+            if result is not None:
+                break
+            claimed = (job_dir / "job.json").exists()
+            if claimed and claimed_at is None:
+                claimed_at = time.time()
+                run = self.load_run()
+                if shared_log and run:
+                    shared_log = (run["game_log"], file_size(run["game_log"]))
+            game_closed = not self.open_run()
+            waiting = game_closed and (self.queue_dir / (job_id + ".json")).exists()
+            if game_closed and claimed:
+                result = {"status": 1, "frames": 0, "message": "the game closed while the command ran"}
+                write_json_atomically(job_dir / "result.json", result)
+                break
+            # a game that dies again before taking the script cannot start at all
+            if waiting and reopened:
+                result = self.fail_to_start(job_id)
+                break
+            if waiting:
+                self.open_game()
+                reopened = True
+            if self.timeout is not None and claimed_at is not None and time.time() - claimed_at > self.timeout:
+                self.stop_process(self.load_run())
+                result = {"status": 124, "frames": 0, "message": "timed out after %ds; the game was closed" % self.timeout}
+                write_json_atomically(job_dir / "result.json", result)
+                break
+            time.sleep(POLL_SECONDS)
+        for line in tail.read_new():
+            print(line, flush=True)
+        if shared_log:
+            copy_log_since(shared_log[0], shared_log[1], job_dir / "game.log")
+
+        return result
+
+    def fail_to_start(self, job_id):
+        """Remove an unstarted job and report the last five lines of the game log."""
+        try:
+            (self.queue_dir / (job_id + ".json")).unlink()
+        except FileNotFoundError:
+            pass
+        run = self.load_run() or {}
+        log = Path(run.get("game_log", ""))
+        tail = log.read_text(errors="replace").strip().splitlines()[-5:] if log.is_file() else []
+        result = {"status": 1, "frames": 0,
+                  "message": "the game exits before it can run a command; the end of %s:\n%s" % (log, "\n".join(tail))}
+        write_json_atomically(self.jobs_dir / job_id / "result.json", result)
+
+        return result
+
+    def run_script(self, name, script, script_args, own_game):
+        job_id = new_job_id()
+        job_dir = self.jobs_dir / job_id
+        (job_dir / "shots").mkdir(parents=True)
+        if own_game:
+            self.game_log = job_dir / "game.log"
+        started = time.time()
+        run, _ = self.open_game()
+        log_start = None if own_game else (run["game_log"], file_size(run["game_log"]))
+        self.enqueue(job_id, name, script, script_args)
+        result = self.wait_for_job(job_id, LogTail(job_dir / "command.log"), log_start)
+
+        if result["status"] == 0:
+            outcome = "passed"
+        else:
+            outcome = "failed (exit %d): %s" % (result["status"], result.get("message"))
+        print("-- %s in %ds, results %s" % (outcome, time.time() - started, job_dir), flush=True)
+        for shot in sorted((job_dir / "shots").glob("*.png")):
+            print("   %s" % shot)
+
+        return result["status"]
+
+    # -- verbs ----------------------------------------------------------------------------------
+
+    def run(self, args):
+        queue, name, script_argv = parse_run(args)
+        path, header = load_script(name)
+        script_args = parse_script_args(header, script_argv, name)
+        try:
+            script = path.resolve().relative_to(ROOT).as_posix()
+        except ValueError:
+            raise ToolError("%s is outside the repository, where the game cannot load it" % path)
+
+        if queue:
+            return self.run_script(name, script, script_args, own_game=False)
+        sibling, lock = self.reserve_sibling()
+        try:
+            return sibling.run_script(name, script, script_args, own_game=True)
+        finally:
+            sibling.close_game()
+            lock.close()
+
+    def suite(self, args):
+        if len(args) != 1:
+            raise ToolError("suite takes one folder, such as: tools/panelAttackControl suite verify/offline")
+        commands = suite_commands(args[0])
+        sibling, lock = self.reserve_sibling()
+
+        def run_one(name):
+            print("== %s" % name, flush=True)
+            path, header = load_script(name)
+            try:
+                script_args = parse_script_args(header, [], name)
+            except ToolError as problem:
+                print(str(problem).split("\n", 1)[0], flush=True)
+                return 2
+            return sibling.run_script(name, path.resolve().relative_to(ROOT).as_posix(), script_args, own_game=False)
+
+        try:
+            text, status = suite_report(run_suite(commands, run_one))
+        finally:
+            sibling.close_game()
+            lock.close()
+        print(text)
+
+        return status
+
+    def launch(self, game_args):
+        run, opened = self.open_game(game_args)
+        print("-- %s %s (pid %d), game log %s" % (self.identity, "opened" if opened else "is already open",
+                                                  run["pid"], run["game_log"]))
+
+    def queue(self):
+        anything = False
+        for instance in [self] + self.siblings():
+            run = instance.open_run()
+            running, waiting = instance.running_jobs(), instance.waiting_jobs()
+            if not run and not running and not waiting:
+                continue
+            anything = True
+            print("-- %s: %s" % (instance.identity, "open (pid %d)" % run["pid"] if run else "not open"))
+            for job_dir in running:
+                job = read_json(job_dir / "job.json") or {}
+                started = (job_dir / "job.json").stat().st_mtime
+                print("   running %s for %ds, results %s" % (job.get("command"), time.time() - started, job_dir))
+            for position, path in enumerate(waiting, 1):
+                job = read_json(path) or {}
+                print("   waiting %d: %s" % (position, job.get("command")))
+        if not anything:
+            print("-- nothing is open, running or waiting for %s" % self.identity)
+
+    def close(self):
+        closed = False
+        for instance in [self] + self.siblings():
+            waiting = len(instance.waiting_jobs())
+            run, stopped = instance.close_game()
+            if run or waiting:
+                closed = True
+                print("-- %s: %s, %d waiting commands cancelled" % (
+                    instance.identity, "closed pid %d" % run["pid"] if stopped else "was not open", waiting))
+        if not closed:
+            print("-- nothing to close for %s" % self.identity)
+
+    def doctor(self):
+        run = self.load_run()
+        if not run:
+            die("no shared game for profile '%s'. Open one: panelAttackControl launch" % self.identity)
+        problems = []
+        print("-- profile %s" % self.identity)
+        print("-- pid %d %s" % (run["pid"], "open" if alive(run) else "gone"))
+        if not alive(run):
+            problems.append("the game is not open; run --queue or launch again")
+        print("-- save dir %s %s" % (self.save_dir, "present" if self.save_dir.exists() else "MISSING"))
+        game_log = Path(run["game_log"])
+        if game_log.exists():
+            text = game_log.read_text(errors="replace")
+            print("-- game log %s (%d characters)" % (game_log, len(text)))
+            errors = [line for line in text.splitlines() if "ERROR" in line or "Error:" in line]
+            if errors:
+                problems.append("%d error lines in %s" % (len(errors), game_log))
+        else:
+            problems.append("no game log at %s" % game_log)
+        print("-- %d running, %d waiting" % (len(self.running_jobs()), len(self.waiting_jobs())))
+        for problem in problems:
+            print("!! " + problem)
+        sys.exit(1 if problems else 0)
+
+
+def help_command(args):
+    print(command_help(args[0]) if args else overview_help())
+
+
+def main():
+    try:
+        identity, window, timeout, args = parse_tool_options(sys.argv[1:])
+        if not args:
+            print(overview_help())
+            return
+        instance = Instance(identity, window, timeout)
+        verb, rest = parse_command(args)
+        wanted = requested_help(verb, rest)
+        if wanted:
+            print(command_help(wanted))
+            return
+        verbs = {
+            "list": lambda: print(commands_text()),
+            "help": lambda: help_command(rest),
+            "run": lambda: instance.run(rest),
+            "suite": lambda: instance.suite(rest),
+            "launch": lambda: instance.launch(rest),
+            "queue": instance.queue,
+            "close": instance.close,
+            "doctor": instance.doctor,
+        }
+        sys.exit(verbs[verb]() or 0)
+    except ToolError as problem:
+        die(str(problem))
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

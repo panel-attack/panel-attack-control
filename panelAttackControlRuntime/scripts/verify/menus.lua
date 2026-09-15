@@ -1,0 +1,351 @@
+-- Shares menu navigation, character select and match flows between verification scripts.
+---@class VerifyMenus
+local menus = {}
+
+-- how long a script waits for a scene to open, generous for a machine that loads slowly
+menus.SCENE_FRAMES = 60 * 60 * 2
+-- a raised stack reaches the top and runs out of health well inside this
+menus.TOP_OUT_FRAMES = 60 * 120
+-- the game over screen ignores presses for its first second
+local RESULT_LOCK_FRAMES = 70
+-- the input device overlay claims a device for a key held a quarter of a second
+local CLAIM_SECONDS = 0.4
+
+-- The keys of the two keyboard configurations a fresh profile gets. Raise for player 2 is o because
+-- its second raise key, u, is also player 1's taunt.
+menus.PLAYER_KEYS = {
+  {up = "up", down = "down", left = "left", right = "right", swap = "z", back = "x", raise = "c", start = "return",
+   tauntUp = "y", tauntDown = "u"},
+  {up = "w", down = "s", left = "a", right = "d", swap = "j", back = "k", raise = "o", start = "space",
+   tauntUp = "i", tauntDown = "l"},
+}
+
+-- Confirms the script starts where every script does: the runtime boots the game, presses through
+-- the title screen and builds a fresh main menu before it starts one
+---@param bot ScriptBot
+function menus.toMainMenu(bot)
+  bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
+end
+
+-- Highlights the main menu entry whose localization key contains the given text and opens it,
+-- failing the run when the entry is not there or the expected scene never appears
+---@param bot ScriptBot
+---@param entryText string the localization key of the entry, "mm_1_vs" for 1P vs yourself. The key is what
+--- the menu reports as its text, and it is the same in every language.
+---@param sceneName string? the scene the entry opens; without it, leaving the main menu is enough
+function menus.openMainMenuEntry(bot, entryText, sceneName)
+  if not bot:selectEntry(entryText) then
+    bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
+  end
+  bot:tap("return", 30)
+  bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
+  -- the entry has opened its scene by now, so a wrong name fails in a second rather than after the long wait
+  if sceneName then
+    bot:waitForScene(sceneName, 60)
+  end
+end
+
+-- Highlights the entry of the menu that has focus and activates it with z, which every menu takes as
+-- select and which, unlike return, is not a player's start button in a game
+---@param bot ScriptBot
+---@param entryText string
+---@param exact boolean? the whole label must match
+function menus.chooseEntry(bot, entryText, exact)
+  if not bot:selectEntry(entryText, {exact = exact}) then
+    bot:fail("no entry '" .. entryText .. "' in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
+  end
+  bot:tap("z", 20)
+end
+
+-- Moves a menu entry's control with a direction key, checks it and the config value behind it changed,
+-- and moves it back. Tries the other direction when the control already sits at its end.
+---@param bot ScriptBot
+---@param entry string the entry's label or localization key
+---@param configKey string? the config value the control writes
+---@param keys table? the keys whose right and left move the control, the arrows by default
+function menus.changeAndRestore(bot, entry, configKey, keys)
+  if not bot:selectEntry(entry, {exact = true}) then
+    bot:fail("no " .. entry .. " entry in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
+  end
+  local before, configBefore = bot:entryValue(), configKey and bot:config(configKey)
+  local key, undo = (keys or menus.PLAYER_KEYS[1]).right, (keys or menus.PLAYER_KEYS[1]).left
+  bot:tap(key, 15)
+  if bot:entryValue() == before then
+    key, undo = undo, key
+    bot:tap(key, 15)
+  end
+  local after = bot:entryValue()
+  if after == before then
+    bot:fail(entry .. " did not change from " .. tostring(before))
+  end
+  if configKey and bot:config(configKey) == configBefore then
+    bot:fail(entry .. " changed to " .. tostring(after) .. " but config." .. configKey .. " stayed " .. tostring(configBefore))
+  end
+  bot:log(entry .. " " .. tostring(before) .. " -> " .. tostring(after))
+  bot:tap(undo, 15)
+  if bot:entryValue() ~= before or (configKey and bot:config(configKey) ~= configBefore) then
+    bot:fail(entry .. " did not go back to " .. tostring(before) .. ", it is " .. tostring(bot:entryValue()))
+  end
+end
+
+-- Repeatedly presses Return to claim a keyboard and activate the selected ready button.
+-- Returns whether the script left the scene within 20 attempts.
+---@param bot ScriptBot
+---@param sceneName string the scene being left
+---@return boolean left whether the scene was actually left
+function menus.readyUp(bot, sceneName)
+  local attempts = 0
+  while bot:scene() == sceneName and attempts < 20 do
+    attempts = attempts + 1
+    bot:press("return", 40)
+    bot:wait(60)
+  end
+
+  return bot:scene() ~= sceneName
+end
+
+-- Claims one keyboard configuration per player by holding a key of each, in player order, and waits
+-- for the overlay to close. A one player room that already has a device never opens the overlay.
+---@param bot ScriptBot
+---@param keys string[] a key of each player's configuration, such as {"z", "j"}
+function menus.claimDevices(bot, keys)
+  local opened = bot:waitForState(function(state)
+    return state.overlayActive == true
+  end, 60)
+  if not opened then
+    return
+  end
+  for _, key in ipairs(keys) do
+    bot:hold(key, CLAIM_SECONDS)
+    bot:wait(10)
+  end
+  local closed = bot:waitForState(function(state)
+    return state.overlayActive ~= true
+  end, 120)
+  if not closed then
+    bot:fail("the input device overlay stayed open after claiming " .. table.concat(keys, ", ") .. ": " .. bot:stateSummary())
+  end
+end
+
+-- Moves the character select cursor with one key until it sits on the named grid element
+---@param bot ScriptBot
+---@param element string the element's grid name, such as "levelSelection"
+---@param key string the direction key to press
+function menus.moveCursorTo(bot, element, key)
+  for _ = 1, 12 do
+    if bot:state().cursorElement == element then
+      return
+    end
+    bot:tap(key, 8)
+  end
+  if bot:state().cursorElement ~= element then
+    bot:fail("the cursor never reached " .. element .. ": " .. bot:stateSummary())
+  end
+end
+
+-- Changes a character select setting: selects the element the cursor is on, presses a direction and
+-- confirms, the way a player picks a level or panel set
+---@param bot ScriptBot
+---@param key string the direction to change it in
+---@param times integer
+---@param keys table? the player's keys, player 1's by default
+function menus.adjustSelection(bot, key, times, keys)
+  keys = keys or menus.PLAYER_KEYS[1]
+  bot:tap(keys.swap, 10)
+  for _ = 1, times do
+    bot:tap(key, 8)
+  end
+  bot:tap(keys.swap, 10)
+end
+
+-- Readies the player up from wherever the cursor is and waits for the match scene
+---@param bot ScriptBot
+---@param setupScene string
+---@param gameScene string
+function menus.startMatch(bot, setupScene, gameScene)
+  menus.moveCursorTo(bot, "readyButton", "right")
+  if not menus.readyUp(bot, setupScene) then
+    bot:fail("could not ready up on " .. setupScene .. ": " .. bot:stateSummary())
+  end
+  bot:waitForScene(gameScene, menus.SCENE_FRAMES)
+end
+
+-- Checks the match's simulation clock advances once the countdown is under way
+---@param bot ScriptBot
+function menus.checkClockRuns(bot)
+  local moved = bot:waitForChange(function(state)
+    return state.matchClock
+  end, 300)
+  if not moved then
+    bot:fail("the match clock is not advancing: " .. bot:stateSummary())
+  end
+end
+
+-- Pauses with escape, checks the clock holds still, then resumes from the pause menu
+---@param bot ScriptBot
+function menus.pauseAndResume(bot)
+  bot:tap("escape", 20)
+  local paused = bot:waitForState(function(state)
+    return state.matchPaused == true
+  end, 60)
+  if not paused then
+    bot:fail("escape did not pause the match: " .. bot:stateSummary())
+  end
+  local clock = bot:state().matchClock
+  bot:wait(30)
+  if bot:state().matchClock ~= clock then
+    bot:fail("the match clock moved while paused: " .. bot:stateSummary())
+  end
+  bot:shot("paused")
+  menus.chooseEntry(bot, "pause_resume", true)
+  local resumed = bot:waitForState(function(state)
+    return state.matchPaused ~= true
+  end, 60)
+  if not resumed then
+    bot:fail("pause_resume did not resume the match: " .. bot:stateSummary())
+  end
+  menus.checkClockRuns(bot)
+end
+
+-- Pauses and leaves the match through the pause menu's back entry, which aborts it
+---@param bot ScriptBot
+---@param setupScene string the scene the match returns to
+function menus.abortMatch(bot, setupScene)
+  bot:tap("escape", 20)
+  if not bot:waitForState(function(state)
+    return state.matchPaused == true
+  end, 60) then
+    bot:fail("escape did not pause the match: " .. bot:stateSummary())
+  end
+  menus.chooseEntry(bot, "back", true)
+  bot:waitForScene(setupScene, menus.SCENE_FRAMES)
+end
+
+-- Holds each player's raise key until the match ends, which a stack pushed to the top always does
+---@param bot ScriptBot
+---@param raiseKeys string[]
+function menus.topOut(bot, raiseKeys)
+  for _, key in ipairs(raiseKeys) do
+    bot:keyDown(key)
+  end
+  local ended = bot:waitForState(function(state)
+    return state.matchEnded == true
+  end, menus.TOP_OUT_FRAMES)
+  for _, key in ipairs(raiseKeys) do
+    bot:keyUp(key)
+  end
+  if not ended then
+    bot:fail("the match did not end while raising: " .. bot:stateSummary())
+  end
+end
+
+-- Waits for the result screen, checks its text, and leaves it with a key no setup scene reacts to
+---@param bot ScriptBot
+---@param expectedText string? the localized result, such as loc("pl_gameover")
+---@param setupScene string the scene the result screen returns to
+---@return table state the state as the result screen showed it
+function menus.dismissResult(bot, expectedText, setupScene)
+  if not bot:waitForState(function(state)
+    return state.resultText ~= nil
+  end, 600) then
+    bot:fail("no result screen after the match: " .. bot:stateSummary())
+  end
+  local result = bot:state()
+  if expectedText and result.resultText ~= expectedText then
+    bot:fail("the result reads '" .. tostring(result.resultText) .. "', expected '" .. expectedText .. "'")
+  end
+  bot:shot("result")
+  bot:wait(RESULT_LOCK_FRAMES)
+  -- backspace is a menu key, so it counts as a press, and no character select cursor reads it
+  bot:tap("backspace", 10)
+  bot:waitForScene(setupScene, menus.SCENE_FRAMES)
+
+  return result
+end
+
+-- How many replays the folder of the last saved replay holds, 0 before any was saved
+---@return integer
+function menus.replayCount()
+  local folder = GAME.lastReplayPath
+  if not folder then
+    return 0
+  end
+
+  return #love.filesystem.getDirectoryItems(folder)
+end
+
+-- Fails unless a match saved a replay since the count was taken
+---@param bot ScriptBot
+---@param before integer what replayCount returned before the match
+---@param folderBefore string? GAME.lastReplayPath before the match
+function menus.checkReplaySaved(bot, before, folderBefore)
+  local folder = GAME.lastReplayPath
+  if not folder or (folder == folderBefore and menus.replayCount() <= before) then
+    bot:fail("the match saved no replay: last replay folder " .. tostring(folder))
+  end
+  bot:log("replay saved in " .. folder)
+end
+
+-- Readies every player with one press of their own swap key on the ready button their cursor starts on,
+-- then waits for the match. One press each, because a second press would take the ready back.
+---@param bot ScriptBot
+---@param players integer
+---@param gameScene string
+function menus.readyPlayers(bot, players, gameScene)
+  for i = 1, players do
+    bot:tap(menus.PLAYER_KEYS[i].swap, 15)
+  end
+  bot:waitForScene(gameScene, menus.SCENE_FRAMES)
+end
+
+-- Walks the character select cursor to leave and takes it. Escape does nothing on a grid cursor, so
+-- this uses player 1's back key, which first unreadies and then jumps to leave.
+---@param bot ScriptBot
+---@param setupScene string
+---@param destination string? the scene leaving returns to, the main menu by default
+function menus.leaveSetup(bot, setupScene, destination)
+  for _ = 1, 3 do
+    if bot:state().cursorElement == "leaveButton" then
+      break
+    end
+    bot:tap("x", 15)
+  end
+  if bot:state().cursorElement ~= "leaveButton" then
+    bot:fail("the back key never reached leave: " .. bot:stateSummary())
+  end
+  bot:tap("x", 30)
+  bot:waitForSceneToEnd(setupScene, menus.SCENE_FRAMES)
+  bot:waitForScene(destination or "MainMenu", 60)
+end
+
+-- Plays a local two player match on two keyboards from the local mode menu to its result and back out:
+-- both claim a device, both ready, both raise until the match ends, and the result names a winner or a draw
+---@param bot ScriptBot
+---@param modeEntry string the local mode menu entry
+---@param gameScene string
+function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
+  menus.toMainMenu(bot)
+  menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
+  menus.chooseEntry(bot, modeEntry, true)
+  bot:waitForScene("CharacterSelect2p", 60)
+  menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
+  bot:shot("character-select-2p")
+
+  menus.readyPlayers(bot, 2, gameScene)
+  menus.checkClockRuns(bot)
+  menus.topOut(bot, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise})
+  local result = menus.dismissResult(bot, nil, "CharacterSelect2p")
+  local winners = result.winners or 0
+  if winners == 1 and not string.find(result.resultText, loc("ss_p_wins", ""), 1, true) then
+    bot:fail("one winner but the result reads '" .. tostring(result.resultText) .. "'")
+  elseif winners ~= 1 and result.resultText ~= loc("ss_draw") then
+    bot:fail(winners .. " winners but the result reads '" .. tostring(result.resultText) .. "'")
+  end
+  bot:log("result: " .. tostring(result.resultText) .. ", wins " .. tostring(result.p1Wins) .. "-" .. tostring(result.p2Wins))
+
+  menus.leaveSetup(bot, "CharacterSelect2p", "LocalGameModeSelectionScene")
+  menus.chooseEntry(bot, "back", true)
+  bot:waitForScene("MainMenu", 60)
+end
+
+return menus

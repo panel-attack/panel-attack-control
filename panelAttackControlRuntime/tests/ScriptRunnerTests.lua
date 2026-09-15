@@ -1,0 +1,952 @@
+local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
+
+-- collects what the runner would have sent to love and what it was told about the game,
+-- so a test can drive a script without a window, a scene stack or an event queue
+local function fakeHost(scene)
+  local host = {
+    events = {},
+    logs = {},
+    scene = scene or "MainMenu",
+  }
+  host.pushEvent = function(...)
+    host.events[#host.events + 1] = {...}
+  end
+  host.currentScene = function()
+    return host.scene
+  end
+  host.log = function(message)
+    host.logs[#host.logs + 1] = message
+  end
+  host.matchEnded = function()
+    return host.ended == true
+  end
+  host.selectedMenuText = function()
+    return host.menu and host.menu[host.selected or 1]
+  end
+  host.state = function()
+    return host.gameState or {scene = host.scene}
+  end
+  host.pad = {name = "fake pad"}
+  -- which raw button the player's own configuration binds an action to, which is not the same as
+  -- the button love's gamepad mapping calls it
+  host.actionButton = function(keyName)
+    local bound = {Swap1 = 2, Start = 7}
+    if not bound[keyName] then
+      return nil, nil
+    end
+
+    return host.pad, bound[keyName]
+  end
+  host.padButton = function(gamepadButton)
+    -- a real pad resolves the gamepad name to the raw button index the events carry
+    local indices = {a = 1, b = 2, start = 7, dpup = 12}
+    if not indices[gamepadButton] then
+      return nil, nil
+    end
+
+    return host.pad, indices[gamepadButton]
+  end
+
+  return host
+end
+
+-- runs the runner for at most maxFrames, stopping as soon as the script finished
+---@param maxFrames integer
+---@return integer frames how many frames were actually run
+local function runFrames(maxFrames)
+  for frame = 1, maxFrames do
+    if not ScriptRunner.isRunning() then
+      return frame - 1
+    end
+    ScriptRunner.update()
+  end
+
+  return maxFrames
+end
+
+local function testAScriptThatDoesNothingFinishesImmediately()
+  ScriptRunner.start(function() end, fakeHost())
+
+  assert(ScriptRunner.isRunning() == true)
+  ScriptRunner.update()
+  assert(ScriptRunner.isRunning() == false)
+  assert(ScriptRunner.failure == nil)
+end
+
+local function testWaitSuspendsForTheRequestedNumberOfFrames()
+  local resumed = 0
+  ScriptRunner.start(function(bot)
+    bot:wait(5)
+    resumed = resumed + 1
+  end, fakeHost())
+
+  runFrames(20)
+  assert(resumed == 1)
+  -- the frame that starts the script plus five waited frames
+  assert(ScriptRunner.frame == 6)
+end
+
+local function testPressSendsAKeypressedThenAKeyreleased()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:press("return", 3)
+  end, host)
+
+  runFrames(20)
+  assert(#host.events == 2)
+  assert(host.events[1][1] == "keypressed")
+  assert(host.events[1][2] == "return")
+  -- The game's love.keypressed handler ignores events without a scancode.
+  assert(host.events[1][3] == "return")
+  assert(host.events[2][1] == "keyreleased")
+  assert(host.events[2][2] == "return")
+end
+
+local function testPressHoldsTheKeyForTheRequestedFrames()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:press("z", 4)
+  end, host)
+
+  -- the press lands on the first frame and the release four frames later
+  ScriptRunner.update()
+  assert(#host.events == 1)
+  runFrames(3)
+  assert(#host.events == 1)
+  ScriptRunner.update()
+  assert(#host.events == 2)
+end
+
+local function testWaitForSceneReturnsOnceTheSceneIsOnTop()
+  local host = fakeHost("MainMenu")
+  local arrived = false
+  ScriptRunner.start(function(bot)
+    bot:waitForScene("CharacterSelect", 600)
+    arrived = true
+  end, host)
+
+  runFrames(10)
+  assert(arrived == false)
+  host.scene = "CharacterSelect"
+  runFrames(3)
+  assert(arrived == true)
+end
+
+local function testWaitForSceneFailsTheScriptWhenItNeverArrives()
+  local host = fakeHost("MainMenu")
+  ScriptRunner.start(function(bot)
+    bot:waitForScene("CharacterSelect", 5)
+  end, host)
+
+  runFrames(30)
+  assert(ScriptRunner.isRunning() == false)
+  assert(ScriptRunner.failure ~= nil)
+  assert(string.find(ScriptRunner.failure, "CharacterSelect", 1, true) ~= nil)
+end
+
+local function testWaitForMatchEndReturnsOnceTheMatchIsOver()
+  local host = fakeHost("VsSelfGame")
+  local over = false
+  ScriptRunner.start(function(bot)
+    bot:waitForMatchEnd(600)
+    over = true
+  end, host)
+
+  runFrames(10)
+  assert(over == false)
+  host.ended = true
+  runFrames(3)
+  assert(over == true)
+end
+
+local function testWaitForMatchEndFailsWhenTheMatchNeverEnds()
+  local host = fakeHost("VsSelfGame")
+  ScriptRunner.start(function(bot)
+    bot:waitForMatchEnd(5)
+  end, host)
+
+  runFrames(30)
+  assert(ScriptRunner.isRunning() == false)
+  assert(string.find(ScriptRunner.failure, "match", 1, true) ~= nil)
+end
+
+local function testTheScriptCanAskWhetherTheMatchEnded()
+  local host = fakeHost("VsSelfGame")
+  local seenWhileRunning, seenAfter
+  ScriptRunner.start(function(bot)
+    seenWhileRunning = bot:matchEnded()
+    bot:wait(2)
+    seenAfter = bot:matchEnded()
+  end, host)
+
+  ScriptRunner.update()
+  host.ended = true
+  runFrames(5)
+  assert(seenWhileRunning == false)
+  assert(seenAfter == true)
+end
+
+local function testNavigateToStopsOnTheNamedEntry()
+  local host = fakeHost("Lobby")
+  host.menu = {"alice", "JamBoxTest2", "carol"}
+  host.selected = 1
+  -- moving down is what the game does with the key, mirrored here so the bot drives a real list
+  host.pushEvent = function(...)
+    local event = {...}
+    if event[1] == "keypressed" and event[2] == "down" then
+      host.selected = math.min(#host.menu, host.selected + 1)
+    end
+  end
+
+  local found
+  ScriptRunner.start(function(bot)
+    found = bot:selectEntry("JamBoxTest2", {maxSteps = 10})
+  end, host)
+
+  runFrames(200)
+  assert(found == true)
+  assert(host.selected == 2)
+end
+
+local function testNavigateToGivesUpAfterTheStepLimit()
+  local host = fakeHost("Lobby")
+  host.menu = {"alice"}
+  host.selected = 1
+
+  local found
+  ScriptRunner.start(function(bot)
+    found = bot:selectEntry("nobody", {maxSteps = 3})
+  end, host)
+
+  runFrames(200)
+  assert(found == false)
+end
+
+local function testPadPressSendsJoystickEventsWithTheResolvedButtonIndex()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:padPress("a", 3)
+  end, host)
+
+  runFrames(20)
+  assert(#host.events == 2)
+  assert(host.events[1][1] == "joystickpressed")
+  assert(host.events[1][2] == host.pad)
+  assert(host.events[1][3] == 1)
+  assert(host.events[2][1] == "joystickreleased")
+  assert(host.events[2][3] == 1)
+end
+
+local function testPadPressFailsLoudlyWhenNoPadMapsTheButton()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:padPress("nonsense", 2)
+  end, host)
+
+  runFrames(10)
+  assert(ScriptRunner.isRunning() == false)
+  assert(string.find(ScriptRunner.failure, "nonsense", 1, true) ~= nil)
+end
+
+local function testTheScriptCanReadTheGameState()
+  local host = fakeHost("CharacterSelect2p")
+  host.gameState = {scene = "CharacterSelect2p", wantsReady = true, hasDevice = false, overlayActive = true}
+
+  local seen, summary
+  ScriptRunner.start(function(bot)
+    seen = bot:state()
+    summary = bot:stateSummary()
+  end, host)
+
+  runFrames(5)
+  assert(seen.wantsReady == true)
+  assert(seen.overlayActive == true)
+  -- the summary is what gets logged, so every field has to survive into it
+  assert(string.find(summary, "scene=CharacterSelect2p", 1, true) ~= nil)
+  assert(string.find(summary, "wantsReady=true", 1, true) ~= nil)
+  assert(string.find(summary, "hasDevice=false", 1, true) ~= nil)
+  assert(string.find(summary, "overlayActive=true", 1, true) ~= nil)
+end
+
+local function testTheStateReportsWhereTheCursorIsSitting()
+  local host = fakeHost("CharacterSelectVsSelf")
+  -- what the cursor is on decides whether a press readies up or walks out of the room
+  host.gameState = {scene = "CharacterSelectVsSelf", cursorX = 9, cursorY = 6, cursorElement = "leaveButton"}
+
+  local summary
+  ScriptRunner.start(function(bot)
+    summary = bot:stateSummary()
+  end, host)
+
+  runFrames(5)
+  assert(string.find(summary, "cursorElement=leaveButton", 1, true) ~= nil)
+  assert(string.find(summary, "cursorX=9", 1, true) ~= nil)
+  assert(string.find(summary, "cursorY=6", 1, true) ~= nil)
+end
+
+local function testAScriptThatErrorsStopsAndKeepsTheMessage()
+  ScriptRunner.start(function()
+    error("boom")
+  end, fakeHost())
+
+  runFrames(5)
+  assert(ScriptRunner.isRunning() == false)
+  assert(string.find(ScriptRunner.failure, "boom", 1, true) ~= nil)
+end
+
+local function testUpdateIsHarmlessWhenNoScriptIsLoaded()
+  ScriptRunner.stop()
+
+  assert(ScriptRunner.isRunning() == false)
+  ScriptRunner.update()
+  assert(ScriptRunner.isRunning() == false)
+end
+
+local function testTheScriptCanReadTheCurrentSceneAndLog()
+  local host = fakeHost("Lobby")
+  local seen
+  ScriptRunner.start(function(bot)
+    seen = bot:scene()
+    bot:log("at " .. seen)
+  end, host)
+
+  runFrames(5)
+  assert(seen == "Lobby")
+  assert(host.logs[1] == "at Lobby")
+end
+
+-- the game stays open for the next script, so quitting ends the script rather than the process
+local function testQuitEndsTheScriptAndLeavesTheGameOpen()
+  local host = fakeHost()
+  local after = false
+  ScriptRunner.start(function(bot)
+    bot:quit()
+    after = true
+  end, host)
+
+  runFrames(5)
+  assert(#host.events == 0)
+  assert(after == false)
+  assert(ScriptRunner.isRunning() == false)
+  assert(ScriptRunner.result.status == 0)
+end
+
+-- the tool reports a passed script on its own line, so the log holds only what the script said
+local function testAScriptThatPassesAddsNothingToItsLog()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:log("checked")
+    bot:quit()
+  end, host)
+
+  runFrames(5)
+  assert(#host.logs == 1 and host.logs[1] == "checked", table.concat(host.logs, " | "))
+end
+
+-- a timeout is the game not doing what the command expected, so the reason reads without the runner's file and line
+local function testAWaitThatTimesOutFailsWithOnlyTheReason()
+  ScriptRunner.start(function(bot)
+    bot:waitForScene("PuzzleMenu", 2)
+  end, fakeHost("MainMenu"))
+
+  runFrames(10)
+  assert(ScriptRunner.failure:find("^timed out after 2 frames waiting for scene PuzzleMenu"), ScriptRunner.failure)
+end
+
+local function testAMissingControllerFailsWithOnlyTheReason()
+  ScriptRunner.start(function(bot)
+    bot:padAction("Raise1")
+  end, fakeHost())
+
+  runFrames(10)
+  assert(ScriptRunner.failure:find("^no controller configuration binds Raise1"), ScriptRunner.failure)
+end
+
+local function testAScriptThatReturnsReportsSuccess()
+  ScriptRunner.start(function(bot)
+    bot:wait(2)
+  end, fakeHost())
+
+  runFrames(10)
+  assert(ScriptRunner.result.status == 0)
+  assert(ScriptRunner.result.frames == 3, ScriptRunner.result.frames)
+end
+
+local function testAScriptThatErrorsReportsFailure()
+  ScriptRunner.start(function()
+    error("boom")
+  end, fakeHost())
+
+  runFrames(5)
+  assert(ScriptRunner.result.status == 1)
+  assert(ScriptRunner.result.message:find("boom", 1, true))
+end
+
+-- the next script starts from a clean slate, which a key the last one left down would not be
+local function testAKeyLeftDownIsReleasedAfterTheScript()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:keyDown("z")
+  end, host)
+
+  runFrames(5)
+  ScriptRunner.releaseHeld()
+  assert(#host.events == 2)
+  assert(host.events[2][1] == "keyreleased" and host.events[2][2] == "z")
+end
+
+local function testAKeyLetUpIsNotReleasedAgain()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:keyDown("z")
+    bot:keyUp("z")
+  end, host)
+
+  runFrames(5)
+  ScriptRunner.releaseHeld()
+  assert(#host.events == 2)
+end
+
+local function testAPressCutOffMidHoldIsReleased()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:press("x", 60)
+  end, host)
+
+  runFrames(3)
+  ScriptRunner.stop()
+  ScriptRunner.releaseHeld()
+  assert(host.events[#host.events][1] == "keyreleased" and host.events[#host.events][2] == "x")
+end
+
+local function testAPadButtonLeftDownIsReleased()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:padDown("Swap1")
+  end, host)
+
+  runFrames(5)
+  ScriptRunner.releaseHeld()
+  assert(host.events[2][1] == "joystickreleased" and host.events[2][2] == host.pad and host.events[2][3] == 2)
+end
+
+local function testWaitForStateReturnsOnceThePredicateHolds()
+  local host = fakeHost("CharacterSelect2p")
+  host.gameState = {scene = "CharacterSelect2p", wantsReady = false}
+
+  local ready
+  ScriptRunner.start(function(bot)
+    ready = bot:waitForState(function(state)
+      return state.wantsReady == true
+    end, 600)
+  end, host)
+
+  runFrames(10)
+  assert(ready == nil)
+  host.gameState = {scene = "CharacterSelect2p", wantsReady = true}
+  runFrames(5)
+  assert(ready == true)
+end
+
+local function testWaitForStateGivesUpAfterTheTimeout()
+  local host = fakeHost("CharacterSelect2p")
+  host.gameState = {scene = "CharacterSelect2p", wantsReady = false}
+
+  local ready
+  ScriptRunner.start(function(bot)
+    ready = bot:waitForState(function(state)
+      return state.wantsReady == true
+    end, 5)
+  end, host)
+
+  runFrames(20)
+  assert(ready == false)
+  -- a state that never arrives is not fatal the way a scene that never arrives is, because the
+  -- script is expected to log what it saw and try something else
+  assert(ScriptRunner.failure == nil)
+end
+
+local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
+  local host = fakeHost("CharacterSelectVsSelf")
+  host.gameState = {scene = "CharacterSelectVsSelf", wantsReady = false}
+
+  local attempts = 0
+  local succeeded
+  ScriptRunner.start(function(bot)
+    succeeded = bot:repeatUntil(function()
+      attempts = attempts + 1
+      if attempts == 3 then
+        host.gameState = {scene = "CharacterSelectVsSelf", wantsReady = true}
+      end
+    end, function(state)
+      return state.wantsReady == true
+    end, 10, 1)
+  end, host)
+
+  runFrames(100)
+  assert(attempts == 3)
+  assert(succeeded == true)
+end
+
+local function testRepeatUntilGivesUpAfterTheAttemptLimit()
+  local host = fakeHost("CharacterSelectVsSelf")
+  host.gameState = {scene = "CharacterSelectVsSelf", wantsReady = false}
+
+  local attempts = 0
+  local succeeded
+  ScriptRunner.start(function(bot)
+    succeeded = bot:repeatUntil(function()
+      attempts = attempts + 1
+    end, function(state)
+      return state.wantsReady == true
+    end, 4, 1)
+  end, host)
+
+  runFrames(100)
+  assert(attempts == 4)
+  assert(succeeded == false)
+end
+
+local function testPadActionPressesTheButtonTheConfigurationBindsTheActionTo()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:padAction("Swap1", 3)
+  end, host)
+
+  runFrames(20)
+  assert(#host.events == 2)
+  assert(host.events[1][1] == "joystickpressed")
+  assert(host.events[1][2] == host.pad)
+  -- the gamepad mapping calls this button a, but the saved configuration swapped it, and the game
+  -- only ever looks at the configuration
+  assert(host.events[1][3] == 2)
+  assert(host.events[2][1] == "joystickreleased")
+  assert(host.events[2][3] == 2)
+end
+
+local function testPadActionFailsLoudlyWhenNothingBindsTheAction()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:padAction("Raise1")
+  end, host)
+
+  runFrames(5)
+  assert(ScriptRunner.isRunning() == false)
+  assert(string.find(ScriptRunner.failure, "Raise1", 1, true) ~= nil)
+end
+
+local function testAWatcherRunsOncePerFrameWhileTheScriptIsRunning()
+  local host = fakeHost()
+  local frames = 0
+  ScriptRunner.start(function(bot)
+    bot:watch(function()
+      frames = frames + 1
+    end)
+    bot:wait(4)
+  end, host)
+
+  runFrames(20)
+  -- the watcher is registered partway through the first frame and runs at the top of every frame
+  -- after it, which is the four frames the script spends waiting
+  assert(frames == 4)
+end
+
+local function testWatchersStopWhenTheScriptDoes()
+  local host = fakeHost()
+  local frames = 0
+  ScriptRunner.start(function(bot)
+    bot:watch(function()
+      frames = frames + 1
+    end)
+  end, host)
+
+  runFrames(20)
+  local afterTheScriptFinished = frames
+  ScriptRunner.update()
+  assert(frames == afterTheScriptFinished)
+end
+
+local function testABrokenWatcherIsDroppedRatherThanKillingTheRun()
+  -- a watcher exists to measure the run, so it must never be the reason the run ends
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:watch(function()
+      error("watcher boom")
+    end)
+    bot:wait(4)
+  end, host)
+
+  runFrames(20)
+  assert(ScriptRunner.failure == nil)
+  assert(#host.logs == 1, table.concat(host.logs, " | "))
+  assert(string.find(host.logs[1], "watcher boom", 1, true) ~= nil)
+end
+
+local function testWatchersAreClearedWhenANewScriptStarts()
+  local host = fakeHost()
+  local frames = 0
+  ScriptRunner.start(function(bot)
+    bot:watch(function()
+      frames = frames + 1
+    end)
+    bot:wait(60)
+  end, host)
+
+  runFrames(3)
+  ScriptRunner.start(function(bot)
+    bot:wait(5)
+  end, host)
+  local before = frames
+  runFrames(5)
+  assert(frames == before)
+end
+
+local function testWaitForChangeReturnsOnceTheValueMoves()
+  local host = fakeHost("GameBase")
+  host.gameState = {scene = "GameBase", matchClock = 100}
+
+  local moved
+  ScriptRunner.start(function(bot)
+    moved = bot:waitForChange(function(state)
+      return state.matchClock
+    end, 600)
+  end, host)
+
+  runFrames(10)
+  assert(moved == nil)
+  host.gameState = {scene = "GameBase", matchClock = 101}
+  runFrames(5)
+  assert(moved == true)
+end
+
+local function testWaitForChangeReportsAStalledValue()
+  -- A stalled match can keep rendering while its simulation clock stays unchanged.
+  local host = fakeHost("GameBase")
+  host.gameState = {scene = "GameBase", matchClock = 100}
+
+  local moved
+  ScriptRunner.start(function(bot)
+    moved = bot:waitForChange(function(state)
+      return state.matchClock
+    end, 5)
+  end, host)
+
+  runFrames(20)
+  assert(moved == false)
+  assert(ScriptRunner.failure == nil)
+end
+
+local function testWaitForChangeTreatsAMissingValueAsStalled()
+  local host = fakeHost("Lobby")
+  host.gameState = {scene = "Lobby"}
+
+  local moved
+  ScriptRunner.start(function(bot)
+    moved = bot:waitForChange(function(state)
+      return state.matchClock
+    end, 5)
+  end, host)
+
+  runFrames(20)
+  assert(moved == false)
+end
+
+-- a name field only sees typed text, never key presses
+local function testTypeSendsOneTextInputPerCharacter()
+  local host = fakeHost("SetNameMenu")
+  ScriptRunner.start(function(bot)
+    bot:type("JB 2")
+  end, host)
+
+  runFrames(20)
+  assert(#host.events == 4, #host.events)
+  assert(host.events[1][1] == "textinput" and host.events[1][2] == "J")
+  assert(host.events[3][2] == " ")
+  assert(host.events[4][2] == "2")
+end
+
+-- a device is only claimed by a key held for a quarter of a second, which a tap never is
+local function testHoldKeepsTheKeyDownForTheSeconds()
+  local host = fakeHost("CharacterSelect2p")
+  ScriptRunner.start(function(bot)
+    bot:hold("j", 0.5)
+  end, host)
+
+  runFrames(30)
+  assert(#host.events == 1)
+  runFrames(2)
+  assert(#host.events == 2 and host.events[2][1] == "keyreleased" and host.events[2][2] == "j")
+end
+
+local function menuHost(entries)
+  local host = fakeHost("OptionsMenu")
+  host.menu = entries
+  host.selected = 1
+  host.pushEvent = function(...)
+    local event = {...}
+    if event[1] == "keypressed" and event[2] == "down" then
+      host.selected = host.selected % #host.menu + 1
+    end
+  end
+
+  return host
+end
+
+-- "back" is contained in more entries than the one that goes back
+local function testSelectEntryCanInsistOnTheWholeLabel()
+  local host = menuHost({"op_backgrounds", "back"})
+  local found
+  ScriptRunner.start(function(bot)
+    found = bot:selectEntry("back", {exact = true})
+  end, host)
+
+  runFrames(200)
+  assert(found == true)
+  assert(host.selected == 2)
+end
+
+local function testSelectEntryMatchesPartOfTheLabelByDefault()
+  local host = menuHost({"mm_1_endless", "mm_1_vs"})
+  local found
+  ScriptRunner.start(function(bot)
+    found = bot:selectEntry("vs")
+  end, host)
+
+  runFrames(200)
+  assert(found == true and host.selected == 2)
+end
+
+local function testEntryValueReadsTheHighlightedControl()
+  local host = fakeHost("OptionsMenu")
+  host.selectedEntryValue = function()
+    return 75
+  end
+  local value
+  ScriptRunner.start(function(bot)
+    value = bot:entryValue()
+  end, host)
+
+  runFrames(5)
+  assert(value == 75)
+end
+
+local function testConfigReadsTheLiveSetting()
+  local host = fakeHost()
+  host.config = function(key)
+    return ({name = "JamBoxTest"})[key]
+  end
+  local name
+  ScriptRunner.start(function(bot)
+    name = bot:config("name")
+  end, host)
+
+  runFrames(5)
+  assert(name == "JamBoxTest")
+end
+
+local function label(text)
+  return {text = text}
+end
+
+-- a control entry is {control, label}, so the first text found would be the control's value
+local function testAnEntryIsNamedByItsLabelNotItsControl()
+  local stepper = {value = "EN", children = {label("English")}}
+  assert(ScriptRunner.entryLabel({children = {stepper, label("op_language")}}) == "op_language")
+end
+
+local function testAButtonEntryIsNamedByItsButton()
+  local button = {label = label("mm_options"), children = {}}
+  assert(ScriptRunner.entryLabel({textButton = button, children = {button}}) == "mm_options")
+end
+
+local function testAnEntryValueIsItsControlsValue()
+  local slider = {value = 40}
+  assert(ScriptRunner.entryValue({children = {slider, label("op_vol")}}) == 40)
+  assert(ScriptRunner.entryValue({children = {label("back")}}) == nil)
+end
+
+-- the input configuration menu builds its slider entry label first, control second
+local function testAnEntryValueIsFoundAfterItsLabel()
+  local slider = {value = 2}
+  assert(ScriptRunner.entryValue({children = {label("configuration"), slider}}) == 2)
+end
+
+-- a toggle that is off still has a value, which is false rather than missing
+local function testAnEntryValueCanBeFalse()
+  assert(ScriptRunner.entryValue({children = {{value = false}, label("op_fps")}}) == false)
+end
+
+-- the options menu keeps one menu per page and only the active one takes input
+local function testTheActiveMenuOfAnOptionsPageIsThatPage()
+  local audio = {selectedIndex = 1}
+  assert(ScriptRunner.activeMenu({menus = {baseMenu = {}, audioMenu = audio}, activeMenuName = "audioMenu"}) == audio)
+end
+
+local function testTheSoundTestMenuIsTheActiveMenu()
+  local menu = {selectedIndex = 1}
+  assert(ScriptRunner.activeMenu({soundTestMenu = menu}) == menu)
+end
+
+local function testASubMenuWinsOverTheMenuBelowIt()
+  local sub = {selectedIndex = 1}
+  assert(ScriptRunner.activeMenu({menu = {selectedIndex = 1}, playerSubMenu = sub}) == sub)
+end
+
+-- the pause menu is built with the game scene but only takes input while it is shown
+local function testAShownPauseMenuIsTheActiveMenu()
+  local pause = {selectedIndex = 1, isVisible = true}
+  assert(ScriptRunner.activeMenu({pauseMenu = pause}) == pause)
+  pause.isVisible = false
+  assert(ScriptRunner.activeMenu({pauseMenu = pause}) == nil)
+end
+
+local function testTheMatchStateReportsTheResultAndTheStacks()
+  local engine = {clock = 400, timeLimit = 7200, winners = {{}}, aborted = false}
+  local stack = {engine = {score = 120, chain_counter = 2, stopWatch = 200, game_over_clock = 350, swapCount = 7}}
+  local scene = {text = "Game Over", match = {engine = engine, stacks = {stack}, players = {{wins = 3}}}}
+
+  local state = ScriptRunner.matchState(scene)
+  assert(state.resultText == "Game Over")
+  assert(state.score == 120 and state.chains == 2 and state.swaps == 7)
+  assert(state.timeLeft == 7000)
+  assert(state.toppedOut == true)
+  assert(state.winners == 1)
+  assert(state.p1Wins == 3)
+end
+
+-- a swap over empty rows is not a swap, so a script has to know which row its cursor is on
+local function testTheMatchStateReportsTheStackCursor()
+  local stack = {engine = {cur_row = 7, cur_col = 3}}
+  local scene = {match = {engine = {}, stacks = {stack}, players = {}}}
+  local state = ScriptRunner.matchState(scene)
+  assert(state.cursorRow == 7 and state.cursorColumn == 3)
+end
+
+local function testThePuzzleStateSaysWhetherItWasSolved()
+  local stack = {engine = {game_over_clock = 0}}
+  local scene = {text = "You Win!", match = {engine = {clock = 90, aborted = false, winners = {}}, stacks = {stack}, players = {}}}
+  scene.puzzleSetIterator = {}
+
+  assert(ScriptRunner.matchState(scene).puzzleSolved == true)
+end
+
+-- a replay has no player to read, only the speed it is played back at
+local function testAReplayReportsItsPlaybackSpeed()
+  local scene = {playbackSpeeds = {-1, 0, 0.5, 1, 2}, playbackSpeedIndex = 5, match = {engine = {}, stacks = {}, players = {}}}
+  assert(ScriptRunner.matchState(scene).playbackSpeed == 2)
+end
+
+local function testTheChallengeStateComesFromTheBattleRoom()
+  local state = ScriptRunner.roomState({stageIndex = 2, continues = 1, challengeComplete = false, players = {}})
+  assert(state.challengeStage == 2 and state.continues == 1 and state.challengeComplete == false)
+end
+
+testTypeSendsOneTextInputPerCharacter()
+testHoldKeepsTheKeyDownForTheSeconds()
+testSelectEntryCanInsistOnTheWholeLabel()
+testSelectEntryMatchesPartOfTheLabelByDefault()
+testEntryValueReadsTheHighlightedControl()
+testConfigReadsTheLiveSetting()
+testAnEntryIsNamedByItsLabelNotItsControl()
+testAButtonEntryIsNamedByItsButton()
+testAnEntryValueIsItsControlsValue()
+testAnEntryValueIsFoundAfterItsLabel()
+testAnEntryValueCanBeFalse()
+testTheActiveMenuOfAnOptionsPageIsThatPage()
+testTheSoundTestMenuIsTheActiveMenu()
+testASubMenuWinsOverTheMenuBelowIt()
+testAShownPauseMenuIsTheActiveMenu()
+testTheMatchStateReportsTheResultAndTheStacks()
+testTheMatchStateReportsTheStackCursor()
+testThePuzzleStateSaysWhetherItWasSolved()
+testAReplayReportsItsPlaybackSpeed()
+testTheChallengeStateComesFromTheBattleRoom()
+testAScriptThatDoesNothingFinishesImmediately()
+testWaitSuspendsForTheRequestedNumberOfFrames()
+testPressSendsAKeypressedThenAKeyreleased()
+testPressHoldsTheKeyForTheRequestedFrames()
+local function testQuitWithAStatusReportsIt()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:quit(3)
+  end, host)
+
+  runFrames(5)
+  assert(#host.events == 0)
+  assert(ScriptRunner.result.status == 3)
+  assert(host.logs[#host.logs]:find("FAILED", 1, true), host.logs[#host.logs])
+end
+
+local function testShotAsksTheHostForAScreenshotAndReturnsWhereItWent()
+  local host = fakeHost()
+  host.shot = function(name)
+    host.shotName = name
+    return "/evidence/" .. name .. ".png"
+  end
+  local path
+  ScriptRunner.start(function(bot)
+    path = bot:shot("title")
+  end, host)
+
+  runFrames(5)
+  assert(host.shotName == "title")
+  assert(path == "/evidence/title.png")
+end
+
+local function testFailLogsTheReasonAndQuitsWithAFailureStatus()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:fail("the menu never appeared")
+    bot:log("unreachable")
+  end, host)
+
+  runFrames(5)
+  assert(#host.events == 0)
+  assert(ScriptRunner.result.status == 1)
+  assert(#host.logs == 1, #host.logs)
+  assert(host.logs[1]:find("FAILED", 1, true), host.logs[1])
+  assert(host.logs[1]:find("the menu never appeared", 1, true))
+end
+
+testWaitForSceneReturnsOnceTheSceneIsOnTop()
+testWaitForSceneFailsTheScriptWhenItNeverArrives()
+testWaitForMatchEndReturnsOnceTheMatchIsOver()
+testWaitForMatchEndFailsWhenTheMatchNeverEnds()
+testTheScriptCanAskWhetherTheMatchEnded()
+testNavigateToStopsOnTheNamedEntry()
+testNavigateToGivesUpAfterTheStepLimit()
+testPadPressSendsJoystickEventsWithTheResolvedButtonIndex()
+testPadPressFailsLoudlyWhenNoPadMapsTheButton()
+testTheScriptCanReadTheGameState()
+testTheStateReportsWhereTheCursorIsSitting()
+testAScriptThatErrorsStopsAndKeepsTheMessage()
+testUpdateIsHarmlessWhenNoScriptIsLoaded()
+testTheScriptCanReadTheCurrentSceneAndLog()
+testQuitEndsTheScriptAndLeavesTheGameOpen()
+testAScriptThatPassesAddsNothingToItsLog()
+testAWaitThatTimesOutFailsWithOnlyTheReason()
+testAMissingControllerFailsWithOnlyTheReason()
+testQuitWithAStatusReportsIt()
+testAScriptThatReturnsReportsSuccess()
+testAScriptThatErrorsReportsFailure()
+testAKeyLeftDownIsReleasedAfterTheScript()
+testAKeyLetUpIsNotReleasedAgain()
+testAPressCutOffMidHoldIsReleased()
+testAPadButtonLeftDownIsReleased()
+testShotAsksTheHostForAScreenshotAndReturnsWhereItWent()
+testFailLogsTheReasonAndQuitsWithAFailureStatus()
+testWaitForStateReturnsOnceThePredicateHolds()
+testWaitForStateGivesUpAfterTheTimeout()
+testRepeatUntilStopsAsSoonAsThePredicateHolds()
+testRepeatUntilGivesUpAfterTheAttemptLimit()
+testPadActionPressesTheButtonTheConfigurationBindsTheActionTo()
+testPadActionFailsLoudlyWhenNothingBindsTheAction()
+testAWatcherRunsOncePerFrameWhileTheScriptIsRunning()
+testWatchersStopWhenTheScriptDoes()
+testABrokenWatcherIsDroppedRatherThanKillingTheRun()
+testWatchersAreClearedWhenANewScriptStarts()
+testWaitForChangeReturnsOnceTheValueMoves()
+testWaitForChangeReportsAStalledValue()
+testWaitForChangeTreatsAMissingValueAsStalled()
+
+ScriptRunner.stop()

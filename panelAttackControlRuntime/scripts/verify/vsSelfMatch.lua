@@ -1,0 +1,29 @@
+--- Start a Vs Self match and check that its simulation clock advances
+--- Takes screenshots of character select and the match. Does not check their contents or play the match.
+local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+
+-- long enough for the countdown to finish and panels to be on screen
+local SETTLE_FRAMES = 240
+
+return function(bot)
+  menus.toMainMenu(bot)
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  bot:shot("vs-self-character-select")
+
+  if not menus.readyUp(bot, "CharacterSelectVsSelf") then
+    bot:fail("could not ready up on CharacterSelectVsSelf: " .. bot:stateSummary())
+  end
+  bot:waitForScene("VsSelfGame", menus.SCENE_FRAMES)
+  bot:log("match started on frame " .. bot:frame())
+
+  bot:wait(SETTLE_FRAMES)
+  local moved = bot:waitForChange(function(state)
+    return state.matchClock
+  end, 120)
+  if not moved then
+    bot:fail("the match clock is not advancing: " .. bot:stateSummary())
+  end
+  bot:log("match running, " .. bot:stateSummary())
+  bot:shot("vs-self-match")
+  bot:quit()
+end

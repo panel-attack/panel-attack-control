@@ -1,0 +1,86 @@
+-- Loads the game and installs the runtime callbacks.
+-- These manage the window, run queued scripts, and report crashes before exiting.
+local runConfig = require("tools.panelAttackControlRuntime.runConfig")
+local hooks = require("tools.panelAttackControlRuntime.hooks")
+local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
+local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
+local window = require("tools.panelAttackControlRuntime.window")
+local JobQueue = require("tools.panelAttackControlRuntime.JobQueue")
+local JobRunner = require("tools.panelAttackControlRuntime.JobRunner")
+local CleanSlate = require("tools.panelAttackControlRuntime.CleanSlate")
+
+-- how often an idle game looks for a queued script
+local POLL_FRAMES = 15
+
+local repository = love.filesystem.getWorkingDirectory()
+local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
+local title = "Panel Attack " .. run.identity
+
+---@type JobRunner?
+local jobRunner = nil
+
+-- Reports a crash on the script it interrupted
+---@param message string
+local function reportCrash(message)
+  if jobRunner then
+    jobRunner:crash((message:gsub("^FAILED crashed: ", "")))
+  end
+end
+
+local startupCrash = hooks.unattendedCrash(nil, reportCrash)
+love.errorhandler = startupCrash
+
+-- loaded by its full path, because this folder's own main.lua is the one love.filesystem sees first
+assert(loadfile(repository .. "/main.lua"))()
+
+if love.errorhandler ~= startupCrash then
+  love.errorhandler = hooks.unattendedCrash(love.errorhandler, reportCrash)
+end
+
+-- Puts the window back where the tool asked for it
+local function parkWindow()
+  if love.window.getFullscreen() then
+    love.window.setFullscreen(false)
+  end
+  window.park(run.window, title)
+end
+
+-- The runner that takes queued scripts
+---@return JobRunner
+local function createJobRunner()
+  return JobRunner.new({
+    queue = JobQueue.new(JobQueue.diskFiles(run.queue), run.queue, run.jobs),
+    runner = ScriptRunner,
+    slate = CleanSlate.new({
+      game = function()
+        return GAME
+      end,
+      config = function()
+        return config
+      end,
+      writeConfig = function()
+        write_conf_file()
+      end,
+      pushEvent = function(...)
+        love.event.push(...)
+      end,
+      parkWindow = parkWindow,
+    }),
+    loadScript = ScriptRunner.load,
+    setShots = function(dir)
+      DebugShot.shotsDirectory = dir
+    end,
+    log = ScriptRunner.appendLine,
+    pollFrames = POLL_FRAMES,
+  })
+end
+
+love.load = hooks.wrapLoad(love.load, parkWindow, function()
+  jobRunner = createJobRunner()
+end)
+love.update = hooks.wrapUpdate(love.update, function()
+  if jobRunner then
+    jobRunner:update()
+  end
+end)
+love.focus = hooks.wrapFocus(love.focus, ScriptRunner.isRunning)
