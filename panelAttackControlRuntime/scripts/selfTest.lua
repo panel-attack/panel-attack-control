@@ -12,6 +12,12 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.JobRunnerTests",
   "tools.panelAttackControlRuntime.tests.LoveVersionTests",
   "tools.panelAttackControlRuntime.tests.LauncherTests",
+  "tools.panelAttackControlRuntime.tests.CpuRunTests",
+  "tools.panelAttackControlRuntime.tests.CpuFilmTests",
+  "tools.panelAttackControlRuntime.tests.PuzzleSetPathTests",
+  "tools.panelAttackControlRuntime.tests.CpuGuardTests",
+  "tools.panelAttackControlRuntime.tests.InputTranslatorTests",
+  "tools.panelAttackControlRuntime.tests.SeriesFileTests",
 }
 
 return function(bot)

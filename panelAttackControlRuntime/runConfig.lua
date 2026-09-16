@@ -40,7 +40,7 @@ end
 ---@return ControlRun
 function runConfig.read(path)
   if not path or #path == 0 then
-    error(runConfig.ENVIRONMENT .. " is not set: start this folder with tools/panelAttackControl, not with love")
+    error(runConfig.ENVIRONMENT .. " is not set: start this folder with panelAttackControl, not with love")
   end
   local file = io.open(path, "r")
   if not file then

@@ -24,6 +24,17 @@ local function testTheGameNamingAnIdentityGetsTheRunsIdentity()
   assert(calls[1][2] == true)
 end
 
+-- The game writes files back into its own checkout by way of its source directory, and love's source
+-- here is the runtime folder, which holds none of the game's files.
+local function testTheGameAskingForItsSourceGetsTheCheckout()
+  local filesystem = {getSource = function()
+    return "/tools/panelAttackControlRuntime"
+  end}
+  hooks.redirectSource(filesystem, "/checkouts/panel-attack")
+
+  assert(filesystem.getSource() == "/checkouts/panel-attack")
+end
+
 local function testUpdateRunsTheScriptBeforeTheGame()
   local calls, record = recorder()
   local update = hooks.wrapUpdate(record("game"), record("script"))
@@ -140,7 +151,64 @@ local function testAGameHandlerThatErrorsStillEndsTheProcess()
   assert(seen.status == 1)
 end
 
+-- A game whose CPU seat ignores the menu's saved choice while a script drives, with its own check
+---@param gameCheck boolean
+local function cpuSeat(gameCheck)
+  return {host = {scriptIsDriving = function()
+    return gameCheck
+  end}}
+end
+
+---@param module table
+---@return fun(name: string): table
+local function loaderOf(module)
+  return function(name)
+    assert(name == "client.src.debug.CpuProvider")
+    return module
+  end
+end
+
+local function testARunningCommandCountsAsAScriptDrivingTheCpuSeat()
+  local seat = cpuSeat(false)
+  hooks.shareScriptDriving(loaderOf(seat), function()
+    return true
+  end)
+
+  assert(seat.host.scriptIsDriving() == true)
+end
+
+local function testTheGamesOwnCheckStillCountsBetweenCommands()
+  local seat = cpuSeat(true)
+  hooks.shareScriptDriving(loaderOf(seat), function()
+    return false
+  end)
+
+  assert(seat.host.scriptIsDriving() == true)
+end
+
+local function testNoScriptDrivesWhenNeitherIsRunning()
+  local seat = cpuSeat(false)
+  hooks.shareScriptDriving(loaderOf(seat), function()
+    return false
+  end)
+
+  assert(seat.host.scriptIsDriving() == false)
+end
+
+local function testAGameWithoutACpuSeatIsLeftAlone()
+  hooks.shareScriptDriving(function(name)
+    error("module '" .. name .. "' not found")
+  end, function()
+    return true
+  end)
+end
+
+testARunningCommandCountsAsAScriptDrivingTheCpuSeat()
+testTheGamesOwnCheckStillCountsBetweenCommands()
+testNoScriptDrivesWhenNeitherIsRunning()
+testAGameWithoutACpuSeatIsLeftAlone()
 testTheGameNamingAnIdentityGetsTheRunsIdentity()
+testTheGameAskingForItsSourceGetsTheCheckout()
 testUpdateRunsTheScriptBeforeTheGame()
 testUpdateRunsTheScriptWhenTheMainFileHasNoUpdate()
 testARunningScriptKeepsFocus()

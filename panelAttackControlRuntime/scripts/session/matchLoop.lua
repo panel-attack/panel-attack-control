@@ -1,0 +1,28 @@
+--- Play Vs Self matches back to back with no input, until the game is closed
+--- The stack tops out on its own, which ends each match. For reproducing a long session; the game's --heartbeat=30 through launch shows frame cost drifting.
+return function(bot)
+  local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+
+  local matchNumber = 0
+  while true do
+    matchNumber = matchNumber + 1
+
+    menus.readyUp(bot, "CharacterSelectVsSelf")
+
+    bot:waitForScene("VsSelfGame", menus.SCENE_FRAMES)
+    bot:log(string.format("match %d started on frame %d", matchNumber, bot:frame()))
+
+    bot:waitForMatchEnd()
+    bot:log(string.format("match %d ended on frame %d", matchNumber, bot:frame()))
+
+    -- the game over screen shows for a second before it will take a key to leave
+    bot:waitSeconds(1.5)
+    while bot:scene() == "VsSelfGame" do
+      bot:tap("return", 30)
+    end
+
+    bot:waitForScene("CharacterSelectVsSelf", 600)
+    bot:log(string.format("back in character select on frame %d", bot:frame()))
+  end
+end

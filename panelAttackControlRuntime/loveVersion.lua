@@ -12,8 +12,8 @@ function loveVersion.problem(major, minor)
     return nil
   end
 
-  return string.format("tools/panelAttackControl needs LÖVE %d or later, but this is LÖVE %d.%d. "
-                       .. "Put a LÖVE %d build first on PATH, or name one: LOVE=/path/to/love tools/panelAttackControl ...",
+  return string.format("panelAttackControl needs LÖVE %d or later, but this is LÖVE %d.%d. "
+                       .. "Put a LÖVE %d build first on PATH, or name one: LOVE=/path/to/love panelAttackControl ...",
                        loveVersion.REQUIRED_MAJOR, major, minor, loveVersion.REQUIRED_MAJOR)
 end
 

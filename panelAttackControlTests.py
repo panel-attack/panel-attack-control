@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Tests for tools/panelAttackControl. Run with: python3 tools/panelAttackControlTests.py"""
+"""Tests for panelAttackControl. Run with: python3 panelAttackControlTests.py"""
 
 import fcntl
 import importlib.machinery
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOL = Path(__file__).resolve().parent / "panelAttackControl"
 loader = importlib.machinery.SourceFileLoader("panelAttackControl", str(TOOL))
@@ -92,7 +94,7 @@ class ScriptArgumentTests(unittest.TestCase):
     def test_help_shows_a_required_flag_in_the_usage(self):
         header = tool.parse_header(OPEN_ENTRY_SCRIPT)
         text = tool.game_command_help("verify/openMenuEntry", header)
-        self.assertIn("tools/panelAttackControl verify/openMenuEntry --entry=VALUE [flags]", text)
+        self.assertIn("  panelAttackControl verify/openMenuEntry --entry=VALUE [flags]", text)
 
     def test_a_value_without_its_flag_name_is_refused_with_the_help(self):
         with self.assertRaises(tool.ToolError) as caught:
@@ -149,37 +151,44 @@ class ScriptFolderTests(unittest.TestCase):
         (self.scripts / "verify" / "menus.lua").write_text("-- Shares menu navigation.\nreturn {}\n")
 
     def test_a_name_resolves_inside_the_scripts_folder(self):
-        self.assertEqual(tool.resolve_script("verify/vsSelfMatch", self.root, self.scripts),
+        self.assertEqual(tool.resolve_script("verify/vsSelfMatch", self.scripts),
                          self.scripts / "verify" / "vsSelfMatch.lua")
 
-    def test_a_lua_path_resolves_from_the_repository(self):
-        self.assertEqual(tool.resolve_script("scripts/test.lua", self.root, self.scripts), self.scripts / "test.lua")
+    # every command lives in the tool's own scripts folder, so no checkout can add or replace one
+    def test_a_lua_path_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.resolve_script("test.lua", self.scripts)
+        self.assertIn("no command test.lua", str(caught.exception))
+
+    def test_a_command_reaches_the_game_through_the_runtime_mount(self):
+        self.assertEqual(tool.game_script_path("verify/vsSelfMatch"),
+                         "tools/panelAttackControlRuntime/scripts/verify/vsSelfMatch.lua")
 
     def test_a_helper_is_refused_as_not_a_command(self):
         with self.assertRaises(tool.ToolError) as caught:
-            tool.load_script("verify/menus", self.root, self.scripts)
+            tool.load_script("verify/menus", self.scripts)
         self.assertIn("verify/menus is not a command", str(caught.exception))
 
     def test_a_command_that_does_not_run_in_a_game_cannot_be_run(self):
         with self.assertRaises(tool.ToolError) as caught:
-            tool.load_script("launch", self.root, self.scripts)
-        self.assertIn("tools/panelAttackControl launch", str(caught.exception))
+            tool.load_script("launch", self.scripts)
+        self.assertIn("use: panelAttackControl launch", str(caught.exception))
 
     def test_every_command_has_help(self):
         for name in tool.VERBS:
-            text = tool.command_help(name, self.root, self.scripts)
-            self.assertIn("USAGE\n  tools/panelAttackControl %s" % name, text)
+            text = tool.command_help(name, self.scripts)
+            self.assertIn("USAGE\n  panelAttackControl %s" % name, text)
 
     def test_help_for_an_in_game_command_lists_its_flags(self):
-        text = tool.command_help("test", self.root, self.scripts)
+        text = tool.command_help("test", self.scripts)
         self.assertIn("FLAGS\n  --debug", text)
         self.assertIn("--filter=VALUE", text)
-        self.assertIn("  tools/panelAttackControl test [flags]", text)
+        self.assertIn("  panelAttackControl test [flags]", text)
 
     # a command's page is already the "more", and its flags are one list whatever they apply to
     def test_a_command_page_lists_help_with_its_flags_and_points_nowhere_else(self):
         for name in list(tool.VERBS) + ["test", "verify/vsSelfMatch"]:
-            text = tool.command_help(name, self.root, self.scripts)
+            text = tool.command_help(name, self.scripts)
             self.assertNotIn("LEARN MORE", text)
             self.assertNotIn("INHERITED", text)
             self.assertIn("  --help", text.split("FLAGS\n", 1)[1])
@@ -193,7 +202,7 @@ class ScriptFolderTests(unittest.TestCase):
 
     def test_help_for_an_unknown_command_names_the_list(self):
         with self.assertRaises(tool.ToolError) as caught:
-            tool.command_help("nope", self.root, self.scripts)
+            tool.command_help("nope", self.scripts)
         self.assertIn("list", str(caught.exception))
 
     def test_the_command_list_has_every_command(self):
@@ -202,20 +211,20 @@ class ScriptFolderTests(unittest.TestCase):
 
     def test_a_missing_script_names_the_list_command(self):
         with self.assertRaises(tool.ToolError) as caught:
-            tool.resolve_script("nope", self.root, self.scripts)
+            tool.resolve_script("nope", self.scripts)
         self.assertIn("list", str(caught.exception))
 
     def test_a_script_name_as_the_command_runs_that_script(self):
-        self.assertEqual(tool.parse_command(["test", "--filter=Stack"], self.root, self.scripts),
+        self.assertEqual(tool.parse_command(["test", "--filter=Stack"], self.scripts),
                          ("run", ["test", "--filter=Stack"]))
 
     def test_a_command_keeps_its_arguments(self):
-        self.assertEqual(tool.parse_command(["run", "--queue", "test"], self.root, self.scripts),
+        self.assertEqual(tool.parse_command(["run", "--queue", "test"], self.scripts),
                          ("run", ["--queue", "test"]))
 
     def test_a_command_that_is_not_a_script_names_both_lists(self):
         with self.assertRaises(tool.ToolError) as caught:
-            tool.parse_command(["nope"], self.root, self.scripts)
+            tool.parse_command(["nope"], self.scripts)
         self.assertIn("list", str(caught.exception))
 
     def test_listing_shows_scripts_but_not_helpers(self):
@@ -265,6 +274,85 @@ class SuiteTests(unittest.TestCase):
     def test_the_report_passes_when_every_command_did(self):
         _, status = tool.suite_report([("verify/offline/puzzle", 0, 3.4)])
         self.assertEqual(status, 0)
+
+
+def make_checkout(branch="active/someFeature"):
+    """A git repository with a main.lua, standing in for a Panel Attack checkout."""
+    checkout = Path(tempfile.mkdtemp()).resolve()
+    subprocess.run(["git", "init", "-q", "-b", branch, str(checkout)], check=True)
+    subprocess.run(["git", "-C", str(checkout), "-c", "user.name=test", "-c", "user.email=test@example.com",
+                    "commit", "-q", "--allow-empty", "-m", "start"], check=True)
+    (checkout / "main.lua").write_text("")
+    (checkout / "client").mkdir()
+
+    return checkout
+
+
+class GameRootTests(unittest.TestCase):
+    def test_a_folder_inside_a_checkout_finds_the_checkout(self):
+        checkout = make_checkout()
+        self.assertEqual(tool.game_root(checkout / "client"), checkout)
+
+    def test_a_folder_outside_any_repository_is_refused(self):
+        with self.assertRaises(tool.ToolError) as caught:
+            tool.game_root(Path(tempfile.mkdtemp()))
+        self.assertIn("inside a Panel Attack checkout", str(caught.exception))
+
+    def test_a_repository_without_the_game_is_refused(self):
+        checkout = make_checkout()
+        (checkout / "main.lua").unlink()
+        with self.assertRaises(tool.ToolError):
+            tool.game_root(checkout)
+
+    def test_the_profile_is_named_after_the_checkouts_branch(self):
+        self.assertEqual(tool.default_identity(make_checkout("active/some.feature")),
+                         "panel-attack-testing-active-some-feature")
+
+
+class GameProcessTests(unittest.TestCase):
+    def setUp(self):
+        self.state = Path(tempfile.mkdtemp())
+        self.saves = Path(tempfile.mkdtemp())
+        self.saved = tool.STATE_ROOT, tool.LOVE_SAVE_ROOT
+        tool.STATE_ROOT, tool.LOVE_SAVE_ROOT = self.state, self.saves
+        self.checkout = make_checkout()
+
+    def tearDown(self):
+        tool.STATE_ROOT, tool.LOVE_SAVE_ROOT = self.saved
+
+    def open_game(self):
+        instance = tool.Instance("panel-attack-testing-x", None, None, self.checkout)
+        with mock.patch.object(tool.subprocess, "Popen") as popen, mock.patch.object(tool, "started_at", return_value="now"):
+            popen.return_value.pid = 1
+            instance.open_game()
+
+        return popen.call_args
+
+    def test_the_game_starts_the_tools_own_runtime(self):
+        command = self.open_game().args[0]
+        self.assertEqual(command[1], str(Path(tool.__file__).resolve().parent / "panelAttackControlRuntime"))
+
+    def test_the_game_runs_in_the_checkout(self):
+        self.assertEqual(self.open_game().kwargs["cwd"], str(self.checkout))
+
+    def test_a_sibling_game_runs_in_the_same_checkout(self):
+        sibling, lock = tool.Instance("panel-attack-testing-x", None, None, self.checkout).reserve_sibling()
+        lock.close()
+        self.assertEqual(sibling.root, self.checkout)
+
+
+class OutsideCheckoutTests(unittest.TestCase):
+    def run_tool(self, *args):
+        return subprocess.run([sys.executable, str(TOOL)] + list(args), cwd=tempfile.mkdtemp(),
+                              capture_output=True, text=True)
+
+    def test_listing_the_commands_works_anywhere(self):
+        self.assertEqual(self.run_tool("list").returncode, 0)
+
+    def test_a_game_command_outside_a_checkout_is_refused(self):
+        result = self.run_tool("queue")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("inside a Panel Attack checkout", result.stderr)
 
 
 class ToolOptionTests(unittest.TestCase):

@@ -1,0 +1,56 @@
+--- Trace a CPU through one mission, board by board
+--- Logs the board every time its colours move, and every plan the CPU commits with the board it planned from.
+--- @required cpu  A folder under common/engine/computerPlayers
+--- @required mission  The first mission whose name contains this text
+--- @arg frames  The longest the puzzle may run, 3600 by default
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local HeadlessMission = require("client.src.debug.HeadlessMission")
+local LevelPresets = require("common.data.LevelPresets")
+local Match = require("common.engine.Match")
+
+return function(bot)
+  local cpu, fragment = bot:arg("cpu"), bot:arg("mission")
+  local maxFrames = cpuRun.number(bot, "frames", 3600)
+  local mission
+  for _, m in ipairs(HeadlessMission.all()) do
+    if string.find(m.name, fragment, 1, true) then mission = m break end
+  end
+  if not mission then
+    bot:fail("no mission matches " .. fragment)
+  end
+  bot:log(mission.name)
+
+  cpuRun.quietly(function()
+    local mode = mission.puzzle:toGameMode()
+    local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
+    local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
+    stack:setMaxRunsPerFrame(1)
+    match:start()
+    local player = HeadlessMission.playerFor(cpu, match, stack)
+    player.strict = false
+    match.computerPlayers[1] = player
+    local brain = player.implementation
+
+    local previous, seen = nil, {}
+    for _ = 1, maxFrames do
+      match:run()
+      for _, plan in ipairs(brain.queuedPlans or {}) do
+        if not seen[plan] then
+          seen[plan] = true
+          bot:log(string.format("PLAN at clock %d (%d presses, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
+        end
+      end
+      local now = picture(stack, {converting = true})
+      if now ~= previous then
+        bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d", stack.clock, stack.cur_row, stack.cur_col, stack.chain_counter, stack.stop_time or 0))
+        bot:log(now)
+        previous = now
+      end
+      if match:hasEnded() then
+        bot:log("ended at clock " .. stack.clock .. ": " .. (stack.game_over_clock <= 0 and "solved" or "failed"))
+        break
+      end
+    end
+  end)
+end

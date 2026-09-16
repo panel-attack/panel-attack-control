@@ -76,6 +76,7 @@ local function createJobRunner()
 end
 
 love.load = hooks.wrapLoad(love.load, parkWindow, function()
+  hooks.shareScriptDriving(require, ScriptRunner.isRunning)
   jobRunner = createJobRunner()
 end)
 love.update = hooks.wrapUpdate(love.update, function()

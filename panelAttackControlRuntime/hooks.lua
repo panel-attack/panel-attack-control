@@ -12,6 +12,16 @@ function hooks.redirectIdentity(filesystem, identity)
   end
 end
 
+-- Makes the source the game asks for its own checkout rather than this runtime folder, which holds
+-- none of its files, so the ones it reaches for beside its code are the ones it was launched with.
+---@param filesystem table love.filesystem or a stand in
+---@param source string
+function hooks.redirectSource(filesystem, source)
+  filesystem.getSource = function()
+    return source
+  end
+end
+
 -- Runs the script's frame before the game's, so the events it pushes are pumped on the next frame
 ---@param update fun(dt: number)?
 ---@param beforeUpdate fun()
@@ -49,6 +59,22 @@ function hooks.wrapLoad(load, beforeLoad, afterLoad)
       load(...)
     end
     afterLoad()
+  end
+end
+
+-- Counts a running command as a script driving the game's CPU seat, on a checkout that has one, so a
+-- CPU chosen in the debug menu never plays a command's match. The game's own check still counts.
+---@param loadModule fun(name: string): table require, or a stand in
+---@param isRunning fun(): boolean
+function hooks.shareScriptDriving(loadModule, isRunning)
+  local found, CpuProvider = pcall(loadModule, "client.src.debug.CpuProvider")
+  if not found then
+    return
+  end
+
+  local gameCheck = CpuProvider.host.scriptIsDriving
+  CpuProvider.host.scriptIsDriving = function()
+    return isRunning() or gameCheck()
   end
 end
 

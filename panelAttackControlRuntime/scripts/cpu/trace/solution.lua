@@ -1,0 +1,44 @@
+--- Trace a mission's recorded solution, board by board
+--- Logs the board every time its colours move, then whether the recording solved it.
+--- @required mission  The first mission whose name contains this text
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local HeadlessMission = require("client.src.debug.HeadlessMission")
+local LevelPresets = require("common.data.LevelPresets")
+local Match = require("common.engine.Match")
+
+return function(bot)
+  local fragment = bot:arg("mission")
+  local mission
+  for _, m in ipairs(HeadlessMission.all()) do
+    if string.find(m.name, fragment, 1, true) then mission = m break end
+  end
+  if not mission then
+    bot:fail("no mission matches " .. fragment)
+  end
+  bot:log(mission.name)
+
+  cpuRun.quietly(function()
+    local mode = mission.puzzle:toGameMode()
+    local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
+    local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
+    stack:setMaxRunsPerFrame(1)
+    match:start()
+    match.computerPlayers[1] = HeadlessMission.solutionPlayer(mission.puzzle, stack)
+
+    local previous = nil
+    for _ = 1, 3600 do
+      match:run()
+      local now = picture(stack)
+      if now ~= previous then
+        bot:log(string.format("clock %d  cursor %d,%d  chain %d", stack.clock, stack.cur_row, stack.cur_col, stack.chain_counter))
+        bot:log(now)
+        previous = now
+      end
+      if match:hasEnded() then
+        bot:log("ended: " .. (stack.game_over_clock <= 0 and "solved" or "failed"))
+        break
+      end
+    end
+  end)
+end

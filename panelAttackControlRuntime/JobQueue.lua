@@ -1,7 +1,7 @@
 local class = require("common.lib.class")
 local json = require("common.lib.dkjson")
 
--- Claims queued script requests and writes their results for tools/panelAttackControl.
+-- Claims queued script requests and writes their results for the panelAttackControl CLI.
 -- Moving a request from queue to jobs marks it as claimed.
 ---@class JobQueue
 ---@field files JobFiles

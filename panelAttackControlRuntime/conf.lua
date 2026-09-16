@@ -1,23 +1,30 @@
 -- Loads the game's configuration under the control run's save identity.
--- LÖVE starts in this runtime folder. Mounting the repository makes game assets available,
--- while package.path resolves modules from the repository working directory.
-local runConfig = require("tools.panelAttackControlRuntime.runConfig")
-local hooks = require("tools.panelAttackControlRuntime.hooks")
-local window = require("tools.panelAttackControlRuntime.window")
-local loveVersion = require("tools.panelAttackControlRuntime.loveVersion")
-
+-- LÖVE starts in this runtime folder, with the game checkout as the working directory. Mounting the
+-- checkout makes the game's modules and assets available, and mounting this folder over
+-- tools/panelAttackControlRuntime gives every checkout this runtime, whether or not it has a copy.
 io.stdout:setvbuf("line")
 
+-- loaded from this folder directly, since LÖVE before 12 cannot mount it where the requires look
+local loveVersion = love.filesystem.load("loveVersion.lua")()
 local versionProblem = loveVersion.problem(love.getVersion())
 if versionProblem then
   io.stderr:write(versionProblem .. "\n")
   os.exit(1)
 end
+
+-- LÖVE mounts a folder only once and this one is already the source, so its parent goes in at tools
+local toolFolder = love.filesystem.getSource():match("^(.*)/[^/]+/?$")
+assert(love.filesystem.mountFullPath(toolFolder, "tools", "read", false), "could not mount the runtime from " .. toolFolder)
+
+local runConfig = require("tools.panelAttackControlRuntime.runConfig")
+local hooks = require("tools.panelAttackControlRuntime.hooks")
+local window = require("tools.panelAttackControlRuntime.window")
 -- no script can be running this early, so a crash here only has stderr to report to
 love.errorhandler = hooks.unattendedCrash(nil, function() end)
 
 local repository = love.filesystem.getWorkingDirectory()
 assert(love.filesystem.mountFullPath(repository, "", "read", true), "could not mount the repository at " .. repository)
+hooks.redirectSource(love.filesystem, repository)
 
 local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
 hooks.redirectIdentity(love.filesystem, run.identity)

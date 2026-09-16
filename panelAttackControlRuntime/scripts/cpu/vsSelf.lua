@@ -1,0 +1,136 @@
+--- Measure how much garbage a CPU sends a minute in vs self
+--- One stack with its garbage sent back to itself. The same seed plays the same game every run, so two runs that differ are a determinism bug.
+--- @required cpu  A folder under common/engine/computerPlayers
+--- @arg seeds  How many games to play, 5 by default
+--- @arg frames  The longest a game may run, 7200 by default
+--- @arg start  How many seeds to skip first, 0 by default
+--- @arg level  The level it plays at, 10 by default
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local GameModes = require("common.data.GameModes")
+local GeneratorSource = require("common.engine.GeneratorSource")
+local LevelPresets = require("common.data.LevelPresets")
+local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
+local Match = require("common.engine.Match")
+local Stack = require("common.engine.Stack")
+
+-- Below this many rows the board is one the CPU could afford to raise on.
+local LOW_ROWS = 8
+
+---The highest row holding a panel or a block.
+---@param stack Stack
+---@return integer
+local function rowsOccupied(stack)
+  local rows = 0
+  for row = 1, stack.height do
+    for col = 1, stack.width do
+      if stack.panels[row][col].color ~= 0 then
+        rows = rows + 1
+        break
+      end
+    end
+  end
+
+  return rows
+end
+
+---Lines of garbage sent, close to the client's analytics: a chain is a line per row it grew, a shock
+---block one line, and a combo block the analytics table's fraction of a line for the combo one
+---wider than the block. A combo big enough to send two blocks is read as two smaller combos.
+---@param stack Stack
+---@return number lines
+---@return integer chains
+local function linesSent(stack)
+  local lines, chains = 0, 0
+  for _, garbage in ipairs(stack.outgoingGarbage.history) do
+    if garbage.isChain then
+      lines = lines + garbage.height
+      chains = chains + 1
+    elseif garbage.isMetal then
+      lines = lines + garbage.height
+    else
+      -- A combo of n panels sends a block n - 1 wide.
+      lines = lines + Stack.getGarbageLinesForCombo(garbage.width + 1) * garbage.height
+    end
+  end
+
+  return lines, chains
+end
+
+---@class VsSelfResult
+---@field frames integer
+---@field lines number
+---@field chains integer
+---@field meanRows number
+---@field lowShare number share of frames the board held fewer than LOW_ROWS rows
+---@field raising integer frames the stack was manually raising
+---@field toppedOut integer frames the stack stood topped out
+---@field worstMillis number
+
+---One vs self game.
+---@param name string
+---@param seed integer
+---@param maxFrames integer
+---@param level integer
+---@return VsSelfResult
+local function play(name, seed, maxFrames, level)
+  local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)
+  local match = Match(GeneratorSource(seed, true), mode.matchRules)
+  local stack = match:createStackWithSettings(LevelPresets.getModern(level), false, "controller")
+  stack:setMaxRunsPerFrame(1)
+  match:addTarget(stack, stack)
+  match:start()
+  local player = ComputerPlayer.load(name, stack, match)
+  match.computerPlayers[1] = player
+
+  local result = {frames = 0, rowsSum = 0, lowFrames = 0, raising = 0, toppedOut = 0}
+  for _ = 1, maxFrames do
+    match:run()
+    result.frames = result.frames + 1
+    local rows = rowsOccupied(stack)
+    result.rowsSum = result.rowsSum + rows
+    if rows < LOW_ROWS then
+      result.lowFrames = result.lowFrames + 1
+    end
+    if stack.manual_raise then
+      result.raising = result.raising + 1
+    end
+    if stack:isToppedOut() then
+      result.toppedOut = result.toppedOut + 1
+    end
+    if match:hasEnded() then
+      break
+    end
+  end
+  result.lines, result.chains = linesSent(stack)
+  result.meanRows = result.rowsSum / result.frames
+  result.lowShare = result.lowFrames / result.frames
+  result.worstMillis = player.thinkBudget:worst() * 1000
+
+  return result
+end
+
+return function(bot)
+  local name = bot:arg("cpu")
+  local seedCount = cpuRun.number(bot, "seeds", 5)
+  local maxFrames = cpuRun.number(bot, "frames", 7200)
+  local startIndex = cpuRun.number(bot, "start", 0)
+  local level = cpuRun.number(bot, "level", 10)
+
+  bot:log(string.format("%s vs self, level %d, up to %d frames a game", name, level, maxFrames))
+  cpuRun.quietly(function()
+    local totalLines, totalFrames, worst = 0, 0, 0
+    local started = love.timer.getTime()
+    for offset = 1, seedCount do
+      local seed = cpuRun.seed(startIndex + offset)
+      local result = play(name, seed, maxFrames, level)
+      totalLines, totalFrames = totalLines + result.lines, totalFrames + result.frames
+      worst = math.max(worst, result.worstMillis)
+      bot:log(string.format("seed %d: %d frames, lines=%.1f gpm=%.1f chains=%d meanRows=%.1f under%d=%.0f%% raising=%d toppedOut=%d worst=%.1fms",
+                            seed, result.frames, result.lines, result.lines / (result.frames / 3600), result.chains,
+                            result.meanRows, LOW_ROWS, 100 * result.lowShare, result.raising, result.toppedOut,
+                            result.worstMillis))
+    end
+    bot:log(string.format("%s over %d games: gpm=%.1f, %.1f lines in %.1f minutes, worst=%.1fms (%.0fs)", name, seedCount,
+                          totalLines / (totalFrames / 3600), totalLines, totalFrames / 3600, worst, love.timer.getTime() - started))
+  end)
+end

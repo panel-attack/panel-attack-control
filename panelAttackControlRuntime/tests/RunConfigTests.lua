@@ -40,7 +40,7 @@ end
 -- love started by hand on the runtime folder has no run file, and the error has to say how to start it instead
 local function testAMissingRunFilePathNamesTheTool()
   local message = failureOf(runConfig.read, nil)
-  assert(message:find("tools/panelAttackControl", 1, true), message)
+  assert(message:find("start this folder with panelAttackControl,", 1, true), message)
 end
 
 local function testARunFileThatIsNotThereNamesThePath()

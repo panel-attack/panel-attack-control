@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Runs commands in a real Panel Attack game. For how to use it: tools/panelAttackControl help
+"""Runs commands in a real Panel Attack game. For how to use it: panelAttackControl help
 
 A few commands are the tool's own (COMMANDS below). Every other command is a script in
-tools/panelAttackControlRuntime/scripts/ that returns function(bot) and runs in a game; the ---
+panelAttackControlRuntime/scripts/ that returns function(bot) and runs in a game; the ---
 lines at its top give its summary, details and arguments.
+
+The game is the checkout the tool is run from. This folder's runtime is mounted into that game at
+tools/panelAttackControlRuntime, so any checkout runs the same runtime and commands.
 """
 
 import fcntl
@@ -17,9 +20,10 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = "tools/panelAttackControlRuntime"
-SCRIPTS = ROOT / RUNTIME / "scripts"
+RUNTIME = Path(__file__).resolve().parent / "panelAttackControlRuntime"
+SCRIPTS = RUNTIME / "scripts"
+# where conf.lua mounts the runtime inside the game's filesystem
+MOUNTED_RUNTIME = "tools/panelAttackControlRuntime"
 RUN_ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
 STATE_ROOT = Path("/tmp/panel-verify")
 LOVE_SAVE_ROOT = Path.home() / "Library/Application Support/LOVE"
@@ -38,7 +42,7 @@ SEED_FROM_PLAYER = ["keysV3.json"]
 # Copy the player's panel choice before each launch. Keep other existing profile settings.
 CONFIG_FROM_PLAYER = ["panels"]
 HEADER_ARGUMENT = re.compile(r"^@(arg|required|flag)\s+(\S+)\s*(.*)$")
-PROGRAM = "tools/panelAttackControl"
+PROGRAM = "panelAttackControl"
 CORE, MANAGEMENT, IN_GAME = "CORE COMMANDS", "GAME MANAGEMENT COMMANDS", "IN-GAME COMMANDS"
 # the tool's own commands, alphabetical within their group as help lists them
 COMMANDS = {
@@ -82,14 +86,27 @@ class ToolError(Exception):
     """A mistake in how the tool was called, reported as a message without a traceback."""
 
 
-def default_identity():
-    """Build a save identity from the branch name, or the checkout folder name as a fallback."""
+def game_root(directory):
+    """The top of the Panel Attack checkout that directory is in."""
     try:
-        branch = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
+        top = subprocess.check_output(["git", "-C", str(directory), "rev-parse", "--show-toplevel"],
+                                      stderr=subprocess.DEVNULL).decode().strip()
+    except (subprocess.CalledProcessError, OSError):
+        top = ""
+    if not top or not (Path(top) / "main.lua").is_file():
+        raise ToolError("run %s inside a Panel Attack checkout; %s is not in one" % (PROGRAM, directory))
+
+    return Path(top)
+
+
+def default_identity(root):
+    """Build a save identity from the checkout's branch name, or its folder name as a fallback."""
+    try:
+        branch = subprocess.check_output(["git", "-C", str(root), "rev-parse", "--abbrev-ref", "HEAD"],
                                          stderr=subprocess.DEVNULL).decode().strip()
     except (subprocess.CalledProcessError, OSError):
         branch = ""
-    label = branch if branch and branch != "HEAD" else ROOT.name
+    label = branch if branch and branch != "HEAD" else root.name
     label = re.sub(r"[^A-Za-z0-9_-]+", "-", label).strip("-")
 
     return IDENTITY_PREFIX + label
@@ -201,11 +218,11 @@ def game_command_help(name, header):
                      [command, "run --queue " + command], sorted(flags))
 
 
-def command_help(name, root=ROOT, scripts=SCRIPTS):
+def command_help(name, scripts=SCRIPTS):
     if name in COMMANDS:
         command = COMMANDS[name]
         return help_page(command["summary"], command.get("details"), [command["usage"]], command.get("flags"))
-    _, header = load_script(name, root, scripts)
+    _, header = load_script(name, scripts)
 
     return game_command_help(name, header)
 
@@ -263,39 +280,44 @@ def parse_run(argv):
             raise ToolError("run takes only --queue before the command, not %s" % option)
         queue = True
     if not rest:
-        raise ToolError("run needs a command; see: tools/panelAttackControl list")
+        raise ToolError("run needs a command; see: %s list" % PROGRAM)
 
     return queue, rest[0], rest[1:]
 
 
-def resolve_script(name, root=ROOT, scripts=SCRIPTS):
-    """A name finds a script in the scripts folder, a path ending in .lua finds one from the repository."""
-    path = root / name if name.endswith(".lua") else scripts / (name + ".lua")
-    if not path.is_file():
-        raise ToolError("no command %s; see: tools/panelAttackControl list" % name)
+def resolve_script(name, scripts=SCRIPTS):
+    """A command's name finds its script in the scripts folder, and nowhere else."""
+    path = scripts / (name + ".lua")
+    if name.endswith(".lua") or not path.is_file():
+        raise ToolError("no command %s; see: %s list" % (name, PROGRAM))
 
     return path
 
 
-def load_script(name, root=ROOT, scripts=SCRIPTS):
+def game_script_path(name):
+    """The script's path as the game sees it, through the runtime mount."""
+    return "%s/scripts/%s.lua" % (MOUNTED_RUNTIME, name)
+
+
+def load_script(name, scripts=SCRIPTS):
     """Find the script behind a command that runs in a game and read its header.
     A file without one is a helper the scripts share."""
     if name in COMMANDS:
-        raise ToolError("%s is not an in-game command; use: tools/panelAttackControl %s" % (name, name))
-    path = resolve_script(name, root, scripts)
+        raise ToolError("%s is not an in-game command; use: %s %s" % (name, PROGRAM, name))
+    path = resolve_script(name, scripts)
     header = parse_header(path.read_text(errors="replace"))
     if header is None:
-        raise ToolError("%s is not a command; see: tools/panelAttackControl list" % name)
+        raise ToolError("%s is not a command; see: %s list" % (name, PROGRAM))
 
     return path, header
 
 
-def parse_command(args, root=ROOT, scripts=SCRIPTS):
+def parse_command(args, scripts=SCRIPTS):
     """A command is one of the tool's own, or a script's name, which is short for run SCRIPT."""
     verb, rest = args[0], args[1:]
     if verb in COMMANDS:
         return verb, rest
-    resolve_script(verb, root, scripts)
+    resolve_script(verb, scripts)
 
     return "run", args
 
@@ -315,7 +337,7 @@ def suite_commands(folder, scripts=SCRIPTS):
     prefix = folder.strip("/") + "/"
     found = [name for name, _ in list_scripts(scripts) if name.startswith(prefix)]
     if not found:
-        raise ToolError("no in-game commands in %s; see: tools/panelAttackControl list" % folder)
+        raise ToolError("no in-game commands in %s; see: %s list" % (folder, PROGRAM))
 
     return found
 
@@ -381,9 +403,10 @@ def option_number(option, parse):
 
 
 def parse_tool_options(args):
-    """Read the options before the command. Returns the identity, window, timeout and the command."""
+    """Read the options before the command. Returns the identity, window, timeout and the command.
+    The identity is None when --profile is not given, since the default comes from the checkout."""
     args = list(args)
-    identity, window, timeout = default_identity(), None, None
+    identity, window, timeout = None, None, None
     while args and args[0].startswith("-"):
         option = args.pop(0)
         if option.startswith("--profile="):
@@ -400,8 +423,8 @@ def parse_tool_options(args):
         elif option in ("--help", "-h"):
             return identity, window, timeout, ["help"]
         else:
-            raise ToolError("unknown option %s; see: tools/panelAttackControl help" % option)
-    if not re.match(r"^[A-Za-z0-9_ -]+$", identity):
+            raise ToolError("unknown option %s; see: %s help" % (option, PROGRAM))
+    if identity is not None and not re.match(r"^[A-Za-z0-9_ -]+$", identity):
         raise ToolError("a profile name must be letters, digits, spaces, - or _")
 
     return identity, window, timeout, args
@@ -447,11 +470,12 @@ def file_size(path):
 
 
 class Instance:
-    """Manage one save identity, its game process, and its script queue."""
-    def __init__(self, identity, window, timeout):
+    """Manage one save identity, its game process, and its script queue. root is the checkout the game runs."""
+    def __init__(self, identity, window, timeout, root=None):
         self.identity = identity
         self.window = window
         self.timeout = timeout
+        self.root = root
         self.state_dir = STATE_ROOT / identity
         self.current = self.state_dir / "current.json"
         self.queue_dir = self.state_dir / "queue"
@@ -476,7 +500,7 @@ class Instance:
         if STATE_ROOT.exists():
             for path in STATE_ROOT.iterdir():
                 if re.fullmatch(re.escape(self.identity) + r"-\d+", path.name):
-                    found.append(Instance(path.name, self.window, self.timeout))
+                    found.append(Instance(path.name, self.window, self.timeout, self.root))
 
         return sorted(found, key=lambda instance: int(instance.identity.rsplit("-", 1)[1]))
 
@@ -538,7 +562,7 @@ class Instance:
 
         environment = dict(os.environ)
         environment[RUN_ENVIRONMENT] = str(control_path)
-        command = [os.environ.get("LOVE", "love"), RUNTIME] + list(game_args)
+        command = [os.environ.get("LOVE", "love"), str(RUNTIME)] + list(game_args)
 
         return command, environment
 
@@ -558,7 +582,7 @@ class Instance:
             game_log = self.game_log or run_dir / "game.log"
             command, environment = self.runtime_process(run_dir, game_args)
             with open(game_log, "ab") as handle:
-                process = subprocess.Popen(command, cwd=str(ROOT), env=environment, stdout=handle,
+                process = subprocess.Popen(command, cwd=str(self.root), env=environment, stdout=handle,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                            start_new_session=True)
             run = {
@@ -609,7 +633,7 @@ class Instance:
         and the operating system drops it when a run is killed."""
         number = 2
         while True:
-            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout)
+            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout, self.root)
             sibling.state_dir.mkdir(parents=True, exist_ok=True)
             lock = open(sibling.state_dir / "reserved.lock", "w")
             try:
@@ -718,12 +742,9 @@ class Instance:
 
     def run(self, args):
         queue, name, script_argv = parse_run(args)
-        path, header = load_script(name)
+        _, header = load_script(name)
         script_args = parse_script_args(header, script_argv, name)
-        try:
-            script = path.resolve().relative_to(ROOT).as_posix()
-        except ValueError:
-            raise ToolError("%s is outside the repository, where the game cannot load it" % path)
+        script = game_script_path(name)
 
         if queue:
             return self.run_script(name, script, script_args, own_game=False)
@@ -736,19 +757,19 @@ class Instance:
 
     def suite(self, args):
         if len(args) != 1:
-            raise ToolError("suite takes one folder, such as: tools/panelAttackControl suite verify/offline")
+            raise ToolError("suite takes one folder, such as: %s suite verify/offline" % PROGRAM)
         commands = suite_commands(args[0])
         sibling, lock = self.reserve_sibling()
 
         def run_one(name):
             print("== %s" % name, flush=True)
-            path, header = load_script(name)
+            _, header = load_script(name)
             try:
                 script_args = parse_script_args(header, [], name)
             except ToolError as problem:
                 print(str(problem).split("\n", 1)[0], flush=True)
                 return 2
-            return sibling.run_script(name, path.resolve().relative_to(ROOT).as_posix(), script_args, own_game=False)
+            return sibling.run_script(name, game_script_path(name), script_args, own_game=False)
 
         try:
             text, status = suite_report(run_suite(commands, run_one))
@@ -830,15 +851,20 @@ def main():
         if not args:
             print(overview_help())
             return
-        instance = Instance(identity, window, timeout)
         verb, rest = parse_command(args)
         wanted = requested_help(verb, rest)
         if wanted:
             print(command_help(wanted))
             return
+        if verb == "list":
+            print(commands_text())
+            return
+        if verb == "help":
+            help_command(rest)
+            return
+        root = game_root(Path.cwd())
+        instance = Instance(identity or default_identity(root), window, timeout, root)
         verbs = {
-            "list": lambda: print(commands_text()),
-            "help": lambda: help_command(rest),
             "run": lambda: instance.run(rest),
             "suite": lambda: instance.suite(rest),
             "launch": lambda: instance.launch(rest),
