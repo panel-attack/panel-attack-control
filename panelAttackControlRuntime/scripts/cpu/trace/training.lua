@@ -8,6 +8,7 @@
 --- @arg height  How tall each block is, 12 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
@@ -24,7 +25,7 @@ return function(bot)
   local width = cpuRun.number(bot, "width", 6)
   local height = cpuRun.number(bot, "height", 12)
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(level), false, "controller")

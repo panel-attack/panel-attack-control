@@ -2,6 +2,7 @@
 --- Cursor cells moved plus swaps, as the engine counts them, with the densest window of presses.
 --- @arg window  The window in frames the densest stretch is measured over, 600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
@@ -9,7 +10,7 @@ local Match = require("common.engine.Match")
 return function(bot)
   local window = cpuRun.number(bot, "window", 600)
   bot:log(string.format("%-46s %7s %7s %7s %8s %7s", "mission", "moves", "swaps", "frames", "densest", "APM"))
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local worst = {}
     for _, mission in ipairs(HeadlessMission.all()) do
       local mode = mission.puzzle:toGameMode()

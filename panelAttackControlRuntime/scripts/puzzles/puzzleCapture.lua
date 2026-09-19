@@ -13,7 +13,7 @@ local InputCompression = require("common.data.InputCompression")
 local LevelPresets = require("common.data.LevelPresets")
 local Player = require("client.src.Player")
 local PuzzleSet = require("client.src.PuzzleSet")
-local puzzlePaths = require("client.src.debug.puzzlePaths")
+local puzzlePaths = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzlePaths")
 
 local puzzleCapture = {}
 

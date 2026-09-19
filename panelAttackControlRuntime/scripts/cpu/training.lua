@@ -8,6 +8,7 @@
 --- @arg height  How tall each block is, 12 by default
 --- @arg start  How many seeds to skip first, 0 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
@@ -81,7 +82,7 @@ return function(bot)
   local attackSettings = cpuRun.trainingPattern(width, height)
 
   bot:log(string.format("%s in training, level %d, blocks %dx%d, up to %d frames a game", name, level, width, height, maxFrames))
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local totalFrames, totalCleared, worst = 0, 0, 0
     local started = love.timer.getTime()
     for offset = 1, seedCount do

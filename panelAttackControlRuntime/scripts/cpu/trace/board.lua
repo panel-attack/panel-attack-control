@@ -2,8 +2,8 @@
 --- Logs the board every time its colours move, then whether the puzzle was solved.
 --- @required stack  The board as a puzzle stack string
 --- @arg type  The puzzle type: chain, moves or clear, chain by default
-local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
@@ -12,7 +12,7 @@ local Puzzle = require("common.engine.Puzzle")
 return function(bot)
   local puzzle = Puzzle({stack = bot:arg("stack"), puzzleType = bot:arg("type", "chain"), moves = 0})
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local mode = puzzle:toGameMode()
     local match = Match(puzzle:toPanelSource(false), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")

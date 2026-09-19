@@ -1,8 +1,8 @@
 --- Trace a mission's recorded solution, board by board
 --- Logs the board every time its colours move, then whether the recording solved it.
 --- @required mission  The first mission whose name contains this text
-local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
@@ -18,7 +18,7 @@ return function(bot)
   end
   bot:log(mission.name)
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local mode = mission.puzzle:toGameMode()
     local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")

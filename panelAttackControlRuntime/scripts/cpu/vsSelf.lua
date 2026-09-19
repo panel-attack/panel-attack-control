@@ -6,6 +6,7 @@
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level it plays at, 10 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
@@ -117,7 +118,7 @@ return function(bot)
   local level = cpuRun.number(bot, "level", 10)
 
   bot:log(string.format("%s vs self, level %d, up to %d frames a game", name, level, maxFrames))
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local totalLines, totalFrames, worst = 0, 0, 0
     local started = love.timer.getTime()
     for offset = 1, seedCount do

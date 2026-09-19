@@ -5,6 +5,7 @@
 --- @arg level  The level it plays at, 10 by default
 --- @arg start  How many seeds to skip first, 0 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
@@ -45,7 +46,7 @@ return function(bot)
     bot:fail("--seeds must be a positive whole number")
   end
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local total = 0
     for offset = 1, seeds do
       total = total + play(bot, name, cpuRun.seed(startIndex + offset), level)

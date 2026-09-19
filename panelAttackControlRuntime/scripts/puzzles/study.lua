@@ -2,12 +2,12 @@
 --- A JSON report of each puzzle's starting board, the swaps the solution made and every match they produced.
 --- @arg output  Where the report goes, relative to the checkout, puzzleStudy.json by default
 local puzzleStudy = require("client.src.debug.puzzleStudy")
-local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 
 return function(bot)
   local outputPath = bot:arg("output", "puzzleStudy.json")
   local count
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     count = puzzleStudy.run(outputPath)
   end)
   bot:log("studied " .. count .. " puzzles -> " .. outputPath)

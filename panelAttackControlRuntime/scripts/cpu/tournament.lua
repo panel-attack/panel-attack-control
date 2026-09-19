@@ -7,6 +7,7 @@
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level both play at, 10 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMatch = require("client.src.debug.HeadlessMatch")
 
 return function(bot)
@@ -19,7 +20,7 @@ return function(bot)
 
   bot:log(string.format("%s vs %s from common/engine/computerPlayers at level %d", challenger, champion, level))
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local wins, losses, draws = 0, 0, 0
     local started = love.timer.getTime()
 

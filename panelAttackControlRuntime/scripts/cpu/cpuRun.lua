@@ -1,7 +1,6 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
--- the puzzles they score against, and the quiet logging their runs need
+-- and the puzzles they score against
 local HeadlessMission = require("client.src.debug.HeadlessMission")
-local logger = require("common.lib.logger")
 
 local cpuRun = {}
 
@@ -93,19 +92,6 @@ function cpuRun.trainingPattern(width, height)
   end
 
   return {delayBeforeStart = 150, delayBeforeRepeat = 900, attackPatterns = attackPatterns}
-end
-
----Runs fn with the logger at WARN, since the engine's per frame chatter would bury a run's report,
----and puts the level back however fn ends.
----@param fn fun()
-function cpuRun.quietly(fn)
-  local level = logger.logLevel
-  logger.setLogLevel(logger.levels.WARN)
-  local ok, message = pcall(fn)
-  logger.setLogLevel(level)
-  if not ok then
-    error(message, 0)
-  end
 end
 
 return cpuRun

@@ -2,12 +2,12 @@
 --- Every puzzle file the game ships, not only the missions, with the CPU's default configuration.
 --- @required cpu  A folder under common/engine/computerPlayers
 local puzzleStudy = require("client.src.debug.puzzleStudy")
-local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 
 return function(bot)
   local cpuName = bot:arg("cpu")
   local solved, total, bySet
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     solved, total, bySet = puzzleStudy.benchmark(cpuName)
   end)
   bot:log(string.format("%s solved %d / %d", cpuName, solved, total))

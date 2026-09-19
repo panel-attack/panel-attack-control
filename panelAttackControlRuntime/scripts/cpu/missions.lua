@@ -3,6 +3,7 @@
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 
 return function(bot)
@@ -22,7 +23,7 @@ return function(bot)
     driverFor = function(_, match, stack) return HeadlessMission.playerFor(id, match, stack) end
   end
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local totalKinds, keptExamples, totalChecked, totalWrong = {}, {}, 0, 0
     local shadowChecked, shadowWrong, shadowMissed, shadowMillis, shadowFrames, shadowOffered = 0, 0, 0, 0, 0, 0
     local shadowWorst, totalDecisions, totalFrames = 0, 0, 0

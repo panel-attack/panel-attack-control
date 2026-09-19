@@ -3,14 +3,14 @@
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required mission  Every mission whose name contains this text
 local cpuFilm = require("tools.panelAttackControlRuntime.scripts.cpu.cpuFilm")
-local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 
 return function(bot)
   local id = bot:arg("cpu")
   bot:log(id .. " = common/engine/computerPlayers/" .. id)
 
   local filmed
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     filmed = cpuFilm.run(id, bot:arg("mission"))
   end)
   if #filmed == 0 then

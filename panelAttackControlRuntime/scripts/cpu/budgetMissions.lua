@@ -3,6 +3,7 @@
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
 
@@ -43,7 +44,7 @@ return function(bot)
     end
   end
 
-  cpuRun.quietly(function()
+  quietLogging.quietly(function()
     local started = love.timer.getTime()
     local score = HeadlessMission.score(missions, driverFor, nil, function(mission, attempt)
       local think = HeadlessMission.lastThinkBudget
