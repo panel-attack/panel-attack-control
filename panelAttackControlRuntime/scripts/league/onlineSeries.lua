@@ -30,7 +30,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local SeriesFile = require("tools.panelAttackControlRuntime.scripts.league.SeriesFile")
 local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local inputDrivers = require("client.src.debug.inputDrivers")
+local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
 -- everything a player's lobby submenu contains, used to tell an open submenu from the player list

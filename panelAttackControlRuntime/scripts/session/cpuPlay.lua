@@ -1,4 +1,4 @@
-local CpuPlanner = require("client.src.debug.CpuPlanner")
+local CpuPlanner = require("tools.panelAttackControlRuntime.scripts.session.CpuPlanner")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 
 -- The two ways a bot plays a match: on purpose, and by mashing.

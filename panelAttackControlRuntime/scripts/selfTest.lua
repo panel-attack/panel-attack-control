@@ -20,6 +20,10 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.CpuGuardTests",
   "tools.panelAttackControlRuntime.tests.InputTranslatorTests",
   "tools.panelAttackControlRuntime.tests.SeriesFileTests",
+  "tools.panelAttackControlRuntime.tests.PadRepairTests",
+  "tools.panelAttackControlRuntime.tests.CpuPlannerTests",
+  "tools.panelAttackControlRuntime.tests.CpuPlannerMatchTests",
+  "tools.panelAttackControlRuntime.tests.InputDriverBudgetTests",
 }
 
 return function(bot)

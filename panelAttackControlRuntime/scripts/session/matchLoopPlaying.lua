@@ -2,7 +2,7 @@
 --- Playing badly is the point: panels clear and chains happen, so a match's analytics have real content. Start is never pressed during a match, since it pauses.
 --- @arg input  keyboard or pad, keyboard by default
 --- @arg play  random to mash, or cpu to read the grid and swap on purpose through CpuPlanner, random by default
-local inputDrivers = require("client.src.debug.inputDrivers")
+local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
