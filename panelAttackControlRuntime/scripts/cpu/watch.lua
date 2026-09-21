@@ -1,13 +1,15 @@
 --- Seat a CPU and walk the game into a mode so it can be watched playing, match after match
 --- Runs until the game is closed or the timeout ends it. The CPU plays through the same input path a person's keyboard uses.
 --- @required cpu  A folder under common/engine/computerPlayers, or two separated by a comma for a seat each
---- @arg mode  timeattack, endless, vs, training or missions, timeattack by default
+--- @arg mode  timeattack, endless, vs, training, challenge or missions, timeattack by default
 --- @arg plays  The seat the CPU takes: all, or a player number
 --- @arg level  The level a match is played at, 10 by default
 --- @arg set  The puzzle set missions plays, the mission set by default
 --- @arg puzzle  The puzzle of the set to start at, 1 by default
 --- @arg width  How wide training's blocks are, 6 by default
 --- @arg height  How tall training's blocks are, 12 by default
+--- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
+--- @arg continues  How many continues a challenge run may spend before the watch ends, 10 by default
 --- @flag solution  Play the first puzzle's recorded solution through the client instead of the CPU
 local CpuProvider = require("client.src.debug.CpuProvider")
 local InputCompression = require("common.data.InputCompression")
@@ -81,6 +83,36 @@ local function startTraining(bot, sceneName)
   readyUp(bot, "CharacterSelectVsSelf")
 end
 
+-- Challenge mode's menu asks for the difficulty before it opens character select, and every stage
+-- after the first starts from character select. The level is the stage's own, so it is left alone.
+---@param bot ScriptBot
+---@param sceneName string
+local function startChallenge(bot, sceneName)
+  if sceneName == "ChallengeModeMenu" then
+    gameState.currentScene():goToCharacterSelect(cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
+    bot:waitForScene("CharacterSelectChallenge", menus.SCENE_FRAMES)
+  end
+  menus.readyUp(bot, "CharacterSelectChallenge")
+end
+
+-- Whether a challenge run is over: every stage beaten, or more continues spent than the watch allows.
+---@param bot ScriptBot
+---@return string? verdict nil while the run goes on
+local function challengeOver(bot)
+  local room = GAME.battleRoom
+  if not room or room.continues == nil then
+    return nil
+  end
+  if room.challengeComplete then
+    return string.format("challenge cleared on %d continues", room.continues)
+  end
+  if room.continues > cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES) then
+    return string.format("out of continues at stage %d of %d", room.stageIndex, #room.stages)
+  end
+
+  return nil
+end
+
 -- What each mode needs: the main menu entry that opens it, the setup screen it lands on, the scene
 -- its matches run in, how a match is started from that setup screen, and, where a finished match
 -- returns somewhere other than the setup screen, the screen it returns to.
@@ -90,6 +122,8 @@ local MODES = {
   vs = {entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", start = readyUp},
   training = {entry = "mm_1_training", setup = "TrainingMenu", rematch = "CharacterSelectVsSelf", game = "GameBase",
               start = startTraining},
+  challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenu", rematch = "CharacterSelectChallenge",
+               game = "Game1pChallenge", start = startChallenge, over = challengeOver},
   missions = {
     entry = "mm_1_puzzle",
     setup = "PuzzleMenu",
@@ -163,6 +197,11 @@ return function(bot)
     -- until the game itself has left rather than assume which
     while bot:scene() == mode.game and bot:matchEnded() do
       bot:tap("return", 30)
+    end
+    local verdict = mode.over and mode.over(bot)
+    if verdict then
+      bot:log(verdict)
+      return
     end
   end
 end

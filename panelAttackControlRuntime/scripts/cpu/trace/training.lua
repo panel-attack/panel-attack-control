@@ -1,5 +1,5 @@
 --- Trace a CPU through one training game, board by board
---- Large Garbage. Logs the board every time its colours move, and every plan the CPU commits. NH_AUDIT in the environment lifts the frame budget.
+--- Large Garbage. Logs the board every time its colours move, and every plan the CPU commits. NH_AUDIT in the environment lifts the frame budget, and MODEM_TRACE has Modem print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg seed  Which game to play, counted from 0, 0 by default
 --- @arg frames  The longest the game may run, 7200 by default
@@ -15,6 +15,23 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local ThinkBudget = require("common.engine.computerPlayers.ThinkBudget")
+
+---The rows of block staged for the stack or on their way to it.
+---@param stack table
+---@return integer
+local function incomingRows(stack)
+  local rows = 0
+  for _, garbage in ipairs(stack.incomingGarbage.stagedGarbage) do
+    rows = rows + garbage.height
+  end
+  for _, delivery in pairs(stack.incomingGarbage.garbageInTransit) do
+    for _, garbage in ipairs(delivery) do
+      rows = rows + garbage.height
+    end
+  end
+
+  return rows
+end
 
 return function(bot)
   local cpu = bot:arg("cpu")
@@ -43,7 +60,7 @@ return function(bot)
     local brain = player.implementation
     bot:log(string.format("%s training seed %d", cpu, seed))
 
-    local previous, seen = nil, {}
+    local previous, seen, decision = nil, {}, nil
     for _ = 1, maxFrames do
       match:run()
       for _, plan in ipairs(brain.queuedPlans or {}) do
@@ -53,10 +70,15 @@ return function(bot)
                                 brain.scarce and " scarce" or "", plan.description))
         end
       end
+      if brain.lastDecision and brain.lastDecision ~= decision then
+        decision = brain.lastDecision
+        bot:log(decision)
+      end
       local now = picture(stack, {converting = true, rowDigits = 2})
       if now ~= previous then
-        bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d  pre %d  shake %d", stack.clock, stack.cur_row, stack.cur_col,
-                              stack.chain_counter, stack.stop_time or 0, stack.pre_stop_time or 0, stack.shake_time or 0))
+        bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d  pre %d  shake %d  incoming %d", stack.clock, stack.cur_row,
+                              stack.cur_col, stack.chain_counter, stack.stop_time or 0, stack.pre_stop_time or 0, stack.shake_time or 0,
+                              incomingRows(stack)))
         bot:log(now)
         previous = now
       end

@@ -114,49 +114,69 @@ local function playedBy(mission, makeDriver)
   return table.concat(pressed), attempt, decisions
 end
 
+---Films one computer player on one puzzle, and the recorded line beside it where there is one.
+---@param id string a folder under common/engine/computerPlayers
+---@param mission {name: string, puzzle: table}
+---@param withMultibar boolean? whether the stop time and health bars are in the picture
+---@return table filmed {mission, directory, frames, swaps, attempt}
+local function filmOne(id, mission, withMultibar)
+  local inputs, attempt, decisions = playedBy(mission, function(match, stack)
+    return HeadlessMission.playerFor(id, match, stack)
+  end)
+  local directory = "cpuFilm/" .. cpuFilm.slug(mission.name) .. "/" .. id
+  local frames = puzzleCapture.film(mission.puzzle, inputs, directory, withMultibar)
+  love.filesystem.write(directory .. "/decisions.txt",
+                        mission.name .. " played by " .. id .. "\n\n"
+                        .. table.concat(decisions, "\n\n") .. "\n")
+
+  -- The recorded line for the same board, so the frame where they part company can be seen
+  -- rather than worked out. It is written once and left alone on later runs: it cannot change,
+  -- and refilming it is most of the time this takes.
+  -- With the multibar it is a different picture, kept beside the one without.
+  local solutionInto = "cpuFilm/" .. cpuFilm.slug(mission.name) .. (withMultibar and "/solutionWithMultibar" or "/solution")
+  local solved = mission.puzzle.solution
+  if solved and not love.filesystem.getInfo(solutionInto) then
+    local line = InputCompression.decompressInputString2(solved)
+    puzzleCapture.film(mission.puzzle, line, solutionInto, withMultibar)
+    -- The recorded line put through the same reporting, so the two can be read against each
+    -- other in one format instead of two.
+    local _, _, played = playedBy(mission, function(_, stack)
+      return HeadlessMission.solutionPlayer(mission.puzzle, stack)
+    end)
+    love.filesystem.write(solutionInto .. "/decisions.txt",
+                          mission.name .. " played by the recording\n\n"
+                          .. table.concat(played, "\n\n") .. "\n")
+  end
+
+  return {mission = mission.name, directory = directory, frames = frames,
+          swaps = cpuFilm.swapFrames(inputs), attempt = attempt}
+end
+
 ---Films one computer player against every mission whose name contains the fragment.
 ---@param id string a folder under common/engine/computerPlayers
 ---@param fragment string a mission name fragment
+---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@return table[] filmed each {mission, directory, frames, swaps, attempt}
-function cpuFilm.run(id, fragment)
+function cpuFilm.run(id, fragment, withMultibar)
   local filmed = {}
   for _, mission in ipairs(HeadlessMission.all()) do
     if mission.name == fragment or mission.name:find(fragment, 1, true) then
-      local inputs, attempt, decisions = playedBy(mission, function(match, stack)
-        return HeadlessMission.playerFor(id, match, stack)
-      end)
-      local directory = "cpuFilm/" .. cpuFilm.slug(mission.name) .. "/" .. id
-      local frames = puzzleCapture.film(mission.puzzle, inputs, directory)
-      love.filesystem.write(directory .. "/decisions.txt",
-                            mission.name .. " played by " .. id .. "\n\n"
-                            .. table.concat(decisions, "\n\n") .. "\n")
-
-      -- The recorded line for the same board, so the frame where they part company can be seen
-      -- rather than worked out. It is written once and left alone on later runs: it cannot change,
-      -- and refilming it is most of the time this takes.
-      local solutionInto = "cpuFilm/" .. cpuFilm.slug(mission.name) .. "/solution"
-      if not love.filesystem.getInfo(solutionInto) then
-        local solved = mission.puzzle.solution
-        if solved then
-          local line = InputCompression.decompressInputString2(solved)
-          puzzleCapture.film(mission.puzzle, line, solutionInto)
-          -- The recorded line put through the same reporting, so the two can be read against each
-          -- other in one format instead of two.
-          local _, _, played = playedBy(mission, function(_, stack)
-            return HeadlessMission.solutionPlayer(mission.puzzle, stack)
-          end)
-          love.filesystem.write(solutionInto .. "/decisions.txt",
-                                mission.name .. " played by the recording\n\n"
-                                .. table.concat(played, "\n\n") .. "\n")
-        end
-      end
-
-      filmed[#filmed + 1] = {mission = mission.name, directory = directory, frames = frames,
-                             swaps = cpuFilm.swapFrames(inputs), attempt = attempt}
+      filmed[#filmed + 1] = filmOne(id, mission, withMultibar)
     end
   end
 
   return filmed
+end
+
+---Films one computer player on a board that is no mission: a position cut out of a game, to see
+---what is done with it on its own.
+---@param id string a folder under common/engine/computerPlayers
+---@param name string what the film's directory is called
+---@param puzzle table
+---@param withMultibar boolean? whether the stop time and health bars are in the picture
+---@return table[] filmed the one {mission, directory, frames, swaps, attempt}
+function cpuFilm.runPuzzle(id, name, puzzle, withMultibar)
+  return {filmOne(id, {name = name, puzzle = puzzle}, withMultibar)}
 end
 
 return cpuFilm

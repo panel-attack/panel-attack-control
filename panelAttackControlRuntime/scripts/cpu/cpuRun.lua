@@ -1,12 +1,16 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
 -- and the puzzles they score against
-local HeadlessMission = require("client.src.debug.HeadlessMission")
 
 local cpuRun = {}
 
 -- every runner's seeds start here, so a game with the same index is the same game in any of them
 local FIRST_SEED = 20260826
 local SEED_STEP = 101
+
+-- The challenge run's shape: the first difficulty played at level 10, and how many continues a run
+-- may spend. Here rather than in the command, so the run being watched is the run being measured.
+cpuRun.CHALLENGE_DIFFICULTY = 6
+cpuRun.CHALLENGE_CONTINUES = 10
 
 ---A number the command was given, or the default when it was not; anything else fails the command.
 ---@param bot ScriptBot
@@ -40,7 +44,9 @@ end
 ---@param filter string?
 ---@return table[] missions
 function cpuRun.missionsMatching(bot, filter)
-  local missions = HeadlessMission.all()
+  -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
+  -- and a script that only wants that should not be unable to load in a branch without the missions.
+  local missions = require("client.src.debug.HeadlessMission").all()
   if not filter then
     return missions
   end

@@ -13,6 +13,11 @@ local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local Match = require("common.engine.Match")
 local Stack = require("common.engine.Stack")
+-- The analytics table the client scores a combo by, which checkMatches only puts on Stack in a
+-- checkout carrying the CPU work. Said here rather than where it is called, so a checkout without it
+-- names what is missing instead of failing on a nil upvalue partway through a run.
+local garbageLinesForCombo = Stack.getEstimatedGarbageLinesForCombo
+assert(garbageLinesForCombo, "this checkout's Stack has no getEstimatedGarbageLinesForCombo")
 
 -- Below this many rows the board is one the CPU could afford to raise on.
 local LOW_ROWS = 8
@@ -50,7 +55,7 @@ local function linesSent(stack)
       lines = lines + garbage.height
     else
       -- A combo of n panels sends a block n - 1 wide.
-      lines = lines + Stack.getGarbageLinesForCombo(garbage.width + 1) * garbage.height
+      lines = lines + garbageLinesForCombo(garbage.width + 1) * garbage.height
     end
   end
 

@@ -7,7 +7,9 @@ menus.SCENE_FRAMES = 60 * 60 * 2
 -- a raised stack reaches the top and runs out of health well inside this
 menus.TOP_OUT_FRAMES = 60 * 120
 -- the game over screen ignores presses for its first second
-local RESULT_LOCK_FRAMES = 70
+menus.RESULT_LOCK_FRAMES = 70
+-- a match that has ended has its result screen up well inside this
+local RESULT_FRAMES = 900
 -- the input device overlay claims a device for a key held a quarter of a second
 local CLAIM_SECONDS = 0.4
 
@@ -239,23 +241,36 @@ function menus.topOut(bot, raiseKeys)
   end
 end
 
--- Waits for the result screen, checks its text, and leaves it with a key no setup scene reacts to
+-- Waits for the result screen, checks its text and photographs it. Split from dismissResult because
+-- not every script leaves the result the same way: a puzzle is left with the player's own key and
+-- stays in its game scene, and that is the only half of this the two do differently.
 ---@param bot ScriptBot
 ---@param expectedText string? the localized result, such as loc("pl_gameover")
----@param setupScene string the scene the result screen returns to
+---@param shotName string what the photograph is called
 ---@return table state the state as the result screen showed it
-function menus.dismissResult(bot, expectedText, setupScene)
+function menus.expectResult(bot, expectedText, shotName)
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
-  end, 600) then
+  end, RESULT_FRAMES) then
     bot:fail("no result screen after the match: " .. bot:stateSummary())
   end
   local result = bot:state()
   if expectedText and result.resultText ~= expectedText then
     bot:fail("the result reads '" .. tostring(result.resultText) .. "', expected '" .. expectedText .. "'")
   end
-  bot:shot("result")
-  bot:wait(RESULT_LOCK_FRAMES)
+  bot:shot(shotName)
+
+  return result
+end
+
+-- Waits for the result screen, checks its text, and leaves it with a key no setup scene reacts to
+---@param bot ScriptBot
+---@param expectedText string? the localized result, such as loc("pl_gameover")
+---@param setupScene string the scene the result screen returns to
+---@return table state the state as the result screen showed it
+function menus.dismissResult(bot, expectedText, setupScene)
+  local result = menus.expectResult(bot, expectedText, "result")
+  bot:wait(menus.RESULT_LOCK_FRAMES)
   -- backspace is a menu key, so it counts as a press, and no character select cursor reads it
   bot:tap("backspace", 10)
   bot:waitForScene(setupScene, menus.SCENE_FRAMES)

@@ -12,12 +12,11 @@ local GameModes = require("common.data.GameModes")
 local InputCompression = require("common.data.InputCompression")
 local LevelPresets = require("common.data.LevelPresets")
 local Player = require("client.src.Player")
-local PuzzleSet = require("client.src.PuzzleSet")
 local puzzlePaths = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzlePaths")
+local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 local puzzleCapture = {}
 
-local PUZZLE_FILE = "client/assets/default_data/puzzles/Puzzles.json"
 -- Every frame. The game runs at sixty and the techniques here are timed in frames, so an animation
 -- that skips half of them is not showing what happened.
 local FRAME_STEP = 1
@@ -98,12 +97,36 @@ end
 -- capture of every puzzle is tens of thousands of them.
 local canvas = nil
 
----One frame of the stack, drawn the way the game draws it, into an image of just the stack.
+---How far left of the stack's frame the multibar reaches, in pixels.
+---
+---The health bar's frame is the furthest thing out, and where its left edge lands is three theme
+---values rather than a number: a v3 theme puts it at -51 where the default puts it at -17, and the
+---frame it draws is a different image at a different scale. So it is asked of the same call the game
+---draws the frame with, rather than guessed at - a guess that comes up short crops the multibar out
+---of the very picture it was added to show, and love writes that crop without complaining.
+---@param stack PlayerStack
+---@return number
+local function multibarMargin(stack)
+  local absolute = stack.theme.multibar_is_absolute
+  local frame = absolute and stack.assets.multibar.frameAbsolute or stack.assets.multibar.frameRelative
+  local scale = absolute and stack.theme.healthbar_frame_Scale * (stack.gfxScale / 3) or stack.theme.healthbar_frame_Scale
+  -- drawLabel shifts a label left by its full width for the stack drawn on the right, and not at all
+  -- for the one on the left
+  local widthShift = stack.multiplication > 0 and 1 or 0
+  local left = stack:labelOriginXWithOffset(stack.theme.healthbar_frame_Pos, scale, false, frame:getWidth(), widthShift, false)
+
+  return math.ceil(math.max(0, stack.frameOriginX * stack.gfxScale - left))
+end
+
+---One frame of the stack, drawn the way the game draws it, into an image of just the stack, or of
+---the stack and the multibar beside it.
 ---@param stack PlayerStack
 ---@param path string
-local function captureFrame(stack, path)
+---@param withMultibar boolean? whether the stop time and health bars are in the picture
+local function captureFrame(stack, path, withMultibar)
   local scale = stack.gfxScale
-  local width, height = stack.baseWidth * scale, stack.baseHeight * scale
+  local margin = withMultibar and multibarMargin(stack) or 0
+  local width, height = stack.baseWidth * scale + margin, stack.baseHeight * scale
   if canvas == nil or canvas:getWidth() ~= width or canvas:getHeight() ~= height then
     canvas = love.graphics.newCanvas(width, height)
   end
@@ -114,9 +137,13 @@ local function captureFrame(stack, path)
   -- The stack draws itself at its position on a full screen, so the whole thing is shifted back to
   -- the origin - and the same shift is handed to render, because the scissor it sets is in canvas
   -- coordinates and would otherwise clip everything away.
-  local offsetX, offsetY = -stack.frameOriginX * scale, -stack.frameOriginY * scale
+  local offsetX, offsetY = margin - stack.frameOriginX * scale, -stack.frameOriginY * scale
   love.graphics.translate(offsetX, offsetY)
   stack:render(false, offsetX, offsetY)
+  if withMultibar then
+    -- The game draws it with the rest of the HUD, from the scene rather than from the stack.
+    stack:drawMultibar()
+  end
   love.graphics.pop()
   love.graphics.setCanvas()
 
@@ -132,8 +159,9 @@ end
 ---@param puzzle Puzzle
 ---@param inputs string one character per frame, already decompressed
 ---@param directory string where the frames go, inside love's save directory
+---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@return integer frames
-function puzzleCapture.film(puzzle, inputs, directory)
+function puzzleCapture.film(puzzle, inputs, directory, withMultibar)
   local clientMatch = clientMatchFor(puzzle)
   local stack = clientMatch.stacks[1]
   ---@cast stack PlayerStack
@@ -150,7 +178,7 @@ function puzzleCapture.film(puzzle, inputs, directory)
     end
     lastClock = stack.engine.clock
     if stack.engine.clock % FRAME_STEP == 0 then
-      captureFrame(stack, string.format("%s/%05d.png", directory, stack.engine.clock))
+      captureFrame(stack, string.format("%s/%05d.png", directory, stack.engine.clock), withMultibar)
       frames = frames + 1
     end
     clientMatch:run()
@@ -175,7 +203,7 @@ end
 ---@param onePerSet boolean? film only the first puzzle of each set rather than all of them
 ---@return table[] captured each {set, index, directory, frames}
 function puzzleCapture.run(fragment, onePerSet)
-  local sets = PuzzleSet.loadFromFile(PUZZLE_FILE)
+  local sets = solutionReplay.loadSets()
   local collected = {}
   for _, set in ipairs(sets) do
     collectPuzzles(set, {}, collected)
