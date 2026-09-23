@@ -1,0 +1,29 @@
+{
+  "Version": 3,
+  "Puzzle Sets":
+  [
+    {
+      "Set Name": "Modem use cases with a block staged",
+      "Description": "Boards cut out of the Modem CPU's training games with the next block already waiting to drop; a puzzle has no field for that block, so whatever plays one puts it on the stack's queue",
+      "Puzzles":
+      [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 0,
+          "Stop": 0,
+          "Shake": 73,
+          "Stack": "[======================================================================]040360046350345160531413123564541251256532623143",
+          "PanelBuffer": "312535",
+          "GarbagePanelBuffer": "242412361321",
+          "CursorStartLeft": {
+            "Column": 2,
+            "Row": 7
+          },
+          "Solution": "A388E5A7E8A11Q1A5B6R1A11C13A5I6A2Q1A8B4R1B2A9B9I6A16E7A23Q1A10B8A15I7A5I7A8I5A19Q1A8E5G1C4A7E10A2Q1A10B7A1Q1A5",
+          "Help Description": "Training seed 20262745, 6x12 blocks, level 10, frame 349: the swap that breaks the first block has just been made, and the second block waits above a board it cannot drop on. The block reveals 2,4,2,4,1,2 and then 3,6,1,3,2,1. Won by breaking the block a second time: the pop is the time there is to set that up, and the stack dies nine frames after it."
+        }
+      ]
+    }
+  ]
+}

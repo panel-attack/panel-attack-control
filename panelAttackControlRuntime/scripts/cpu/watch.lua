@@ -1,7 +1,7 @@
 --- Seat a CPU and walk the game into a mode so it can be watched playing, match after match
 --- Runs until the game is closed or the timeout ends it. The CPU plays through the same input path a person's keyboard uses.
 --- @required cpu  A folder under common/engine/computerPlayers, or two separated by a comma for a seat each
---- @arg mode  timeattack, endless, vs, training, challenge or missions, timeattack by default
+--- @arg mode  timeattack, endless, vs, local (two players on one machine), training, challenge or missions, timeattack by default
 --- @arg plays  The seat the CPU takes: all, or a player number
 --- @arg level  The level a match is played at, 10 by default
 --- @arg set  The puzzle set missions plays, the mission set by default
@@ -9,8 +9,10 @@
 --- @arg width  How wide training's blocks are, 6 by default
 --- @arg height  How tall training's blocks are, 12 by default
 --- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
+--- @arg shot  Seconds into the first match to take a screenshot and end the watch there
 --- @arg continues  How many continues a challenge run may spend before the watch ends, 10 by default
 --- @flag solution  Play the first puzzle's recorded solution through the client instead of the CPU
+--- @flag repeat  Play the start puzzle again after each attempt instead of moving on to the next
 local CpuProvider = require("client.src.debug.CpuProvider")
 local InputCompression = require("common.data.InputCompression")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
@@ -113,6 +115,22 @@ local function challengeOver(bot)
   return nil
 end
 
+-- Local two player versus: the mode menu opens character select, each player claims a keyboard, and
+-- every match after the first starts from character select.
+---@param bot ScriptBot
+---@param sceneName string
+local function startLocalVersus(bot, sceneName)
+  if sceneName == "LocalGameModeSelectionScene" then
+    menus.chooseEntry(bot, "vs", true)
+    bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+    menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
+  end
+  for _, player in ipairs(GAME.battleRoom.players) do
+    player:setLevel(cpuRun.number(bot, "level", STANDARD_LEVEL))
+  end
+  menus.readyPlayers(bot, 2, "GameBase")
+end
+
 -- What each mode needs: the main menu entry that opens it, the setup screen it lands on, the scene
 -- its matches run in, how a match is started from that setup screen, and, where a finished match
 -- returns somewhere other than the setup screen, the screen it returns to.
@@ -124,6 +142,8 @@ local MODES = {
               start = startTraining},
   challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenu", rematch = "CharacterSelectChallenge",
                game = "Game1pChallenge", start = startChallenge, over = challengeOver},
+  ["local"] = {entry = "mm_2_vs_local", setup = "LocalGameModeSelectionScene", rematch = "CharacterSelect2p", game = "GameBase",
+               start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",
     setup = "PuzzleMenu",
@@ -172,6 +192,11 @@ return function(bot)
     bot:waitForScene(mode.game, menus.SCENE_FRAMES)
     matchNumber = matchNumber + 1
     bot:log(string.format("match %d started on frame %d", matchNumber, bot:frame()))
+    if bot:arg("shot") then
+      bot:waitSeconds(tonumber(bot:arg("shot")))
+      bot:log("screenshot at " .. tostring(bot:shot("watch")))
+      return
+    end
     -- the check that the client ends a puzzle where the headless commands say it does
     if bot:arg("solution") and matchNumber == 1 then
       local scene = gameState.currentScene()
@@ -197,6 +222,14 @@ return function(bot)
     -- until the game itself has left rather than assume which
     while bot:scene() == mode.game and bot:matchEnded() do
       bot:tap("return", 30)
+    end
+    -- Watched again from the start: the next puzzle is set up by now, so it is left through its pause menu
+    -- for the setup screen, where the start puzzle is chosen again.
+    if bot:arg("repeat") and bot:scene() == mode.game then
+      bot:waitForState(function(state)
+        return state.matchEnded == false
+      end, menus.SCENE_FRAMES)
+      menus.abortMatch(bot, mode.setup)
     end
     local verdict = mode.over and mode.over(bot)
     if verdict then

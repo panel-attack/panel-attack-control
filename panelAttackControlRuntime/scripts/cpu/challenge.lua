@@ -5,6 +5,8 @@
 --- @arg continues  How many continues the run may spend, 10 by default
 --- @arg frames  The longest one game may run before it counts as lost, 36000 by default
 --- @arg start  How many seeds to skip first, 0 by default
+--- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
+--- @arg seeds  Set to play every stage on this many seeds instead and print each stage's wins: no continues, and the same seeds for every CPU
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
@@ -64,6 +66,12 @@ return function(bot)
   local continuesAllowed = cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES)
   local maxFrames = cpuRun.number(bot, "frames", 36000)
   local startIndex = cpuRun.number(bot, "start", 0)
+  -- switches a CPU under ablation reads, as NAME=VALUE pairs separated by commas: the shared game is
+  -- one process, so they cannot come from the environment
+  CPU_SWITCHES = {}
+  for key, value in string.gmatch(bot:arg("set") or "", "([%w_]+)=([%w_]+)") do
+    CPU_SWITCHES[key] = value
+  end
   if difficulty < 1 or difficulty > ChallengeMode.numDifficulties or difficulty % 1 ~= 0 then
     bot:fail("--difficulty must be a whole number from 1 to " .. ChallengeMode.numDifficulties)
   end
@@ -73,6 +81,24 @@ return function(bot)
   local stages = ChallengeMode.createStages(ChallengeMode, difficulty)
   bot:log(string.format("%s in challenge mode, difficulty %d, %d stages at level %d, %d continues", name, difficulty, #stages,
                         stages[1].playerLevel, continuesAllowed))
+  local seeds = cpuRun.number(bot, "seeds", 0)
+  if seeds > 0 then
+    quietLogging.quietly(function()
+      local total = 0
+      for _, stage in ipairs(stages) do
+        local wins, frames = 0, 0
+        for index = 1, seeds do
+          local result = play(name, cpuRun.seed(startIndex + index), stage, maxFrames)
+          wins, frames = wins + (result.won and 1 or 0), frames + result.frames
+        end
+        total = total + wins
+        bot:log(string.format("stage %2d: won %d of %d, mean %.1fs a game", stage.index, wins, seeds, frames / seeds / 60))
+      end
+      bot:log(string.format("%s difficulty %d: won %d of %d games over %d stages", name, difficulty, total, seeds * #stages, #stages))
+    end)
+
+    return
+  end
   quietLogging.quietly(function()
     local continues, games, totalFrames, worst, beaten = 0, 0, 0, 0, 0
     local started = love.timer.getTime()

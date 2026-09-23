@@ -1,0 +1,91 @@
+--- Trace a CPU through one game of one challenge stage
+--- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game ends. MODEM_TRACE has Modem print every ranking.
+--- @required cpu  A folder under common/engine/computerPlayers
+--- @required stage  Which stage of the difficulty to play
+--- @required seed  The seed the game is dealt from, as cpu/challenge prints it
+--- @arg difficulty  Which challenge difficulty, 6 by default
+--- @arg frames  How long to play at most, 36000 by default
+--- @arg boards  Set to log the board every time its colours move
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local ChallengeMode = require("client.src.ChallengeMode")
+local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
+local GameModes = require("common.data.GameModes")
+local GeneratorSource = require("common.engine.GeneratorSource")
+local LevelPresets = require("common.data.LevelPresets")
+local Match = require("common.engine.Match")
+
+return function(bot)
+  local name, boards = bot:arg("cpu"), bot:arg("boards", "") ~= ""
+  local difficulty = cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
+  local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[cpuRun.number(bot, "stage", 1)]
+  local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 36000)
+  quietLogging.quietly(function()
+    local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
+    local match = Match(GeneratorSource(seed, true), mode.matchRules)
+    local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
+    stack:setMaxRunsPerFrame(1)
+    local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
+    match:addTarget(challenger, stack)
+    match:addTarget(stack, challenger)
+    match:start()
+    local player = ComputerPlayer.load(name, stack, match)
+    player.strict = false
+    match.computerPlayers[1] = player
+    local brain = player.implementation
+
+    local seen, decision, landed, previous = {}, nil, 0, nil
+    -- by rows the board holds: frames spent there, frames the raise was held, panels cleared there,
+    -- each split by whether anything was on the telegraph
+    local byRows, clearedBefore = {}, 0
+    local Coming = require("common.engine.computerPlayers." .. name .. ".Coming")
+    local Raise = require("common.engine.computerPlayers." .. name .. ".Raise")
+    for _ = 1, maxFrames do
+      match:run()
+      for _, plan in ipairs(brain.queuedPlans or {}) do
+        if not seen[plan] then
+          seen[plan] = true
+          bot:log(string.format("PLAN at clock %d (%d presses, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
+        end
+      end
+      if brain.lastDecision and brain.lastDecision ~= decision then
+        decision = brain.lastDecision
+        bot:log(decision)
+      end
+      if brain.heldSwap and not seen[brain.heldSwap] then
+        seen[brain.heldSwap] = true
+        bot:log(string.format("HELD at clock %d until %d: %s", stack.clock, brain.heldSwap.giveUpAt, brain.heldSwap.description))
+      end
+      local rows = Raise.rowsOccupied(stack)
+      local quiet = Coming.of(stack, match) == nil and "quiet" or "attacked"
+      byRows[rows] = byRows[rows] or {quiet = {frames = 0, raised = 0, cleared = 0, stopped = 0}, attacked = {frames = 0, raised = 0, cleared = 0, stopped = 0}}
+      local tally = byRows[rows][quiet]
+      tally.frames = tally.frames + 1
+      tally.raised = tally.raised + (stack.manual_raise and 1 or 0)
+      tally.stopped = tally.stopped + (((stack.stop_time or 0) + (stack.pre_stop_time or 0) > 0) and 1 or 0)
+      tally.cleared = tally.cleared + (stack.panels_cleared - clearedBefore)
+      clearedBefore = stack.panels_cleared
+      local now = picture(stack, {converting = true, rowDigits = 2})
+      if stack.garbageCreatedCount ~= landed or (boards and now ~= previous) or match:hasEnded() then
+        landed = stack.garbageCreatedCount
+        bot:log(string.format("clock %d  chain %d  stop %d  pre %d  shake %d  blocks %d", stack.clock, stack.chain_counter, stack.stop_time or 0,
+                              stack.pre_stop_time or 0, stack.shake_time or 0, landed))
+        bot:log(now)
+      end
+      previous = now
+      if match:hasEnded() then
+        break
+      end
+    end
+    bot:log(string.format("ended at %d", stack.clock))
+    for rows = 0, 12 do
+      local at = byRows[rows]
+      if at then
+        bot:log(string.format("ROWS %2d  quiet: %5d frames, raise held %5d, stop time %5d, cleared %4d   attacked: %5d frames, raise held %5d, stop time %5d, cleared %4d",
+                              rows, at.quiet.frames, at.quiet.raised, at.quiet.stopped, at.quiet.cleared, at.attacked.frames, at.attacked.raised,
+                              at.attacked.stopped, at.attacked.cleared))
+      end
+    end
+  end)
+end

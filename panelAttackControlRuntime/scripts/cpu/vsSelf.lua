@@ -5,6 +5,7 @@
 --- @arg frames  The longest a game may run, 7200 by default
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level it plays at, 10 by default
+--- @arg replay  Set to save each game as a replay under this identity's replays folder, playable from the game's replay browser
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local GameModes = require("common.data.GameModes")
@@ -13,6 +14,9 @@ local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local Match = require("common.engine.Match")
 local Stack = require("common.engine.Stack")
+local ReplayV3 = require("common.data.ReplayV3")
+local consts = require("common.engine.consts")
+local fileUtils = require("client.src.FileUtils")
 -- The analytics table the client scores a combo by, which checkMatches only puts on Stack in a
 -- checkout carrying the CPU work. Said here rather than where it is called, so a checkout without it
 -- names what is missing instead of failing on a nil upvalue partway through a run.
@@ -71,14 +75,43 @@ end
 ---@field raising integer frames the stack was manually raising
 ---@field toppedOut integer frames the stack stood topped out
 ---@field worstMillis number
+---@field replayPath string? where the game was written as a replay, when it was
+
+---Writes the game as a replay the game's replay browser lists, and returns where it went.
+---@param match Match
+---@param name string
+---@param seed integer
+---@param level integer
+---@return string path
+local function saveReplay(match, name, seed, level)
+  local replay = match:createNewReplay()
+  replay:setDuration(match.clock)
+  replay:setTimestamp(os.time())
+  replay.metadata.gameModeName = "vsSelf"
+  replay.metadata.stacks[1] = {
+    stackIndex = 1,
+    renderIndex = 1,
+    characterId = consts.RANDOM_CHARACTER_SPECIAL_VALUE,
+    panelId = "",
+    name = string.format("%s-seed%d", name, seed),
+    publicId = -1,
+    wins = 0,
+    level = level,
+  }
+  ReplayV3.finalizeReplay(match, replay)
+  fileUtils.saveReplay(replay)
+
+  return love.filesystem.getSaveDirectory() .. "/" .. replay:generatePath("/") .. "/" .. replay:generateFileName() .. ".json"
+end
 
 ---One vs self game.
 ---@param name string
 ---@param seed integer
 ---@param maxFrames integer
 ---@param level integer
+---@param saving boolean whether to write the game as a replay
 ---@return VsSelfResult
-local function play(name, seed, maxFrames, level)
+local function play(name, seed, maxFrames, level, saving)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(level), false, "controller")
@@ -111,6 +144,9 @@ local function play(name, seed, maxFrames, level)
   result.meanRows = result.rowsSum / result.frames
   result.lowShare = result.lowFrames / result.frames
   result.worstMillis = player.thinkBudget:worst() * 1000
+  if saving then
+    result.replayPath = saveReplay(match, name, seed, level)
+  end
 
   return result
 end
@@ -121,6 +157,7 @@ return function(bot)
   local maxFrames = cpuRun.number(bot, "frames", 7200)
   local startIndex = cpuRun.number(bot, "start", 0)
   local level = cpuRun.number(bot, "level", 10)
+  local saving = bot:arg("replay", "") ~= ""
 
   bot:log(string.format("%s vs self, level %d, up to %d frames a game", name, level, maxFrames))
   quietLogging.quietly(function()
@@ -128,7 +165,10 @@ return function(bot)
     local started = love.timer.getTime()
     for offset = 1, seedCount do
       local seed = cpuRun.seed(startIndex + offset)
-      local result = play(name, seed, maxFrames, level)
+      local result = play(name, seed, maxFrames, level, saving)
+      if result.replayPath then
+        bot:log("replay: " .. result.replayPath)
+      end
       totalLines, totalFrames = totalLines + result.lines, totalFrames + result.frames
       worst = math.max(worst, result.worstMillis)
       bot:log(string.format("seed %d: %d frames, lines=%.1f gpm=%.1f chains=%d meanRows=%.1f under%d=%.0f%% raising=%d toppedOut=%d worst=%.1fms",

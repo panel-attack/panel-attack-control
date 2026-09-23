@@ -76,7 +76,7 @@ GLOBAL_FLAGS = [
     ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
     ("--scale=N", "Open games at N times 1280x720, at the top left"),
     ("--timeout=SECONDS", "Fail a command that runs longer and close its game (default: no limit)"),
-    ("--window=WxH[@X,Y]", "Open games at this size and position (default: 1280x720@0,0)"),
+    ("--window=WxH[@X,Y]", "Open games at this size and position (default: 1024x576@0,0)"),
 ]
 HELP_FLAG = [("--help", "Show help for command")]
 LEARN_MORE = "LEARN MORE\n  Use `%s <command> --help` for more information about a command." % PROGRAM

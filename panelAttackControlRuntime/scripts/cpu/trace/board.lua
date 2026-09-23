@@ -1,16 +1,27 @@
---- Trace NewHorizon through a board written as a stack string
+--- Trace a CPU through a board written as a stack string
 --- Logs the board every time its colours move, then whether the puzzle was solved.
---- @required stack  The board as a puzzle stack string
+--- @arg stack  The board as a puzzle stack string
+--- @arg file  A puzzle file to take the board from instead, with its stop and shake time and its buffers
+--- @arg puzzle  Which puzzle of the file's first set, 1 by default
 --- @arg type  The puzzle type: chain, moves or clear, chain by default
+--- @arg cpu  A folder under common/engine/computerPlayers, NewHorizon by default; solutions presses the puzzle's recorded Solution
+--- @arg stop  The stop time the board starts with, none by default
+--- @arg staged  A block already waiting to drop as play begins, as widthxheight, none by default
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local Puzzle = require("common.engine.Puzzle")
+local PuzzleSet = require("client.src.PuzzleSet")
 
 return function(bot)
-  local puzzle = Puzzle({stack = bot:arg("stack"), puzzleType = bot:arg("type", "chain"), moves = 0})
+  local puzzle
+  if bot:arg("file") then
+    puzzle = PuzzleSet.loadFromFile(bot:arg("file"))[1].puzzles[tonumber(bot:arg("puzzle", "1"))]
+  else
+    puzzle = Puzzle({stack = bot:arg("stack"), puzzleType = bot:arg("type", "chain"), moves = 0, stopTime = tonumber(bot:arg("stop"))})
+  end
 
   quietLogging.quietly(function()
     local mode = puzzle:toGameMode()
@@ -18,11 +29,29 @@ return function(bot)
     local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
     stack:setMaxRunsPerFrame(1)
     match:start()
-    match.computerPlayers[1] = HeadlessMission.playerFor("NewHorizon", match, stack)
+    local stagedWidth, stagedHeight = string.match(bot:arg("staged", ""), "^(%d+)x(%d+)$")
+    if stagedWidth then
+      stack.incomingGarbage:push({width = tonumber(stagedWidth), height = tonumber(stagedHeight), isMetal = false, isChain = true,
+                                  frameEarned = 0})
+    end
+    local player = bot:arg("cpu") == "solutions" and HeadlessMission.solutionPlayer(puzzle, stack)
+      or HeadlessMission.playerFor(bot:arg("cpu", "NewHorizon"), match, stack)
+    match.computerPlayers[1] = player
+    local brain = player.implementation
 
-    local previous = nil
+    local previous, seen, decision = nil, {}, nil
     for _ = 1, 3600 do
       match:run()
+      for _, plan in ipairs(brain.queuedPlans or {}) do
+        if not seen[plan] then
+          seen[plan] = true
+          bot:log(string.format("PLAN at clock %d (%d frames): %s", stack.clock, plan.left, plan.description))
+        end
+      end
+      if brain.lastDecision and brain.lastDecision ~= decision then
+        decision = brain.lastDecision
+        bot:log(decision)
+      end
       local now = picture(stack)
       if now ~= previous then
         bot:log(string.format("clock %d  chain %d", stack.clock, stack.chain_counter))

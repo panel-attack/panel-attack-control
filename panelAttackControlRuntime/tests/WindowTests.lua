@@ -17,7 +17,7 @@ end
 
 local function testNoWindowAskedForIsTheDefault()
   local width, height, x, y = window.resolve(nil)
-  assert(width == 1280 and height == 720 and x == 0 and y == 0, table.concat({width, height, x, y}, ","))
+  assert(width == 1024 and height == 576 and x == 0 and y == 0, table.concat({width, height, x, y}, ","))
 end
 
 local function testASizeAloneGoesToTheTopLeft()
@@ -100,7 +100,7 @@ local function testParkingWithNoWindowAskedForUsesTheDefault()
   window.park(nil, "title", api)
 
   local updates = callsNamed(api, "updateMode")
-  assert(#updates == 1 and updates[1][1] == 1280 and updates[1][2] == 720 and updates[1][3].x == 0)
+  assert(#updates == 1 and updates[1][1] == 1024 and updates[1][2] == 576 and updates[1][3].x == 0)
 end
 
 testAResizeCarriesThePositionWithIt()

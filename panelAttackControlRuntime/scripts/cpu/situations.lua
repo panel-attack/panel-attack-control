@@ -1,5 +1,5 @@
 --- Play a CPU through the Modem's situations and every variation of each
---- Prints, per variation, whether it lived, the frames it lasted and the block it cleared, then how many variations lived.
+--- Prints, per variation, whether it lived, the frames it lasted and the block it cleared, then how many variations passed.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg filter  A fragment of a situation's name
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -17,11 +17,16 @@ return function(bot)
         for _, variation in ipairs(CpuSituations.variations(situation)) do
           local result = CpuSituations.play(name, variation)
           played = played + 1
-          lived = lived + (result.alive and 1 or 0)
-          bot:log(string.format("  %-5s %5d frames  block=%4d landed=%d  %s", result.alive and "lived" or "DIED", result.frames,
-                                result.garbageCleared, result.blocksLanded, variation.name))
+          lived = lived + (result.passed and 1 or 0)
+          local landings = {}
+          for index, at in ipairs(result.landings) do
+            landings[index] = at .. "+" .. tostring(result.answeredIn[index] or "never")
+          end
+          bot:log("         score " .. result.score .. ", first break took " .. tostring(result.firstBreakTook) .. ", landings " .. table.concat(landings, " "))
+          bot:log(string.format("  %-6s %-5s %5d frames  block=%4d landed=%s broke=%s  %s", result.passed and "pass" or "FAIL", result.alive and "lived" or "died", result.frames,
+                                result.garbageCleared, tostring(result.landedAt), tostring(result.brokeAt), variation.name))
         end
-        bot:log(string.format("%s: %s lived %d of %d", situation.name, name, lived, played))
+        bot:log(string.format("%s: %s passed %d of %d", situation.name, name, lived, played))
       end
     end
   end)

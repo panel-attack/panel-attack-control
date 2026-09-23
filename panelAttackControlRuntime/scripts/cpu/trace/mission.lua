@@ -2,6 +2,7 @@
 --- Logs the board every time its colours move, and every plan the CPU commits with the board it planned from.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required mission  The first mission whose name contains this text
+--- MODEM_TRACE in the environment has Modem print every ranking.
 --- @arg frames  The longest the puzzle may run, 3600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
@@ -33,9 +34,13 @@ return function(bot)
     match.computerPlayers[1] = player
     local brain = player.implementation
 
-    local previous, seen = nil, {}
+    local previous, seen, decision = nil, {}, nil
     for _ = 1, maxFrames do
       match:run()
+      if brain.lastDecision and brain.lastDecision ~= decision then
+        decision = brain.lastDecision
+        bot:log(decision)
+      end
       for _, plan in ipairs(brain.queuedPlans or {}) do
         if not seen[plan] then
           seen[plan] = true
@@ -44,12 +49,20 @@ return function(bot)
       end
       local now = picture(stack, {converting = true})
       if now ~= previous then
-        bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d", stack.clock, stack.cur_row, stack.cur_col, stack.chain_counter, stack.stop_time or 0))
+        bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d  pre %d  shake %d  health %d  %s%s", stack.clock, stack.cur_row,
+                              stack.cur_col, stack.chain_counter, stack.stop_time or 0, stack.pre_stop_time or 0, stack.shake_time or 0,
+                              stack.health or 0, stack.rise_lock and "riseLocked " or "", stack:isToppedOut() and "toppedOut" or ""))
         bot:log(now)
         previous = now
       end
       if match:hasEnded() then
         bot:log("ended at clock " .. stack.clock .. ": " .. (stack.game_over_clock <= 0 and "solved" or "failed"))
+        -- The last presses, by the frame each is read on: the input at index k is read when the clock stands at k - 1.
+        local last = {}
+        for index = math.max(1, #stack.confirmedInput - 24), #stack.confirmedInput do
+          last[#last + 1] = string.format("%d:%s", index - 1, stack.confirmedInput[index])
+        end
+        bot:log("game over clock " .. stack.game_over_clock .. ", last inputs " .. table.concat(last, " "))
         break
       end
     end
