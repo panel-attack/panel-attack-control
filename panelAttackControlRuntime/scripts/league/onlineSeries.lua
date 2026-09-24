@@ -24,9 +24,8 @@ local GameModes = require("common.data.GameModes")
 local Lobby = require("client.src.scenes.Lobby")
 local SessionLog = require("client.src.debug.SessionLog")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local InputTranslator = require("tools.panelAttackControlRuntime.scripts.league.InputTranslator")
-local CpuGuard = require("tools.panelAttackControlRuntime.scripts.league.CpuGuard")
-local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local CpuProvider = require("client.src.debug.CpuProvider")
+local CpuSeat = require("tools.panelAttackControlRuntime.scripts.league.CpuSeat")
 local SeriesFile = require("tools.panelAttackControlRuntime.scripts.league.SeriesFile")
 local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
@@ -93,11 +92,10 @@ end
 -- What the CPU spent deciding this match, for the line written when it ends. The budget itself is
 -- the accounting: ComputerPlayer charges every frame against it, so nothing here has
 -- to shadow those numbers.
----@type ThinkBudget?
-local thinkBudget = nil
-
+---@param player table? the ComputerPlayer, nil before the first frame
 ---@return string
-local function thinkingReport()
+local function thinkingReport(player)
+  local thinkBudget = player and player.thinkBudget
   if not thinkBudget then
     return "thinking not measured"
   end
@@ -248,6 +246,7 @@ local function cpuNameFor(bot)
   -- Built once here on a throwaway stack so a name that does not load fails the run at startup
   -- rather than on the first frame of the first match, twenty minutes into a series.
   ComputerPlayer.load(name, {clock = 0})
+  assert(CpuSeat.seat(name), "the game has no CPU named " .. name .. " to seat")
   -- The only record of which CPU actually played. Two clients are launched with different names,
   -- and without this the logs could not tell you whether each loaded the one it was given.
   bot:log("playing CPU " .. name)
@@ -396,32 +395,17 @@ local function playUntilTheMatchEnds(bot, act, side)
   return actions, false, nil
 end
 
--- One frame of play. The version says what should be held on this frame and the translator turns
--- that into the keys that have to change, which is the only thing the online arena does that the
--- headless one does not: there the same input goes straight to the stack.
----@param bot ScriptBot
----@param driver table
----@param decide fun(stack: table): string
----@param translator InputTranslator
----@return integer presses
-local function planningFrame(bot, driver, decide, translator)
-  local stack = gameState.localStack()
-  local presses = 0
-  if stack and stack.clock then
-    local pressed, released = translator:step(decide(stack))
-    -- released first, so a frame that lets go of one direction and takes another cannot briefly
-    -- hold both
-    for _, action in ipairs(released) do
-      driver.release(action)
-    end
-    for _, action in ipairs(pressed) do
-      driver.hold(action)
-      presses = presses + 1
+-- The client stack of the local player in the match on screen, which is the seat the CPU plays.
+---@return table? stack
+local function localClientStack()
+  local match = gameState.currentMatch()
+  for _, player in ipairs(match and match.players or {}) do
+    if player.isLocal and player.human and player.stack then
+      return player.stack
     end
   end
-  bot:wait(1)
 
-  return presses
+  return nil
 end
 
 -- Online rooms receive the authoritative running score from the server.  The local outcome list
@@ -553,37 +537,18 @@ local function playOneMatch(bot, driver, cpuName, side, matchNumber)
   bot:log(string.format("match %d started on frame %d | %s | %s", matchNumber, bot:frame(), heapReport(),
                         queueReport()))
   resetQueueWatermark()
-  -- The arena's limits apply to the match and not to the menus around it: a CPU is being held
-  -- to a human rate of play, and the frames spent readying up are not play. A fresh budget per
-  -- match so nothing can be carried over from the last one. ComputerPlayer owns the input allowance
-  -- as well, so nothing here hands one to the press driver - that would bill a version twice.
-  local translator = InputTranslator.new()
-  -- A fresh player per match, built on the first frame the match's own stack exists, so nothing
-  -- can be carried over from the last one. Its budgets are the game's, applied by ComputerPlayer.
+  -- The game plays the seated CPU itself: on the match's first frame CpuProvider builds a fresh one
+  -- for its stack, under the game's own budgets, and every frame hands what it decided straight to
+  -- the stack. A decision that fails is an idle frame and the CPU is built again from the live board,
+  -- so a CPU that has stopped deciding idles out the series rather than closing the client. This only
+  -- keeps hold of the player for the line written when the match ends.
   local player = nil
-  -- A decision that fails is an idle frame and a log line, as it is headlessly. The client never
-  -- closes over it: a CPU that has stopped deciding idles out the series, which the ladder can
-  -- score, where a closed window left the other side alone in the room.
-  local guard = CpuGuard.new(KeyDataEncoding.idle)
-  local decide = cpuName and function(stack)
-    local input, failure = guard:decide(function()
-      if not player then
-        player = ComputerPlayer.load(cpuName, stack, gameState.engineMatch())
-        thinkBudget = player.thinkBudget
-      end
-
-      return player:nextInput(stack)
-    end)
-    if failure then
-      bot:log(cpuName .. " skipped a failed decision on frame " .. tostring(stack.clock)
-              .. " and idles until one succeeds: " .. failure)
-    end
-
-    return input
-  end
   local mashes = 0
-  local act = decide and function()
-    return planningFrame(bot, driver, decide, translator)
+  local act = cpuName and function()
+    local stack = localClientStack()
+    player = stack and CpuProvider.playerFor(stack) or player
+    bot:wait(1)
+    return 0
   end or function()
     mashes = mashes + cpuPlay.mashingTurn(bot, driver, mashes)
     return 1
@@ -591,14 +556,9 @@ local function playOneMatch(bot, driver, cpuName, side, matchNumber)
 
   local roomScoreBeforeMatch = roomWinCounts()
   local actions, stalled, matchOutcome = playUntilTheMatchEnds(bot, act, side)
-  -- whatever the last frame left held, let go of: a key still down walks the cursor through the
-  -- result screen and into the next room's character select
-  for _, action in ipairs(translator:release()) do
-    driver.release(action)
-  end
-  bot:log(string.format("match %d ended on frame %d after %d presses | %s | %s | %s | %s", matchNumber,
-                        bot:frame(), actions, thinkingReport(), asksReport(player), heapReport(), queueReport()))
-  thinkBudget = nil
+  local played = cpuName and ("played by " .. cpuName) or string.format("after %d presses", actions)
+  bot:log(string.format("match %d ended on frame %d %s | %s | %s | %s | %s", matchNumber, bot:frame(), played,
+                        thinkingReport(player), asksReport(player), heapReport(), queueReport()))
   if stalled then
     abandonRoom(bot, "the match clock stopped advancing")
     bot:waitSeconds(3)
