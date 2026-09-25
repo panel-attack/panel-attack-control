@@ -1,0 +1,31 @@
+{
+  "Version": 3,
+  "Puzzle Sets":
+  [
+    {
+      "Set Name": "bridge",
+      "Description": "A gap has to be filled so a panel can be walked across it, and the only panel that fills it makes a clear: the panel crosses on the clearing panels before they pop",
+      "Puzzles":
+      [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 4,
+          "Stop": 60,
+          "Shake": 0,
+          "Stack":
+            "[====]
+             120011
+             220223
+             345634",
+          "CursorStartLeft": {
+            "Column": 2,
+            "Row": 3
+          },
+          "Solution": "Q1A6C1A2Q1A30B1A2Q1A8B1A2Q1A300",
+          "Help Description": "The red on the left has to reach column 4 to make three reds under the block, and column 3 is a hole. Sliding row 2 only moves the hole, and a red dropped into it leaves two. The green dropped into it from row 3 makes five greens on row 2, a clear that touches no block, and the red walks across on them before they pop. Four swaps: waiting for the greens to pop and bringing the block down takes more."
+        }
+      ]
+    }
+  ]
+}

@@ -12,7 +12,7 @@ return function(bot)
   bot:log(string.format("%-46s %7s %7s %7s %8s %7s", "mission", "moves", "swaps", "frames", "densest", "APM"))
   quietLogging.quietly(function()
     local worst = {}
-    for _, mission in ipairs(HeadlessMission.all()) do
+    for _, mission in ipairs(cpuRun.everyMission()) do
       local mode = mission.puzzle:toGameMode()
       local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
       local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")

@@ -1,4 +1,5 @@
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local HeadlessMission = require("client.src.debug.HeadlessMission")
 
 ---@param args table<string, string>
 local function fakeBot(args)
@@ -30,7 +31,27 @@ local function testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
   assert(cpuRun.seed(3) == 20261129)
 end
 
+local function testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
+  local missions = cpuRun.allMissions(fakeBot({}))
+  local game = HeadlessMission.all()
+  assert(missions[1].name == game[1].name, missions[1].name)
+  assert(missions[#game + 1] and missions[#game + 1].name == "bridge#1", tostring(missions[#game + 1] and missions[#game + 1].name))
+end
+
+local function testAFileGivenIsPlayedOnItsOwn()
+  local missions = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS}))
+  assert(missions[1].name == "bridge#1", missions[1].name)
+end
+
+local function testAFileWithNoPuzzlesFailsTheCommand()
+  local ok, err = pcall(cpuRun.allMissions, fakeBot({file = "no/such/file.json"}))
+  assert(not ok and err.failed == "no puzzles in no/such/file.json", tostring(ok and "passed" or err.failed))
+end
+
 testANumberNotGivenIsTheDefault()
 testANumberGivenIsRead()
 testSomethingOtherThanANumberFailsTheCommand()
 testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
+testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
+testAFileGivenIsPlayedOnItsOwn()
+testAFileWithNoPuzzlesFailsTheCommand()

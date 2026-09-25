@@ -13,6 +13,7 @@
 -- directories, because what matters is nearly always the frame where the two stop agreeing.
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local puzzleCapture = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleCapture")
 
@@ -159,7 +160,7 @@ end
 ---@return table[] filmed each {mission, directory, frames, swaps, attempt}
 function cpuFilm.run(id, fragment, withMultibar)
   local filmed = {}
-  for _, mission in ipairs(HeadlessMission.all()) do
+  for _, mission in ipairs(cpuRun.everyMission()) do
     if mission.name == fragment or mission.name:find(fragment, 1, true) then
       filmed[#filmed + 1] = filmOne(id, mission, withMultibar)
     end

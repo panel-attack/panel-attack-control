@@ -1,6 +1,8 @@
 --- Trace a mission's recorded solution, board by board
 --- Logs the board every time its colours move, then whether the recording solved it.
 --- @required mission  The first mission whose name contains this text
+--- @arg file  A puzzle file to look in instead of the game's missions and the built ones
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
@@ -10,7 +12,7 @@ local Match = require("common.engine.Match")
 return function(bot)
   local fragment = bot:arg("mission")
   local mission
-  for _, m in ipairs(HeadlessMission.all()) do
+  for _, m in ipairs(cpuRun.allMissions(bot)) do
     if string.find(m.name, fragment, 1, true) then mission = m break end
   end
   if not mission then

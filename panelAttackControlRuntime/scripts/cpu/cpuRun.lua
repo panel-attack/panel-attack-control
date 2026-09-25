@@ -1,6 +1,8 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
 -- and the puzzles they score against
 
+local PuzzleSet = require("client.src.PuzzleSet")
+
 local cpuRun = {}
 
 -- every runner's seeds start here, so a game with the same index is the same game in any of them
@@ -37,16 +39,73 @@ function cpuRun.seed(index)
   return FIRST_SEED + index * SEED_STEP
 end
 
+-- Puzzles built for situations the game's missions never reach. Never installed into the game; every
+-- command that plays the missions plays these after them.
+cpuRun.BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
+
+---Every puzzle of every set in a puzzle file, in the shape HeadlessMission.all gives the game's missions, with each
+---set of the file as a tier the way each set of the mission set is one. HeadlessMission only reads the game's own file,
+---and a helper added to it would leave these commands unable to load in a branch that predates it.
+---@param file string a path the game's filesystem can read
+---@return table[] missions
+local function missionsInFile(file)
+  if type(Localization.init) == "function" then
+    Localization:init()
+  end
+  local missions = {}
+  local function collect(set, tier)
+    for index, puzzle in ipairs(set.puzzles) do
+      missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle}
+    end
+    for _, subset in ipairs(set.puzzleSets) do
+      collect(subset, tier == "" and subset.setName or tier)
+    end
+  end
+  for _, set in ipairs(PuzzleSet.loadFromFile(file) or {}) do
+    collect(set, set.setName)
+  end
+
+  return missions
+end
+
+---The game's missions followed by the built ones.
+---@return table[] missions
+function cpuRun.everyMission()
+  -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
+  -- and a script that only wants that should not be unable to load in a branch without the missions.
+  local missions = require("client.src.debug.HeadlessMission").all()
+  for _, mission in ipairs(missionsInFile(cpuRun.BUILT_MISSIONS)) do
+    missions[#missions + 1] = mission
+  end
+
+  return missions
+end
+
+---Every puzzle a command plays: the file given as --file on its own, or every mission.
+---@param bot ScriptBot
+---@return table[] missions
+function cpuRun.allMissions(bot)
+  local file = bot:arg("file")
+  if not file then
+    return cpuRun.everyMission()
+  end
+  local missions = missionsInFile(file)
+  if #missions == 0 then
+    bot:fail("no puzzles in " .. file)
+  end
+
+  return missions
+end
+
 ---The missions a run plays: every one whose name, set or tier contains the filter, or all of them
 ---when the command was given none. A filter that matches nothing fails the command rather than
----quietly scoring a CPU against an empty suite.
+---quietly scoring a CPU against an empty suite. With --file, the puzzles are that file's instead of
+---every mission.
 ---@param bot ScriptBot
 ---@param filter string?
 ---@return table[] missions
 function cpuRun.missionsMatching(bot, filter)
-  -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
-  -- and a script that only wants that should not be unable to load in a branch without the missions.
-  local missions = require("client.src.debug.HeadlessMission").all()
+  local missions = cpuRun.allMissions(bot)
   if not filter then
     return missions
   end

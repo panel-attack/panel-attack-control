@@ -2,6 +2,7 @@
 --- Logs the board every time its colours move, and every plan the CPU commits with the board it planned from.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required mission  The first mission whose name contains this text
+--- @arg file  A puzzle file to look in instead of the game's missions and the built ones
 --- MODEM_TRACE in the environment has Modem print every ranking.
 --- @arg frames  The longest the puzzle may run, 3600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
@@ -15,7 +16,7 @@ return function(bot)
   local cpu, fragment = bot:arg("cpu"), bot:arg("mission")
   local maxFrames = cpuRun.number(bot, "frames", 3600)
   local mission
-  for _, m in ipairs(HeadlessMission.all()) do
+  for _, m in ipairs(cpuRun.allMissions(bot)) do
     if string.find(m.name, fragment, 1, true) then mission = m break end
   end
   if not mission then
