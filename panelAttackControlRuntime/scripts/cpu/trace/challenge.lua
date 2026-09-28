@@ -106,7 +106,8 @@ return function(bot)
         break
       end
     end
-    bot:log(string.format("ended at %d", stack.clock))
+    local winners = match:getWinners()
+    bot:log(string.format("ended at %d, %s", stack.clock, (#winners == 1 and winners[1] == stack) and "won" or "lost"))
     for rows = 0, 12 do
       local at = byRows[rows]
       if at then
