@@ -6,6 +6,7 @@
 --- @arg difficulty  Which challenge difficulty, 6 by default
 --- @arg frames  How long to play at most, 36000 by default
 --- @arg boards  Set to log the board every time its colours move
+--- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -21,6 +22,7 @@ return function(bot)
   local difficulty = cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
   local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[cpuRun.number(bot, "stage", 1)]
   local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 36000)
+  local where = cpuRun.number(bot, "where", 0)
   quietLogging.quietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
@@ -35,7 +37,7 @@ return function(bot)
     match.computerPlayers[1] = player
     local brain = player.implementation
 
-    local seen, decision, landed, previous = {}, nil, 0, nil
+    local seen, decision, landed, previous, running = {}, nil, 0, nil, 0
     -- by rows the board holds: frames spent there, frames the raise was held, panels cleared there,
     -- each split by whether anything was on the telegraph
     local byRows, clearedBefore = {}, 0
@@ -43,6 +45,15 @@ return function(bot)
     local Raise = require("common.engine.computerPlayers." .. name .. ".Raise")
     for _ = 1, maxFrames do
       match:run()
+      local planning = brain.planning
+      if where > 0 and planning and coroutine.status(planning) == "suspended" then
+        running = running + 1
+        if running % where == 0 then
+          bot:log(string.format("decision running %d frames at clock %d:\n%s", running, stack.clock, debug.traceback(planning)))
+        end
+      else
+        running = 0
+      end
       for _, plan in ipairs(brain.queuedPlans or {}) do
         if not seen[plan] then
           seen[plan] = true

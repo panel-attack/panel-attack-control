@@ -46,6 +46,27 @@
           "Help Description": "Swap the 2 and 4 under the block: three 4s clear it. The two 5s in the left column sit on a 5 in the row rising in, which is not a match."
         }
       ]
+    },
+    {
+      "Set Name": "revealedRowDown",
+      "Description": "While a block turns into panels there is a landing to arrange for, and once the revealed row is down there is none: planning for it past then spends the stop time a topped-out stack lives on.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Stop": 60,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 3,
+            "Row": 3
+          },
+          "Solution": "A2I1A70I1A4I1A4B1A3Q1A36I1A4C1A2Q1A4E1A3E1A2E1A4B1A4B1A4Q1A5C1A2C1A4C1A3Q1A2B1A4Q1A2E1A3Q1A25I1A4I1A2C1A2Q1A3C1A3Q1A2I1A3Q1A4E1A4B1A4Q1A2B1A3Q1A186I1A4I1A4I1A4B1A2Q1A4I1A2C1A2C1A3Q1A4B1A3Q1A5",
+          "Stack": "0[=]00\n00[==]\n[==]00\n[=][=]\n[=====\n=====]\n164623\n243232\n[====]\n006500\n416430\n656352\n354522",
+          "PanelBuffer": "252643",
+          "GarbagePanelBuffer": "634645125361613546542624623453516216641541",
+          "Help Description": "Cut from a league game Modem lost to c97, at level 10: the three 6s clear the bottom block, and the blocks above land and top the stack out. Plan the swaps under the revealed row before its panels are down, and keep pressing on the landed board before the stop time runs out."
+        }
+      ]
     }
   ]
 }
