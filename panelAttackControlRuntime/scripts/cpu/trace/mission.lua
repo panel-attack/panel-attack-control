@@ -1,5 +1,5 @@
 --- Trace a CPU through one mission, board by board
---- Logs the board every time its colours move, and every plan the CPU commits with the board it planned from.
+--- Logs the board every time its colours move, and every plan the CPU commits with the board it planned from. At the end it logs everything the CPU pressed, compressed the way a puzzle file's Solution is.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required mission  The first mission whose name contains this text
 --- @arg file  A puzzle file to look in instead of the game's missions and the built ones
@@ -9,6 +9,7 @@ local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
+local InputCompression = require("common.data.InputCompression")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 
@@ -64,6 +65,7 @@ return function(bot)
           last[#last + 1] = string.format("%d:%s", index - 1, stack.confirmedInput[index])
         end
         bot:log("game over clock " .. stack.game_over_clock .. ", last inputs " .. table.concat(last, " "))
+        bot:log("pressed " .. InputCompression.compressInputTable(stack.confirmedInput))
         break
       end
     end

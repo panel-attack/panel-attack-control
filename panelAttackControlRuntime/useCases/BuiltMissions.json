@@ -26,6 +26,26 @@
           "Help Description": "The red on the left has to reach column 4 to make three reds under the block, and column 3 is a hole. Sliding row 2 only moves the hole, and a red dropped into it leaves two. The green dropped into it from row 3 makes five greens on row 2, a clear that touches no block, and the red walks across on them before they pop. Four swaps: waiting for the greens to pop and bringing the block down takes more."
         }
       ]
+    },
+    {
+      "Set Name": "incomingRow",
+      "Description": "The row rising in under the board is not in play yet: nothing matches with it until it has risen.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Stop": 0,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 3,
+            "Row": 5
+          },
+          "Solution": "Q1A300",
+          "Stack": "[====]\n442465\n316243\n263514\n523156\n531623",
+          "PanelBuffer": "512345",
+          "Help Description": "Swap the 2 and 4 under the block: three 4s clear it. The two 5s in the left column sit on a 5 in the row rising in, which is not a match."
+        }
+      ]
     }
   ]
 }
