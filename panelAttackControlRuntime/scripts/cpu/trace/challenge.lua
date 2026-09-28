@@ -7,6 +7,8 @@
 --- @arg frames  How long to play at most, 36000 by default
 --- @arg boards  Set to log the board every time its colours move
 --- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
+--- @arg before  A CPU that plays the game up to the handover, where cpu takes over the same stack
+--- @arg handover  The clock the before CPU hands over on, 0 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -23,6 +25,7 @@ return function(bot)
   local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[cpuRun.number(bot, "stage", 1)]
   local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 36000)
   local where = cpuRun.number(bot, "where", 0)
+  local before, handover = bot:arg("before", ""), cpuRun.number(bot, "handover", 0)
   quietLogging.quietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
@@ -32,10 +35,20 @@ return function(bot)
     match:addTarget(challenger, stack)
     match:addTarget(stack, challenger)
     match:start()
-    local player = ComputerPlayer.load(name, stack, match)
-    player.strict = false
-    match.computerPlayers[1] = player
-    local brain = player.implementation
+    -- The player handed over to keeps the presses already spent: the arena's budget, and a planner's own count of it.
+    local function seat(cpu)
+      local seated = match.computerPlayers[1]
+      local player = ComputerPlayer.load(cpu, stack, match)
+      player.strict = false
+      if seated then
+        player.inputBudget = seated.inputBudget
+        player.implementation.allowance = seated.implementation.allowance or player.implementation.allowance
+      end
+      match.computerPlayers[1] = player
+      return player.implementation
+    end
+    local handingOver = before ~= "" and handover > 0
+    local brain = seat(handingOver and before or name)
 
     local seen, decision, landed, previous, running = {}, nil, 0, nil, 0
     -- by rows the board holds: frames spent there, frames the raise was held, panels cleared there,
@@ -44,6 +57,10 @@ return function(bot)
     local Coming = require("common.engine.computerPlayers." .. name .. ".Coming")
     local Raise = require("common.engine.computerPlayers." .. name .. ".Raise")
     for _ = 1, maxFrames do
+      if handingOver and stack.clock == handover then
+        brain = seat(name)
+        bot:log(string.format("HANDOVER at clock %d from %s to %s", stack.clock, before, name))
+      end
       match:run()
       local planning = brain.planning
       if where > 0 and planning and coroutine.status(planning) == "suspended" then
