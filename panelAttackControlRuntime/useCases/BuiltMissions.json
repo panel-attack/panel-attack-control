@@ -28,6 +28,100 @@
       ]
     },
     {
+      "Set Name": "opener",
+      "Description": "Topped out with 40 frames of stop time: choose the opening match by the link it opens, not by its size.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 0,
+          "Stop": 40,
+          "Shake": 0,
+          "Stack": "0000990000990000990000990000990000990140990140990410992322999591995931[]",
+          "CursorStartLeft": {
+            "Column": 1,
+            "Row": 4
+          },
+          "Solution": "B1A2B1A2Q1A4E1A2C1A2C1A2Q1A300",
+          "Help Description": "The +6 is the biggest match on the board, but it spends the 1 the clear needs. Swap that 1 across onto the 2 in column 4 first, then match the row of 2s: the 1 drops into column 4 onto the two 1s beside the block, and the x2 clears it."
+        }
+      ]
+    },
+    {
+      "Set Name": "conserve",
+      "Description": "Topped out under a block with no garbage clear on the board: the first match decides whether one is left in reach. Spend the panels that bring the block down onto a clear, not the ones the clear is made of.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 2,
+          "Stop": 60,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 3,
+            "Row": 1
+          },
+          "Solution": "Q1A70I1A2I1A2I1A2I1A2Q1A300",
+          "Stack": "[====]\n[====]\n[====]\n[====]\n[====]\n[====]\n000152\n112346\n635423\n356465\n224256\n563633",
+          "Help Description": "Two swaps. The swap in the second row makes the bigger combo, but it spends panels your garbage clear is made of. Match the bottom row instead: the right side drops, the block comes down onto the fifth row, and one swap there clears it."
+        },
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 2,
+          "Stop": 60,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 3,
+            "Row": 1
+          },
+          "Solution": "Q1A70I1A2I1A2I1A2I1A2Q1A300",
+          "Stack": "[====]\n[====]\n[====]\n[====]\n[====]\n[====]\n000150\n112340\n635420\n356465\n624256\n563633",
+          "Help Description": "Two swaps. There is a chain on offer, but it spends both swaps and leaves the block out of reach. Match the bottom row instead: the right side drops, the block comes down onto the fifth row, and one swap there clears it."
+        }
+      ]
+    },
+    {
+      "Set Name": "skillChain",
+      "Description": "A link swapped in while the first match pops, after the stop time has run out.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 7,
+          "Stop": 90,
+          "Shake": 0,
+          "Stack": "0[]000199029911099992999999929999999999999999999999999999999999999999999",
+          "CursorStartLeft": {
+            "Column": 5,
+            "Row": 1
+          },
+          "Solution": "I1A2I1A2I1A2I1A2I1A2I1A2I1A2I1A2I1A2I1A2C1A2C1A2C1A2C1A2Q1A4B1A2Q1A4B1A2Q1A4A10B1A2Q1A4C1A2Q1A4E1A2E1A2E1A2B1A2Q1A4C1A2Q1A4A300",
+          "Help Description": "Walk the 1 over to the gap: it drops and the three 1s match. While they pop, walk the top 2 over the popping 1 and the low 2 under it, so the top 2 falls onto them in a skill chain that touches the garbage. The stop time runs out before the last swap, but it does not count down while the 1s pop."
+        }
+      ]
+    },
+    {
+      "Set Name": "stopTime",
+      "Description": "A combo made while topped out earns the stop time the rest of the clear needs.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "First Input",
+          "Moves": 5,
+          "Stop": 5,
+          "Shake": 0,
+          "Stack": "[====]019999099991099199099999099999099999099999299999523499294999294999",
+          "CursorStartLeft": {
+            "Column": 1,
+            "Row": 3
+          },
+          "Solution": "Q1A40I1A2I1A2I1A2I1A2I1A2I1A2I1A2I1A2B1A2Q1A4B1A2Q1A4E1A2B1A2B1A2Q1A4C1A2Q1A300",
+          "Help Description": "Swap the 2 into the left column for a four combo. Made while topped out, it earns stop time: spend it walking the two 1s beside the 1 under the garbage. The three 4s in the middle are a match too, but it earns no stop time and leaves too few swaps."
+        }
+      ]
+    },
+    {
       "Set Name": "incomingRow",
       "Description": "The row rising in under the board is not in play yet: nothing matches with it until it has risen.",
       "Puzzles": [
