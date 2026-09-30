@@ -9,6 +9,7 @@
 -- they are the solution playing, which is how the puzzles are meant to be understood.
 local ClientMatch = require("client.src.ClientMatch")
 local InputCompression = require("common.data.InputCompression")
+local json = require("common.lib.dkjson")
 local filming = require("tools.panelAttackControlRuntime.scripts.filming")
 local puzzlePaths = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzlePaths")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
@@ -68,12 +69,30 @@ function puzzleCapture.film(puzzle, inputs, directory, withMultibar)
                         {withMultibar = withMultibar, withInputs = withMultibar})
 end
 
----Films one puzzle's recorded solution.
+---Films one puzzle's recorded solution: the board alone, without the frame around it or the wall
+---under it, and where the board's cells are in a frame, so the guide can cut a clip to the board.
 ---@param puzzle Puzzle
 ---@param directory string where the frames go, inside love's save directory
 ---@return integer frames
 local function capturePuzzle(puzzle, directory)
-  return puzzleCapture.film(puzzle, InputCompression.decompressInputString2(puzzle.solution), directory)
+  -- a shorter film than the last would otherwise leave the old one's last frames behind it
+  for _, name in ipairs(love.filesystem.getDirectoryItems(directory)) do
+    love.filesystem.remove(directory .. "/" .. name)
+  end
+  local clientMatch = clientMatchFor(puzzle)
+  local stack = clientMatch.stacks[1]
+  stack.drawFrame = function() end
+  stack.drawWall = function() end
+  local displacement = stack.engine.displacement
+  local inputs = InputCompression.decompressInputString2(puzzle.solution) .. string.rep("A", TAIL_FRAMES)
+  local frames = filming.record(clientMatch, inputs, directory)
+  love.filesystem.write(directory .. "/frame.json", json.encode({
+    scale = stack.gfxScale,
+    panelX = stack.panelOriginXOffset,
+    panelY = stack.panelOriginYOffset,
+    displacement = displacement,
+  }))
+  return frames
 end
 
 ---Films every puzzle whose set name contains the fragment, or every puzzle there is.
