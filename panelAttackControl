@@ -29,6 +29,8 @@ STATE_ROOT = Path("/tmp/panel-verify")
 LOVE_SAVE_ROOT = Path.home() / "Library/Application Support/LOVE"
 IDENTITY_PREFIX = "panel-attack-testing-"
 PLAYER_IDENTITY = "Panel Attack"
+# The released game is fused, so the player's own settings and mods live here rather than under LOVE
+PLAYER_SAVE_DIR = Path.home() / "Library/Application Support/Panel Attack"
 # the game's own canvas (common/engine/consts.lua), which --scale multiplies
 CANVAS_WIDTH, CANVAS_HEIGHT = 1280, 720
 POLL_SECONDS = 0.25
@@ -531,7 +533,7 @@ class Instance:
         if settings is None:
             settings = dict(SEED_CONFIG)
         settings.update(ENFORCED_CONFIG)
-        player = LOVE_SAVE_ROOT / PLAYER_IDENTITY
+        player = PLAYER_SAVE_DIR
         chosen = read_json(player / "conf.json") or {}
         settings.update({key: chosen[key] for key in CONFIG_FROM_PLAYER if key in chosen})
         conf.write_text(json.dumps(settings, indent=2))
@@ -539,6 +541,20 @@ class Instance:
             source, target = player / name, self.save_dir / name
             if source.exists() and not target.exists():
                 shutil.copy(source, target)
+        if "panels" in chosen:
+            self.seed_panels(player / "panels", chosen["panels"])
+
+    def seed_panels(self, player_panels, panel_id):
+        """Copy the player's chosen panel set in, so a profile draws the panels the player plays with.
+        The config names a set by its id, and the player may have filed that set in any subfolder."""
+        for config in sorted(player_panels.glob("**/config.json")):
+            # the game skips a folder named with a leading __, and so does this
+            disabled = any(part.startswith("__") for part in config.relative_to(player_panels).parts)
+            if not disabled and (read_json(config) or {}).get("id") == panel_id:
+                target = self.save_dir / "panels" / config.parent.name
+                shutil.rmtree(target, ignore_errors=True)
+                shutil.copytree(config.parent, target)
+                return
 
     # -- the runtime ----------------------------------------------------------------------------
 

@@ -395,15 +395,21 @@ class ToolOptionTests(unittest.TestCase):
 class SeedTests(unittest.TestCase):
     def setUp(self):
         self.saves = Path(tempfile.mkdtemp())
-        self.saved_root = tool.LOVE_SAVE_ROOT
+        self.saved_root, self.saved_player = tool.LOVE_SAVE_ROOT, tool.PLAYER_SAVE_DIR
         tool.LOVE_SAVE_ROOT = self.saves
-        player = self.saves / tool.PLAYER_IDENTITY
-        player.mkdir()
-        (player / "conf.json").write_text(json.dumps({"panels": "pacci", "master_volume": 80, "theme": "mine"}))
-        (player / "keysV3.json").write_text("player keys")
+        self.player = Path(tempfile.mkdtemp())
+        tool.PLAYER_SAVE_DIR = self.player
+        (self.player / "conf.json").write_text(json.dumps({"panels": "pacci", "master_volume": 80, "theme": "mine"}))
+        (self.player / "keysV3.json").write_text("player keys")
 
     def tearDown(self):
-        tool.LOVE_SAVE_ROOT = self.saved_root
+        tool.LOVE_SAVE_ROOT, tool.PLAYER_SAVE_DIR = self.saved_root, self.saved_player
+
+    def add_player_panels(self, folder, panel_id, image="art"):
+        panels = self.player / "panels" / folder
+        panels.mkdir(parents=True, exist_ok=True)
+        (panels / "config.json").write_text(json.dumps({"id": panel_id}))
+        (panels / "panel-1@2x.png").write_text(image)
 
     def seed(self, identity="panel-attack-testing-x"):
         instance = tool.Instance(identity, None, None)
@@ -421,6 +427,24 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(settings["panels"], "pacci")
         self.assertNotIn("theme", settings)
 
+    def test_a_profile_takes_the_players_chosen_panel_set_from_wherever_it_is_filed(self):
+        self.add_player_panels("JamBox/pacci simple", "pacci")
+        self.add_player_panels("other", "other")
+        panels = self.seed() / "panels"
+        self.assertEqual((panels / "pacci simple" / "panel-1@2x.png").read_text(), "art")
+        self.assertFalse((panels / "other").exists())
+
+    def test_a_panel_set_the_player_disabled_is_not_the_one_taken(self):
+        self.add_player_panels("__backup/pacci", "pacci", image="old art")
+        self.add_player_panels("mine/pacci", "pacci")
+        self.assertEqual((self.seed() / "panels" / "pacci" / "panel-1@2x.png").read_text(), "art")
+
+    def test_a_panel_set_the_player_changed_since_the_last_seed_is_taken_again(self):
+        self.add_player_panels("pacci", "pacci")
+        self.seed()
+        self.add_player_panels("pacci", "pacci", image="new art")
+        self.assertEqual((self.seed() / "panels" / "pacci" / "panel-1@2x.png").read_text(), "new art")
+
     def test_controller_bindings_the_profile_already_has_are_kept(self):
         save_dir = self.saves / "panel-attack-testing-x"
         save_dir.mkdir()
@@ -429,8 +453,11 @@ class SeedTests(unittest.TestCase):
         self.assertEqual((save_dir / "keysV3.json").read_text(), "profile keys")
 
     def test_the_players_own_profile_is_left_alone(self):
+        player_profile = self.saves / tool.PLAYER_IDENTITY
+        player_profile.mkdir()
+        (player_profile / "conf.json").write_text(json.dumps({"master_volume": 80}))
         self.seed(tool.PLAYER_IDENTITY)
-        settings = json.loads((self.saves / tool.PLAYER_IDENTITY / "conf.json").read_text())
+        settings = json.loads((player_profile / "conf.json").read_text())
         self.assertEqual(settings["master_volume"], 80)
 
 
