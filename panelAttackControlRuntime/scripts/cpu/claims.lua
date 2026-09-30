@@ -1,5 +1,5 @@
 --- Hold a CPU's claims to what the game did, across the modes the league measures
---- Plays time attack, vs self, a versus game against itself and challenge stages with the CPU's own checks on: the board each plan said it would leave against the board the game has, every refused swap, and, where the match has a single stack, each finder's claimed chain, combo and garbage against an engine replay. The thinking limit is lifted, since checking is not the CPU playing. Missions take the same checks through cpu/missions with CPU_VERIFY and NH_AUDIT set.
+--- Plays time attack, vs self, a versus game against itself and challenge stages with the CPU's own checks on: the board each plan said it would leave against the board the game has, every refused swap, and, where the match has a single stack, each finder's claimed chain, combo and garbage against an engine replay, and the chain each queue claims against the game's own chain counter. The thinking limit is lifted, since checking is not the CPU playing. Missions take the same checks through cpu/missions with CPU_VERIFY and NH_AUDIT set.
 --- @required cpu  A folder under common/engine/computerPlayers whose player offers verify and statistics
 --- @arg modes  Comma separated from timeattack, vsself, versus, challenge; all four by default
 --- @arg seeds  Games per mode, 2 by default
@@ -38,7 +38,7 @@ local function frameOf(stack)
     end
   end
 
-  return string.format("frame %d cursor r%d c%d swaps %d\n%s", stack.clock, stack.cur_row, stack.cur_col, stack.swapCount,
+  return string.format("frame %d cursor r%d c%d swaps %d chain %d\n%s", stack.clock, stack.cur_row, stack.cur_col, stack.swapCount, stack.chain_counter,
                        table.concat(rows, "\n"))
 end
 
@@ -53,11 +53,19 @@ end
 ---@field shadowWrong integer claims the engine replay also disagreed with the game on
 ---@field refusals string[] swaps the engine refused, as the player described them
 ---@field audit table<string, table> finder tallies summed over the mode's games
+---@field chainChecked integer chain claims the game answered, the queue's presses all out
+---@field chainShort integer of those, the ones the game's chain counter stopped under
+---@field chainOver integer and the ones it went past
+---@field chainDropped integer chain claims whose queue was let go of before its presses were out
+---@field chainUnseen integer chain claims the game went past out of colours a block had not shown when the plan was made
+---@field chainLaterPlan integer disagreements where the engine made the claim of the queue pressed alone, so a later plan changed the chain
+---@field chainExamples string[]
 
 ---@return ClaimFindings
 local function newFindings()
   return {games = 0, frames = 0, checked = 0, wrong = 0, kinds = {}, examples = {}, shadowChecked = 0, shadowWrong = 0,
-          refusals = {}, refusedWhy = {}, audit = {}}
+          refusals = {}, refusedWhy = {}, audit = {}, chainChecked = 0, chainShort = 0, chainOver = 0, chainDropped = 0,
+          chainLaterPlan = 0, chainUnseen = 0, chainExamples = {}}
 end
 
 ---Which kind of mistake a disagreeing cell is, named the way cpu/missions names them.
@@ -202,6 +210,55 @@ local function checkClaim(player, stack, findings, label, exampleLimit)
   end
 end
 
+---The engine's chain counter as a chain: 0 is no chain, 2 is x2.
+---@param counter integer
+---@return string
+local function chainName(counter)
+  return counter == 0 and "no chain" or ("x" .. counter)
+end
+
+---Asks the player whether the chain its queue claimed is the chain the game made, and records the answer.
+---@param implementation table
+---@param stack Stack
+---@param findings ClaimFindings
+---@param label string
+---@param exampleLimit integer
+local function checkChain(implementation, stack, findings, label, exampleLimit)
+  if type(implementation.verifyChain) ~= "function" then
+    return
+  end
+  local claimed, peak, plan, dropped, replayed, unseen = implementation:verifyChain()
+  if not claimed then
+    return
+  end
+  if dropped then
+    findings.chainDropped = findings.chainDropped + 1
+    return
+  end
+  findings.chainChecked = findings.chainChecked + 1
+  if peak == claimed then
+    return
+  end
+  -- More than claimed, out of colours a block had not shown yet when the plan was made, is nothing the plan could see.
+  if unseen and peak > claimed then
+    findings.chainUnseen = findings.chainUnseen + 1
+    return
+  end
+  if peak < claimed then
+    findings.chainShort = findings.chainShort + 1
+  else
+    findings.chainOver = findings.chainOver + 1
+  end
+  if replayed == claimed then
+    findings.chainLaterPlan = findings.chainLaterPlan + 1
+  end
+  if #findings.chainExamples < exampleLimit then
+    local alone = replayed and ("; its queue alone made " .. chainName(replayed)) or ""
+    findings.chainExamples[#findings.chainExamples + 1] = string.format("%s frame %d, claimed %s, the game made %s%s\n    from %s", label,
+      stack.clock, chainName(claimed), chainName(peak), alone, (tostring(plan):gsub("\n", "\n    ")))
+  end
+end
+
 ---Adds the player's own finder tallies to the mode's.
 ---@param player table
 ---@param findings ClaimFindings
@@ -267,6 +324,7 @@ local function runChecked(match, seats, maxFrames, findings, exampleLimit)
         table.remove(recent, 1)
       end
       checkClaim(seat.player, seat.stack, findings, seat.label, exampleLimit)
+      checkChain(implementation, seat.stack, findings, seat.label, exampleLimit)
       implementation.traceLabel = seat.label
       traceDecisions(implementation, seat.stack)
     end
@@ -411,6 +469,12 @@ local function report(bot, mode, findings)
                           t.garbageUnder or 0))
   end
   for _, example in ipairs(findings.examples) do
+    bot:log("   " .. example)
+  end
+  bot:log(string.format("   chain claims %d, the game disagreed with %d (%d short, %d over; %d the queue alone made, a later plan changed); %d went past the claim on colours a block had not shown yet; %d not checked, their queue dropped",
+                        findings.chainChecked, findings.chainShort + findings.chainOver, findings.chainShort, findings.chainOver,
+                        findings.chainLaterPlan, findings.chainUnseen, findings.chainDropped))
+  for _, example in ipairs(findings.chainExamples) do
     bot:log("   " .. example)
   end
 end
