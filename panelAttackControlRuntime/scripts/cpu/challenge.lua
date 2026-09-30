@@ -66,12 +66,7 @@ return function(bot)
   local continuesAllowed = cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES)
   local maxFrames = cpuRun.number(bot, "frames", 36000)
   local startIndex = cpuRun.number(bot, "start", 0)
-  -- switches a CPU under ablation reads, as NAME=VALUE pairs separated by commas: the shared game is
-  -- one process, so they cannot come from the environment
-  CPU_SWITCHES = {}
-  for key, value in string.gmatch(bot:arg("set") or "", "([%w_]+)=([%w_]+)") do
-    CPU_SWITCHES[key] = value
-  end
+  cpuRun.switches(bot)
   if difficulty < 1 or difficulty > ChallengeMode.numDifficulties or difficulty % 1 ~= 0 then
     bot:fail("--difficulty must be a whole number from 1 to " .. ChallengeMode.numDifficulties)
   end

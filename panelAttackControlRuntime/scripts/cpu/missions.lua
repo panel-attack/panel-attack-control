@@ -3,12 +3,14 @@
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
 --- @arg file  A puzzle file to score on its own instead of the game's missions and the built ones, e.g. tools/panelAttackControlRuntime/useCases/BuiltMissions.json
+--- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 
 return function(bot)
   local id = bot:arg("cpu")
+  cpuRun.switches(bot)
   local function say(line)
     bot:log(line)
   end

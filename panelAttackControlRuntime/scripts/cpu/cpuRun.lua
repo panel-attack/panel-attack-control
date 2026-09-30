@@ -14,6 +14,16 @@ local SEED_STEP = 101
 cpuRun.CHALLENGE_DIFFICULTY = 6
 cpuRun.CHALLENGE_CONTINUES = 10
 
+---Sets the switches a CPU under ablation reads from the global CPU_SWITCHES, from --set as NAME=VALUE pairs separated
+---by commas: the shared game is one process, so they cannot come from the environment. None given clears them.
+---@param bot ScriptBot
+function cpuRun.switches(bot)
+  CPU_SWITCHES = {}
+  for key, value in string.gmatch(bot:arg("set") or "", "([%w_]+)=([%w_]+)") do
+    CPU_SWITCHES[key] = value
+  end
+end
+
 ---A number the command was given, or the default when it was not; anything else fails the command.
 ---@param bot ScriptBot
 ---@param name string

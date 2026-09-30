@@ -6,6 +6,7 @@
 --- @arg frames  The longest a game may run, 7200 by default
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level both play at, 10 by default
+--- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMatch = require("client.src.debug.HeadlessMatch")
@@ -17,6 +18,7 @@ return function(bot)
   local maxFrames = cpuRun.number(bot, "frames", 7200)
   local startIndex = cpuRun.number(bot, "start", 0)
   local level = cpuRun.number(bot, "level", 10)
+  cpuRun.switches(bot)
 
   bot:log(string.format("%s vs %s from common/engine/computerPlayers at level %d", challenger, champion, level))
 
