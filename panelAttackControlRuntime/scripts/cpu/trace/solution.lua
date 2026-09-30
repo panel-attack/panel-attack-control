@@ -33,7 +33,9 @@ return function(bot)
       match:run()
       local now = picture(stack)
       if now ~= previous then
-        bot:log(string.format("clock %d  cursor %d,%d  chain %d", stack.clock, stack.cur_row, stack.cur_col, stack.chain_counter))
+        bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d  pre %d  shake %d  health %d  %s%s", stack.clock, stack.cur_row,
+                              stack.cur_col, stack.chain_counter, stack.stop_time or 0, stack.pre_stop_time or 0, stack.shake_time or 0,
+                              stack.health or 0, stack.rise_lock and "riseLocked " or "", stack:isToppedOut() and "toppedOut" or ""))
         bot:log(now)
         previous = now
       end

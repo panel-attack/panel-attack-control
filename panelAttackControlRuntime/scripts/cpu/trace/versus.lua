@@ -7,6 +7,7 @@
 --- @arg frames  How long to play at most, 7200 by default
 --- @arg level  The level both play at, 10 by default
 --- @arg boards  Set to log the board every time its colours move
+--- @arg replay  Set to save the game as a replay under replays/trace, to watch with replays/watch
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -15,11 +16,14 @@ local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
+local ReplayV3 = require("common.data.ReplayV3")
+local json = require("common.lib.dkjson")
 
 return function(bot)
   local name, opponent, boards = bot:arg("cpu"), bot:arg("opponent"), bot:arg("boards", "") ~= ""
   local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 7200)
-  local level = LevelPresets.getModern(cpuRun.number(bot, "level", 10))
+  local levelNumber = cpuRun.number(bot, "level", 10)
+  local level = LevelPresets.getModern(levelNumber)
   quietLogging.quietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
@@ -34,6 +38,7 @@ return function(bot)
     player.strict = false
     match.computerPlayers[1] = player
     match.computerPlayers[2] = ComputerPlayer.load(opponent, other, match)
+    local replay = bot:arg("replay", "") ~= "" and match:createNewReplay() or nil
     local brain = player.implementation
 
     local seen, decision, previous = {}, nil, nil
@@ -179,6 +184,18 @@ return function(bot)
       end
     end
     local winners = match:getWinners()
+    if replay then
+      replay:setDuration(match.clock)
+      replay.metadata.stacks = {
+        {stackIndex = 1, renderIndex = 1, wins = 0, name = name, level = levelNumber, characterId = "PA_MadamQ", panelId = "pdp_ta_common"},
+        {stackIndex = 2, renderIndex = 2, wins = 0, name = opponent, level = levelNumber, characterId = "PA_MadamQ", panelId = "pdp_ta_common"},
+      }
+      ReplayV3.finalizeReplay(match, replay)
+      local path = string.format("replays/trace/%s-vs-%s-seed%d.json", name, opponent, seed)
+      love.filesystem.createDirectory("replays/trace")
+      love.filesystem.write(path, json.encode(replay))
+      bot:log("REPLAY saved to " .. love.filesystem.getSaveDirectory() .. "/" .. path)
+    end
     bot:log(string.format("ended at %d, %s", stack.clock, #winners == 1 and (winners[1] == stack and name .. " won" or opponent .. " won") or "no winner"))
     for modeName, at in pairs(byMode) do
       bot:log(string.format("MODE %-15s %5d frames, %5d with nothing queued", modeName, at.frames, at.idle))
