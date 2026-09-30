@@ -21,26 +21,18 @@
 -- which is how a real pair plays a long set. --input=pad exercises the joystick path a keyboard
 -- only run never touches.
 local GameModes = require("common.data.GameModes")
-local Lobby = require("client.src.scenes.Lobby")
 local SessionLog = require("client.src.debug.SessionLog")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local CpuProvider = require("client.src.debug.CpuProvider")
 local CpuSeat = require("tools.panelAttackControlRuntime.scripts.league.CpuSeat")
 local SeriesFile = require("tools.panelAttackControlRuntime.scripts.league.SeriesFile")
 local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 
--- everything a player's lobby submenu contains, used to tell an open submenu from the player list
-local SUBMENU_ENTRIES = {vs = true, gm_time_attack = true, back = true}
--- how long a match may go without its clock moving, or a room without starting a match, before the
--- bot decides the room is wedged and leaves. Both sides abort a desynced match a few seconds apart,
--- and they come back out of step, which is how one ends up waiting in a match the other has left.
-local STALL_FRAMES = 60 * 15
+-- how long a readied-up room may go without starting a match before the bot decides the other side
+-- is not coming and leaves
 local READY_STALL_FRAMES = 60 * 90
--- the scene an online versus match runs in
-local MATCH_SCENE = "GameBase"
 
 -- Challenges the named player straight from the lobby data instead of walking the menu to them.
 -- Walking is not stable: the entry text carries the player's rating and gains a request or received
@@ -144,92 +136,6 @@ local function queueReport()
                        queueWatermark.backedUpFrames, queueWatermark.frames)
 end
 
--- Abandons the room the same way losing the connection does, which is the only way out of an
--- online match: online games do not support pause and character select's leave button is not
--- reachable once the match has started. Used when the room has stopped making progress at all.
----@param bot ScriptBot
----@param reason string
-local function abandonRoom(bot, reason)
-  bot:log("abandoning the room: " .. reason .. " | " .. bot:stateSummary())
-  if GAME and GAME.battleRoom then
-    pcall(function()
-      GAME.battleRoom:shutdown()
-      GAME.navigationStack:popToName("Lobby")
-    end)
-  end
-end
-
----@param bot ScriptBot
----@return boolean
-local function inCharacterSelect(bot)
-  return string.find(tostring(bot:scene()), "CharacterSelect") ~= nil
-end
-
--- The scene an online match runs in, by its exact name. Matching on "Game" instead also matches
--- EndlessGame and TimeAttackGame, so a bot that strayed into another mode happily reports playing
--- matches there while its opponent waits in a lobby it has left.
----@param bot ScriptBot
----@return boolean
-local function inOnlineMatch(bot)
-  return bot:scene() == MATCH_SCENE
-end
-
--- Backs out of wherever a stray press landed the bot and returns it to the lobby. Pressing select
--- to get unstuck is what walked it into another mode in the first place: every menu takes select
--- as "go deeper", so the way out is escape, and popping the navigation stack when that is not
--- enough.
----@param bot ScriptBot
-local function returnToLobby(bot)
-  bot:log("unexpected scene " .. tostring(bot:scene()) .. ", returning to the lobby")
-  for _ = 1, 4 do
-    if bot:scene() == "Lobby" then
-      return
-    end
-    bot:press("escape", 4)
-    bot:waitSeconds(1)
-  end
-
-  if GAME and GAME.navigationStack then
-    pcall(function()
-      GAME.navigationStack:popToName("Lobby")
-    end)
-    bot:waitSeconds(1)
-  end
-end
-
--- Claims a device, puts the cursor on the ready button and readies up, checking the game's own
--- state at every step. Every one of these is a toggle or is eaten by whatever currently has focus,
--- so pressing blindly unreadies as often as it readies, and pressing while the cursor sits on the
--- leave button walks out of the room instead.
----@param bot ScriptBot
----@param driver table
-local function readyUp(bot, driver)
-  -- the device overlay wants a button held down to assign that device to the player, and it eats
-  -- every press until it has one
-  bot:repeatUntil(function()
-    driver.press("Start", 40)
-  end, function(state)
-    return not state.overlayActive and state.hasDevice
-  end, 8, 45)
-
-  -- the cursor starts on the ready button but does not stay there: a match ends with it wherever
-  -- the last press left it, and escape parks it on leave
-  local onReady = bot:repeatUntil(function()
-    driver.press("Up", 10)
-  end, function(state)
-    return state.cursorElement == "readyButton"
-  end, 8, 20)
-  if not onReady then
-    bot:log("could not get the cursor onto the ready button: " .. bot:stateSummary())
-  end
-
-  bot:repeatUntil(function()
-    driver.press("Start")
-  end, function(state)
-    return state.wantsReady == true
-  end, 5, 45)
-end
-
 -- The computer player this run plays with, by name, or nil to mash.
 ---@param bot ScriptBot
 ---@return string? name a folder under common/engine/computerPlayers
@@ -252,160 +158,6 @@ local function cpuNameFor(bot)
   bot:log("playing CPU " .. name)
 
   return name
-end
-
--- Produces the league's neutral result from this client's view before the result screen replaces
--- the match. Only the nominated reporter writes it, so two clients never race on one result file.
---
--- Says why when it cannot read one. A set of twenty-five games was scored by the server's room
--- tally for twenty-four of them, because this returned no winner and the caller fell back - and
--- nothing recorded that it had, so a ladder that looked like it was reading its own matches had in
--- fact read one. Which of the three ways it failed is the whole question, and guessing at it from
--- the outside is what wasted the time: ClientMatch:getWinners returns nil until the engine has
--- ended, an empty list when no player matches a winning stack, and two entries on a tie.
----@param bot ScriptBot
----@param side string
----@return string
-local function localMatchResult(bot, side)
-  local match = gameState.currentMatch()
-  if not match then
-    local scene = gameState.currentScene()
-    bot:log("the match could not be read: no match on the scene " .. tostring(scene and scene.name))
-    return "draw"
-  end
-
-  local winners = match:getWinners()
-  if type(winners) ~= "table" then
-    bot:log(string.format("the match could not be read: no winners yet, ended=%s engineEnded=%s",
-                          tostring(match.ended), tostring(match.engine and match.engine:hasEnded())))
-    return "draw"
-  end
-  if #winners ~= 1 then
-    bot:log(string.format("the match could not be read: %d winners, ended=%s", #winners, tostring(match.ended)))
-    return "draw"
-  end
-
-  local localWon = winners[1].isLocal == true
-  if localWon then
-    return side
-  end
-  return side == "left" and "right" or "left"
-end
-
----@param player table a room player
----@return integer
-local function winsOf(player)
-  return tonumber(player.wins) or 0
-end
-
--- The server's own tally for the room, split into this client and the other one. The room score is
--- what the server actually recorded, and it survives the match scene being popped.
----@return table counts
-local function roomWinCounts()
-  local counts = {localPlayer = 0, opponent = 0}
-  local room = GAME and GAME.battleRoom
-  if not room or not room.players then
-    return counts
-  end
-  for _, player in ipairs(room.players) do
-    local wins = winsOf(player)
-    if player.isLocal then
-      counts.localPlayer = counts.localPlayer + wins
-    else
-      counts.opponent = counts.opponent + wins
-    end
-  end
-
-  return counts
-end
-
--- Asks the room who won a game this client could not read. A match the local side scored as nobody
--- winning is nearly always a match whose scene was popped before it could be read, and the league
--- throws those games away while the server counts them for somebody, which is how a first-to-ten
--- set ends with neither version on ten. A real tie moves neither count and stays a draw.
----@param bot ScriptBot
----@param outcome string
----@param before table room counts taken before the match
----@param side string
----@return string outcome
-local function reconcileWithRoom(bot, outcome, before, side)
-  if outcome ~= "draw" then
-    return outcome
-  end
-
-  -- the room score arrives from the server a moment after the match ends
-  for _ = 1, 180 do
-    local after = roomWinCounts()
-    local localGain = after.localPlayer - before.localPlayer
-    local opponentGain = after.opponent - before.opponent
-    if localGain == 1 and opponentGain == 0 then
-      bot:log("the match could not be read locally; the room scored it for this client")
-      return side
-    end
-    if opponentGain == 1 and localGain == 0 then
-      bot:log("the match could not be read locally; the room scored it for the opponent")
-      return side == "left" and "right" or "left"
-    end
-    bot:wait(1)
-  end
-
-  return "draw"
-end
-
--- Plays until the game says the match is over, or until the match stops advancing. A match whose
--- opponent has left never ends on its own: it keeps running and taking input with its clock frozen,
--- so "play until it ends" is a loop with no exit unless the clock is watched as well.
----@param bot ScriptBot
----@param act fun(): integer takes one turn and reports how many presses it made
----@param side string which side of the league series this client is playing
----@return integer actions
----@return boolean stalled
----@return string? outcome the league result, read while the match was still on screen
-local function playUntilTheMatchEnds(bot, act, side)
-  local actions = 0
-  local lastClock = bot:state().matchClock
-  local lastProgressFrame = bot:frame()
-  if lastClock == nil then
-    -- refusing to guess: a clock that cannot be read is not a clock that has stopped, and treating
-    -- it as one abandons every match that outlives the stall timeout
-    bot:log("the match reports no clock, playing without a stall guard")
-  end
-
-  while bot:scene() == MATCH_SCENE do
-    if bot:matchEnded() then
-      -- read the winner here, while the match is still the scene on top. The pop can beat the
-      -- script to it by a few frames, and the match object goes with the scene, leaving nothing to
-      -- read but a game that looks like nobody won it.
-      return actions, false, localMatchResult(bot, side)
-    end
-
-    actions = actions + act()
-
-    local clock = bot:state().matchClock
-    if clock == nil then
-      lastProgressFrame = bot:frame()
-    elseif clock ~= lastClock then
-      lastClock = clock
-      lastProgressFrame = bot:frame()
-    elseif bot:frame() - lastProgressFrame > STALL_FRAMES then
-      return actions, true, nil
-    end
-  end
-
-  return actions, false, nil
-end
-
--- The client stack of the local player in the match on screen, which is the seat the CPU plays.
----@return table? stack
-local function localClientStack()
-  local match = gameState.currentMatch()
-  for _, player in ipairs(match and match.players or {}) do
-    if player.isLocal and player.human and player.stack then
-      return player.stack
-    end
-  end
-
-  return nil
 end
 
 -- Online rooms receive the authoritative running score from the server.  The local outcome list
@@ -439,7 +191,7 @@ local function serverSeriesComplete(firstTo, wins, resumedWins, side)
   local opposite = side == "left" and "right" or "left"
   for _, player in ipairs(room.players) do
     local carried = player.isLocal and resumedWins[side] or resumedWins[opposite]
-    if winsOf(player) + carried >= firstTo then
+    if OnlineRoom.winsOf(player) + carried >= firstTo then
       return true
     end
   end
@@ -492,38 +244,6 @@ local function finishLeagueSeries(bot)
   bot:quit()
 end
 
--- Tells the launcher how the login went, so it can start the other client only once the server has
--- accepted this one, and give up on the attempt when it has not. Written once the server has
--- answered; the answer is what the lobby shows the player, and a refusal is quoted verbatim.
----@param bot ScriptBot
----@param login table the loginFinished result once it has arrived
-local function reportLogin(bot, login)
-  local path = bot:arg("loginFile")
-  -- shorter than the launcher's login timeout, so this report is what it reads rather than its own
-  local answered = bot:waitForState(function()
-    return login.result ~= nil
-  end, 60 * 90)
-  local report
-  if not answered then
-    report = "no answer from the server within 90 seconds"
-  elseif login.result.loggedIn then
-    report = "logged in"
-  else
-    -- the message is a header line, the reason, and a ban duration when the server sent one
-    local reason = tostring(login.result.message):gsub("^[^\n]*\n", ""):gsub("\n", "; ")
-    report = "denied: " .. reason
-  end
-  bot:log("login: " .. report)
-  if path then
-    local file = assert(io.open(path, "w"))
-    file:write(report .. "\n")
-    file:close()
-  end
-  if report ~= "logged in" then
-    bot:fail(report)
-  end
-end
-
 -- One online match, from the frame its scene appears to a result the series can be scored by. The
 -- result screen is deliberately left up: the reporter writes the series marker between the two, and
 -- the launcher and the other client are both sitting waiting on that marker.
@@ -545,7 +265,7 @@ local function playOneMatch(bot, driver, cpuName, side, matchNumber)
   local player = nil
   local mashes = 0
   local act = cpuName and function()
-    local stack = localClientStack()
+    local stack = OnlineRoom.localClientStack()
     player = stack and CpuProvider.playerFor(stack) or player
     bot:wait(1)
     return 0
@@ -554,31 +274,17 @@ local function playOneMatch(bot, driver, cpuName, side, matchNumber)
     return 1
   end
 
-  local roomScoreBeforeMatch = roomWinCounts()
-  local actions, stalled, matchOutcome = playUntilTheMatchEnds(bot, act, side)
+  local roomScoreBeforeMatch = OnlineRoom.roomWinCounts()
+  local actions, stalled, matchOutcome = OnlineRoom.playUntilTheMatchEnds(bot, act, side)
   local played = cpuName and ("played by " .. cpuName) or string.format("after %d presses", actions)
   bot:log(string.format("match %d ended on frame %d %s | %s | %s | %s | %s", matchNumber, bot:frame(), played,
                         thinkingReport(player), asksReport(player), heapReport(), queueReport()))
   if stalled then
-    abandonRoom(bot, "the match clock stopped advancing")
+    OnlineRoom.abandonRoom(bot, "the match clock stopped advancing")
     bot:waitSeconds(3)
   end
 
-  return stalled and "draw" or reconcileWithRoom(bot, matchOutcome or "draw", roomScoreBeforeMatch, side)
-end
-
--- Presses past the result screen until the game has left the match of its own accord.
----@param bot ScriptBot
----@param driver table
-local function leaveResultScreen(bot, driver)
-  -- the game over screen holds for a second before it will take a key
-  bot:waitSeconds(1.5)
-  local exits = 0
-  while inOnlineMatch(bot) and exits < 40 do
-    exits = exits + 1
-    driver.press("Start")
-    bot:wait(20)
-  end
+  return stalled and "draw" or OnlineRoom.reconcileWithRoom(bot, matchOutcome or "draw", roomScoreBeforeMatch, side)
 end
 
 ---@param bot ScriptBot
@@ -609,22 +315,7 @@ local function play(bot)
   end
   bot:watch(sampleQueue)
 
-  local login = {}
-  GAME.netClient:connectSignal("loginFinished", login, function(_, result)
-    login.result = result
-  end)
-  if bot:arg("server") == "localhost" then
-    -- The local debug-server menu is optional and requires a persisted UI setting. Pushing its
-    -- scene directly keeps an unattended league entirely self-contained.
-    GAME.navigationStack:push(Lobby({serverIp = "localhost"}))
-  else
-    menus.openMainMenuEntry(bot, "mm_2_vs_online")
-  end
-
-  -- logging in and receiving the first lobby state takes a moment
-  bot:waitForScene("Lobby", 60 * 60 * 2)
-  reportLogin(bot, login)
-  bot:waitSeconds(5)
+  OnlineRoom.enterLobby(bot)
 
   local matchNumber = 0
   local lastScene = nil
@@ -640,27 +331,14 @@ local function play(bot)
 
     -- The reporter can finish a few frames before the other client receives the final server
     -- score. The shared marker closes that window before the room readies up for another game.
-    if firstTo and currentScene ~= MATCH_SCENE and seriesMarkerExists(bot) then
+    if firstTo and currentScene ~= OnlineRoom.MATCH_SCENE and seriesMarkerExists(bot) then
       finishLeagueSeries(bot)
       return
     end
 
     -- back in the lobby means the set ended, so find the opponent and challenge again
     if bot:scene() == "Lobby" then
-      -- A player submenu left open hides the lobby list, and every entry the cursor can reach is
-      -- one of the submenu's own, so searching inside it just walks in circles. Walk to its back
-      -- entry and take it, which returns the cursor to the list of players.
-      local guard = 0
-      while SUBMENU_ENTRIES[tostring(bot:selectedText())] and guard < 12 do
-        guard = guard + 1
-        if bot:selectedText() == "back" then
-          bot:tap("return", 30)
-          bot:wait(30)
-        else
-          bot:tap("down")
-        end
-      end
-
+      OnlineRoom.closePlayerSubmenu(bot)
       if challengeByName(opponent) then
         bot:log("challenged " .. opponent .. " on frame " .. bot:frame())
       else
@@ -671,21 +349,21 @@ local function play(bot)
       bot:waitForState(function(state)
         return state.scene ~= "Lobby"
       end, 900)
-    elseif inCharacterSelect(bot) then
-      readyUp(bot, driver)
+    elseif OnlineRoom.inCharacterSelect(bot) then
+      OnlineRoom.readyUp(bot, driver)
 
       -- both sides ready is what starts the match, so wait on the game rather than on a guess, and
       -- say what the room looked like if it never gets there
       local started = bot:waitForState(function(state)
         return string.find(tostring(state.scene), "CharacterSelect") == nil
       end, READY_STALL_FRAMES)
-      if not started and inCharacterSelect(bot) then
+      if not started and OnlineRoom.inCharacterSelect(bot) then
         -- readied up and nothing happened, so the other side is not coming: leave and challenge
         -- again rather than sit here for the rest of the night
-        abandonRoom(bot, "readied up but the match never started")
+        OnlineRoom.abandonRoom(bot, "readied up but the match never started")
         bot:waitSeconds(3)
       end
-    elseif inOnlineMatch(bot) then
+    elseif OnlineRoom.inOnlineMatch(bot) then
       matchNumber = matchNumber + 1
       local outcome = playOneMatch(bot, driver, cpuName, side, matchNumber)
       if firstTo then
@@ -711,9 +389,9 @@ local function play(bot)
         return
       end
 
-      leaveResultScreen(bot, driver)
+      OnlineRoom.leaveResultScreen(bot, driver)
     else
-      returnToLobby(bot)
+      OnlineRoom.returnToLobby(bot)
     end
   end
 end
