@@ -1,0 +1,91 @@
+--- Play a league series' games again offline, on the same seeds and seats, and set each offline result beside the league's
+--- Each replay's name says who sat where and who won; the two CPUs play that seed headless as many times as asked, so a
+--- game that goes another way offline shows up as a disagreement rather than being lost in a total.
+--- @required dir  The folder of the series' replays, absolute
+--- @required as  The replay names mapped to CPU folders, NAME=FOLDER separated by commas
+--- @arg repeats  How many times each game is played offline, 3 by default
+--- @arg frames  The longest a game may run, 36000 by default
+--- @arg level  The level both play at, 10 by default
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local HeadlessMatch = require("client.src.debug.HeadlessMatch")
+local json = require("common.lib.dkjson")
+
+-- A replay's name: the version and the time it was saved, the two players with their levels, the mode and which side won.
+local REPLAY_NAME = "^v%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-(.-)%-L%d+%-(.-)%-L%d+%-.-%-P(%d)wins%.json$"
+
+---@param text string NAME=FOLDER separated by commas
+---@return table<string, string>
+local function folders(text)
+  local byName = {}
+  for pair in string.gmatch(text, "[^,]+") do
+    local name, folder = string.match(pair, "^([^=]+)=(.+)$")
+    byName[name] = folder
+  end
+
+  return byName
+end
+
+---@param dir string
+---@return string[] the replay file names, oldest first
+local function replaysIn(dir)
+  local names = {}
+  local listing = io.popen('ls "' .. dir .. '"')
+  for name in listing:lines() do
+    if string.match(name, "%.json$") then
+      names[#names + 1] = name
+    end
+  end
+  listing:close()
+  table.sort(names)
+
+  return names
+end
+
+---@param path string
+---@return integer seed
+local function seedOf(path)
+  local file = assert(io.open(path, "r"))
+  local replay = json.decode(file:read("*a"))
+  file:close()
+
+  return replay.panelSource.seed
+end
+
+return function(bot)
+  local dir = bot:arg("dir")
+  local byName = folders(bot:arg("as"))
+  local repeats = cpuRun.number(bot, "repeats", 3)
+  local maxFrames = cpuRun.number(bot, "frames", 36000)
+  local level = cpuRun.number(bot, "level", 10)
+
+  quietLogging.quietly(function()
+    local agreed, played = 0, 0
+    local offlineWins = {}
+    for _, name in ipairs(replaysIn(dir)) do
+      local leftName, rightName, winnerSide = string.match(name, REPLAY_NAME)
+      local left, right = byName[leftName], byName[rightName]
+      assert(left and right, "no CPU folder given for " .. tostring(leftName) .. " or " .. tostring(rightName))
+      local seed = seedOf(dir .. "/" .. name)
+      local leagueWinner = winnerSide == "1" and left or right
+      local results = {}
+      for _ = 1, repeats do
+        local outcome = HeadlessMatch.play(left, right, seed, maxFrames, level)
+        local winner = outcome == "left" and left or outcome == "right" and right or "draw"
+        results[#results + 1] = winner
+        offlineWins[winner] = (offlineWins[winner] or 0) + 1
+        played = played + 1
+        agreed = agreed + (winner == leagueWinner and 1 or 0)
+      end
+      bot:log(string.format("seed %d: %s left, %s right; league %s; offline %s", seed, left, right, leagueWinner,
+                            table.concat(results, " ")))
+    end
+    local totals = {}
+    for winner, count in pairs(offlineWins) do
+      totals[#totals + 1] = winner .. " " .. count
+    end
+    table.sort(totals)
+    bot:log(string.format("offline agreed with the league in %d of %d games; offline wins: %s", agreed, played,
+                          table.concat(totals, ", ")))
+  end)
+end
