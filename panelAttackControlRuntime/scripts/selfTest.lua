@@ -23,6 +23,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.CpuPlannerTests",
   "tools.panelAttackControlRuntime.tests.CpuPlannerMatchTests",
   "tools.panelAttackControlRuntime.tests.InputDriverBudgetTests",
+  "tools.panelAttackControlRuntime.tests.DemoDriverTests",
 }
 
 return function(bot)

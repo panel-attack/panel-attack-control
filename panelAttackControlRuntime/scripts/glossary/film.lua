@@ -1,0 +1,63 @@
+--- Film each glossary demo's Solution as PNG frames
+--- One folder per term under capture/glossary/ in the save folder, drawn by the game's own renderer with Esme's garbage and the player's panels. Run glossary/solve first; a term whose puzzle has no Solution is skipped.
+--- @required site  The website checkout, the folder guide.html is in
+--- @arg term  Only the term with this id
+local InputCompression = require("common.data.InputCompression")
+local json = require("common.lib.dkjson")
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
+local filming = require("tools.panelAttackControlRuntime.scripts.filming")
+local glossaryData = require("tools.panelAttackControlRuntime.scripts.glossary.glossaryData")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+
+-- how long to keep filming after the last swap unless the clip says, long enough for an x3 to finish
+local DEFAULT_TAIL = 180
+
+return function(bot)
+  local site = bot:arg("site")
+  local only = bot:arg("term")
+  local data = glossaryData.puzzleFile(site)
+  local filmed = 0
+
+  for _, term in ipairs(glossaryData.terms(site)) do
+    local puzzle = (not only or term.id == only) and term.clip and glossaryData.puzzle(data, term.id)
+    if puzzle and puzzle.solution then
+      local inputs = InputCompression.decompressInputString2(puzzle.solution)
+        .. string.rep(KeyDataEncoding.idle, term.clip.tail or DEFAULT_TAIL)
+      local directory = "capture/glossary/" .. term.id
+      -- a shorter film than the last would otherwise leave the old one's last frames behind it
+      for _, name in ipairs(love.filesystem.getDirectoryItems(directory)) do
+        love.filesystem.remove(directory .. "/" .. name)
+      end
+      local frames
+      quietLogging.quietly(function()
+        local match = demoMatch.start(puzzle, term.clip)
+        local stack = match.stacks[1]
+        local displacement = stack.engine.displacement
+        local watcher = demoMatch.watch(stack.engine)
+        -- the telegraph above the board as the game draws it, and the stop time and health bars
+        -- beside it only for a term about them
+        local withMultibar = term.clip.multibar == true
+        frames = filming.record(match, inputs, directory, {withMultibar = withMultibar, withTelegraph = true})
+        -- where the board's cells are in a frame, so a clip can be cropped to rows rather than
+        -- pixels, and what happened on which frame, so a caption can be timed to it
+        love.filesystem.write(directory .. "/frame.json", json.encode({
+          scale = stack.gfxScale,
+          panelX = stack.panelOriginXOffset,
+          panelY = stack.panelOriginYOffset,
+          above = filming.spaceAbove(filming.sender(match, stack)),
+          left = filming.spaceLeft(stack, withMultibar),
+          displacement = displacement,
+          events = watcher.events,
+        }))
+      end)
+      bot:log(string.format("%s: %d frames", term.id, frames))
+      filmed = filmed + 1
+    end
+  end
+
+  bot:log("frames written under " .. love.filesystem.getSaveDirectory() .. "/capture/glossary")
+  if filmed == 0 then
+    bot:fail("no term " .. (only and ("named " .. only .. " ") or "") .. "has a solved demo to film")
+  end
+end

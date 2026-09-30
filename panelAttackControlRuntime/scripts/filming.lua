@@ -7,11 +7,14 @@ local GameModes = require("common.data.GameModes")
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
 local LevelPresets = require("common.data.LevelPresets")
 local Player = require("client.src.Player")
+local Telegraph = require("client.src.graphics.Telegraph")
 
 local filming = {}
 
 local STRIP_HEIGHT = 44
 local GAUGE_HEIGHT = 16
+-- the telegraph's icons and the padding either side of them, above the stack's frame
+local TELEGRAPH_SPACE = 20
 
 -- One canvas for the whole run. A new one per frame is a texture allocation per frame, which for a
 -- capture of every puzzle is tens of thousands of them.
@@ -88,19 +91,51 @@ local function multibarMargins(stack)
   return math.ceil(math.max(0, stackLeft - left)), math.ceil(math.max(0, right - stackRight))
 end
 
+---The stack in the match sending its garbage to this one - itself in vs self, the attack engine's in
+---training - whose telegraph the game draws above it.
+---@param clientMatch ClientMatch
+---@param stack PlayerStack
+---@return PlayerStack?
+function filming.sender(clientMatch, stack)
+  for _, other in ipairs(clientMatch.stacks) do
+    if other.garbageTarget == stack then
+      return other
+    end
+  end
+end
+
+---How far above the stack's frame a picture of it reaches, in the game's own pixels: room for the
+---telegraph of the garbage sent to it, when there is a sender.
+---@param sender PlayerStack?
+---@return integer
+function filming.spaceAbove(sender)
+  return sender and TELEGRAPH_SPACE or 0
+end
+
+---How far left of the stack's frame a picture of it reaches, in the picture's pixels: room for the
+---multibar when it is asked for.
+---@param stack PlayerStack
+---@param withMultibar boolean?
+---@return number
+function filming.spaceLeft(stack, withMultibar)
+  return withMultibar and (multibarMargins(stack)) or 0
+end
+
 ---One frame of the stack, drawn the way the game draws it, into an image of just the stack, or of
 ---the stack with the multibar beside it and a strip under it.
 ---@param stack PlayerStack
 ---@param path string
 ---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@param strip fun(width: number, top: number)? draws the strip under the stack
-function filming.captureFrame(stack, path, withMultibar, strip)
+---@param sender PlayerStack? the stack whose garbage on its way to this one is drawn above it, as the match draws it
+function filming.captureFrame(stack, path, withMultibar, strip, sender)
   local scale = stack.gfxScale
   local left, right = 0, 0
   if withMultibar then
     left, right = multibarMargins(stack)
   end
-  local width, height = stack.baseWidth * scale + left + right, stack.baseHeight * scale + (strip and STRIP_HEIGHT or 0)
+  local above = filming.spaceAbove(sender) * scale
+  local width, height = stack.baseWidth * scale + left + right, above + stack.baseHeight * scale + (strip and STRIP_HEIGHT or 0)
   if canvas == nil or canvas:getWidth() ~= width or canvas:getHeight() ~= height then
     canvas = love.graphics.newCanvas(width, height)
   end
@@ -111,12 +146,15 @@ function filming.captureFrame(stack, path, withMultibar, strip)
   -- The stack draws itself at its position on a full screen, so the whole thing is shifted back to
   -- the origin - and the same shift is handed to render, because the scissor it sets is in canvas
   -- coordinates and would otherwise clip everything away.
-  local offsetX, offsetY = left - stack.frameOriginX * scale, -stack.frameOriginY * scale
+  local offsetX, offsetY = left - stack.frameOriginX * scale, above - stack.frameOriginY * scale
   love.graphics.translate(offsetX, offsetY)
   stack:render(false, offsetX, offsetY)
   if withMultibar then
     -- The game draws it with the rest of the HUD, from the scene rather than from the stack.
     stack:drawMultibar()
+  end
+  if above > 0 then
+    Telegraph:render(sender, stack)
   end
   love.graphics.pop()
   if strip then
@@ -163,6 +201,7 @@ end
 ---@field to integer? the last frame filmed, the end of the inputs by default
 ---@field withMultibar boolean? whether the stop time and health bars are in the picture
 ---@field withInputs boolean? whether the strip of inputs left is under the picture
+---@field withTelegraph boolean? whether the garbage sent to the stack is shown above it
 
 ---Films a started, dressed match's first stack playing the inputs.
 ---@param clientMatch ClientMatch
@@ -179,6 +218,7 @@ function filming.record(clientMatch, inputs, directory, options)
   stack.engine:receiveConfirmedInput(inputs)
   love.filesystem.createDirectory(directory)
 
+  local sender = options.withTelegraph and filming.sender(clientMatch, stack) or nil
   local strip, pressed
   if options.withInputs then
     strip, pressed = inputStrip(stack)
@@ -187,7 +227,7 @@ function filming.record(clientMatch, inputs, directory, options)
   while stack.engine.clock < to and not clientMatch.engine:hasEnded() do
     local clock = stack.engine.clock
     if clock >= from then
-      filming.captureFrame(stack, string.format("%s/%05d.png", directory, clock), options.withMultibar, strip)
+      filming.captureFrame(stack, string.format("%s/%05d.png", directory, clock), options.withMultibar, strip, sender)
       frames = frames + 1
     end
     if pressed then
