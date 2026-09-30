@@ -19,6 +19,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.PuzzlePathsTests",
   "tools.panelAttackControlRuntime.tests.CpuSeatTests",
   "tools.panelAttackControlRuntime.tests.SeriesFileTests",
+  "tools.panelAttackControlRuntime.tests.ChallengersTests",
   "tools.panelAttackControlRuntime.tests.OnlineRoomTests",
   "tools.panelAttackControlRuntime.tests.PadRepairTests",
   "tools.panelAttackControlRuntime.tests.CpuPlannerTests",
