@@ -1,5 +1,5 @@
 --- Trace a CPU through one vs self game, plan by plan
---- Logs every plan the CPU commits with the presses it costs and the allowance left when it was queued, every chain it ends, and the board at each plan from a chosen frame on. MODEM_TRACE has Modem print every ranking.
+--- Logs every plan the CPU commits with the frames of input it queues and the allowance left when it was queued, every chain it ends, and the board at each plan from a chosen frame on. MODEM_TRACE has Modem print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required seed  The seed the game is dealt from, as cpu/vsSelf prints it
 --- @arg frames  How long to play at most, 7200 by default
@@ -72,7 +72,7 @@ return function(bot)
       for _, plan in ipairs(brain.queuedPlans or {}) do
         if not seen[plan] then
           seen[plan] = true
-          bot:log(string.format("PLAN at clock %d (%d presses, %d allowance left, %d queued, mode %s, chain %d, stop %d): %s", stack.clock,
+          bot:log(string.format("PLAN at clock %d (%d frames, %d allowance left, %d queued, mode %s, chain %d, stop %d): %s", stack.clock,
                                 plan.left, remaining, #brain.plannedInputs, tostring(brain.mode), stack.chain_counter,
                                 (stack.stop_time or 0) + (stack.pre_stop_time or 0), plan.description))
           if stack.clock >= from then

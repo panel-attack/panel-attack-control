@@ -66,7 +66,7 @@ return function(bot)
       for _, plan in ipairs(brain.queuedPlans or {}) do
         if not seen[plan] then
           seen[plan] = true
-          bot:log(string.format("PLAN at clock %d (%d presses, mode %s%s): %s", stack.clock, plan.left, tostring(brain.mode),
+          bot:log(string.format("PLAN at clock %d (%d frames, mode %s%s): %s", stack.clock, plan.left, tostring(brain.mode),
                                 brain.scarce and " scarce" or "", plan.description))
         end
       end

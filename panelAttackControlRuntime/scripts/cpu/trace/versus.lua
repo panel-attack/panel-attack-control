@@ -71,7 +71,7 @@ return function(bot)
           seen[plan] = true
           local kind = string.match(plan.description, "^(%S+)") or "?"
           plansBy[kind] = (plansBy[kind] or 0) + 1
-          bot:log(string.format("PLAN at clock %d (%d presses, mode %s, chain %d): %s", stack.clock, plan.left, tostring(brain.mode),
+          bot:log(string.format("PLAN at clock %d (%d frames, mode %s, chain %d): %s", stack.clock, plan.left, tostring(brain.mode),
                                 stack.chain_counter, plan.description))
         end
       end
@@ -89,6 +89,14 @@ return function(bot)
       local remaining = Allowance.remaining(brain.allowance, stack.clock)
       left.frames = left.frames + 1
       left.empty = left.empty + (remaining <= 0 and 1 or 0)
+      if (remaining <= 0) ~= (left.dry ~= nil) then
+        if remaining <= 0 then
+          left.dry = stack.clock
+        else
+          bot:log(string.format("DRY allowance from %d to %d", left.dry, stack.clock))
+          left.dry = nil
+        end
+      end
       left.underFive = left.underFive + (remaining < 5 and 1 or 0)
       left.underTwenty = left.underTwenty + (remaining < 20 and 1 or 0)
       local poppingNow = false

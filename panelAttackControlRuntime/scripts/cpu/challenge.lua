@@ -83,8 +83,10 @@ return function(bot)
       for _, stage in ipairs(stages) do
         local wins, frames = 0, 0
         for index = 1, seeds do
-          local result = play(name, cpuRun.seed(startIndex + index), stage, maxFrames)
+          local seed = cpuRun.seed(startIndex + index)
+          local result = play(name, seed, stage, maxFrames)
           wins, frames = wins + (result.won and 1 or 0), frames + result.frames
+          bot:log(string.format("game stage %d seed %d: %s", stage.index, seed, result.won and "won" or "lost"))
         end
         total = total + wins
         bot:log(string.format("stage %2d: won %d of %d, mean %.1fs a game", stage.index, wins, seeds, frames / seeds / 60))

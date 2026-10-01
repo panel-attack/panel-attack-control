@@ -21,7 +21,7 @@ return function(bot)
             for _, plan in ipairs(brain.queuedPlans or {}) do
               if not seen[plan] then
                 seen[plan] = true
-                bot:log(string.format("PLAN at clock %d (%d presses, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
+                bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
               end
             end
             if brain.lastDecision and brain.lastDecision ~= decision then
