@@ -119,7 +119,7 @@ return function(bot)
     end
     if next(audit) then
       say("what each finder claimed, against what the engine did with it:")
-      say("  finder      offered   ended  cursor              refused  no match  mid-cascade    combo right  over  under    chain right  over  under    block right  over  under    standing right  off by")
+      say("  finder      offered    held   ended  cursor              refused  no match  mid-cascade    combo right  over  under    chain right  over  under    block right  over  under    standing right  off by")
       local names = {}
       for name in pairs(audit) do
         names[#names + 1] = name
@@ -131,15 +131,15 @@ return function(bot)
       for _, name in ipairs(names) do
         local t = audit[name]
         -- Each figure is out of something different: a plan the puzzle ended under says nothing, a
-        -- plan that made no match says nothing about the size of a match, and a plan pressed into a
-        -- running clear says nothing about whose match came first.
+        -- plan pressed into a running clear says nothing about whose match came first, and a plan
+        -- that claimed a clear and made none says nothing about the size of a match.
         local live = t.checked - t.ended
-        local matched = live - t.noMatch
-        local comparable = matched - t.midCascade
-        say(string.format("  %-10s %7d %7s %7s %22s %9s %12s    %11s %5d %6d    %11s %5d %6d    %11s %5d %6d    %14s %6.2f",
-                          name, t.checked, share(t.ended, t.checked),
+        local standing = live - t.midCascade
+        local comparable = standing - t.noMatch
+        say(string.format("  %-10s %7d %7d %7s %7s %22s %9s %12s    %11s %5d %6d    %11s %5d %6d    %11s %5d %6d    %14s %6.2f",
+                          name, t.checked, t.held or 0, share(t.ended, t.checked),
                           share(t.cursorRight, t.cursorRight + t.cursorWrong), string.format("%s live %d proj %d", share(t.refused, live), t.refusedLive, t.refusedProjected),
-                          share(t.noMatch, live), share(t.midCascade, matched),
+                          share(t.noMatch, standing), share(t.midCascade, live),
                           share(t.comboRight, comparable), t.comboOver, t.comboUnder,
                           share(t.chainRight, comparable), t.chainOver, t.chainUnder,
                           share(t.garbageRight, comparable), t.garbageOver, t.garbageUnder,
