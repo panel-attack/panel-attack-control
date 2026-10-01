@@ -78,7 +78,7 @@ GLOBAL_FLAGS = [
     ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
     ("--scale=N", "Open games at N times 1280x720, at the top left"),
     ("--timeout=SECONDS", "Fail a command that runs longer and close its game (default: no limit)"),
-    ("--window=WxH[@X,Y]", "Open games at this size and position (default: 1024x576@0,0)"),
+    ("--window=WxH[@X,Y]|none", "Open games at this size and position, or with no window at all (default: 1024x576@0,0)"),
 ]
 HELP_FLAG = [("--help", "Show help for command")]
 LEARN_MORE = "LEARN MORE\n  Use `%s <command> --help` for more information about a command." % PROGRAM
@@ -417,8 +417,8 @@ def parse_tool_options(args):
             timeout = option_number(option, int)
         elif option.startswith("--window="):
             window = option.split("=", 1)[1]
-            if not re.match(r"^\d+x\d+(@\d+,\d+)?$", window):
-                raise ToolError("invalid window '%s'; expected WxH or WxH@X,Y" % window)
+            if window != "none" and not re.match(r"^\d+x\d+(@\d+,\d+)?$", window):
+                raise ToolError("invalid window '%s'; expected WxH, WxH@X,Y or none" % window)
         elif option.startswith("--scale="):
             scale = option_number(option, float)
             window = "%dx%d@0,0" % (CANVAS_WIDTH * scale, CANVAS_HEIGHT * scale)

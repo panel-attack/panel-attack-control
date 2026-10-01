@@ -15,6 +15,12 @@ local function testSomethingElseIsNotAWindow()
   assert(window.read(nil) == nil)
 end
 
+local function testNoneMeansNoWindow()
+  assert(window.isNone("none"))
+  assert(not window.isNone(nil))
+  assert(not window.isNone("1280x720"))
+end
+
 local function testNoWindowAskedForIsTheDefault()
   local width, height, x, y = window.resolve(nil)
   assert(width == 1024 and height == 576 and x == 0 and y == 0, table.concat({width, height, x, y}, ","))
@@ -114,3 +120,4 @@ testSomethingElseIsNotAWindow()
 testNoWindowAskedForIsTheDefault()
 testASizeAloneGoesToTheTopLeft()
 testASizeAndPositionAreKeptAsAskedFor()
+testNoneMeansNoWindow()

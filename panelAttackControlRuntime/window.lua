@@ -6,6 +6,15 @@ local window = {}
 -- 2048x1152 desktop, at the top left of the screen
 window.DEFAULT = "1024x576@0,0"
 
+-- a run that opens no window: the game runs without drawing, see windowless.lua
+window.NONE = "none"
+
+---@param spec string?
+---@return boolean
+function window.isNone(spec)
+  return spec == window.NONE
+end
+
 ---Reads a window description, WxH or WxH@X,Y
 ---@param spec string?
 ---@return integer? width

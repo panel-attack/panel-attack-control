@@ -391,6 +391,10 @@ class ToolOptionTests(unittest.TestCase):
         _, window, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
         self.assertEqual(window, "640x360@0,0")
 
+    def test_a_game_can_be_opened_with_no_window(self):
+        _, window, _, _ = tool.parse_tool_options(["--window=none", "list"])
+        self.assertEqual(window, "none")
+
 
 class SeedTests(unittest.TestCase):
     def setUp(self):

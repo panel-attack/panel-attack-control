@@ -30,6 +30,10 @@ end
 local startupCrash = hooks.unattendedCrash(nil, reportCrash)
 love.errorhandler = startupCrash
 
+if window.isNone(run.window) then
+  require("tools.panelAttackControlRuntime.windowless").install(love)
+end
+
 -- loaded by its full path, because this folder's own main.lua is the one love.filesystem sees first
 assert(loadfile(repository .. "/main.lua"))()
 

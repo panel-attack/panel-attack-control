@@ -43,4 +43,7 @@ function love.conf(t)
   t.identity = run.identity
   t.window.width, t.window.height, t.window.x, t.window.y = window.resolve(run.window)
   t.window.fullscreen = false
+  if window.isNone(run.window) then
+    t.window = false
+  end
 end

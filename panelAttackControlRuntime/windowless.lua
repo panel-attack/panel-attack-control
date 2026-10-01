@@ -1,0 +1,156 @@
+-- Stands in for love.graphics and love.window in a game opened with --window=none.
+-- LÖVE starts with no window and refuses to make images, canvases or fonts without one, while the
+-- game's frame loop already skips drawing whenever love.graphics is not active. So everything the
+-- game makes is a stand-in that only knows its size, and every drawing call does nothing. Images
+-- keep their real size and scale, which the game checks as it loads them.
+local windowless = {}
+
+-- the game's 1x canvas, common/engine/consts.lua
+local WIDTH, HEIGHT = 1280, 720
+-- a fixed width per character is enough for laying text out that nobody sees
+local CHARACTER_WIDTH, LINE_HEIGHT = 8, 16
+
+local function doNothing()
+end
+
+---An object that answers what it is asked about its size and does nothing for anything else
+---@param kind string the LÖVE type it stands in for
+---@param width number
+---@param height number
+---@param scale number? the DPI scale, 1 unless given
+---@return table
+local function standIn(kind, width, height, scale)
+  scale = scale or 1
+  local object = {}
+  local answers = {
+    type = function() return kind end,
+    typeOf = function(_, name) return name == kind or name == "Object" or name == "Drawable" or name == "Texture" end,
+    getDimensions = function() return width, height end,
+    getWidth = function() return width end,
+    getHeight = function() return height end,
+    getPixelDimensions = function() return width * scale, height * scale end,
+    getPixelWidth = function() return width * scale end,
+    getPixelHeight = function() return height * scale end,
+    getDPIScale = function() return scale end,
+    getViewport = function() return 0, 0, width, height end,
+    getFilter = function() return "linear", "linear", 1 end,
+    getWrap = function() return "clamp", "clamp" end,
+    release = function() return true end,
+  }
+  local function returnSelf()
+    return object
+  end
+
+  return setmetatable(object, {__index = function(_, name)
+    return answers[name] or returnSelf
+  end})
+end
+
+---A font whose text is CHARACTER_WIDTH a character on LINE_HEIGHT lines
+---@return table
+local function font()
+  local object = standIn("Font", 0, LINE_HEIGHT)
+  local index = getmetatable(object).__index
+  local answers = {
+    getWidth = function(_, text) return CHARACTER_WIDTH * #tostring(text or "") end,
+    getHeight = function() return LINE_HEIGHT end,
+    getLineHeight = function() return 1 end,
+    getBaseline = function() return LINE_HEIGHT * 3 / 4 end,
+    getAscent = function() return LINE_HEIGHT * 3 / 4 end,
+    getDescent = function() return -LINE_HEIGHT / 4 end,
+    getWrap = function(_, text, limit)
+      text = tostring(text or "")
+      return math.min(limit or math.huge, CHARACTER_WIDTH * #text), {text}
+    end,
+  }
+  getmetatable(object).__index = function(self, name)
+    return answers[name] or index(self, name)
+  end
+
+  return object
+end
+
+---An image the size of the file or pixels it is made from. A file is decoded only to be measured.
+---@param images table love.image or a stand in
+---@param source string|table a path, or decoded pixels
+---@param settings table?
+---@return table
+local function image(images, source, settings)
+  local data = type(source) == "string" and images.newImageData(source) or source
+  local pixelWidth, pixelHeight = data:getDimensions()
+  if type(source) == "string" then
+    data:release()
+  end
+  local scale = settings and settings.dpiscale
+    or tonumber(type(source) == "string" and string.match(source, "@(%d+)x%.[^/]*$")) or 1
+
+  return standIn("Image", pixelWidth / scale, pixelHeight / scale, scale)
+end
+
+---love.graphics for a game with no window
+---@param images table love.image or a stand in
+---@return table
+function windowless.graphics(images)
+  local defaultFont = font()
+  local graphics = {
+    isActive = function() return false end,
+    isCreated = function() return false end,
+    getDimensions = function() return WIDTH, HEIGHT end,
+    getWidth = function() return WIDTH end,
+    getHeight = function() return HEIGHT end,
+    getPixelDimensions = function() return WIDTH, HEIGHT end,
+    getDPIScale = function() return 1 end,
+    getFont = function() return defaultFont end,
+    setNewFont = function() return defaultFont end,
+    getBackgroundColor = function() return 0, 0, 0, 1 end,
+    getColor = function() return 1, 1, 1, 1 end,
+    getBlendMode = function() return "alpha", "alphamultiply" end,
+    getStats = function() return {drawcalls = 0, texturememory = 0, images = 0, canvases = 0, fonts = 0} end,
+    getRendererInfo = function() return "none", "0", "none", "none" end,
+    newImage = function(source, settings) return image(images, source, settings) end,
+    newCanvas = function(width, height) return standIn("Canvas", width or WIDTH, height or HEIGHT) end,
+    newFont = function() return font() end,
+    newQuad = function(_, _, width, height) return standIn("Quad", width or 0, height or 0) end,
+    newText = function() return standIn("Text", 0, LINE_HEIGHT) end,
+    newTextBatch = function() return standIn("TextBatch", 0, LINE_HEIGHT) end,
+    newSpriteBatch = function() return standIn("SpriteBatch", 0, 0) end,
+    newShader = function() return standIn("Shader", 0, 0) end,
+    newMesh = function() return standIn("Mesh", 0, 0) end,
+  }
+
+  return setmetatable(graphics, {__index = function()
+    return doNothing
+  end})
+end
+
+---love.window for a game with no window
+---@return table
+function windowless.window()
+  local window = {
+    isOpen = function() return false end,
+    getMode = function() return WIDTH, HEIGHT, {fullscreen = false, x = 0, y = 0, display = 1} end,
+    getPosition = function() return 0, 0, 1 end,
+    getDesktopDimensions = function() return WIDTH, HEIGHT end,
+    getFullscreen = function() return false end,
+    isMaximized = function() return false end,
+    isMinimized = function() return false end,
+    hasFocus = function() return false end,
+    getDPIScale = function() return 1 end,
+    getTitle = function() return "" end,
+    setMode = function() return false end,
+    updateMode = function() return false end,
+  }
+
+  return setmetatable(window, {__index = function()
+    return doNothing
+  end})
+end
+
+---Puts the stand-ins in place of LÖVE's own, before the game loads
+---@param love table
+function windowless.install(love)
+  love.graphics = windowless.graphics(love.image)
+  love.window = windowless.window()
+end
+
+return windowless
