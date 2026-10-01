@@ -28,6 +28,7 @@ local CpuSeat = require("tools.panelAttackControlRuntime.scripts.league.CpuSeat"
 local SeriesFile = require("tools.panelAttackControlRuntime.scripts.league.SeriesFile")
 local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
+local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 
 -- how long a readied-up room may go without starting a match before the bot decides the other side
@@ -290,7 +291,11 @@ end
 ---@param bot ScriptBot
 local function play(bot)
   local opponent = bot:arg("opponent", "JamBoxTest2")
-  local driver = inputDrivers.create(bot, bot:arg("input", "keyboard") == "pad")
+  local wantsPad = bot:arg("input", "keyboard") == "pad"
+  if not wantsPad then
+    Controllers.ignore()
+  end
+  local driver = inputDrivers.create(bot, wantsPad)
   local cpuName = cpuNameFor(bot)
   local firstTo = tonumber(bot:arg("firstTo", ""))
   local maxGames = tonumber(bot:arg("maxGames", "")) or math.huge

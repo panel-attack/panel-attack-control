@@ -1,11 +1,12 @@
---- Sit the league champion in the online lobby and play whoever challenges it, a first-to set each
+--- Sit a league host in the online lobby and play whoever challenges it, a first-to set each
 --- Open the game first with `launch user-id=<id> username=<name>` so it logs in to that account.
---- The rooms are unranked. After each set the champion leaves the room and takes the next challenger,
---- someone other than the last one whenever anyone else is waiting.
---- @arg cpu  A folder under common/engine/computerPlayers, the champion's CPU
---- @arg entry  The league entry the champion is, written into the tally
+--- The rooms are unranked. After each set the host leaves the room and takes the next challenger,
+--- someone other than the last one whenever anyone else is waiting. Controllers plugged in are ignored.
+--- @arg cpu  A folder under common/engine/computerPlayers, the host's CPU
+--- @arg entry  What the host is called in the tally, its league entry and difficulty
 --- @arg firstTo  Wins that decide a set, 10 by default
 --- @arg level  The level the champion plays at, 10 by default whatever the profile says
+--- @arg difficulty  A named CPU difficulty (copper, bronze, silver, gold) the CPU plays at, full strength when left out
 --- @arg tallyFile  The file each set's line is appended to
 --- @arg stopFile  The champion leaves the lobby once this file exists, checked between sets only
 --- @arg loginFile  The file the server's answer to the login is written to
@@ -20,6 +21,7 @@ local Challengers = require("tools.panelAttackControlRuntime.scripts.league.Chal
 local CpuSeat = require("tools.panelAttackControlRuntime.scripts.league.CpuSeat")
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
+local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
 
 -- the champion always reads itself as the left side, so a game it won is "left"
 local CHAMPION = "left"
@@ -155,11 +157,15 @@ local function host(bot)
   local firstTo = tonumber(bot:arg("firstTo", "10"))
   local level = assert(tonumber(bot:arg("level", "10")), "--level must be a number")
   local stopFile = bot:arg("stopFile")
+  Controllers.ignore()
   local driver = inputDrivers.create(bot, false)
   -- built once so a CPU that does not load fails here and not in front of a challenger
   ComputerPlayer.load(cpuName, {clock = 0})
+  local difficulty = bot:arg("difficulty")
+  assert(not difficulty or CpuProvider.setDifficulty(difficulty, false), "the game has no CPU difficulty named " .. tostring(difficulty))
   assert(CpuSeat.seat(cpuName), "the game has no CPU named " .. cpuName .. " to seat")
-  bot:log("hosting challengers with CPU " .. cpuName .. " at level " .. level .. ", first to " .. firstTo)
+  bot:log("hosting challengers with CPU " .. cpuName .. " at difficulty " .. tostring(difficulty or "full") .. ", level " .. level
+          .. ", first to " .. firstTo)
 
   OnlineRoom.enterLobby(bot)
   -- the identity is prepared unranked; set here as well so a profile change can never rank these games
