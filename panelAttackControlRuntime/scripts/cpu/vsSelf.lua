@@ -5,6 +5,7 @@
 --- @arg frames  The longest a game may run, 7200 by default
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level it plays at, 10 by default
+--- @arg seed  One seed to play instead of the numbered ones, such as a seed a test or a trace names
 --- @arg replay  Set to save each game as a replay under this identity's replays folder, playable from the game's replay browser
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -164,7 +165,7 @@ return function(bot)
     local totalLines, totalFrames, worst = 0, 0, 0
     local started = love.timer.getTime()
     for offset = 1, seedCount do
-      local seed = cpuRun.seed(startIndex + offset)
+      local seed = bot:arg("seed") and tonumber(bot:arg("seed")) or cpuRun.seed(startIndex + offset)
       local result = play(name, seed, maxFrames, level, saving)
       if result.replayPath then
         bot:log("replay: " .. result.replayPath)

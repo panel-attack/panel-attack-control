@@ -9,6 +9,7 @@
 --- @arg width  How wide training's blocks are, 6 by default
 --- @arg height  How tall training's blocks are, 12 by default
 --- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
+--- @arg strength  How strongly it plays, a name from Difficulty.NAMES, or two separated by a comma for a seat each; full strength by default
 --- @arg shot  Seconds into the first match to take a screenshot and end the watch there
 --- @arg continues  How many continues a challenge run may spend before the watch ends, 10 by default
 --- @flag solution  Play the first puzzle's recorded solution through the client instead of the CPU
@@ -177,7 +178,10 @@ return function(bot)
   if bot:arg("plays") and not CpuProvider.setPlays(bot:arg("plays"), false) then
     bot:fail("the CPU cannot play as " .. bot:arg("plays") .. ", expected all or a player number")
   end
-  bot:log("watching " .. CpuProvider.selection() .. " play " .. mode.setup)
+  if bot:arg("strength") and not CpuProvider.setDifficulty(bot:arg("strength"), false) then
+    bot:fail("no CPU difficulty called " .. bot:arg("strength"))
+  end
+  bot:log("watching " .. CpuProvider.selection() .. " at " .. CpuProvider.difficulty() .. " play " .. mode.setup)
 
   menus.openMainMenuEntry(bot, mode.entry, mode.setup)
 
