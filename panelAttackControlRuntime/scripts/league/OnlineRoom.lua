@@ -59,6 +59,11 @@ function OnlineRoom.returnToLobby(bot)
     if bot:scene() == "Lobby" then
       return
     end
+    -- logged out: escape here quits the game, so log in again instead
+    if bot:scene() == "MainMenu" then
+      OnlineRoom.enterLobby(bot)
+      return
+    end
     bot:press("escape", 4)
     bot:waitSeconds(1)
   end

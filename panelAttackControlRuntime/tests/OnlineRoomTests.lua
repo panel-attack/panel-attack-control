@@ -35,3 +35,44 @@ assert(bot.presses == 0, "nothing is pressed once the room has closed: " .. bot.
 bot, driver = botOn("CharacterSelect2p")
 OnlineRoom.readyUp(bot, driver)
 assert(bot.presses > 0, "in character select it presses until the room is ready")
+
+-- A client logged out of the server lands on the main menu, where escape quits the game. So from
+-- there it logs in again rather than backing out any further.
+local menuBot = {escapes = 0}
+function menuBot:scene()
+  return "MainMenu"
+end
+function menuBot:press()
+  self.escapes = self.escapes + 1
+end
+function menuBot:waitSeconds() end
+function menuBot:log() end
+local enterLobby = OnlineRoom.enterLobby
+local loggedInAgain = false
+OnlineRoom.enterLobby = function()
+  loggedInAgain = true
+end
+OnlineRoom.returnToLobby(menuBot)
+OnlineRoom.enterLobby = enterLobby
+assert(menuBot.escapes == 0, "escape is never pressed on the main menu: " .. menuBot.escapes)
+assert(loggedInAgain, "a client on the main menu logs in to the lobby again")
+
+-- Backing out of a stray menu can itself land on the main menu, and the next escape would quit
+local strayBot = {escapes = 0, current = "OptionsMenu"}
+function strayBot:scene()
+  return self.current
+end
+function strayBot:press()
+  self.escapes = self.escapes + 1
+  self.current = "MainMenu"
+end
+function strayBot:waitSeconds() end
+function strayBot:log() end
+loggedInAgain = false
+OnlineRoom.enterLobby = function()
+  loggedInAgain = true
+end
+OnlineRoom.returnToLobby(strayBot)
+OnlineRoom.enterLobby = enterLobby
+assert(strayBot.escapes == 1, "escape stops once it reaches the main menu: " .. strayBot.escapes)
+assert(loggedInAgain, "a client backed out to the main menu logs in to the lobby again")
