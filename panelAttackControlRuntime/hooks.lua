@@ -35,14 +35,14 @@ function hooks.wrapUpdate(update, beforeUpdate)
   end
 end
 
--- Reports focus as active while claimsFocus is true, preventing the game from pausing on focus loss.
+-- Reports focus as active whatever the window says, so the game never pauses a match on focus loss.
+-- A loss between commands would otherwise stick and pause every match the next command starts.
 ---@param focus fun(focused: boolean)?
----@param claimsFocus fun(): boolean
 ---@return fun(focused: boolean)
-function hooks.wrapFocus(focus, claimsFocus)
-  return function(focused)
+function hooks.wrapFocus(focus)
+  return function()
     if focus then
-      return focus(focused or claimsFocus())
+      return focus(true)
     end
   end
 end

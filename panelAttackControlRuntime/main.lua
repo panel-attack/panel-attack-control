@@ -88,4 +88,4 @@ love.update = hooks.wrapUpdate(love.update, function()
     jobRunner:update()
   end
 end)
-love.focus = hooks.wrapFocus(love.focus, ScriptRunner.isRunning)
+love.focus = hooks.wrapFocus(love.focus)

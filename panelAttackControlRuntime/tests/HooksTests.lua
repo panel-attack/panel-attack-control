@@ -56,22 +56,13 @@ local function testUpdateRunsTheScriptWhenTheMainFileHasNoUpdate()
 end
 
 -- the game pauses a match on lost focus, and nobody at the keyboard is going to click back in
-local function testARunningScriptKeepsFocus()
+local function testLostFocusReachesTheGameAsFocused()
   local calls, record = recorder()
-  local focus = hooks.wrapFocus(record("focus"), function() return true end)
+  local focus = hooks.wrapFocus(record("focus"))
 
   focus(false)
 
   assert(calls[1][1] == true)
-end
-
-local function testFocusIsPassedOnWithoutAScript()
-  local calls, record = recorder()
-  local focus = hooks.wrapFocus(record("focus"), function() return false end)
-
-  focus(false)
-
-  assert(calls[1][1] == false)
 end
 
 local function testLoadRunsBeforeTheGameLoadsAndAfterIt()
@@ -211,8 +202,7 @@ testTheGameNamingAnIdentityGetsTheRunsIdentity()
 testTheGameAskingForItsSourceGetsTheCheckout()
 testUpdateRunsTheScriptBeforeTheGame()
 testUpdateRunsTheScriptWhenTheMainFileHasNoUpdate()
-testARunningScriptKeepsFocus()
-testFocusIsPassedOnWithoutAScript()
+testLostFocusReachesTheGameAsFocused()
 testLoadRunsBeforeTheGameLoadsAndAfterIt()
 testACrashEndsTheProcessWithAFailureStatus()
 testACrashIsLoggedAsAFailureTheToolReads()
