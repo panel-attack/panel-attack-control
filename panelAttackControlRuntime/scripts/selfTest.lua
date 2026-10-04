@@ -31,6 +31,17 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.DemoDriverTests",
   "tools.panelAttackControlRuntime.tests.AccountLoginTests",
   "tools.panelAttackControlRuntime.tests.LevelPresetTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerTreeViewTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerTransportTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerSceneTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerCatalogTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerTrackTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerTimelineTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerPlayerRecorderTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerChampionTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerPlanCaptureTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerPuzzleCutTests",
+  "tools.panelAttackControlRuntime.tests.DebuggerPuzzleQueueTests",
 }
 
 return function(bot)

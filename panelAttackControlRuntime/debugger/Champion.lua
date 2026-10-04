@@ -1,0 +1,203 @@
+local logger = require("common.lib.logger")
+
+-- Which CPU folder plays each participant: the league's sealed champion, seated as an untracked
+-- computerPlayers/Modem<n> folder, or the checkout's own Modem, reloadable without restarting the game
+local Champion = {}
+
+-- the working copy's folder under common/engine/computerPlayers
+Champion.WORKING = "Modem"
+Champion.PLAYERS = "common/engine/computerPlayers"
+local MODULE_PREFIX = "common.engine.computerPlayers."
+
+---@type string? the folder seated this session, so a track does not compare the files again
+local seatedFolder = nil
+-- folders of the sealed entries seated this session, by entry
+local seatedEntries = {}
+
+-- The league repository, CPU_LEAGUE when set, as seatChampion.sh finds it
+---@return string
+function Champion.leagueRoot()
+  return os.getenv("CPU_LEAGUE") or ((os.getenv("HOME") or "") .. "/Applications/panel-attack/panel-attack-cpu-league")
+end
+
+-- The checkout the game runs from, on disk, where seated folders are written
+---@return string?
+function Champion.checkoutRoot()
+  return love.filesystem.getRealDirectory(Champion.PLAYERS .. "/computerPlayer.lua")
+end
+
+---@param path string
+---@return string?
+local function readFile(path)
+  local file = io.open(path, "rb")
+  if not file then
+    return nil
+  end
+  local text = file:read("*a")
+  file:close()
+  return text
+end
+
+---@param path string
+---@param text string
+local function writeFile(path, text)
+  local file = assert(io.open(path, "wb"))
+  file:write(text)
+  file:close()
+end
+
+---@param text string
+---@return string
+local function quote(text)
+  return "'" .. string.gsub(text, "'", "'\\''") .. "'"
+end
+
+-- Splits an entry like Modem-36 into its CPU name and the folder it is seated as
+---@param entry string
+---@return string? name
+---@return string? folder
+function Champion.folderFor(entry)
+  local name, number = string.match(entry or "", "^(%a+)-(%d+)$")
+  if not name then
+    return nil, nil
+  end
+  return name, name .. number
+end
+
+-- The league's current champion, read from the league's state.lua; nil when no league is found
+---@param leagueRoot string?
+---@return {entry: string, folder: string}?
+function Champion.current(leagueRoot)
+  local chunk = loadfile((leagueRoot or Champion.leagueRoot()) .. "/state.lua")
+  if not chunk then
+    return nil
+  end
+  local ok, state = pcall(chunk)
+  if not ok or type(state) ~= "table" or type(state.champion) ~= "string" then
+    return nil
+  end
+  local _, folder = Champion.folderFor(state.champion)
+  if not folder then
+    return nil
+  end
+  return {entry = state.champion, folder = folder}
+end
+
+-- Every file of the sealed CPU and the text it is seated with: requires of its own folder pointed at the
+-- new one, plus the <folder>.lua shim ComputerPlayer.load looks for
+---@param sealedDir string
+---@param name string the CPU's own folder name, e.g. Modem
+---@param folder string e.g. Modem36
+---@return table<string, string> files relative path -> text
+function Champion.seatedFiles(sealedDir, name, folder)
+  local files = {}
+  local own = (MODULE_PREFIX .. name .. "."):gsub("%p", "%%%0")
+  local pipe = assert(io.popen("cd " .. quote(sealedDir) .. " && find . -type f"))
+  for path in pipe:lines() do
+    local relative = string.gsub(path, "^%./", "")
+    local text = assert(readFile(sealedDir .. "/" .. relative))
+    if string.match(relative, "%.lua$") then
+      text = string.gsub(text, own, MODULE_PREFIX .. folder .. ".")
+    end
+    files[relative] = text
+  end
+  pipe:close()
+  files[folder .. ".lua"] = 'return require("' .. MODULE_PREFIX .. folder .. "." .. name .. '")\n'
+  return files
+end
+
+-- Whether every file of the seated folder already holds what seating would write
+---@param target string
+---@param files table<string, string>
+---@return boolean
+local function isCurrent(target, files)
+  for relative, text in pairs(files) do
+    if readFile(target .. "/" .. relative) ~= text then
+      return false
+    end
+  end
+  return true
+end
+
+-- Drops the loaded modules of a CPU folder so the next require reads them from disk
+---@param folder string
+---@return integer dropped
+function Champion.unload(folder)
+  local prefix = MODULE_PREFIX .. folder .. "."
+  local dropped = 0
+  for key in pairs(package.loaded) do
+    if key == MODULE_PREFIX .. folder or string.sub(key, 1, #prefix) == prefix then
+      package.loaded[key] = nil
+      dropped = dropped + 1
+    end
+  end
+  return dropped
+end
+
+-- Installs an entry's sealed CPU as computerPlayers/<folder> unless that folder already holds it, the way
+-- seatChampion.sh does
+---@param entry string e.g. Modem-36
+---@param leagueRoot string?
+---@param checkoutRoot string?
+---@return string folder
+---@return boolean changed whether files were written
+function Champion.seatEntry(entry, leagueRoot, checkoutRoot)
+  local name, folder = Champion.folderFor(entry)
+  assert(name and folder, "an entry looks like Modem-36, got " .. tostring(entry))
+  local sealedDir = (leagueRoot or Champion.leagueRoot()) .. "/sealed/" .. entry .. "/cpu/" .. name
+  checkoutRoot = checkoutRoot or assert(Champion.checkoutRoot(), "cannot find the checkout on disk")
+  local target = checkoutRoot .. "/" .. Champion.PLAYERS .. "/" .. folder
+  local files = Champion.seatedFiles(sealedDir, name, folder)
+  if isCurrent(target, files) then
+    return folder, false
+  end
+
+  os.execute("rm -rf " .. quote(target))
+  for relative, text in pairs(files) do
+    local directory = string.match(target .. "/" .. relative, "^(.*)/[^/]+$")
+    os.execute("mkdir -p " .. quote(directory))
+    writeFile(target .. "/" .. relative, text)
+  end
+  Champion.unload(folder)
+  logger.info("seated " .. entry .. " as computerPlayers/" .. folder)
+  return folder, true
+end
+
+-- Installs the champion's sealed CPU as computerPlayers/<folder> when it is not there yet
+---@return string? folder nil when there is no champion to seat
+function Champion.seat()
+  if seatedFolder then
+    return seatedFolder
+  end
+  local champion = Champion.current()
+  if not champion then
+    return nil
+  end
+  seatedFolder = Champion.seatEntry(champion.entry)
+  return seatedFolder
+end
+
+-- The ComputerPlayer.load name a participant plays with, nil for one that is not a CPU
+---@param participant DebuggerParticipant
+---@param entry string? the sealed entry an "entry" participant plays, e.g. Modem-35
+---@return string?
+function Champion.cpuNameFor(participant, entry)
+  if participant == "working" then
+    return Champion.WORKING
+  elseif participant == "champion" then
+    return Champion.seat()
+  elseif participant == "entry" and entry then
+    seatedEntries[entry] = seatedEntries[entry] or Champion.seatEntry(entry)
+    return seatedEntries[entry]
+  end
+  return nil
+end
+
+-- Drops the working copy's modules so the next load reads its Lua from disk again; the champion's
+-- folder is a different module path and stays loaded
+---@return integer dropped
+function Champion.reloadWorkingCopy()
+  return Champion.unload(Champion.WORKING)
+end
+
+return Champion

@@ -12,6 +12,7 @@
 --- @arg settled  Set to play on past the frame, idle, until no panel is clearing, falling or swapping, and cut there
 --- @arg reveals  How many of the block's next revealed rows are shown, 2 by default
 --- @arg out  An absolute path to also write the puzzle to, as a puzzle file of one set holding only it
+--- @arg draft  Set to also write the cut to the debugger's puzzle queue as a draft, with this text as its note: the puzzle as the debugger cuts it, blocks on their way included
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
@@ -26,6 +27,8 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")
+local PuzzleCut = require("tools.panelAttackControlRuntime.debugger.PuzzleCut")
+local PuzzleQueue = require("tools.panelAttackControlRuntime.debugger.PuzzleQueue")
 require("common.engine.Puzzle")
 
 -- how long --settled waits for the board to come to rest before cutting it anyway
@@ -48,6 +51,7 @@ local function missionGame(bot)
   local mode = mission.puzzle:toGameMode()
   local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
+  cpuRun.seatAttacker(match, stack, mission.puzzle)
   stack:setMaxRunsPerFrame(1)
   match:start()
   local player = HeadlessMission.playerFor(cpu, match, stack)
@@ -80,7 +84,8 @@ local function challengeGame(bot)
   match.computerPlayers[1] = player
 
   return {match = match, stack = stack, index = 1,
-          name = string.format("challenge %d stage %d seed %d played by %s", difficulty, stageIndex, seed, cpu)}
+          name = string.format("challenge %d stage %d seed %d played by %s", difficulty, stageIndex, seed, cpu),
+          source = {kind = "challenge", difficulty = difficulty, stage = stageIndex, seed = seed, cpu = cpu}}
 end
 
 -- The replay's text, read from an absolute path or from the save directory.
@@ -227,6 +232,26 @@ local function writeFile(bot, path, entry, lines)
   handle:close()
 end
 
+-- Writes the cut to the debugger's queue, made by the debugger's own cut so the blocks on their way come with it
+---@return string path
+local function writeDraft(bot, game, note)
+  local stack, match = game.stack, game.match
+  local puzzle, incoming, warnings = PuzzleCut.puzzleFrom(stack, match, game.puzzle)
+  local source = {title = game.name, frame = stack.clock, clock = stack.clock, seat = game.index}
+  for key, value in pairs(game.source or {}) do
+    source[key] = value
+  end
+  local draft = {Version = PuzzleCut.DRAFT_VERSION, createdAt = os.date("%Y-%m-%dT%H:%M:%S"), note = note, status = "draft",
+                 slug = game.name:lower():gsub("[^%w]+", "-"), source = source, puzzle = puzzle, incoming = incoming,
+                 warnings = warnings}
+  local path = PuzzleQueue.writeDraft(draft)
+  if not path then
+    bot:fail("the draft could not be written to " .. PuzzleQueue.queueDirectory())
+  end
+
+  return path
+end
+
 return function(bot)
   local frame = cpuRun.number(bot, "frame", 0)
   local reveals = cpuRun.number(bot, "reveals", 2)
@@ -260,9 +285,6 @@ return function(bot)
     if (stack.pre_stop_time or 0) > 0 then
       bot:log(string.format("WARNING: pre-stop %d is left out: a puzzle has only stop, and pre-stop runs before it while panels pop."
         .. " Stop + pre-stop is %d", stack.pre_stop_time, stack.stop_time + stack.pre_stop_time))
-    end
-    if stack.incomingGarbage and stack.incomingGarbage:len() > 0 then
-      bot:log("WARNING: blocks queued for this stack but not yet dropped are left out: " .. stack.incomingGarbage:toString())
     end
     if match:hasEnded() then
       bot:log("WARNING: the game had ended when it was cut")
@@ -312,6 +334,11 @@ return function(bot)
     if out then
       writeFile(bot, out, entry, lines)
       bot:log("written to " .. out)
+    end
+
+    local note = bot:arg("draft")
+    if note then
+      bot:log("draft written to " .. writeDraft(bot, game, note))
     end
   end)
 end
