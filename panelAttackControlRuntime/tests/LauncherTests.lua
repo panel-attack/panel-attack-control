@@ -81,6 +81,26 @@ local function testTheQuitCallbackRunsAfterTheDrawQuits()
 end
 
 -- testLauncher exits at load time when no test matches its filter
+-- with no window the game never draws, and testLauncher only quits from its draw
+local function testALauncherThatQuitsWhileDrawingEndsWithNoWindow()
+  local graphics = fakeGraphics()
+  graphics.isActive = function() return false end
+  local fakeLove = {event = {}, graphics = graphics}
+  local bot = fakeBot({})
+  local frames = 0
+  bot.wait = function()
+    frames = frames + 1
+    assert(frames < 10, "the launcher never drew")
+  end
+  local status = Launcher.run(bot, "fakeLauncher.lua", {}, {love = fakeLove, loadFile = function()
+    return loadstring([[
+      function love.draw() love.event.quit() end
+      function love.quit() os.exit(5) end
+    ]], "=fakeLauncher")
+  end})
+  assert(status == 5, status)
+end
+
 local function testExitingWhileLoadingStopsBeforeTheFirstUpdate()
   local status, bot = launch([[
     os.exit(1)
@@ -229,6 +249,7 @@ testCallbacksAreCapturedInsteadOfInstalled()
 testTheQuitStatusIsTheResult()
 testNothingIsDrawnAfterTheUpdateQuits()
 testTheQuitCallbackRunsAfterTheDrawQuits()
+testALauncherThatQuitsWhileDrawingEndsWithNoWindow()
 testExitingWhileLoadingStopsBeforeTheFirstUpdate()
 testExitWithTrueIsSuccess()
 testTheLoadCallbackGetsTheArgumentsWithoutTheLauncherPath()

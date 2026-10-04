@@ -173,6 +173,10 @@ function Launcher.run(bot, path, args, options)
       call(callbacks.update, realLove.timer and realLove.timer.getDelta() or 1 / 60)
       if status == nil then
         bot:wait(1)
+        -- with no window the game never draws, and testLauncher decides it is done while drawing
+        if realLove.graphics and realLove.graphics.isActive and not realLove.graphics.isActive() then
+          realLove.draw()
+        end
         if drawError then
           error(drawError, 0)
         end
