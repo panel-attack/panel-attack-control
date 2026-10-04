@@ -1,0 +1,249 @@
+{
+  "Version": 3,
+  "Puzzle Sets": [
+    {
+      "Set Name": "raisingCases",
+      "Description": "Round 2 raising cases 1-4 (clear the first block on its way) and case 6 (one clear under an 11-row chain), with the fastest Solutions found.",
+      "Puzzles": [
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "Immediately",
+          "Stop": 0,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 5,
+            "Row": 5
+          },
+          "Solution": "E1A1E1A1Q1A1C1A1Q1A1C1A1Q1A51I1A1B1A1Q1A1B1A1Q1A116C1A1C1A1Q1A1I1A1B1A1Q1A300",
+          "Stack": "00[==]\n062430\n[====]\n054003\n012065\n226132\n651313\n313661",
+          "PanelBuffer": "623626342453531261464326656264435132316543261431",
+          "GarbagePanelBuffer": "315241126136364252",
+          "GarbageDropColumns": [
+            1,
+            1,
+            4,
+            1,
+            1,
+            1
+          ],
+          "AttackPattern": {
+            "delayBeforeStart": -1290,
+            "delayBeforeRepeat": 91,
+            "disableQueueLimit": true,
+            "mergeComboMetalQueue": false,
+            "attackPatterns": [
+              {
+                "width": 3,
+                "height": 1,
+                "chain": false,
+                "startTime": 1208,
+                "metal": false
+              },
+              {
+                "width": 4,
+                "height": 1,
+                "chain": false,
+                "startTime": 1208,
+                "metal": false
+              },
+              {
+                "chainEndTime": 1578,
+                "chain": [
+                  1381,
+                  1511
+                ]
+              },
+              {
+                "width": 5,
+                "height": 1,
+                "chain": false,
+                "startTime": 1381,
+                "metal": false
+              },
+              {
+                "width": 3,
+                "height": 1,
+                "chain": false,
+                "startTime": 1675,
+                "metal": false
+              },
+              {
+                "width": 3,
+                "height": 1,
+                "chain": false,
+                "startTime": 1763,
+                "metal": false
+              }
+            ]
+          },
+          "Help Description": "Cut from challenge difficulty 8 stage 6 (seed 1512450582) at level 10, at clock 1290, where Modem raised two rows and died: the stage's 3-wide and 4-wide are on their way and land around frame 100, the 3-wide on the 4-wide at the right and the 4-wide above them at the left, and nothing above the 6-wide can reach them until the 6-wide is cleared. Walk the green at the right of row 3 to the two greens on the left: they clear and the left side drops, leaving the cyan in the right column alone under the 6-wide. Move the blue and then the pink out of row 4 beside it: the cyan falls onto the two cyans below, the 6-wide comes down with it, and the three cyans clear it. Then line up yellows in column 4 under the yellow beneath the 4-wide, the one from row 4 and the one in the revealed row: three yellows clear the 4-wide and both blocks on it."
+        },
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "Immediately",
+          "Stop": 0,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 3,
+            "Row": 2
+          },
+          "Solution": "E1A1Q1A1C1A1Q1A1C1A1Q1A1B1A1B1A1B1A1Q1A1B1A1Q1A1I1A1I1A1C1A1C1A1C1A1C1A1Q1A3I1A1I1A1I1A1Q1A5E1A1E1A1E1A1Q1A51E1A1B1A1B1A1B1A1B1A1Q1A300",
+          "Stack": "[====]\n300000\n600000\n100000\n300000\n500005\n400005\n600002\n525603",
+          "PanelBuffer": "651315165462321343216214421451516265324346136423",
+          "GarbagePanelBuffer": "632163516242",
+          "AttackPattern": {
+            "delayBeforeStart": -839,
+            "delayBeforeRepeat": 91,
+            "disableQueueLimit": true,
+            "mergeComboMetalQueue": false,
+            "attackPatterns": [
+              {
+                "chainEndTime": 851,
+                "chain": [
+                  640,
+                  717,
+                  784
+                ]
+              },
+              {
+                "height": 1,
+                "chain": false,
+                "startTime": 640,
+                "metal": false,
+                "width": 3
+              },
+              {
+                "chainEndTime": 1769,
+                "chain": [
+                  1428,
+                  1497,
+                  1566,
+                  1633,
+                  1702
+                ]
+              }
+            ]
+          },
+          "Help Description": "Cut from challenge difficulty 6 stage 1 (seed 1512449774) at level 10, at clock 839, where Modem raised two rows and died: the stage's three-row chain block lands on the 6-wide around frame 100 and tops the stack out, with a 3-wide behind it. The blocks rest on the left column, and every panel taken out of it brings them down a row. Starting before they land, walk the blue along the bottom row under the blue in the left column, and a pink into the right column under its green and two pinks. Pull the yellow and then the second panel from the top, a blue, out of the left column, and swap that blue back in at row 3: three blues clear, and the blocks come down onto the right column. Take the green out from under the pinks: they fall onto the pink below with the blocks on them, and clear them."
+        },
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "Immediately",
+          "Stop": 0,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 5,
+            "Row": 6
+          },
+          "Solution": "E1A1E1A1E1A1E1A1E1A1C1A1C1A1Q1A6B1A1Q1A6B1A1Q1A6I1A1C1A1C1A1Q1A6C1A1Q1A6B1A1B1A1Q1A25B1A1Q1A87I1A1C1A1C1A1C1A1C1A1Q1A300",
+          "Stack": "[==]00\n[=====\n======\n=====]\n000003\n000022\n100066\n460155\n416123",
+          "PanelBuffer": "525246253132124516451235636124363653524216262323",
+          "GarbagePanelBuffer": "245343536125345346",
+          "AttackPattern": {
+            "delayBeforeStart": -790,
+            "delayBeforeRepeat": 91,
+            "disableQueueLimit": true,
+            "mergeComboMetalQueue": false,
+            "attackPatterns": [
+              {
+                "height": 1,
+                "chain": false,
+                "startTime": 728,
+                "metal": false,
+                "width": 3
+              },
+              {
+                "chainEndTime": 876,
+                "chain": [
+                  807
+                ]
+              },
+              {
+                "chainEndTime": 2136,
+                "chain": [
+                  1310,
+                  1311,
+                  1627,
+                  1902
+                ]
+              }
+            ]
+          },
+          "Help Description": "Cut from challenge difficulty 6 stage 3 (seed 1512450380) at level 10, at clock 790, where Modem stood still on 9 rows for 120 frames and died: the pile of blocks stands on the right column, and the stage's 6-wide chain block and a 3-wide are on their way, landing on it around frame 170. Walk the blue along the bottom row to the right column, and stack the reds of rows 1 and 2 in column 2. Move the pink in row 2 into the gap beside it so the blue above drops to row 2, then swap that blue into the right column: three blues clear, and the blocks come down to row 4. Once the 6-wide and the 3-wide have landed on them, slide the red on the left of row 3 onto the two reds in column 2 under them: the reds clear every block on the board."
+        },
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "Immediately",
+          "Stop": 0,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 2,
+            "Row": 3
+          },
+          "Solution": "A1E1A1Q1A1I1A1B1A1Q1A87I1A1B1A1B1A1Q1A1I1A1C1A1C1A1C1A1Q1A71I1A1B1A1B1A1Q1A1B1A1Q1A10E1A1E1A1Q1A300",
+          "Stack": "[====]\n000326\n[==]11\n123054\n153416\n542323\n631565\n412626",
+          "PanelBuffer": "243461525146634654242123536345451432213261421345",
+          "GarbagePanelBuffer": "246345651263463612",
+          "AttackPattern": {
+            "delayBeforeStart": 0,
+            "delayBeforeRepeat": 3600,
+            "attackPatterns": [
+              {
+                "width": 3,
+                "height": 1,
+                "chain": false,
+                "startTime": 28,
+                "metal": false
+              },
+              {
+                "width": 5,
+                "height": 1,
+                "chain": false,
+                "startTime": 326,
+                "metal": false
+              }
+            ]
+          },
+          "Help Description": "Cut from a versus game Modem lost to Modem36 (seed 1512459672) at level 10, at clock 944, Modem's decision before the 3-wide Modem36 sends at frame 28 (on the telegraph from 971 in the game); the puzzle asks for the 4-wide, the 6-wide and that 3-wide. Clear the 4-wide the way Modem did: swap the cyan and red in row 2, then the cyan in row 3 one to the right, under the two cyans in column 3: three cyans clear the 4-wide. Once the board has settled, swap the red in row 4 into the right column for later. Drop the green from row 5 into the empty column: three greens clear on row 3 and the right side settles. Move the green in row 6 one to the left and the red beside it into its place: the blue in the right column has nothing under it, falls, and brings the 6-wide down onto row 6, where the 3-wide lands on it. Swap the red from row 4 back: three reds stand under the 6-wide and clear it and the 3-wide on it."
+        },
+        {
+          "Puzzle Type": "clear",
+          "StartTiming": "Immediately",
+          "Stop": 66,
+          "Shake": 0,
+          "CursorStartLeft": {
+            "Column": 5,
+            "Row": 4
+          },
+          "Solution": "A5E1A4E1A4E1A3C1A2C1A2C1A2Q1A4C1A2Q1A5I1A3I1A55Q1A5E1A4E1A1",
+          "Stack": "400000\n500005\n402205\n314503",
+          "PanelBuffer": "246251124145",
+          "GarbagePanelBuffer": "342425",
+          "AttackPattern": {
+            "delayBeforeStart": -759,
+            "delayBeforeRepeat": 3600,
+            "attackPatterns": [
+              {
+                "chain": [
+                  0,
+                  70,
+                  140,
+                  210,
+                  280,
+                  350,
+                  420,
+                  490,
+                  560,
+                  630,
+                  700
+                ],
+                "chainEndTime": 749
+              }
+            ]
+          },
+          "Help Description": "Cut from Modem's level 10 versus game against Modem36 (seed 402105365) at clock 652, where Modem had 66 frames of stop time and a chain block on its way. The chain Modem36 sent was four rows; here it is eleven, earned when that one was, so it drops around frame 100 and tops the stack out, and only its shake time is left. Walk the yellow in row 1 two columns left into the left column, which then reads yellow, yellow, pink, yellow from the bottom. When the block has landed on the top yellow, swap the pink in row 3 out to the right: the yellow falls onto the two below with the block on it, and the three yellows clear the block."
+        }
+      ]
+    }
+  ]
+}
