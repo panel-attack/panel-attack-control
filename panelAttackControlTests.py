@@ -449,12 +449,12 @@ class SeedTests(unittest.TestCase):
         self.add_player_panels("pacci", "pacci", image="new art")
         self.assertEqual((self.seed() / "panels" / "pacci" / "panel-1@2x.png").read_text(), "new art")
 
-    def test_controller_bindings_the_profile_already_has_are_kept(self):
+    def test_the_players_latest_controller_bindings_replace_the_profiles(self):
         save_dir = self.saves / "panel-attack-testing-x"
         save_dir.mkdir()
         (save_dir / "keysV3.json").write_text("profile keys")
         self.seed()
-        self.assertEqual((save_dir / "keysV3.json").read_text(), "profile keys")
+        self.assertEqual((save_dir / "keysV3.json").read_text(), "player keys")
 
     def test_the_players_own_profile_is_left_alone(self):
         player_profile = self.saves / tool.PLAYER_IDENTITY

@@ -39,8 +39,8 @@ SEED_CONFIG = {"language_code": "EN", "discordCommunityShown": True}
 # written into the config before every launch, whatever the game saved last time: silent, and a
 # window that obeys --window instead of maximizing
 ENFORCED_CONFIG = {"master_volume": 0, "maximizeOnStartup": False}
-# files worth carrying over from the player's own save directory so a controller keeps its bindings
-SEED_FROM_PLAYER = ["keysV3.json"]
+# files copied from the player's own save directory before each launch, so every profile plays with the player's latest bindings
+COPY_FROM_PLAYER = ["keysV3.json"]
 # Copy the player's panel choice before each launch. Keep other existing profile settings.
 CONFIG_FROM_PLAYER = ["panels"]
 HEADER_ARGUMENT = re.compile(r"^@(arg|required|flag)\s+(\S+)\s*(.*)$")
@@ -537,9 +537,9 @@ class Instance:
         chosen = read_json(player / "conf.json") or {}
         settings.update({key: chosen[key] for key in CONFIG_FROM_PLAYER if key in chosen})
         conf.write_text(json.dumps(settings, indent=2))
-        for name in SEED_FROM_PLAYER:
+        for name in COPY_FROM_PLAYER:
             source, target = player / name, self.save_dir / name
-            if source.exists() and not target.exists():
+            if source.exists():
                 shutil.copy(source, target)
         if "panels" in chosen:
             self.seed_panels(player / "panels", chosen["panels"])
