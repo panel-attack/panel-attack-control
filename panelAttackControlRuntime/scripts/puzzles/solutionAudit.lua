@@ -17,7 +17,8 @@ return function(bot)
     if entry.puzzle.solution then
       withSolution = withSolution + 1
       local inputs = InputCompression.decompressInputString2(entry.puzzle.solution)
-      local goals = table.concat(entry.puzzle:goalsToFile(), ", ")
+      -- branches before puzzle goals have no goalsToFile
+      local goals = entry.puzzle.goalsToFile and table.concat(entry.puzzle:goalsToFile(), ", ") or ""
       local frame
       quietLogging.quietly(function()
         local _
