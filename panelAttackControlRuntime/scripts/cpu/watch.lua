@@ -19,6 +19,7 @@ local InputCompression = require("common.data.InputCompression")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 
@@ -38,7 +39,7 @@ local TRAINING_WIDTH, TRAINING_HEIGHT = 6, 12
 ---@param bot ScriptBot
 ---@param sceneName string the scene being left
 local function readyUp(bot, sceneName)
-  GAME.localPlayer:setLevel(cpuRun.number(bot, "level", STANDARD_LEVEL))
+  levelPreset.hold(GAME.localPlayer, cpuRun.number(bot, "level", STANDARD_LEVEL))
   menus.readyUp(bot, sceneName)
 end
 
@@ -98,6 +99,20 @@ local function startChallenge(bot, sceneName)
   menus.readyUp(bot, "CharacterSelectChallenge")
 end
 
+-- Ends the watch when a stack is not playing the level it was put on, so a match is never watched
+-- with its number right and its colours, speed and health from another level.
+---@param bot ScriptBot
+local function checkLevel(bot)
+  local level = cpuRun.number(bot, "level", STANDARD_LEVEL)
+  local match = GAME.battleRoom and GAME.battleRoom.match
+  for index, stack in ipairs(match and match.stacks or {}) do
+    local mismatch = levelPreset.mismatchOf(stack.engine.levelData, level)
+    if mismatch then
+      bot:fail("player " .. index .. ": " .. mismatch)
+    end
+  end
+end
+
 -- Whether a challenge run is over: every stage beaten, or more continues spent than the watch allows.
 ---@param bot ScriptBot
 ---@return string? verdict nil while the run goes on
@@ -127,24 +142,25 @@ local function startLocalVersus(bot, sceneName)
     menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   end
   for _, player in ipairs(GAME.battleRoom.players) do
-    player:setLevel(cpuRun.number(bot, "level", STANDARD_LEVEL))
+    levelPreset.hold(player, cpuRun.number(bot, "level", STANDARD_LEVEL))
   end
   menus.readyPlayers(bot, 2, "GameBase")
 end
 
 -- What each mode needs: the main menu entry that opens it, the setup screen it lands on, the scene
 -- its matches run in, how a match is started from that setup screen, and, where a finished match
--- returns somewhere other than the setup screen, the screen it returns to.
+-- returns somewhere other than the setup screen, the screen it returns to. holdsLevel marks the
+-- modes played at --level, whose stacks are checked against that level's preset.
 local MODES = {
-  timeattack = {entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame", start = readyUp},
-  endless = {entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame", start = readyUp},
-  vs = {entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", start = readyUp},
-  training = {entry = "mm_1_training", setup = "TrainingMenu", rematch = "CharacterSelectVsSelf", game = "GameBase",
+  timeattack = {holdsLevel = true, entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame", start = readyUp},
+  endless = {holdsLevel = true, entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame", start = readyUp},
+  vs = {holdsLevel = true, entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", start = readyUp},
+  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenu", rematch = "CharacterSelectVsSelf", game = "GameBase",
               start = startTraining},
   challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenu", rematch = "CharacterSelectChallenge",
                game = "Game1pChallenge", start = startChallenge, over = challengeOver},
-  ["local"] = {entry = "mm_2_vs_local", setup = "LocalGameModeSelectionScene", rematch = "CharacterSelect2p", game = "GameBase",
-               start = startLocalVersus},
+  ["local"] = {holdsLevel = true, entry = "mm_2_vs_local", setup = "LocalGameModeSelectionScene", rematch = "CharacterSelect2p",
+               game = "GameBase", start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",
     setup = "PuzzleMenu",
@@ -196,6 +212,9 @@ return function(bot)
     bot:waitForScene(mode.game, menus.SCENE_FRAMES)
     matchNumber = matchNumber + 1
     bot:log(string.format("match %d started on frame %d", matchNumber, bot:frame()))
+    if mode.holdsLevel then
+      checkLevel(bot)
+    end
     if bot:arg("shot") then
       bot:waitSeconds(tonumber(bot:arg("shot")))
       bot:log("screenshot at " .. tostring(bot:shot("watch")))

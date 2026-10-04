@@ -14,7 +14,6 @@
 
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
-local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local CpuProvider = require("client.src.debug.CpuProvider")
 local Challengers = require("tools.panelAttackControlRuntime.scripts.league.Challengers")
@@ -22,6 +21,7 @@ local CpuSeat = require("tools.panelAttackControlRuntime.scripts.league.CpuSeat"
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
 
 -- the champion always reads itself as the left side, so a game it won is "left"
 local CHAMPION = "left"
@@ -105,9 +105,7 @@ end
 ---@param level integer
 local function holdLevel(level)
   local player = GAME.localPlayer
-  player:setStyle(GameModes.Styles.MODERN)
-  player:setLevel(level)
-  player:setLevelData(LevelPresets.getModern(level))
+  levelPreset.hold(player, level)
 end
 
 ---Notes the level each side is playing the match on screen at.

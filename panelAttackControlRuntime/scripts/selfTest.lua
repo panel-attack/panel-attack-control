@@ -30,6 +30,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.InputDriverBudgetTests",
   "tools.panelAttackControlRuntime.tests.DemoDriverTests",
   "tools.panelAttackControlRuntime.tests.AccountLoginTests",
+  "tools.panelAttackControlRuntime.tests.LevelPresetTests",
 }
 
 return function(bot)

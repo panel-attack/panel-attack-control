@@ -3,11 +3,10 @@
 -- Puzzle solutions, a CPU's missions and a CPU's training games are all filmed through this, so a
 -- picture of one reads the same as a picture of another: the same dressing, the same stop time bar,
 -- the same strip of inputs left.
-local GameModes = require("common.data.GameModes")
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
-local LevelPresets = require("common.data.LevelPresets")
 local Player = require("client.src.Player")
 local Telegraph = require("client.src.graphics.Telegraph")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
 
 local filming = {}
 
@@ -27,9 +26,7 @@ function filming.player(level)
   local player = Player.createLocalPlayerFromConfig()
   -- not local: a local stack sends its own inputs and would fight the recorded ones
   player.isLocal = false
-  player:setStyle(GameModes.Styles.MODERN)
-  player:setLevel(level)
-  player:setLevelData(LevelPresets.getModern(level))
+  levelPreset.hold(player, level)
   player:setInputMethod("controller")
   player.playerNumber = 1
   -- The config normally says __RandomCharacter, which draws each film's garbage in whatever art

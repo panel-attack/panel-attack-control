@@ -1,10 +1,9 @@
 -- Shared by the puzzle scripts: loading the bundled puzzles, playing a recorded solution through the
 -- real client match, and saying what the solution made in the words goals are written in.
 local ClientMatch = require("client.src.ClientMatch")
-local GameModes = require("common.data.GameModes")
-local LevelPresets = require("common.data.LevelPresets")
 local Player = require("client.src.Player")
 local PuzzleSet = require("client.src.PuzzleSet")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
 
 local solutionReplay = {}
 
@@ -83,9 +82,7 @@ function solutionReplay.play(puzzle, inputs)
   local player = Player.createLocalPlayerFromConfig()
   -- not local: a local stack sends its own inputs and would fight the recorded ones
   player.isLocal = false
-  player:setStyle(GameModes.Styles.MODERN)
-  player:setLevel(PUZZLE_LEVEL)
-  player:setLevelData(LevelPresets.getModern(PUZZLE_LEVEL))
+  levelPreset.hold(player, PUZZLE_LEVEL)
   player.playerNumber = 1
   -- queueing a card with pop effects on reaches for a burst image that not every character ships
   config.popfx = false
