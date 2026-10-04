@@ -49,6 +49,21 @@ function cpuRun.seed(index)
   return FIRST_SEED + index * SEED_STEP
 end
 
+---Seats the stack that sends a puzzle's attack pattern at the puzzle's stack, the way the game seats it for a puzzle
+---with one. Does nothing for a puzzle without one, or on a game branch whose puzzles cannot carry one. Call it before
+---match:start().
+---@param match table
+---@param stack table the puzzle's stack
+---@param puzzle table
+function cpuRun.seatAttacker(match, stack, puzzle)
+  local attackSettings = puzzle.attackSettings and puzzle:attackSettings()
+  if attackSettings then
+    local attacker = match:createSimulatedStackWithSettings(attackSettings)
+    attacker:setMaxRunsPerFrame(1)
+    match:addTarget(attacker, stack)
+  end
+end
+
 -- Puzzles built for situations the game's missions never reach. Never installed into the game; every
 -- command that plays the missions plays these after them.
 cpuRun.BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
