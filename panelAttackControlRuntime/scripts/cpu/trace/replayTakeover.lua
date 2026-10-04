@@ -6,6 +6,7 @@
 --- @arg player  Which of the replay's stacks the CPU takes over, 1 by default
 --- @arg frames  How long to play after the takeover at most, 600 by default
 --- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
+--- @flag spent  Count the presses the replay made inside the input window as spent, in the arena's budget and in the CPU's own allowance when it keeps one
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -41,6 +42,7 @@ return function(bot)
   local maxFrames = cpuRun.number(bot, "frames", 600)
   local name = bot:arg("cpu", "Modem")
   local where = cpuRun.number(bot, "where", 0)
+  local spent = bot:arg("spent")
 
   quietLogging.quietly(function()
     local data = json.decode(readReplay(bot, path))
@@ -66,6 +68,18 @@ return function(bot)
     player.strict = false
     match.computerPlayers[index] = player
     local brain = player.implementation
+    if spent then
+      local found, Allowance = pcall(require, "common.engine.computerPlayers." .. name .. ".Allowance")
+      local window = found and Allowance.WINDOW or 600
+      for at = math.max(1, stack.clock - window + 1), stack.clock do
+        player.inputBudget:press(stack.confirmedInput[at], at)
+      end
+      if found and brain.allowance then
+        for _, age in ipairs(player.inputBudget:ages(stack.clock)) do
+          Allowance.press(brain.allowance, stack.clock - age)
+        end
+      end
+    end
     bot:log(string.format("%s takes over stack %d at clock %d", name, index, stack.clock))
 
     local seen, decision, previous, running = {}, nil, nil, 0
