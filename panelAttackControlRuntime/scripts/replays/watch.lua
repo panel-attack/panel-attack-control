@@ -1,6 +1,7 @@
 --- Open a saved replay in the game window and leave it playing
 --- Finds the first replay under this profile's replays folder whose file name contains the text, walks the replay browser to it as a player would, and starts playback. Run it with --queue so the game stays open to watch.
 --- @required file  Part of the replay's file name, such as a seed
+--- @arg shot  Seconds into playback to take a screenshot and end the watch there
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 local fileUtils = require("client.src.FileUtils")
 
@@ -47,5 +48,9 @@ return function(bot)
   bot:tap("return", 20)
   bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
+  if bot:arg("shot") then
+    bot:waitSeconds(tonumber(bot:arg("shot")))
+    bot:log("screenshot at " .. tostring(bot:shot("watch")))
+  end
   bot:quit()
 end
