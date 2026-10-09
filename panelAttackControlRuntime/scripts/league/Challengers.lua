@@ -48,13 +48,14 @@ end
 ---never saw it leave. Either way nobody can ever be waiting for it.
 ---@param inLobby boolean whether the server has the client in the lobby
 ---@param stopRequested boolean
----@return "accept"|"stop"|"outOfLobby"
-function Challengers.lobbyStep(inLobby, stopRequested)
+---@param canReconnect boolean whether the client is offline with logins left to try
+---@return "accept"|"stop"|"reconnect"|"outOfLobby"
+function Challengers.lobbyStep(inLobby, stopRequested, canReconnect)
   if stopRequested then
     return "stop"
   end
   if not inLobby then
-    return "outOfLobby"
+    return canReconnect and "reconnect" or "outOfLobby"
   end
 
   return "accept"

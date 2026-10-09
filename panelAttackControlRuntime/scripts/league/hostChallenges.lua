@@ -31,6 +31,9 @@ local HUMAN_READY_FRAMES = 60 * 60 * 5
 local ROOM_OPEN_FRAMES = 60 * 15
 -- how long a room just left may take to hand the client back to the lobby on the server
 local LOBBY_RETURN_FRAMES = 60 * 15
+-- how long logging in again may take, and how many times in a row it is tried before giving up
+local RELOGIN_FRAMES = 60 * 60
+local RELOGINS = 3
 
 ---@class ChallengeSetInProgress
 ---@field challenger string
@@ -149,6 +152,20 @@ local function playGame(bot, set)
                         Challengers.levelsText(set.championLevels), Challengers.levelsText(set.challengerLevels)))
 end
 
+---Logs in again to the server that dropped the client, as the lobby scene does for a drop it sees,
+---and waits for the lobby.
+---@param bot ScriptBot
+---@param attempt integer
+---@return boolean inLobby
+local function logInAgain(bot, attempt)
+  bot:log("the server closed the connection; logging in again, attempt " .. attempt .. " of " .. RELOGINS)
+  GAME.netClient:login(GAME.connected_server_ip, GAME.connected_server_port)
+
+  return bot:waitForState(function()
+    return GAME.netClient.state == NetClient.STATES.ONLINE
+  end, RELOGIN_FRAMES)
+end
+
 ---@param bot ScriptBot
 local function host(bot)
   local cpuName = assert(bot:arg("cpu"), "hosting challenges needs --cpu=<a folder under common/engine/computerPlayers>")
@@ -172,6 +189,7 @@ local function host(bot)
   ---@type ChallengeSetInProgress?
   local set = nil
   local lastChallenger = nil
+  local relogins = 0
   while true do
     local scene = bot:scene()
     if scene == "Lobby" then
@@ -183,24 +201,31 @@ local function host(bot)
       local inLobby = bot:waitForState(function()
         return GAME.netClient.state == NetClient.STATES.ONLINE
       end, LOBBY_RETURN_FRAMES)
-      local step = Challengers.lobbyStep(inLobby, fileExists(stopFile))
+      local offline = GAME.netClient.state == NetClient.STATES.OFFLINE
+      local step = Challengers.lobbyStep(inLobby, fileExists(stopFile), offline and relogins < RELOGINS)
       if step == "stop" then
         bot:log("asked to stop; leaving the lobby")
         bot:quit()
         return
+      elseif step == "reconnect" then
+        relogins = relogins + 1
+        if logInAgain(bot, relogins) then
+          relogins = 0
+        end
       elseif step == "outOfLobby" then
         -- the league starts a fresh host, which logs in again
         bot:fail("the server does not have the host in the lobby, netclient state " .. tostring(GAME.netClient.state))
         return
-      end
-      OnlineRoom.closePlayerSubmenu(bot)
-      local challenger = acceptNextChallenger(bot, lastChallenger)
-      if challenger then
-        set = {challenger = challenger, championWins = 0, challengerWins = 0, championLevels = {},
-               challengerLevels = {}}
-        lastChallenger = challenger
       else
-        bot:waitSeconds(2)
+        OnlineRoom.closePlayerSubmenu(bot)
+        local challenger = acceptNextChallenger(bot, lastChallenger)
+        if challenger then
+          set = {challenger = challenger, championWins = 0, challengerWins = 0, championLevels = {},
+                 challengerLevels = {}}
+          lastChallenger = challenger
+        else
+          bot:waitSeconds(2)
+        end
       end
     elseif OnlineRoom.inCharacterSelect(bot) then
       holdLevel(level)

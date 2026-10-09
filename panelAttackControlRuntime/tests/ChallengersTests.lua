@@ -67,10 +67,14 @@ assert(Challengers.tallyLine("t", "Modem-15", "Bad\tName\n", 0, 0, false, "10", 
 
 -- What the host does in the lobby between sets. A host back on the lobby scene may not be in the lobby
 -- on the server: dropped by it, and offline, or still in a room the server never saw it leave, which
--- is what backing out of a scene rather than leaving the room does. Either way nobody can ever be
--- waiting for it, so it gives up rather than polling for good; the league starts a fresh host, which
--- logs in again. A stop request is honoured before that.
-assert(Challengers.lobbyStep(true, false) == "accept", "a host in the lobby with no stop request takes challengers")
-assert(Challengers.lobbyStep(true, true) == "stop", "a stop request ends the hosting")
-assert(Challengers.lobbyStep(false, false) == "outOfLobby", "a host the server does not have in the lobby gives up")
-assert(Challengers.lobbyStep(false, true) == "stop", "a stop request wins over being out of the lobby")
+-- is what backing out of a scene rather than leaving the room does. A dropped host logs in again: the
+-- lobby scene does that by itself only for a drop it was showing when it came, and a drop mid-set
+-- comes in a room. One still in a room, or offline again after its logins, can never be waited for,
+-- so it gives up rather than polling for good; the league starts a fresh host. A stop request is
+-- honoured before either.
+assert(Challengers.lobbyStep(true, false, false) == "accept", "a host in the lobby with no stop request takes challengers")
+assert(Challengers.lobbyStep(true, true, false) == "stop", "a stop request ends the hosting")
+assert(Challengers.lobbyStep(false, false, true) == "reconnect", "a host the server dropped logs in again")
+assert(Challengers.lobbyStep(false, false, false) == "outOfLobby", "a host that cannot log in again gives up")
+assert(Challengers.lobbyStep(false, true, true) == "stop", "a stop request wins over logging in again")
+assert(Challengers.lobbyStep(false, true, false) == "stop", "a stop request wins over being out of the lobby")
