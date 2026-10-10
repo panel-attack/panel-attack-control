@@ -1,3 +1,5 @@
+-- The CPU folder under common/engine/computerPlayers whose plans these tests capture.
+local CPU = "StateBasedCPU"
 local PlanCapture = require("tools.panelAttackControlRuntime.debugger.PlanCapture")
 local PlanOverlay = require("tools.panelAttackControlRuntime.debugger.PlanOverlay")
 local PuzzleSet = require("client.src.PuzzleSet")
@@ -5,12 +7,12 @@ local Match = require("common.engine.Match")
 local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
-local Priority = require("common.engine.computerPlayers.Modem.Priority")
+local Priority = require("common.engine.computerPlayers." .. CPU .. ".Priority")
 
 local BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
 
--- bridge#1 of the CPU missions: a clear under a block that takes Modem a few decisions and four swaps
-local function seatModemOnAClearPuzzle()
+-- bridge#1 of the CPU missions: a clear under a block that takes the CPU a few decisions and four swaps
+local function seatCpuOnAClearPuzzle()
   local bridge = PuzzleSet.loadFromFile(BUILT_MISSIONS)[1]
   assert(bridge.setName == "bridge", "the first CPU mission set is bridge")
   local puzzle = bridge.puzzles[1]
@@ -18,7 +20,7 @@ local function seatModemOnAClearPuzzle()
   local match = Match(puzzle:toPanelSource(false), gameMode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   match:start()
-  local cpu = ComputerPlayer.load("Modem", stack, match)
+  local cpu = ComputerPlayer.load(CPU, stack, match)
   match.computerPlayers[1] = cpu
   cpu.strict = false
 
@@ -36,7 +38,7 @@ end
 
 -- Plays the puzzle out with a capture after every frame, holding each swap the route claims to where the cursor is when it goes out
 local function recordsEveryDecisionAndItsRoute()
-  local match, stack, cpu = seatModemOnAClearPuzzle()
+  local match, stack, cpu = seatCpuOnAClearPuzzle()
   PlanCapture.attach(cpu)
   assert(type(cpu.implementation.alternativesListener) == "function", "attach sets the CPU's alternatives listener")
   local plans, latest = {}, nil
@@ -69,7 +71,7 @@ local function recordsEveryDecisionAndItsRoute()
       break
     end
   end
-  assert(stack:checkGameWin() == true, string.format("Modem clears bridge#1: ended %s at frame %d after %d swaps",
+  assert(stack:checkGameWin() == true, string.format("the CPU clears bridge#1: ended %s at frame %d after %d swaps",
                                                     tostring(stack:game_ended()), stack.clock, stack.swapCount or 0))
   assert(#plans > 0 and #plans < frames, "a plan is captured when it changes, not every frame: " .. #plans .. " of " .. frames)
 
@@ -115,7 +117,7 @@ local function recordsEveryDecisionAndItsRoute()
                        .. "%d plans above a pick with their reason", stack.clock, #plans, frames, decided, swapsChecked, passedOver)
 end
 
--- A capture that changes nothing returns nil, and a CPU that is not Modem still gets its route read
+-- A capture that changes nothing returns nil, and a CPU that is not the state-based one still gets its route read
 local function degradesForAPlainCpu()
   local stack = {cur_row = 5, cur_col = 2, top_cur_row = 11, height = 12, width = 6, stop_time = 0, pre_stop_time = 0}
   local cpu = {plannedInputs = {KeyDataEncoding.right, KeyDataEncoding.up, KeyDataEncoding.swap}}
@@ -142,12 +144,13 @@ local function shortlistSaysWhyAPlanWasPassedOver()
   local function route(answer)
     return presses[answer], {}, presses[answer] and {1, 3}
   end
-  local function actionsLeft()
-    return 1
+  -- The allowance has one press left and no wait brings more: a plan of more presses is never affordable.
+  local function affords(_, inputs)
+    return #inputs <= 1 and 0 or nil
   end
   local passedOver = {}
-  local kept = Priority.shortlist({noRoute, tooManySwaps, tooManyPresses, standStill}, route, nil, 2, nil, actionsLeft, 1, nil, nil,
-                                  nil, nil, nil, passedOver)
+  local kept = Priority.shortlist({noRoute, tooManySwaps, tooManyPresses, standStill}, route,
+                                  {swapsLeft = 2, affords = affords, passedOver = passedOver})
   assert(kept[1] and kept[1].answer == standStill, "standing still is kept after every move was passed over")
   assert(passedOver[noRoute] == "no route the board allows", tostring(passedOver[noRoute]))
   assert(passedOver[tooManySwaps] == "more swaps than the puzzle has left", tostring(passedOver[tooManySwaps]))
@@ -276,9 +279,18 @@ local function revealedPanelsKeepTheirColours()
   assert(#PlanCapture.blocksOf(board) == 1 and PlanCapture.blocksOf(board)[1].width == 3, "the revealed cells are still the block's")
 end
 
+-- a queued plan's length counts its waits as well as its presses, and is the length on the plan's own frame
+local function aQueuedPlanSaysTheFramesItHadLeftOnItsFrame()
+  local plan = {frame = 15, decided = true, route = {}, queued = {{description = "matches plan (r1 c2->1)", left = 104}}}
+
+  local lines = PlanOverlay.linesOf(plan)
+
+  assert(containsLine(lines, "queued (104 frames left at frame 15): matches plan (r1 c2->1)"), table.concat(lines, "\n"))
+end
+
 -- A key held down moves the cursor once, then again only once the engine's repeat delay has run out
 local function aHeldKeyMovesTheCursorAsTheEngineRepeatsIt()
-  local match, stack = seatModemOnAClearPuzzle()
+  local match, stack = seatCpuOnAClearPuzzle()
   match.computerPlayers[1] = nil
   stack.cur_row, stack.cur_col = 2, 1
   local inputs = {}
@@ -317,5 +329,6 @@ aDecisionThatPicksNothingHasNoPlanOrBoard()
 aPlanDecidedWhileTheQueueIsPressingKeepsItsBoard()
 revealedPanelsKeepTheirColours()
 aHeldKeyMovesTheCursorAsTheEngineRepeatsIt()
+aQueuedPlanSaysTheFramesItHadLeftOnItsFrame()
 
 return summary

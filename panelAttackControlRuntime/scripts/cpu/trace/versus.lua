@@ -1,5 +1,5 @@
 --- Trace a CPU through one two-sided match against another CPU
---- Logs every plan the traced CPU commits with its mode, every chain it ends with its length, and at the end the frames it spent in each mode and its chains by length. MODEM_TRACE has Modem print every ranking.
+--- Logs every plan the traced CPU commits with its mode, every chain it ends with its length, and at the end the frames it spent in each mode and its chains by length. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @arg restartAt  A frame to build the traced CPU again on, as a seat does when its CPU fails a frame
 --- @required cpu  The traced CPU, on the left: a folder under common/engine/computerPlayers
 --- @required opponent  The CPU on the right

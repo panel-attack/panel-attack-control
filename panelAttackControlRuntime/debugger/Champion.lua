@@ -1,11 +1,9 @@
 local logger = require("common.lib.logger")
 
 -- Which CPU folder plays each participant: the league's sealed champion, seated as an untracked
--- computerPlayers/Modem<n> folder, or the checkout's own Modem, reloadable without restarting the game
+-- computerPlayers/<Name><n> folder, or the working copy the debugger was opened with, reloadable without restarting the game
 local Champion = {}
 
--- the working copy's folder under common/engine/computerPlayers
-Champion.WORKING = "Modem"
 Champion.PLAYERS = "common/engine/computerPlayers"
 local MODULE_PREFIX = "common.engine.computerPlayers."
 
@@ -83,10 +81,24 @@ function Champion.current(leagueRoot)
   return {entry = state.champion, folder = folder}
 end
 
+-- The folder under an entry's cpu/ that holds its CPU: the one its manifest names, or the entry's name for an entry
+-- copied before the league kept the two apart
+---@param entryDir string the entry's folder under sealed/
+---@param name string the entry's name, e.g. Modem for Modem-36
+---@return string
+local function cpuFolderOf(entryDir, name)
+  local chunk = loadfile(entryDir .. "/manifest.lua")
+  local ok, manifest = pcall(chunk or error)
+  if ok and type(manifest) == "table" and type(manifest.folder) == "string" then
+    return manifest.folder
+  end
+  return name
+end
+
 -- Every file of the sealed CPU and the text it is seated with: requires of its own folder pointed at the
 -- new one, plus the <folder>.lua shim ComputerPlayer.load looks for
 ---@param sealedDir string
----@param name string the CPU's own folder name, e.g. Modem
+---@param name string the CPU's own folder name, e.g. Modem or StateBasedCPU
 ---@param folder string e.g. Modem36
 ---@return table<string, string> files relative path -> text
 function Champion.seatedFiles(sealedDir, name, folder)
@@ -144,10 +156,11 @@ end
 function Champion.seatEntry(entry, leagueRoot, checkoutRoot)
   local name, folder = Champion.folderFor(entry)
   assert(name and folder, "an entry looks like Modem-36, got " .. tostring(entry))
-  local sealedDir = (leagueRoot or Champion.leagueRoot()) .. "/sealed/" .. entry .. "/cpu/" .. name
+  local entryDir = (leagueRoot or Champion.leagueRoot()) .. "/sealed/" .. entry
+  local cpuFolder = cpuFolderOf(entryDir, name)
   checkoutRoot = checkoutRoot or assert(Champion.checkoutRoot(), "cannot find the checkout on disk")
   local target = checkoutRoot .. "/" .. Champion.PLAYERS .. "/" .. folder
-  local files = Champion.seatedFiles(sealedDir, name, folder)
+  local files = Champion.seatedFiles(entryDir .. "/cpu/" .. cpuFolder, cpuFolder, folder)
   if isCurrent(target, files) then
     return folder, false
   end
@@ -180,10 +193,11 @@ end
 -- The ComputerPlayer.load name a participant plays with, nil for one that is not a CPU
 ---@param participant DebuggerParticipant
 ---@param entry string? the sealed entry an "entry" participant plays, e.g. Modem-35
+---@param working string? the working copy's folder under common/engine/computerPlayers, which a "working" participant needs
 ---@return string?
-function Champion.cpuNameFor(participant, entry)
+function Champion.cpuNameFor(participant, entry, working)
   if participant == "working" then
-    return Champion.WORKING
+    return assert(working, "the working copy plays no CPU until the debugger is given --cpu=<a folder under computerPlayers>")
   elseif participant == "champion" then
     return Champion.seat()
   elseif participant == "entry" and entry then
@@ -195,9 +209,10 @@ end
 
 -- Drops the working copy's modules so the next load reads its Lua from disk again; the champion's
 -- folder is a different module path and stays loaded
+---@param working string the working copy's folder under common/engine/computerPlayers
 ---@return integer dropped
-function Champion.reloadWorkingCopy()
-  return Champion.unload(Champion.WORKING)
+function Champion.reloadWorkingCopy(working)
+  return Champion.unload(working)
 end
 
 return Champion

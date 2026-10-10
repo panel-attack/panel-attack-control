@@ -4,7 +4,7 @@
 --- @arg file  A puzzle file to take the board from instead, with its stop and shake time and its buffers
 --- @arg puzzle  Which puzzle of the file's first set, 1 by default
 --- @arg type  The puzzle type: chain, moves or clear, chain by default
---- @arg cpu  A folder under common/engine/computerPlayers, NewHorizon by default; solutions presses the puzzle's recorded Solution
+--- @required cpu  A folder under common/engine/computerPlayers, or solutions to press the puzzle's recorded Solution
 --- @arg stop  The stop time the board starts with, none by default
 --- @arg staged  A block already waiting to drop as play begins, as widthxheight, none by default
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
@@ -35,7 +35,7 @@ return function(bot)
                                   frameEarned = 0})
     end
     local player = bot:arg("cpu") == "solutions" and HeadlessMission.solutionPlayer(puzzle, stack)
-      or HeadlessMission.playerFor(bot:arg("cpu", "NewHorizon"), match, stack)
+      or HeadlessMission.playerFor(bot:arg("cpu"), match, stack)
     match.computerPlayers[1] = player
     local brain = player.implementation
 

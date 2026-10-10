@@ -8,6 +8,9 @@ local Recorder = require("tools.panelAttackControlRuntime.debugger.Recorder")
 local Track = require("tools.panelAttackControlRuntime.debugger.Track")
 local Catalog = require("tools.panelAttackControlRuntime.debugger.catalog.Catalog")
 
+-- the working copy's CPU folder, as the debugger command's --cpu names it
+local WORKING = "StateBasedCPU"
+
 -- A recorded track seeks to any frame, forwards, backwards and far past the rollback ring, and lands
 -- on exactly the state a straight re-simulation of its inputs reaches.
 
@@ -123,7 +126,7 @@ local function testARecordedMissionSeeksToAnyFrame()
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
   match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   local spec = {name = "Working copy", seats = {"working"}}
-  local track = Track(spec, Recorder(spec, {match = match, puzzle = puzzle, level = 10}))
+  local track = Track(spec, Recorder(spec, {match = match, puzzle = puzzle, level = 10}, nil, WORKING))
   track:update(math.huge)
   assert(track.status == "ready", "the mission recording is " .. track.status .. ": " .. tostring(track.failure))
   assert(track.result and (track.result.outcome == "solved" or track.result.outcome == "lost"), "a puzzle is solved or lost")
@@ -140,8 +143,8 @@ local function testA3000FrameVersusGameSeeksToAnyFrame()
   local right = match:createStackWithSettings(LevelPresets.getModern(10), false, "controller")
   match:addTarget(left, right)
   match:addTarget(right, left)
-  local spec = {name = "Modem vs champion", seats = {"working", "champion"}}
-  local track = Track(spec, Recorder(spec, {match = match, seed = 20260927, level = 10, maxFrames = 3000}))
+  local spec = {name = "Working copy vs champion", seats = {"working", "champion"}}
+  local track = Track(spec, Recorder(spec, {match = match, seed = 20260927, level = 10, maxFrames = 3000}, nil, WORKING))
   local started = love.timer.getTime()
   track:update(math.huge)
   assert(track.status == "ready", "the versus recording is " .. track.status .. ": " .. tostring(track.failure))
@@ -184,7 +187,7 @@ local function testSeekingClampsToWhatIsRecorded()
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
   match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   local spec = {name = "Working copy", seats = {"working"}}
-  local track = Track(spec, Recorder(spec, {match = match, puzzle = puzzle, level = 10}))
+  local track = Track(spec, Recorder(spec, {match = match, puzzle = puzzle, level = 10}, nil, WORKING))
   track:update(0)
   assert(track.status == "recording" or track.status == "ready", track.status)
   track:seek(100000)
@@ -196,7 +199,7 @@ end
 local function testAChallengeStageWithItsChallengerPlaysBack()
   local item = Catalog.find("challenge/1/1/1").item
   local spec = item.tracks[#item.tracks]
-  local track = Track(spec, Recorder(spec, item.buildMatch(spec)))
+  local track = Track(spec, Recorder(spec, item.buildMatch(spec), nil, WORKING))
   track:update(0)
   track:seek(1)
   assert(track:clientMatch(), "no playback: " .. tostring(track.playbackFailure))
@@ -204,7 +207,7 @@ local function testAChallengeStageWithItsChallengerPlaysBack()
 end
 
 local function testAPlanIsTheLatestAtOrBeforeTheFrame()
-  local track = Track({name = "t", seats = {"working"}}, Recorder({name = "t", seats = {"working"}}, {match = {}}))
+  local track = Track({name = "t", seats = {"working"}}, Recorder({name = "t", seats = {"working"}}, {match = {}}, nil, WORKING))
   track.source.recording.plans[1] = {{frame = 3}, {frame = 10}, {frame = 40}}
   assert(track:planAt(2, 1) == nil)
   assert(track:planAt(3, 1).frame == 3)

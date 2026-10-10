@@ -1,5 +1,5 @@
 --- Trace a CPU through one training game, board by board
---- Large Garbage. Logs the board every time its colours move, and every plan the CPU commits. NH_AUDIT in the environment lifts the frame budget, and MODEM_TRACE has Modem print every ranking.
+--- Large Garbage. Logs the board every time its colours move, and every plan the CPU commits. STATE_BASED_CPU_AUDIT in the environment lifts the frame budget, and STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg seed  Which game to play, counted from 0, 0 by default
 --- @arg frames  The longest the game may run, 7200 by default
@@ -52,8 +52,8 @@ return function(bot)
     match:start()
     local player = ComputerPlayer.load(cpu, stack, match)
     player.strict = false
-    -- NH_AUDIT plays every plan on offer on the engine, which no frame budget covers
-    if os.getenv("NH_AUDIT") then
+    -- STATE_BASED_CPU_AUDIT plays every plan on offer on the engine, which no frame budget covers
+    if os.getenv("STATE_BASED_CPU_AUDIT") then
       player.thinkBudget = ThinkBudget.new(math.huge)
     end
     match.computerPlayers[1] = player

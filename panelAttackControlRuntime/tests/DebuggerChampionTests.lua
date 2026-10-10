@@ -3,6 +3,8 @@ local Champion = require("tools.panelAttackControlRuntime.debugger.Champion")
 -- The champion is seated the way seatChampion.sh seats it, once; the working copy reloads on its own.
 
 local ROOT = love.filesystem.getSaveDirectory() .. "/debuggerChampionTests"
+-- the working copy's CPU folder, as the debugger command's --cpu names it
+local WORKING = "StateBasedCPU"
 
 ---@param path string
 ---@param text string
@@ -64,28 +66,50 @@ local function testAChampionAlreadySeatedIsLeftAlone()
   assert(changed, "a seat that differs from the sealed entry is seated again")
 end
 
+-- An entry copied from a folder named other than the entry, Haste-5 from StateBasedCPU, is seated from that folder.
+local function testAnEntryIsSeatedFromTheFolderItsManifestNames()
+  makeLeague()
+  local sealed = ROOT .. "/league/sealed/Haste-5"
+  write(sealed .. "/manifest.lua", 'return {name = "Haste", folder = "StateBasedCPU", number = 5}\n')
+  write(sealed .. "/cpu/StateBasedCPU/StateBasedCPU.lua",
+        'local Board = require("common.engine.computerPlayers.StateBasedCPU.Board")\nreturn {}\n')
+  local folder = Champion.seatEntry("Haste-5", ROOT .. "/league", ROOT .. "/checkout")
+  assert(folder == "Haste5", "the seat is named after the entry, got " .. tostring(folder))
+  local seated = ROOT .. "/checkout/" .. Champion.PLAYERS .. "/Haste5"
+  assert(read(seated .. "/StateBasedCPU.lua") == 'local Board = require("common.engine.computerPlayers.Haste5.Board")\nreturn {}\n',
+         "its own requires point at the seat")
+  assert(read(seated .. "/Haste5.lua") == 'return require("common.engine.computerPlayers.Haste5.StateBasedCPU")\n',
+         "the shim loads the CPU's own file")
+end
+
 local function testReloadingDropsOnlyTheWorkingCopy()
-  package.loaded["common.engine.computerPlayers.Modem.DebuggerFake"] = {}
+  package.loaded["common.engine.computerPlayers." .. WORKING .. ".DebuggerFake"] = {}
   package.loaded["common.engine.computerPlayers.Modem99.DebuggerFake"] = {}
-  package.loaded["common.engine.computerPlayers.ModemX.DebuggerFake"] = {}
-  Champion.reloadWorkingCopy()
-  assert(package.loaded["common.engine.computerPlayers.Modem.DebuggerFake"] == nil)
+  package.loaded["common.engine.computerPlayers." .. WORKING .. "X.DebuggerFake"] = {}
+  Champion.reloadWorkingCopy(WORKING)
+  assert(package.loaded["common.engine.computerPlayers." .. WORKING .. ".DebuggerFake"] == nil)
   assert(package.loaded["common.engine.computerPlayers.Modem99.DebuggerFake"] ~= nil, "the champion stays loaded")
-  assert(package.loaded["common.engine.computerPlayers.ModemX.DebuggerFake"] ~= nil)
+  assert(package.loaded["common.engine.computerPlayers." .. WORKING .. "X.DebuggerFake"] ~= nil)
   package.loaded["common.engine.computerPlayers.Modem99.DebuggerFake"] = nil
-  package.loaded["common.engine.computerPlayers.ModemX.DebuggerFake"] = nil
+  package.loaded["common.engine.computerPlayers." .. WORKING .. "X.DebuggerFake"] = nil
 end
 
 local function testOnlyCpuParticipantsGetAFolder()
-  assert(Champion.cpuNameFor("working") == "Modem")
-  assert(Champion.cpuNameFor("player") == nil)
-  assert(Champion.cpuNameFor("recorded") == nil)
-  assert(Champion.cpuNameFor("entry") == nil, "an entry participant needs its entry")
+  assert(Champion.cpuNameFor("working", nil, WORKING) == WORKING)
+  assert(Champion.cpuNameFor("player", nil, WORKING) == nil)
+  assert(Champion.cpuNameFor("recorded", nil, WORKING) == nil)
+  assert(Champion.cpuNameFor("entry", nil, WORKING) == nil, "an entry participant needs its entry")
+end
+
+local function testTheWorkingCopyNeedsItsCpuNamed()
+  assert(not pcall(Champion.cpuNameFor, "working"), "a working participant with no CPU named is refused, not defaulted")
 end
 
 testTheChampionIsReadFromTheLeagueState()
 testSeatingRewritesOwnRequiresAndAddsTheShim()
 testAChampionAlreadySeatedIsLeftAlone()
+testAnEntryIsSeatedFromTheFolderItsManifestNames()
 testReloadingDropsOnlyTheWorkingCopy()
 testOnlyCpuParticipantsGetAFolder()
+testTheWorkingCopyNeedsItsCpuNamed()
 os.execute("rm -rf '" .. ROOT .. "'")

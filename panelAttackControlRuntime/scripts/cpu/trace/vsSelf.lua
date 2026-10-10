@@ -1,5 +1,5 @@
 --- Trace a CPU through one vs self game, plan by plan
---- Logs every plan the CPU commits with the frames of input it queues and the allowance left when it was queued, every chain it ends, and the board at each plan from a chosen frame on. MODEM_TRACE has Modem print every ranking.
+--- Logs every plan the CPU commits with the frames of input it queues and the allowance left when it was queued, every chain it ends, and the board at each plan from a chosen frame on. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required seed  The seed the game is dealt from, as cpu/vsSelf prints it
 --- @arg frames  How long to play at most, 7200 by default

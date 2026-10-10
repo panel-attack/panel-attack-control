@@ -9,7 +9,7 @@ The contract between the modules of [DESIGN.md](DESIGN.md). Every module below e
 | 1 Shell | `DebuggerScene.lua`, `TreeView.lua`, `Transport.lua`, `scripts/debugger.lua` |
 | 2 Catalog | `catalog/Catalog.lua`, `catalog/Missions.lua`, `catalog/Challenge.lua`, `catalog/Versus.lua`, `catalog/Solo.lua`, `catalog/OnlineReplays.lua` |
 | 3 Recording and playback | `Track.lua`, `Timeline.lua`, `Recorder.lua`, `PlayerRecorder.lua` |
-| 4 CPU | `Champion.lua`, `PlanCapture.lua`, `PlanOverlay.lua`, the alternatives hook in the game's `Modem/Modem.lua` |
+| 4 CPU | `Champion.lua`, `PlanCapture.lua`, `PlanOverlay.lua`, the alternatives hook in the game's `StateBasedCPU/StateBasedCPU.lua` |
 | 5 Puzzles | `PuzzleCut.lua`, `PuzzleQueue.lua` |
 
 Tests go in `panelAttackControlRuntime/tests/Debugger<Module>Tests.lua`, one file per module, owned by the module's lane. Adding them to `scripts/selfTest.lua` is left to whoever merges the lanes, since that file has other uncommitted work in it.
@@ -19,7 +19,7 @@ Tests go in `panelAttackControlRuntime/tests/Debugger<Module>Tests.lua`, one fil
 ```lua
 ---@alias DebuggerParticipant "player"|"champion"|"working"|"recorded"
 -- player: a person, played live in the debugger. champion: the league's sealed champion (Champion.lua).
--- working: the checkout's Modem. recorded: a seat of an online replay, whoever played it.
+-- working: the checkout's folder the debugger's --cpu names. recorded: a seat of an online replay, whoever played it.
 
 ---@alias DebuggerItemKind "puzzle"|"challenge"|"versus"|"solo"|"replay"
 
@@ -31,7 +31,7 @@ Tests go in `panelAttackControlRuntime/tests/Debugger<Module>Tests.lua`, one fil
 ---@field badge string? shown after the label, e.g. "Y+ C- W+" (solved/lost per track); set through Catalog.setBadge
 
 ---@class TrackSpec
----@field name string column header, e.g. "You", "Modem-36", "Working copy", "Modem vs Modem-36"
+---@field name string column header, e.g. "You", "Modem-36", "Working copy", "Working copy vs Modem-36"
 ---@field seats DebuggerParticipant[] one per stack of the match, in seat order
 
 ---@class DebuggerItem
@@ -91,7 +91,7 @@ Tests go in `panelAttackControlRuntime/tests/Debugger<Module>Tests.lua`, one fil
 ---@field route {swaps: PlanSwap[], cursorPath: PlanSwap[]} swaps in press order; cursor positions in walk order
 ---@field expectedBoard string? Board.snapshot string of the board the plan claims it leads to, never a pooled board
 ---@field alternatives PlanAlternative[] ranked best first, empty when nothing was ranked this frame
----@field mode string Modem's mode name
+---@field mode string the state-based CPU's mode name
 ---@field coming {width: integer, height: integer, col: integer, frames: integer, growing: boolean}? the block on its way
 ---@field stopTime integer frames of stop time
 ---@field framesInHand integer? Priority.framesInHand at the decision
@@ -149,7 +149,7 @@ Named `<yyyymmdd-hhmmss>-<source>.json`, e.g. `20261003-141502-challenge-d6-s3.j
 function DebuggerScene:openItem(item) end            -- builds its tracks (Recorder per CPU track, PlayerRecorder for "player") and a Timeline
 function DebuggerScene:openPath(id) end              -- expands the tree down to id and opens its item; returns false if not found
 function DebuggerScene:closeItem() end
-function DebuggerScene:rerunWorkingCopy() end        -- Champion.reloadWorkingCopy, then records the working tracks again
+function DebuggerScene:rerunWorkingCopy() end        -- Champion.reloadWorkingCopy(self.workingCpu), then records the working tracks again
 function DebuggerScene:cutPuzzle(note) end           -- PuzzleCut.cut + PuzzleQueue.writeDraft on the paused frame of the selected track
 function DebuggerScene:savePlayerSolution() end      -- PuzzleQueue.saveSolution from the player track
 function DebuggerScene:leave() end                   -- pops the scene; scripts/debugger.lua ends when it is gone
@@ -246,7 +246,7 @@ Recorder.KEYFRAME_INTERVAL = 60
 ---@field spec TrackSpec
 ---@field setup MatchSetup
 ---@field recording Recording
----@overload fun(spec: TrackSpec, setup: MatchSetup): Recorder  -- seats CPUs via Champion.cpuNameFor, PlanCapture.attach on each
+---@overload fun(spec: TrackSpec, setup: MatchSetup, replayPath: string?, working: string?): Recorder  -- seats CPUs via Champion.cpuNameFor(participant, entry, working), PlanCapture.attach on each
 
 function Recorder:step(budgetSeconds) end            --> boolean done  runs frames headless until the budget is spent or the match ends
 function Recorder.capture(match) end                 --> table  engine state of every stack (not limited to the rollback ring)
@@ -269,11 +269,10 @@ function PlayerRecorder:solution() end               --> string?  the recorded i
 ### Champion (lane 4)
 
 ```lua
-Champion.WORKING = "Modem"
 Champion.current()              --> {entry: string, folder: string}?  e.g. {entry = "Modem-36", folder = "Modem36"} from league state.lua
-Champion.seat()                 --> string folder  installs sealed/<entry>/cpu/Modem as computerPlayers/<folder> if missing (untracked)
-Champion.cpuNameFor(participant) --> string?  "Modem" for working, the seated folder for champion, nil otherwise
-Champion.reloadWorkingCopy()                    -- drops common.engine.computerPlayers.Modem.* from package.loaded
+Champion.seat()                 --> string folder  installs sealed/<entry>/cpu/<Name> as computerPlayers/<folder> if missing (untracked)
+Champion.cpuNameFor(participant, entry?, working?) --> string?  working for "working" (an error when nil), the seated folder for champion, nil otherwise
+Champion.reloadWorkingCopy(working)               -- drops common.engine.computerPlayers.<working>.* from package.loaded
 ```
 
 ### PlanCapture (lane 4)
@@ -283,7 +282,7 @@ PlanCapture.attach(cpu)                          -- turns tracing on and sets th
 PlanCapture.capture(cpu, stack, frame, seat)     --> PlanFrame?  nil when nothing changed since the last capture
 ```
 
-The game-side hook (lane 4 adds it to `Modem/Modem.lua`, with no name of the control tool): a field `ModemCpu.alternativesListener` of type `fun(ranked: table[], picked: table?)?`, called at the end of `chooseAndQueue` with the ranked answers before they are released. The listener copies what it needs; the answers and their boards are pooled.
+The game-side hook (lane 4 adds it to `StateBasedCPU/StateBasedCPU.lua`, with no name of the control tool): a field `StateBasedCpu.alternativesListener` of type `fun(ranked: table[], picked: table?)?`, called at the end of `chooseAndQueue` with the ranked answers before they are released. The listener copies what it needs; the answers and their boards are pooled.
 
 ### PlanOverlay (lane 4)
 
@@ -313,7 +312,7 @@ PuzzleQueue.saveSolution(source, solution) --> boolean  writes Solution into the
 
 ## Script
 
-`panelAttackControl debugger [--open=<tree id>] [--shot [--shotAfter=<frames>]]` pushes `DebuggerScene` and waits until it is no longer on the navigation stack. `--open` opens a tree id once shown; `--shot` waits `--shotAfter` frames (60 by default), screenshots and leaves the scene, for automated checks.
+`panelAttackControl debugger --cpu=<folder> [--open=<tree id>] [--shot [--shotAfter=<frames>]]` pushes `DebuggerScene` with `{cpu = <folder>}`, the working copy's folder; the command refuses to start without `--cpu`. It waits until it is no longer on the navigation stack. `--open` opens a tree id once shown; `--shot` waits `--shotAfter` frames (60 by default), screenshots and leaves the scene, for automated checks.
 
 ## Change requests from catalog
 
@@ -326,9 +325,9 @@ PuzzleQueue.saveSolution(source, solution) --> boolean  writes Solution into the
 ## Change requests from plans
 
 - **`PlanCapture.capture(cpu, stack, frame, seat)` and `attach(cpu)` take the `ComputerPlayer` that `ComputerPlayer.load` returns or its `.implementation`**; both unwrap it. Call `capture` once per recorded frame, after `match:run()`, with `frame = stack.clock`: a swap pressed on the frame its plan was decided is read from `stack.confirmedInput[stack.clock]`.
-- **Listener signature is `alternativesListener(ranked, picked, context)`** (third argument added): `context = {rankMode, live, inHand, readAt}`, so a PlanFrame gets the ranking mode for its reasons and `framesInHand` without the CPU's tracing on. `attach` does not turn `MODEM_TRACE` tracing on. A sealed champion predates the hook, so its PlanFrames have routes, boards, mode and coming but empty `alternatives`.
+- **Listener signature is `alternativesListener(ranked, picked, context)`** (third argument added): `context = {rankMode, live, inHand, readAt}`, so a PlanFrame gets the ranking mode for its reasons and `framesInHand` without the CPU's tracing on. `attach` does not turn `STATE_BASED_CPU_TRACE` tracing on. A sealed champion predates the hook, so its PlanFrames have routes, boards, mode and coming but empty `alternatives`.
 - **`PlanSwap` gains `at integer`** (frames after `PlanFrame.frame` the swap goes out on, from the queue as it stood; 0 for one pressed on the decision frame) and **`held boolean?`** (the last swap of a clear held for the block on its way, pressed once the block is down, so its `at` is a lower bound). `route` gains **`raises integer`** (raise presses on the queue).
-- **`PlanFrame` gains `queued {description: string, left: integer}[]`** (each queued plan's first line, e.g. `matches plan (r3 c1->4) off the live board read at frame 15`, and presses left) and **`readAt integer?`** (decided frames: the frame the board was read on). `PlanAlternative` gains **`detail string`** (its moves as `(r3 c1->4)`). `stopTime` is `stop_time + pre_stop_time`.
+- **`PlanFrame` gains `queued {description: string, left: integer}[]`** (each queued plan's first line, e.g. `matches plan (r3 c1->4) off the live board read at frame 15`, and the frames it had left on the plan frame, waits included) and **`readAt integer?`** (decided frames: the frame the board was read on). `PlanAlternative` gains **`detail string`** (its moves as `(r3 c1->4)`). `stopTime` is `stop_time + pre_stop_time`.
 - A new PlanFrame comes when a decision was made, the mode, block on its way or expected board changed, the queue is not the last one with its head pressed, the head was held, or the cursor is off the route (a row rose). Playback of frame f uses `Track:planAt(f)`; swaps with `at < f - plan.frame` are already pressed and `drawRoute` leaves them out by `stack.clock`.
 - **`PlanOverlay.drawRoute(plan, stack, x, y, scale)`**: `stack` is the engine stack (`height`, `displacement`, `clock`), `x, y` the screen position of the stack frame's top left (`xOffset + frameOriginX * gfxScale`), `scale` its `gfxScale`. Added **`PlanOverlay.drawRouteOn(plan, playerStack, xOffset, yOffset)`** which reads those off a PlayerStack; call it after the stack's `render`. `drawGhost` draws a cell `8 * scale` pixels square with its top left at `x, y` (scale 1.5 gives a 12 px cell, 72 x 144+ for a 6 x 12 board). `drawPanel` scissors its text to the box; about 14 px per line. Helpers: `PlanCapture.snapshotOf(board)`, `PlanCapture.routeOf(stack, inputs, heldFrom)`, `PlanOverlay.rowsOf(snapshot)`, `PlanOverlay.linesOf(plan)`.
 - Tests: `tests/DebuggerPlanCaptureTests.lua` (returns a one-line summary string). It is not in `scripts/selfTest.lua` yet, like the other lanes' tests.
@@ -354,15 +353,15 @@ PuzzleQueue.saveSolution(source, solution) --> boolean  writes Solution into the
 
 - **`Transport:handleKey(key, shift?)`**: `shift` is optional and read from the input manager when nil, so tests can pass it. Added **`Transport:setStatus(text)`**, the one-line message beside the action buttons that the scene uses for every action's outcome (cut written, solution saved, failures).
 - **`TreeView`** adds `setOpen(id)` (marks the open leaf), `setBadge(id, badge)` (sets the badge on the node it holds; the scene calls it together with `Catalog.setBadge`), `scroll(rows)`, `collapse(id)`, option `stateFile` (expansion and selection saved in the save directory, `debuggerTree.txt`; also kept in memory for the session) and `TreeView.forgetSession()` for tests. It holds the nodes `roots()` returns and reads each `children()` once until `setRoots` is called again.
-- **`DebuggerSceneOptions`** adds `roots` and `treeStateFile` (false for none), for tests. `DebuggerScene.buildTrack(item, spec) --> Track, recorder?` builds a track; tests replace `scene.buildTrack`. A build that raises leaves its slot showing the error and the other tracks playing.
+- **`DebuggerSceneOptions`** adds `roots` and `treeStateFile` (false for none), for tests. `DebuggerSceneOptions.cpu` (required) names the working copy's folder. `DebuggerScene.buildTrack(item, spec, working) --> Track, recorder?` builds a track; tests replace `scene.buildTrack`. A build that raises leaves its slot showing the error and the other tracks playing.
 - **Keys**: tab swaps which pane gets keys first (tree or transport; a click also moves it), f5 calls `Catalog.reload()` and resets the tree's roots, the mouse wheel scrolls the tree or steps a frame over the stage. While a track is `"live"` only escape reaches the scene, so the arrows and space drive the player's stack.
 - **Drawing**: the scene draws each seat of `Track:clientMatch().stacks` itself (`gfxScale`, `moveToPosition`, `render(matchEnded, 0, 0)`, then `Telegraph:render` when the stack has a `garbageTarget`), skipping stacks with neither `player` nor `engine.healthEngine` as `ClientMatch:render` does. It loads a stack's character with `ModController:loadModFor(character, stack, true)` before the first draw and releases it when the item closes, so Track need not. `PlanOverlay.drawRoute(plan, stack.engine, frameX, frameY, gfxScale)` is called on every CPU seat while paused; `drawGhost(plan, x, y, 2)` and `drawPanel` fill the 300 px plan panel for the selected seat (the first CPU seat until a stack is clicked).
 - **Optional `Track.expectedFrames integer?`** (lane 3): when set, a recording slot reads `recording 61%`; without it, `recording f1234`.
 
 ## Change requests from playback
 
-- **`Recorder(spec, setup?, replayPath?)`** and **`Recorder.forReplay(spec, path)`**: a replay file is indexed by a Recorder with no setup (Track does this for a string source). `Recording` gains **`inputs table<integer, string[]>`**, each stack's live `confirmedInput`, which Track copies into its playback as the recording grows. `MatchSetup.maxFrames` is honoured; without it a puzzle stops at `Recorder.PUZZLE_MAX_FRAMES` (3600) and anything else at `Recorder.MAX_FRAMES` (36000), and a replay at its duration + 60.
-- **Recorder seats `"entry"` seats** with `Champion.cpuNameFor(participant, spec.entries[seat])`, and captures plans with `frame = stack.clock`, as asked by catalog and plans.
+- **`Recorder(spec, setup?, replayPath?, working?)`** and **`Recorder.forReplay(spec, path)`**: a replay file is indexed by a Recorder with no setup (Track does this for a string source). `Recording` gains **`inputs table<integer, string[]>`**, each stack's live `confirmedInput`, which Track copies into its playback as the recording grows. `MatchSetup.maxFrames` is honoured; without it a puzzle stops at `Recorder.PUZZLE_MAX_FRAMES` (3600) and anything else at `Recorder.MAX_FRAMES` (36000), and a replay at its duration + 60.
+- **Recorder seats `"entry"` seats** with `Champion.cpuNameFor(participant, spec.entries[seat], working)`, and captures plans with `frame = stack.clock`, as asked by catalog and plans.
 - **`Track:setSource(source)`** starts a track over on a new recorder (a re-run after a hot reload); **`Track:startLive()`** starts a PlayerRecorder source. Added fields **`Track.frame`** (the frame playback is on), **`Track.playback`**, **`Track.expectedFrames`** (a replay's duration, else the recorder's frame cap) and **`Track:engineMatch()`**, as asked by ui and cut.
 - **`PlayerRecorder:isLive()`**, **`PlayerRecorder:stop()`** (ends the run as "timeout"; the scene calls it on escape) and a replaceable **`PlayerRecorder.readInput`** (the keyboard and pads by default; tests feed a solution). A PlayerRecorder runs one frame per `update`, so the scene calls `Timeline:update` once per game frame while a track is live; `Timeline` follows the live track's frame and does not take transport keys then.
 - **Champion** (listed under lane 4, built here as tasked) adds `Champion.seatEntry(entry, leagueRoot?, checkoutRoot?) --> folder, changed`, `Champion.current(leagueRoot?)` and `Champion.unload(folder)`. A seat whose files already match the sealed entry is not written again.

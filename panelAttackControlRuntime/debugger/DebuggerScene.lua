@@ -94,6 +94,7 @@ local LIVE_COLOR = {0.5, 1, 0.6, 1}
 ---@field previousWheel function|false|nil love.wheelmoved before the scene took it, false when there was none
 ---@field hasLeft boolean set once leave popped the scene
 ---@field championName string? the champion's entry, read once per opened item
+---@field workingCpu string the folder under common/engine/computerPlayers the working copy plays
 ---@field modUsers table[] stacks whose characters the scene loaded, released when the item closes
 ---@overload fun(options: DebuggerSceneOptions): DebuggerScene
 local DebuggerScene = class(
@@ -101,6 +102,7 @@ local DebuggerScene = class(
   ---@param options DebuggerSceneOptions
   function(self, options)
     options = options or {}
+    self.workingCpu = assert(options.cpu, "the debugger needs the working copy's CPU, a folder under common/engine/computerPlayers")
     self.music = "none"
     self.item = nil
     self.timeline = nil
@@ -157,6 +159,7 @@ local DebuggerScene = class(
 DebuggerScene.name = "DebuggerScene"
 
 ---@class DebuggerSceneOptions
+---@field cpu string the folder under common/engine/computerPlayers the working copy plays
 ---@field open string? a TreeNode id to open once the scene is shown
 ---@field roots TreeNode[]? the tree's roots, Catalog.roots() when nil; for tests
 ---@field treeStateFile string|false? where the tree remembers its expansion; false for none
@@ -193,9 +196,10 @@ end
 -- A fresh track for one spec of the item: the replay file, the player live, or a CPU recording
 ---@param item DebuggerItem
 ---@param spec TrackSpec
+---@param working string the folder under common/engine/computerPlayers the working copy plays
 ---@return Track track
 ---@return (Recorder|PlayerRecorder)? recorder
-function DebuggerScene.buildTrack(item, spec)
+function DebuggerScene.buildTrack(item, spec, working)
   if item.kind == "replay" then
     return Track(spec, item.replayPath), nil
   end
@@ -205,7 +209,7 @@ function DebuggerScene.buildTrack(item, spec)
   if spec.seats[1] == "player" then
     recorder = PlayerRecorder(spec, setup)
   else
-    recorder = Recorder(spec, setup)
+    recorder = Recorder(spec, setup, nil, working)
   end
   return Track(spec, recorder), recorder
 end
@@ -216,7 +220,7 @@ end
 ---@return DebuggerSlot
 function DebuggerScene:buildSlot(item, spec)
   local slot = {spec = spec, rects = {}, x = 0, width = 0}
-  local ok, track, recorder = pcall(self.buildTrack, item, spec)
+  local ok, track, recorder = pcall(self.buildTrack, item, spec, self.workingCpu)
   if ok then
     slot.track = track
     slot.recorder = recorder
@@ -359,7 +363,7 @@ function DebuggerScene:rerunWorkingCopy()
     self.transport:setStatus("Nothing open that the working copy plays")
     return
   end
-  local ok, err = pcall(Champion.reloadWorkingCopy)
+  local ok, err = pcall(Champion.reloadWorkingCopy, self.workingCpu)
   if not ok then
     self.transport:setStatus("Reloading the working copy failed: " .. tostring(err))
     return

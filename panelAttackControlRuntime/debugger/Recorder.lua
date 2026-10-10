@@ -26,16 +26,19 @@ local MAX_FRAMES = 36000
 ---@field expectedFrames integer? the length a replay file says it has
 ---@field started boolean
 ---@field done boolean
----@overload fun(spec: TrackSpec, setup: MatchSetup?, replayPath: string?): Recorder
+---@field working string? the folder under common/engine/computerPlayers a "working" seat plays
+---@overload fun(spec: TrackSpec, setup: MatchSetup?, replayPath: string?, working: string?): Recorder
 local Recorder = class(
   ---@param self Recorder
   ---@param spec TrackSpec
   ---@param setup MatchSetup?
   ---@param replayPath string?
-  function(self, spec, setup, replayPath)
+  ---@param working string? the folder under common/engine/computerPlayers a "working" seat plays
+  function(self, spec, setup, replayPath, working)
     self.spec = spec
     self.setup = setup
     self.replayPath = replayPath
+    self.working = working
     self.recording = {replay = nil, keyframes = {}, plans = {}, frames = 0, inputs = {}}
     self.match = nil
     self.cpus = {}
@@ -119,7 +122,7 @@ end
 -- Seats a computer player on every CPU seat of the track
 function Recorder:seatCpus()
   for seat, participant in ipairs(self.spec.seats) do
-    local name = Champion.cpuNameFor(participant, self.spec.entries and self.spec.entries[seat])
+    local name = Champion.cpuNameFor(participant, self.spec.entries and self.spec.entries[seat], self.working)
     local stack = self.match.stacks[seat]
     if name and stack then
       local cpu = ComputerPlayer.load(name, stack, self.match)

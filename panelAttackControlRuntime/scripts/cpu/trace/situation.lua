@@ -1,12 +1,12 @@
 --- Trace a CPU through one variation of one situation
---- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game ends. MODEM_TRACE has Modem print every ranking.
+--- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game ends. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required name  The variation's whole name, as cpu/situations prints it
 --- @arg boards  Set to log the board every time its colours move
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
-local situations = require("common.tests.engine.ModemSituations")
+local situations = require("common.tests.engine.StateBasedCPUSituations")
 
 return function(bot)
   local cpu, wanted, boards = bot:arg("cpu"), bot:arg("name"), bot:arg("boards", "") ~= ""

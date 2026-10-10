@@ -248,7 +248,7 @@ function PlanOverlay.linesOf(plan, decision, ranks)
   lines[#lines + 1] = string.format("Route: %d swaps, %d cursor steps%s", #(route.swaps or {}), math.max(#(route.cursorPath or {}) - 1, 0),
                                     (route.raises or 0) > 0 and (", " .. route.raises .. " raise presses") or "")
   for _, queued in ipairs(plan.queued or {}) do
-    lines[#lines + 1] = string.format("  queued (%d presses left): %s", queued.left or 0, queued.description)
+    lines[#lines + 1] = string.format("  queued (%d frames left at frame %d): %s", queued.left or 0, plan.frame, queued.description)
   end
   local ranked = plan
   if not plan.decided and decision then

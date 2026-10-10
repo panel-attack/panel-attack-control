@@ -1,5 +1,5 @@
 --- Trace a CPU through one game of one challenge stage
---- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game ends. MODEM_TRACE has Modem print every ranking.
+--- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game ends. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required stage  Which stage of the difficulty to play
 --- @required seed  The seed the game is dealt from, as cpu/challenge prints it

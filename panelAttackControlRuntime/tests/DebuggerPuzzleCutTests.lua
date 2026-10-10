@@ -1,3 +1,5 @@
+-- The CPU folder under common/engine/computerPlayers that plays the missions and stages cut here.
+local CPU = "StateBasedCPU"
 local PuzzleCut = require("tools.panelAttackControlRuntime.debugger.PuzzleCut")
 local PuzzleQueue = require("tools.panelAttackControlRuntime.debugger.PuzzleQueue")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
@@ -14,8 +16,8 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local SCRATCH = "debuggerPuzzleCutTests"
 local MISSION = "revealedRowDown#1"
 local CUT_FRAME = 40
--- revealedRowDown#1 played by Modem is clearing its blocks at this clock
-local CLEARING_FRAME = 300
+-- the CPU clears revealedRowDown#1's blocks well before this clock
+local CLEARED_BY = 900
 
 local IDLE_PLAYER = {
   run = function(_, stack)
@@ -34,7 +36,7 @@ local function builtMission(name)
   error("no built mission " .. name)
 end
 
--- A track as the debugger's Track offers itself to a cut: Modem plays the mission headless, seek runs it forward
+-- A track as the debugger's Track offers itself to a cut: the CPU plays the mission headless, seek runs it forward
 ---@param mission table
 ---@return table track
 local function missionTrack(mission)
@@ -42,7 +44,7 @@ local function missionTrack(mission)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   stack:setMaxRunsPerFrame(1)
   match:start()
-  local player = HeadlessMission.playerFor("Modem", match, stack)
+  local player = HeadlessMission.playerFor(CPU, match, stack)
   player.strict = false
   match.computerPlayers[1] = player
 
@@ -134,10 +136,23 @@ local function convertingColours(stack)
 end
 
 -- the board is cut with its clearing blocks whole, so the puzzle clears them again and has to deal the same rows
+-- The first clock the CPU's game has a block clearing on, read off a run of its own since the CPU's play decides it
+---@param mission table
+---@return integer?
+local function firstClearingFrame(mission)
+  local track = missionTrack(mission)
+  local stack = track:stacks()[1]
+  while convertingColours(stack) == "" and stack.clock < CLEARED_BY and not track:engineMatch():hasEnded() do
+    track:seek(stack.clock + 1)
+  end
+  return convertingColours(stack) ~= "" and stack.clock or nil
+end
+
 local function testAPuzzleCutMidClearRevealsWhatTheGameRevealed()
   local mission = builtMission(MISSION)
+  local clearing = assert(firstClearingFrame(mission), "nothing was clearing by clock " .. CLEARED_BY)
   local track = missionTrack(mission)
-  local draft = PuzzleCut.cut(missionItem(mission), track, CLEARING_FRAME, 1, "")
+  local draft = PuzzleCut.cut(missionItem(mission), track, clearing, 1, "")
   local game = convertingColours(track:stacks()[1])
   local puzzle = assert(PuzzleSet.readPuzzle(draft.puzzle, "cut", 1, 3), "the draft's puzzle does not load")
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
@@ -149,7 +164,7 @@ local function testAPuzzleCutMidClearRevealsWhatTheGameRevealed()
     match:run()
   end
 
-  assert(game ~= "", "nothing was clearing at clock " .. CLEARING_FRAME)
+  assert(game ~= "", "nothing was clearing at clock " .. clearing)
   assert(convertingColours(stack) == game, "the puzzle revealed " .. convertingColours(stack) .. ", the game " .. game)
 end
 
@@ -200,7 +215,7 @@ local function listed(arrivals)
   return #arrivals == 0 and "nothing" or table.concat(arrivals, ", ")
 end
 
--- A challenge stage played by Modem until a chain is growing on the challenger's telegraph with other blocks on their way
+-- A challenge stage played by the CPU until a chain is growing on the challenger's telegraph with other blocks on their way
 ---@return table match
 ---@return table stack
 local function challengeWithAChainGrowing()
@@ -212,7 +227,7 @@ local function challengeWithAChainGrowing()
   match:addTarget(challenger, stack)
   match:addTarget(stack, challenger)
   match:start()
-  local player = ComputerPlayer.load("Modem", stack, match)
+  local player = ComputerPlayer.load(CPU, stack, match)
   player.strict = false
   match.computerPlayers[1] = player
 

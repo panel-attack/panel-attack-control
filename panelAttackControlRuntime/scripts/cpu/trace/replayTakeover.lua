@@ -2,7 +2,7 @@
 --- Plays the replay headless to the frame on its own inputs, then drops that stack's recorded inputs after it and seats the CPU on it, while the other stack keeps playing its recorded inputs. Logs every plan the CPU commits, the board every time its colours move, and when the game ends. A decision the CPU fails is logged by the game to game.log as "skipped a failed decision".
 --- @required replay  A replay file: an absolute path, or one under the save directory
 --- @required frame  The clock the CPU takes the stack over at
---- @arg cpu  A folder under common/engine/computerPlayers, Modem by default
+--- @required cpu  A folder under common/engine/computerPlayers
 --- @arg player  Which of the replay's stacks the CPU takes over, 1 by default
 --- @arg frames  How long to play after the takeover at most, 600 by default
 --- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
@@ -40,7 +40,7 @@ return function(bot)
   local frame = cpuRun.number(bot, "frame", 0)
   local index = cpuRun.number(bot, "player", 1)
   local maxFrames = cpuRun.number(bot, "frames", 600)
-  local name = bot:arg("cpu", "Modem")
+  local name = bot:arg("cpu")
   local where = cpuRun.number(bot, "where", 0)
   local spent = bot:arg("spent")
 

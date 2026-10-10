@@ -1,10 +1,10 @@
 --- Play CPU difficulties against each other, every pair over a set of seeds, and fit an Elo to every game
---- Each pair is a Modem at one difficulty against a copy of it at the other, so no CPU plays itself. A game that reaches
+--- Each pair is the CPU at one difficulty against a copy of it at the other, so no CPU plays itself. A game that reaches
 --- the frame limit counts as a draw and is reported. The ratings are fitted to all games at once, so each one rests on
 --- every opponent a difficulty met, with one difficulty pinned to an anchor.
 --- @required difficulties  The difficulties to play, names from Difficulty.NAMES separated by commas
---- @arg cpu  The CPU, a folder under common/engine/computerPlayers, Modem by default
---- @arg copy  A second folder of the same CPU to seat opposite it, ModemFull by default
+--- @required cpu  The CPU, a folder under common/engine/computerPlayers
+--- @required copy  A second folder of the same CPU to seat opposite it
 --- @arg seeds  How many seeds each pair plays, 20 by default
 --- @arg frames  The longest a game may run, 21600 (six minutes) by default
 --- @arg start  How many seeds to skip first, 0 by default
@@ -58,8 +58,8 @@ return function(bot)
   for name in string.gmatch(bot:arg("difficulties"), "[^,]+") do
     names[#names + 1] = name
   end
-  local cpu = bot:arg("cpu") or "Modem"
-  local copy = bot:arg("copy") or "ModemFull"
+  local cpu = bot:arg("cpu")
+  local copy = bot:arg("copy")
   local seedCount = cpuRun.number(bot, "seeds", 20)
   local maxFrames = cpuRun.number(bot, "frames", 21600)
   local startIndex = cpuRun.number(bot, "start", 0)

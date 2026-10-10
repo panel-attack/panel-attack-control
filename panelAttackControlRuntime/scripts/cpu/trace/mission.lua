@@ -3,7 +3,7 @@
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required mission  The first mission whose name contains this text
 --- @arg file  A puzzle file to look in instead of the game's missions and the built ones
---- MODEM_TRACE in the environment has Modem print every ranking.
+--- STATE_BASED_CPU_TRACE in the environment has the state-based CPU print every ranking.
 --- @arg frames  The longest the puzzle may run, 3600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")

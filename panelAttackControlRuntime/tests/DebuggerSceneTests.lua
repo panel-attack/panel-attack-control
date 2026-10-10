@@ -4,6 +4,9 @@ local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
 local PuzzleQueue = require("tools.panelAttackControlRuntime.debugger.PuzzleQueue")
 
+-- the working copy's CPU folder, as the debugger command's --cpu names it
+local WORKING = "StateBasedCPU"
+
 -- a track with the interface's fields that records nothing and draws nothing
 local function fakeTrack(spec, recorded, result)
   local waiting = spec.seats[1] == "player" and "waiting" or "recording"
@@ -39,7 +42,7 @@ end
 -- a scene whose tracks come from results by participant; built counts how often each was built
 local function newScene(item, results, failing)
   TreeView.forgetSession()
-  local scene = DebuggerScene({roots = roots(item), treeStateFile = false})
+  local scene = DebuggerScene({roots = roots(item), treeStateFile = false, cpu = WORKING})
   local built = {}
   local recorders = {}
   scene.buildTrack = function(_, spec)
@@ -134,7 +137,7 @@ end
 local function testATwoSeatTrackFitsBothStacksInItsSlot()
   local item = puzzleItem()
   item.kind = "versus"
-  item.tracks = {{name = "Modem vs Modem-36", seats = {"working", "champion"}}}
+  item.tracks = {{name = "Working copy vs Modem-36", seats = {"working", "champion"}}}
   local scene = newScene(item)
   scene:openItem(item)
   local slot = scene.slots[1]
@@ -179,7 +182,7 @@ end
 local function testAVersusResultNamesTheWinner()
   local item = puzzleItem()
   item.kind = "versus"
-  item.tracks = {{name = "Modem vs Modem-36", seats = {"working", "champion"}}}
+  item.tracks = {{name = "Working copy vs Modem-36", seats = {"working", "champion"}}}
   local scene = newScene(item, {working = {outcome = "won", frame = 900, winnerSeat = 1}})
   scene:openItem(item)
   assert(scene:badgeText() == "W won", tostring(scene:badgeText()))
@@ -366,7 +369,13 @@ local function testClickingARankedPlanPreviewsItAndClickingItAgainStops()
   assert(scene.preview == nil, "a second click goes back to the plan picked")
 end
 
+local function testTheSceneRefusesToOpenWithoutTheWorkingCopysCpu()
+  local ok = pcall(DebuggerScene, {roots = roots(puzzleItem()), treeStateFile = false})
+  assert(not ok, "a debugger with no --cpu is refused rather than given a default working copy")
+end
+
 testClickingARankedPlanPreviewsItAndClickingItAgainStops()
+testTheSceneRefusesToOpenWithoutTheWorkingCopysCpu()
 testOpeningAnItemBuildsOneSlotPerTrackAndKeepsAFailureInItsSlot()
 testTheWheelScrollsTheTreeUnderTheMouseAndStepsFramesElsewhere()
 testOpenPathExpandsTheTreeAndOpensTheLeaf()

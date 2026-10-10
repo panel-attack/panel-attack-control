@@ -1,12 +1,12 @@
--- Reads a Modem CPU's plan each frame while a track records: its queued route, the board it expects,
+-- Reads the state-based CPU's plan each frame while a track records: its queued route, the board it expects,
 -- every plan it ranked (through the CPU's alternativesListener hook), its mode and the block on its way.
 -- Boards are copied out as snapshot strings because the CPU's boards are pooled.
--- A CPU without the hook or without Modem's fields still gets its route and stop time read.
+-- A CPU without the hook or without the state-based CPU's fields still gets its route and stop time read.
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 
 local PlanCapture = {}
 
--- How many ranked plans a decision keeps; Modem can offer dozens on a garbage-heavy board.
+-- How many ranked plans a decision keeps; the state-based CPU can offer dozens on a garbage-heavy board.
 PlanCapture.MOST_ALTERNATIVES = 12
 
 local captureStates = setmetatable({}, {__mode = "k"})
@@ -44,7 +44,7 @@ local function movesText(moves)
 end
 
 ---A plan's moves as the swaps that make them, a slide over several columns one swap per column, for drawing a ranked plan
----@param moves table[]? MdMove, {row, fromCol, toCol}
+---@param moves table[]? SbMove, {row, fromCol, toCol}
 ---@return {row: integer, col: integer}[]
 local function swapsOf(moves)
   local swaps = {}
@@ -61,7 +61,7 @@ local function swapsOf(moves)
 end
 
 ---One ranked plan as the panel lists it and a preview draws it
----@param answer table MdMoveSequence
+---@param answer table SbMoveSequence
 ---@param picked boolean
 ---@param reason string?
 ---@return PlanAlternative
@@ -141,8 +141,8 @@ function PlanCapture.attach(cpu)
   end
 end
 
----The board a Modem plan leads to, in Board.snapshot's form (rows top first, "#" for garbage, then the clearing marks)
----@param board table? an MdBoard
+---The board a state-based CPU plan leads to, in Board.snapshot's form (rows top first, "#" for garbage, then the clearing marks)
+---@param board table? an SbBoard
 ---@return string?
 function PlanCapture.snapshotOf(board)
   if type(board) ~= "table" or type(board.cells) ~= "table" or not board.height or not board.width then
@@ -167,7 +167,7 @@ function PlanCapture.snapshotOf(board)
 end
 
 ---Each garbage block on a board as an outline in snapshot rows (1 at the top), so a ghost can draw it whole
----@param board table a Modem board
+---@param board table a state-based CPU board
 ---@return {top: integer, left: integer, width: integer, height: integer, metal: boolean}[]?
 function PlanCapture.blocksOf(board)
   if type(board) ~= "table" or type(board.cells) ~= "table" or not board.height or not board.width then
