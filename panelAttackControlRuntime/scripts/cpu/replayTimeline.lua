@@ -102,8 +102,10 @@ return function(bot)
       bot:fail(path .. " is not a replay")
     end
 
+    -- A game played to a frame cap never ends on its own: --to stops the first pass there.
+    local cap = bot:arg("to") and tonumber(bot:arg("to")) or math.huge
     local match = freshMatch(replay)
-    while not match:hasEnded() do
+    while not match:hasEnded() and match.stacks[index].clock < cap do
       match:run()
     end
     local endClock = match.stacks[index].clock

@@ -1,3 +1,5 @@
+-- The CPU folder under common/engine/computerPlayers that plays every seat here.
+local CPU = "StateBasedCPU"
 local Catalog = require("tools.panelAttackControlRuntime.debugger.catalog.Catalog")
 local OnlineReplays = require("tools.panelAttackControlRuntime.debugger.catalog.OnlineReplays")
 local Versus = require("tools.panelAttackControlRuntime.debugger.catalog.Versus")
@@ -80,7 +82,7 @@ local function playBriefly(item, spec)
   assert(#setup.match.stacks >= #spec.seats, item.id .. " has fewer stacks than seats")
   setup.match:start()
   for seat = 1, #spec.seats do
-    local player = ComputerPlayer.load("Modem", setup.match.stacks[seat], setup.match)
+    local player = ComputerPlayer.load(CPU, setup.match.stacks[seat], setup.match)
     player.strict = false
     setup.match.computerPlayers[seat] = player
   end
@@ -154,8 +156,33 @@ local function testAChallengeStageListsEverySeedTheLeagueCanPlayItOn()
   end
 end
 
+-- a keep test drawn from the seed log is listed under its --start, its games numbered as cpu/tournament numbers them
+local function testAKeepDrawIsListedWithItsOwnSeeds()
+  local log = love.filesystem.getSaveDirectory() .. "/debuggerCatalogSeeds.tsv"
+  local file = assert(io.open(log, "w"))
+  file:write("2026-10-07\tr7 keep cc2\t5000\t480\n2026-10-07\tr7 deaths\t9000\t60\n")
+  file:close()
+  local seedLogPath = Versus.seedLogPath
+  Versus.seedLogPath = function()
+    return log
+  end
+  Catalog.reload()
+  local draw = found("versus/keep/5000")
+  Versus.seedLogPath = seedLogPath
+  os.remove(log)
+  Catalog.reload()
+  assert(draw, "the keep draw is listed")
+  local leaf = draw.children()[1].children()[1]
+  assert(leaf.item.source.seed == cpuRun.seed(5001), "its first game is the tournament's first game from --start=5000")
+end
+
 local function testKeepTestSeedsAreTheTournamentsWorkingCopyAgainstChampion()
-  local pages = found("versus/keep").children()
+  local pages = {}
+  for _, node in ipairs(found("versus/keep").children()) do
+    if string.match(node.id, "^versus/keep/%d+%-%d+$") then
+      pages[#pages + 1] = node
+    end
+  end
   assert(#pages * Versus.KEEP_PAGE >= Versus.KEEP_SEEDS and Versus.KEEP_SEEDS >= 480, #pages .. " pages")
   local last = pages[#pages].children()
   assert(last[#last].item.source.seed == cpuRun.seed(Versus.KEEP_SEEDS), "the last page ends on the last keep seed")
@@ -225,6 +252,7 @@ testChallengeListsEveryStageOfEveryDifficulty()
 testAChallengeStagePlaysAgainstItsChallenger()
 testAChallengeStageListsEverySeedTheLeagueCanPlayItOn()
 testKeepTestSeedsAreTheTournamentsWorkingCopyAgainstChampion()
+testAKeepDrawIsListedWithItsOwnSeeds()
 testASeriesGameSeatsItsEntriesAsTheyPlayed()
 testSoloModesPlayTheLeagueSeeds()
 testReplaysAreGroupedByPairingThenDateWithoutDuplicates()

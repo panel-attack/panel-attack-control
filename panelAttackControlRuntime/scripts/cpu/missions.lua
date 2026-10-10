@@ -31,7 +31,7 @@ return function(bot)
     local shadowChecked, shadowWrong, shadowMissed, shadowMillis, shadowFrames, shadowOffered = 0, 0, 0, 0, 0, 0
     local shadowWorst, totalDecisions, totalFrames = 0, 0, 0
     local totalRankings, totalCommits = 0, 0
-    local found, audit = {}, {}
+    local found, audit, outranked = {}, {}, 0
     local started = love.timer.getTime()
     local score = HeadlessMission.score(missions, driverFor, nil, function(mission, attempt)
       local think = HeadlessMission.lastThinkBudget
@@ -55,6 +55,10 @@ return function(bot)
         else
           found[key] = (found[key] or 0) + value
         end
+      end
+      outranked = outranked + (counted and counted.auditOutranked or 0)
+      for _, example in ipairs(counted and counted.auditExamples or {}) do
+        say("         audit: " .. example)
       end
       totalCommits = totalCommits + (counted and counted.commits or 0)
       totalFrames = totalFrames + attempt.frames
@@ -119,7 +123,7 @@ return function(bot)
     end
     if next(audit) then
       say("what each finder claimed, against what the engine did with it:")
-      say("  finder      offered    held   ended  cursor              refused  no match  mid-cascade    combo right  over  under    chain right  over  under    block right  over  under    standing right  off by")
+      say("  finder      offered    held   ended  cursor              refused  no match  mid-cascade    combo right  over  under    chain right  over  under    block right  over  under    standing right  off by    running right  over  under")
       local names = {}
       for name in pairs(audit) do
         names[#names + 1] = name
@@ -136,15 +140,20 @@ return function(bot)
         local live = t.checked - t.ended
         local standing = live - t.midCascade
         local comparable = standing - t.noMatch
-        say(string.format("  %-10s %7d %7d %7s %7s %22s %9s %12s    %11s %5d %6d    %11s %5d %6d    %11s %5d %6d    %14s %6.2f",
+        local running = (t.runningRight or 0) + (t.runningOver or 0) + (t.runningUnder or 0)
+        say(string.format("  %-10s %7d %7d %7s %7s %22s %9s %12s    %11s %5d %6d    %11s %5d %6d    %11s %5d %6d    %14s %6.2f    %13s %5d %6d",
                           name, t.checked, t.held or 0, share(t.ended, t.checked),
                           share(t.cursorRight, t.cursorRight + t.cursorWrong), string.format("%s live %d proj %d", share(t.refused, live), t.refusedLive, t.refusedProjected),
                           share(t.noMatch, standing), share(t.midCascade, live),
                           share(t.comboRight, comparable), t.comboOver, t.comboUnder,
                           share(t.chainRight, comparable), t.chainOver, t.chainUnder,
                           share(t.garbageRight, comparable), t.garbageOver, t.garbageUnder,
-                          share(t.standingRight, comparable), t.standingOff / math.max(1, comparable)))
+                          share(t.standingRight, comparable), t.standingOff / math.max(1, comparable),
+                          share(t.runningRight or 0, running), t.runningOver or 0, t.runningUnder or 0))
       end
+    end
+    if next(audit) then
+      say(string.format("plans the engine played better than the highest ranked it played, for no more swaps: %d", outranked))
     end
     cpuRun.reportTally(bot, score.byTier, "by tier:")
     cpuRun.reportTally(bot, score.bySet, "by set:")

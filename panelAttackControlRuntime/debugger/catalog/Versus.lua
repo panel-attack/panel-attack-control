@@ -36,11 +36,12 @@ local function buildBattle(seed, spec, maxFrames)
 end
 
 ---@param pageId string
----@param index integer
+---@param index integer game number in its draw, from 1, as cpu/tournament --start=<start> numbers it
+---@param start integer the draw's --start
 ---@return TreeNode
-local function keepLeaf(pageId, index)
+local function keepLeaf(pageId, index, start)
   local id = pageId .. "/" .. index
-  local seed = cpuRun.seed(index)
+  local seed = cpuRun.seed(start + index)
   local champion = Setups.championName()
   local item = {
     kind = "versus",
@@ -56,22 +57,65 @@ local function keepLeaf(pageId, index)
 end
 
 -- One page of keep seeds, first to last
+---@param parentId string
 ---@param first integer
 ---@param last integer
+---@param start integer the draw's --start
 ---@return TreeNode
-local function keepPage(first, last)
-  local id = string.format("versus/keep/%d-%d", first, last)
+local function keepPage(parentId, first, last, start)
+  local id = string.format("%s/%d-%d", parentId, first, last)
   return {
     id = id,
     label = string.format("Games %d-%d", first, last),
     children = function()
       local nodes = {}
       for index = first, last do
-        nodes[#nodes + 1] = keepLeaf(id, index)
+        nodes[#nodes + 1] = keepLeaf(id, index, start)
       end
       return nodes
     end,
   }
+end
+
+-- The pages of one draw of keep seeds
+---@param parentId string
+---@param start integer
+---@param count integer
+---@return TreeNode[]
+local function keepPages(parentId, start, count)
+  local nodes = {}
+  for first = 1, count, Versus.KEEP_PAGE do
+    nodes[#nodes + 1] = keepPage(parentId, first, math.min(first + Versus.KEEP_PAGE - 1, count), start)
+  end
+  return nodes
+end
+
+-- The hill climb's seed log, where every keep test's --start is drawn
+---@return string
+function Versus.seedLogPath()
+  local fromEnvironment = os.getenv("HILLCLIMB_SEEDS")
+  if fromEnvironment and #fromEnvironment > 0 then
+    return fromEnvironment
+  end
+  return (os.getenv("HOME") or "") .. "/Applications/panel-attack/hillclimb/seeds.tsv"
+end
+
+-- Every keep test's seed draw in the seed log, newest first: drawn, purpose, start, count, tab separated
+---@return {purpose: string, start: integer, count: integer}[]
+function Versus.keepDraws()
+  local draws = {}
+  local file = io.open(Versus.seedLogPath(), "r")
+  if not file then
+    return draws
+  end
+  for line in file:lines() do
+    local purpose, start, count = string.match(line, "^[^\t]*\t([^\t]* keep [^\t]*)\t(%d+)\t(%d+)")
+    if purpose then
+      table.insert(draws, 1, {purpose = purpose, start = tonumber(start), count = tonumber(count)})
+    end
+  end
+  file:close()
+  return draws
 end
 
 -- A series record, or nil when the file cannot be read or holds no seeded games (online series record none)
@@ -189,9 +233,17 @@ function Versus.node()
           id = "versus/keep",
           label = "Keep-test seeds",
           children = function()
-            local nodes = {}
-            for first = 1, Versus.KEEP_SEEDS, Versus.KEEP_PAGE do
-              nodes[#nodes + 1] = keepPage(first, math.min(first + Versus.KEEP_PAGE - 1, Versus.KEEP_SEEDS))
+            local nodes = keepPages("versus/keep", 0, Versus.KEEP_SEEDS)
+            for _, draw in ipairs(Versus.keepDraws()) do
+              local id = "versus/keep/" .. draw.start
+              local first, count = draw.start, draw.count
+              nodes[#nodes + 1] = {
+                id = id,
+                label = string.format("%s  (start %d)", draw.purpose, draw.start),
+                children = function()
+                  return keepPages(id, first, count)
+                end,
+              }
             end
             return nodes
           end,

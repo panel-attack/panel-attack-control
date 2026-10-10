@@ -2,8 +2,9 @@
 --- Plays a saved replay, or a game a CPU plays (time attack, vs self, versus, a challenge stage), headless to the frame and logs a CpuVersusSituation for common/tests/engine: the stack's board with each block at rest as a letter, every cell not at rest (clearing, falling, hovering, swapping, a block converting), the stack's fields that differ from a fresh one, the rows rising and revealed next, the cursor, the garbage on its way, what the sender sends after the frame, and the presses still inside the input window, counted the way the arena counts them. The situation is built again and checked against the game's stack before it is logged.
 --- @arg replay  A replay file: an absolute path, or one under the save directory
 --- @arg game  Instead of a replay, a game a CPU plays: timeAttack, vsSelf, versus or challenge
---- @arg cpu  The CPU folder under common/engine/computerPlayers that plays --game, Modem by default
---- @arg opponent  In --game=versus, the CPU folder on the other side, --cpu by default
+--- @arg mission  Instead of a replay, the first mission whose name contains this text, played by --cpu and cut as a time attack stack
+--- @arg cpu  The CPU folder under common/engine/computerPlayers that plays --game or --mission; needed with either
+--- @arg opponent  In --game=versus, the CPU folder on the other side; needed there
 --- @arg seed  The seed --game is dealt from
 --- @arg stage  With --game=challenge, the stage, at --difficulty (6 by default)
 --- @arg difficulty  With --game=challenge, the challenge difficulty
@@ -25,6 +26,7 @@ local ThinkBudget = require("common.engine.computerPlayers.ThinkBudget")
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
+local HeadlessMission = require("client.src.debug.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
@@ -81,9 +83,42 @@ local function seat(bot, match, stack, cpu, index)
   match.computerPlayers[index] = player
 end
 
+-- A mission played by the CPU to the frame, as cpu/trace/mission plays it. A puzzle has no sender, so its stack is cut
+-- as a time attack one: the rise lock and the stop time it stands on are carried as fields.
+local function missionGame(bot, cpu, fragment)
+  local mission
+  for _, each in ipairs(cpuRun.allMissions(bot)) do
+    if string.find(each.name, fragment, 1, true) then
+      mission = each
+      break
+    end
+  end
+  if not mission then
+    bot:fail("no mission matches " .. fragment)
+  end
+  local mode = mission.puzzle:toGameMode()
+  local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
+  local stack = match:createStackWithSettings(LevelPresets.getModern(CpuSituations.LEVEL), true, "controller")
+  cpuRun.seatAttacker(match, stack, mission.puzzle)
+  stack:setMaxRunsPerFrame(1)
+  match:start()
+  local player = HeadlessMission.playerFor(cpu, match, stack)
+  player.strict = false
+  match.computerPlayers[1] = player
+
+  return {match = match, stack = stack, game = "timeAttack", seed = 1, name = mission.name .. " played by " .. cpu}
+end
+
 -- The game to cut, with the sender of the cut stack's garbage and the level it plays at.
 local function gameOf(bot, index)
-  local game, cpu, seed = bot:arg("game"), bot:arg("cpu") or "Modem", cpuRun.number(bot, "seed", 1)
+  local game, cpu, seed = bot:arg("game"), bot:arg("cpu"), cpuRun.number(bot, "seed", 1)
+  local fragment = bot:arg("mission")
+  if (game or fragment) and not cpu then
+    bot:fail((game and "--game" or "--mission") .. " needs --cpu=<a folder under common/engine/computerPlayers> to play it")
+  end
+  if fragment then
+    return missionGame(bot, cpu, fragment)
+  end
   if not game then
     local path = bot:arg("replay") or bot:fail("give --replay or --game")
     local data = json.decode(readReplay(bot, path))
@@ -128,7 +163,8 @@ local function gameOf(bot, index)
     match:addTarget(right, left)
     match:start()
     seat(bot, match, left, cpu, 1)
-    seat(bot, match, right, bot:arg("opponent") or cpu, 2)
+    local opponent = bot:arg("opponent") or bot:fail("--game=versus needs --opponent=<a folder under common/engine/computerPlayers>")
+    seat(bot, match, right, opponent, 2)
     local stack = index == 1 and left or right
 
     return {match = match, stack = stack, sender = index == 1 and right or left, game = "versus", seed = seed,
