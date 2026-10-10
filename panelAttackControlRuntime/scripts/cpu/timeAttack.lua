@@ -11,6 +11,7 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local Match = require("common.engine.Match")
+local HeadlessMatch = require("client.src.debug.HeadlessMatch")
 
 ---Plays one time attack to its engine-defined end and reports the final score.
 ---@param bot ScriptBot
@@ -27,7 +28,7 @@ local function play(bot, name, seed, level)
   local player = ComputerPlayer.load(name, stack, match)
   match.computerPlayers[1] = player
   for _ = 1, 8000 do
-    match:run()
+    HeadlessMatch.runFrame(match)
     if match:hasEnded() then
       bot:log(string.format("TIME_ATTACK name=%s seed=%d score=%d stopwatch=%d toppedOut=%s worst=%.2fms",
         name, seed, stack.score, stack.stopWatch, tostring(stack.game_over_clock > 0), player.thinkBudget:worst() * 1000))

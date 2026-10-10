@@ -14,6 +14,7 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local Match = require("common.engine.Match")
+local HeadlessMatch = require("client.src.debug.HeadlessMatch")
 
 ---@class TrainingResult
 ---@field frames integer
@@ -51,7 +52,7 @@ local function play(name, seed, maxFrames, level, attackSettings)
   end
   local chaining = false
   for _ = 1, maxFrames do
-    match:run()
+    HeadlessMatch.runFrame(match)
     result.frames = result.frames + 1
     local inChain = (stack.chain_counter or 0) > 1
     if inChain and not chaining then

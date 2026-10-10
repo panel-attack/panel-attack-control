@@ -18,6 +18,7 @@ local Stack = require("common.engine.Stack")
 local ReplayV3 = require("common.data.ReplayV3")
 local consts = require("common.engine.consts")
 local fileUtils = require("client.src.FileUtils")
+local HeadlessMatch = require("client.src.debug.HeadlessMatch")
 -- The analytics table the client scores a combo by, which checkMatches only puts on Stack in a
 -- checkout carrying the CPU work. Said here rather than where it is called, so a checkout without it
 -- names what is missing instead of failing on a nil upvalue partway through a run.
@@ -124,7 +125,7 @@ local function play(name, seed, maxFrames, level, saving)
 
   local result = {frames = 0, rowsSum = 0, lowFrames = 0, raising = 0, toppedOut = 0}
   for _ = 1, maxFrames do
-    match:run()
+    HeadlessMatch.runFrame(match)
     result.frames = result.frames + 1
     local rows = rowsOccupied(stack)
     result.rowsSum = result.rowsSum + rows

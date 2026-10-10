@@ -16,6 +16,7 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local tableUtils = require("common.lib.tableUtils")
+local HeadlessMatch = require("client.src.debug.HeadlessMatch")
 
 ---@class ChallengeGameResult
 ---@field won boolean
@@ -44,7 +45,7 @@ local function play(name, seed, stage, maxFrames)
 
   local result = {won = false, frames = 0, toppedOut = 0}
   for _ = 1, maxFrames do
-    match:run()
+    HeadlessMatch.runFrame(match)
     result.frames = result.frames + 1
     if stack:isToppedOut() then
       result.toppedOut = result.toppedOut + 1
