@@ -309,6 +309,30 @@ class GameRootTests(unittest.TestCase):
                          "panel-attack-testing-active-some-feature")
 
 
+class DiagnosticsTests(unittest.TestCase):
+    def test_comments_and_trailing_commas_are_dropped_but_slashes_in_strings_kept(self):
+        text = '{\n  "url": "https://example.com", // a comment\n  "list": ["a",],\n}'
+        self.assertEqual(tool.read_jsonc(text), {"url": "https://example.com", "list": ["a"]})
+
+    def test_untracked_top_level_entries_are_ignored(self):
+        checkout = make_checkout()
+        (checkout / "client" / "a.lua").write_text("")
+        subprocess.run(["git", "-C", str(checkout), "add", "main.lua", "client/a.lua"], check=True)
+        (checkout / ".luarc.json").write_text('{"workspace.ignoreDir": ["updater"]}')
+        subprocess.run(["git", "-C", str(checkout), "add", ".luarc.json"], check=True)
+        (checkout / ".claude").mkdir()
+        (checkout / "CLAUDE.md").write_text("")
+        config = tool.diagnostics_config(checkout)
+        self.assertEqual(config["workspace.ignoreDir"], ["updater", ".claude", "CLAUDE.md"])
+
+    def test_each_problem_is_one_line_relative_to_the_checkout(self):
+        checkout = Path("/repo")
+        results = {"file:///repo/client/a.lua": [{"range": {"start": {"line": 4, "character": 2}}, "severity": 2,
+                                                   "message": "Unused local `x`.\nmore", "code": "unused-local"}]}
+        self.assertEqual(tool.diagnostic_lines(results, checkout),
+                         ["client/a.lua:5:3 [Warning] Unused local `x`. more (unused-local)"])
+
+
 class GameProcessTests(unittest.TestCase):
     def setUp(self):
         self.state = Path(tempfile.mkdtemp())

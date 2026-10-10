@@ -17,6 +17,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -64,6 +65,11 @@ COMMANDS = {
               "details": "Each command starts at the main menu as usual, and a failing command does not stop the\n"
                          "ones after it. Ends with a table of every command and whether it passed.\n"
                          "Exits 0 when every command passes."},
+    "diagnostics": {"group": CORE, "summary": "Check the checkout with lua-language-server, as the pull request check does",
+                    "usage": "diagnostics",
+                    "details": "Uses the checkout's .luarc.json, but also ignores every top-level file and folder git does not\n"
+                               "track, such as a .claude folder holding other worktrees, which would otherwise be checked too.\n"
+                               "Prints one line per problem and the total. Exits 0 when there are none."},
     "close": {"group": MANAGEMENT, "summary": "Close the profile's games and cancel the commands waiting for them",
               "usage": "close", "details": "This includes games other runs opened, and the commands running in them fail."},
     "doctor": {"group": MANAGEMENT, "summary": "Check that the shared game is running and its log has no errors",
@@ -112,6 +118,88 @@ def default_identity(root):
     label = re.sub(r"[^A-Za-z0-9_-]+", "-", label).strip("-")
 
     return IDENTITY_PREFIX + label
+
+
+def read_jsonc(text):
+    """Parse JSON that may have // comments and trailing commas, as .luarc.json does."""
+    kept, index, in_string = [], 0, False
+    while index < len(text):
+        character = text[index]
+        if in_string:
+            kept.append(character)
+            if character == "\\":
+                kept.append(text[index + 1])
+                index += 1
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+            kept.append(character)
+        elif text.startswith("//", index):
+            while index < len(text) and text[index] != "\n":
+                index += 1
+            continue
+        else:
+            kept.append(character)
+        index += 1
+
+    return json.loads(re.sub(r",(\s*[\]}])", r"\1", "".join(kept)))
+
+
+def untracked_top_level(root):
+    """The top-level files and folders of the checkout that git does not track, in name order."""
+    tracked = subprocess.check_output(["git", "-C", str(root), "ls-files"]).decode().splitlines()
+    tracked_tops = {path.split("/")[0] for path in tracked}
+
+    return sorted(entry.name for entry in root.iterdir() if entry.name != ".git" and entry.name not in tracked_tops)
+
+
+def diagnostics_config(root):
+    """The checkout's .luarc.json with its untracked top-level entries added to the ignored ones."""
+    config = read_jsonc((root / ".luarc.json").read_text())
+    config["workspace.ignoreDir"] = config.get("workspace.ignoreDir", []) + untracked_top_level(root)
+
+    return config
+
+
+SEVERITIES = {1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
+
+
+def diagnostic_lines(results, root):
+    """One file:line:column line per problem in lua-language-server's json results, in file order."""
+    lines = []
+    for uri in sorted(results):
+        path = os.path.relpath(uri[len("file://"):], root)
+        for problem in results[uri]:
+            start = problem["range"]["start"]
+            message = " ".join(problem["message"].split())
+            lines.append("%s:%d:%d [%s] %s (%s)" % (path, start["line"] + 1, start["character"] + 1,
+                                                   SEVERITIES.get(problem["severity"], "?"), message, problem.get("code")))
+
+    return lines
+
+
+def diagnostics(root):
+    """Run lua-language-server over the checkout and print its problems; returns the exit status."""
+    work = Path(tempfile.mkdtemp(prefix="panelAttackDiagnostics"))
+    try:
+        (work / "luarc.json").write_text(json.dumps(diagnostics_config(root), indent=1))
+        subprocess.run(["lua-language-server", "--check", str(root), "--configpath", str(work / "luarc.json"),
+                        "--checklevel", "Information", "--check_format", "json",
+                        "--check_out_path", str(work / "check.json"), "--logpath", str(work / "log")],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        if not (work / "check.json").exists():
+            raise ToolError("lua-language-server wrote no results; its log is in %s" % (work / "log"))
+        lines = diagnostic_lines(read_json(work / "check.json") or {}, root)
+    except BaseException:
+        print("-- kept %s for the log" % work, file=sys.stderr)
+        raise
+    shutil.rmtree(work)
+    for line in lines:
+        print(line)
+    print("-- %d problems" % len(lines))
+
+    return 1 if lines else 0
 
 
 def die(message, status=2):
@@ -879,6 +967,8 @@ def main():
             help_command(rest)
             return
         root = game_root(Path.cwd())
+        if verb == "diagnostics":
+            sys.exit(diagnostics(root))
         instance = Instance(identity or default_identity(root), window, timeout, root)
         verbs = {
             "run": lambda: instance.run(rest),
