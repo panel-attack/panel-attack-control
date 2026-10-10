@@ -5,6 +5,7 @@ import fcntl
 import importlib.machinery
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -534,6 +535,43 @@ class LogTests(unittest.TestCase):
             self.assertEqual((job_dir / "game.log").read_text(), "this job\n")
         finally:
             tool.STATE_ROOT = saved_root
+
+
+class MemoryLimitTests(unittest.TestCase):
+    def setUp(self):
+        self.state = Path(tempfile.mkdtemp())
+        self.saved_root = tool.STATE_ROOT
+        tool.STATE_ROOT = self.state
+        self.instance = tool.Instance("panel-attack-testing-x", None, None)
+        self.job_dir = self.instance.jobs_dir / "1"
+        self.job_dir.mkdir(parents=True)
+        (self.job_dir / "job.json").write_text("{}")
+
+    def tearDown(self):
+        tool.STATE_ROOT = self.saved_root
+
+    def wait_with_game_using(self, used):
+        run = {"pid": 1, "started": "now", "game_log": str(self.state / "game.log")}
+        with mock.patch.object(self.instance, "load_run", return_value=run), \
+                mock.patch.object(self.instance, "open_run", return_value=run), \
+                mock.patch.object(self.instance, "stop_process") as stop, \
+                mock.patch.object(tool, "memory_used", return_value=used), \
+                mock.patch("builtins.print"):
+            result = self.instance.wait_for_job("1", tool.LogTail(self.job_dir / "command.log"))
+
+        return result, stop
+
+    def test_a_game_past_the_memory_limit_is_closed(self):
+        _, stop = self.wait_with_game_using(tool.MEMORY_LIMIT_BYTES + 1)
+        stop.assert_called_once()
+
+    def test_a_command_whose_game_passed_the_memory_limit_fails(self):
+        result, _ = self.wait_with_game_using(tool.MEMORY_LIMIT_BYTES + 1)
+        self.assertNotEqual(result["status"], 0)
+        self.assertIn("memory", result["message"])
+
+    def test_the_memory_of_a_running_process_is_read(self):
+        self.assertGreater(tool.memory_used(os.getpid()), 0)
 
 
 class SiblingTests(unittest.TestCase):
