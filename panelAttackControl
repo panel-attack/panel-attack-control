@@ -48,6 +48,17 @@ SEED_CONFIG = {"language_code": "EN", "discordCommunityShown": True}
 ENFORCED_CONFIG = {"master_volume": 0, "maximizeOnStartup": False}
 # files copied from the player's own save directory before each launch, so every profile plays with the player's latest bindings
 COPY_FROM_PLAYER = ["keysV3.json"]
+KEYS_FILE = "keysV3.json"
+# the game's default keyboards (client/src/inputManager.lua setupDefaultKeyConfigurations), which scripts drive
+# through menus.PLAYER_KEYS, so they replace the player's own keyboards and only the player's controllers are kept
+DEFAULT_KEYBOARDS = [
+    {"Up": "up", "Down": "down", "Left": "left", "Right": "right", "Swap1": "z", "Swap2": "x",
+     "TauntUp": "y", "TauntDown": "u", "Raise1": "c", "Raise2": "v", "Start": "return"},
+    {"Up": "w", "Down": "s", "Left": "a", "Right": "d", "Swap1": "j", "Swap2": "k",
+     "TauntUp": "i", "TauntDown": "l", "Raise1": "o", "Raise2": "u", "Start": "space"},
+]
+# a controller binding names its joystick's guid before the button, as guid:index:button
+CONTROLLER_BINDING = re.compile(r"^[0-9a-f]+:\d+:")
 # Copy the player's panel choice before each launch. Keep other existing profile settings.
 CONFIG_FROM_PLAYER = ["panels"]
 HEADER_ARGUMENT = re.compile(r"^@(arg|required|flag)\s+(\S+)\s*(.*)$")
@@ -94,6 +105,19 @@ GLOBAL_FLAGS = [
 ]
 HELP_FLAG = [("--help", "Show help for command")]
 LEARN_MORE = "LEARN MORE\n  Use `%s <command> --help` for more information about a command." % PROGRAM
+
+
+def seed_default_keyboards(keys_file):
+    """Put the default keyboards in the first two input configurations and the player's controllers after
+    them, so scripts find the keys they expect whatever the player bound. A file the game would not read as a
+    list of configurations is left as it is."""
+    configurations = read_json(keys_file)
+    if not isinstance(configurations, list):
+        return
+    controllers = [configuration for configuration in configurations
+                   if isinstance(configuration, dict) and configuration
+                   and all(CONTROLLER_BINDING.match(str(key)) for key in configuration.values())]
+    keys_file.write_text(json.dumps([dict(keyboard) for keyboard in DEFAULT_KEYBOARDS] + controllers, indent=2))
 
 
 class ToolError(Exception):
@@ -645,6 +669,8 @@ class Instance:
             source, target = player / name, self.save_dir / name
             if source.exists():
                 shutil.copy(source, target)
+                if name == KEYS_FILE:
+                    seed_default_keyboards(target)
         if "panels" in chosen:
             self.seed_panels(player / "panels", chosen["panels"])
 

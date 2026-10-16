@@ -481,6 +481,12 @@ class SeedTests(unittest.TestCase):
         self.seed()
         self.assertEqual((save_dir / "keysV3.json").read_text(), "player keys")
 
+    def test_a_profile_plays_on_the_default_keyboards_with_the_players_controllers(self):
+        pad = {"Swap1": "03008fe54c05:1:2", "Up": "03008fe54c05:1:12"}
+        (self.player / "keysV3.json").write_text(json.dumps([{"Swap1": "j", "Up": "w"}, pad]))
+        keys = json.loads((self.seed() / "keysV3.json").read_text())
+        self.assertEqual(keys, tool.DEFAULT_KEYBOARDS + [pad])
+
     def test_the_players_own_profile_is_left_alone(self):
         player_profile = self.saves / tool.PLAYER_IDENTITY
         player_profile.mkdir()
