@@ -143,7 +143,7 @@ return function(bot)
         local running = (t.runningRight or 0) + (t.runningOver or 0) + (t.runningUnder or 0)
         say(string.format("  %-10s %7d %7d %7s %7s %22s %9s %12s    %11s %5d %6d    %11s %5d %6d    %11s %5d %6d    %14s %6.2f    %13s %5d %6d",
                           name, t.checked, t.held or 0, share(t.ended, t.checked),
-                          share(t.cursorRight, t.cursorRight + t.cursorWrong), string.format("%s live %d proj %d", share(t.refused, live), t.refusedLive, t.refusedProjected),
+                          share(t.cursorRight, t.cursorRight + t.cursorWrong), string.format("%s live %d proj %d unseen %d", share(t.refused, live), t.refusedLive, t.refusedProjected, t.refusedUnseen or 0),
                           share(t.noMatch, standing), share(t.midCascade, live),
                           share(t.comboRight, comparable), t.comboOver, t.comboUnder,
                           share(t.chainRight, comparable), t.chainOver, t.chainUnder,

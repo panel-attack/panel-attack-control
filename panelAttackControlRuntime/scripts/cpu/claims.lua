@@ -6,6 +6,8 @@
 --- @arg frames  The longest a vs self or versus game runs, 7200 by default
 --- @arg level  The level played outside challenge, 10 by default
 --- @arg examples  How many disagreements to write out per mode, 4 by default
+--- @arg replays  For the replays mode: a file listing saved versus replays one path a line; in each one the CPU's stack (the one whose player is named *_CPU) lost, it is handed to the CPU some frames before its game over while the other stack plays its recorded inputs
+--- @arg before  For the replays mode: how many frames before the game over the CPU takes over, 600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local ChainClaims = require("tools.panelAttackControlRuntime.scripts.cpu.chainClaims")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -16,6 +18,9 @@ local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
+
+local ReplayV3 = require("common.data.ReplayV3")
+local json = require("common.lib.dkjson")
 
 local ALL_MODES = {"timeattack", "vsself", "versus", "challenge"}
 
@@ -458,6 +463,79 @@ function modes.challenge(context, findings)
   end
 end
 
+---A saved replay's match, built and started, every stack running one frame a run.
+---@param path string
+---@return Match? match nil where the file is not a replay
+---@return table? data the decoded file
+local function replayMatch(path)
+  local handle = io.open(path, "r")
+  if not handle then
+    return nil
+  end
+  local data = json.decode(handle:read("*a"))
+  handle:close()
+  local replay = data and ReplayV3.createFromTable(data, true)
+  if not replay then
+    return nil
+  end
+  local match = Match.createFromReplay(replay)
+  for _, each in ipairs(match.stacks) do
+    if each.setMaxRunsPerFrame then
+      each:setMaxRunsPerFrame(1)
+    end
+  end
+  match:start()
+
+  return match, data
+end
+
+---Which of a replay's stacks a CPU played, by its player's name.
+---@param data table
+---@return integer?
+local function cpuSeat(data)
+  for index, stack in ipairs(data.metadata and data.metadata.stacks or {}) do
+    if string.find(stack.name or "", "_CPU$") then
+      return index
+    end
+  end
+
+  return nil
+end
+
+function modes.replays(context, findings)
+  local list = context.replays and io.open(context.replays, "r")
+  if not list then
+    error("--replays takes a file listing replay paths one a line", 0)
+  end
+  for path in list:lines() do
+    local match, data = replayMatch(path)
+    local seat = data and cpuSeat(data)
+    if match and seat then
+      local stack = match.stacks[seat]
+      while not match:hasEnded() do
+        match:run()
+      end
+      if stack.game_over_clock and stack.game_over_clock > 0 then
+        local takeOver = math.max(1, stack.game_over_clock - context.before)
+        match = replayMatch(path)
+        ---@cast match Match
+        stack = match.stacks[seat]
+        while stack.clock < takeOver and not match:hasEnded() do
+          match:run()
+        end
+        for at = #stack.confirmedInput, stack.clock + 1, -1 do
+          stack.confirmedInput[at] = nil
+        end
+        local player = checkedPlayer(context.name, stack, match, findings)
+        match.computerPlayers[seat] = player
+        local label = string.format("%s at %d", path:match("[^/]*$"), takeOver)
+        runChecked(match, {{player = player, stack = stack, label = label}}, context.before * 3, findings, context.examples)
+      end
+    end
+  end
+  list:close()
+end
+
 ---Writes out what one mode found.
 ---@param bot ScriptBot
 ---@param mode string
@@ -501,13 +579,13 @@ local function report(bot, mode, findings)
   end
   table.sort(names)
   if #names > 0 then
-    bot:log("   finder       checked  held  no match  mid-cascade  refused live/proj   chain right/over/under   combo right/over/under   block right/over/under")
+    bot:log("   finder       checked  held  no match  mid-cascade  refused live/proj/unseen   chain right/over/under   combo right/over/under   block right/over/under")
   end
   for _, finder in ipairs(names) do
     local t = findings.audit[finder]
-    bot:log(string.format("   %-12s %7d %5d %9d %12d %8d %4d/%-4d   %9d %5d %6d   %9d %5d %6d   %9d %5d %6d", finder, t.checked or 0, t.held or 0,
+    bot:log(string.format("   %-12s %7d %5d %9d %12d %8d %4d/%d/%-4d   %9d %5d %6d   %9d %5d %6d   %9d %5d %6d", finder, t.checked or 0, t.held or 0,
                           t.noMatch or 0,
-                          t.midCascade or 0, t.refused or 0, t.refusedLive or 0, t.refusedProjected or 0, t.chainRight or 0, t.chainOver or 0, t.chainUnder or 0,
+                          t.midCascade or 0, t.refused or 0, t.refusedLive or 0, t.refusedProjected or 0, t.refusedUnseen or 0, t.chainRight or 0, t.chainOver or 0, t.chainUnder or 0,
                           t.comboRight or 0, t.comboOver or 0, t.comboUnder or 0, t.garbageRight or 0, t.garbageOver or 0,
                           t.garbageUnder or 0))
   end
@@ -529,11 +607,13 @@ return function(bot)
     frames = cpuRun.number(bot, "frames", 7200),
     level = cpuRun.number(bot, "level", 10),
     examples = cpuRun.number(bot, "examples", 4),
+    replays = bot:arg("replays"),
+    before = cpuRun.number(bot, "before", 600),
   }
   local chosen = {}
   for mode in string.gmatch(bot:arg("modes") or table.concat(ALL_MODES, ","), "[^,]+") do
     if not modes[mode] then
-      bot:fail("--modes takes " .. table.concat(ALL_MODES, ", ") .. "; got " .. mode)
+      bot:fail("--modes takes " .. table.concat(ALL_MODES, ", ") .. " or replays; got " .. mode)
     end
     chosen[#chosen + 1] = mode
   end
