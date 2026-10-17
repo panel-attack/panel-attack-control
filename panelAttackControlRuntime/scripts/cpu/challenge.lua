@@ -1,5 +1,5 @@
 --- Measure how far a CPU gets through challenge mode on a number of continues
---- Plays the game's own stages for a difficulty in order: a stage lost costs a continue and is played again on a new seed, and the run ends when the last stage is beaten or the continues are spent. The same arguments play the same run every time.
+--- Plays the game's own stages for a difficulty in order: a stage lost costs a continue and is played again on a new seed, and the run ends when the last stage is beaten or the continues are spent. The same arguments play the same run every time. Each game's line carries what held the stack up at the ceiling, its panels and its attack, and every game's measurements, with a snapshot of each death, go to challenge.json in the results folder.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
 --- @arg continues  How many continues the run may spend, 10 by default
@@ -7,6 +7,8 @@
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 --- @arg seeds  Set to play every stage on this many seeds instead and print each stage's wins: no continues, and the same seeds for every CPU
+--- @arg close  The cover in frames at or under which a topped-out frame counts as a close call, 10 by default
+local challengeMeter = require("tools.panelAttackControlRuntime.scripts.cpu.challengeMeter")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
@@ -17,8 +19,12 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local tableUtils = require("common.lib.tableUtils")
 local HeadlessMatch = require("client.src.debug.HeadlessMatch")
+local json = require("common.lib.dkjson")
 
----@class ChallengeGameResult
+---@class ChallengeGameResult : table what challengeMeter:report measured, besides these
+---@field stage integer
+---@field seed integer
+---@field outcome "won"|"lost"|"tied"|"timed out" a tie is both dying on one frame, which the client replays for free
 ---@field won boolean
 ---@field frames integer
 ---@field toppedOut integer frames the stack stood topped out
@@ -30,8 +36,9 @@ local HeadlessMatch = require("client.src.debug.HeadlessMatch")
 ---@param seed integer
 ---@param stage table a stage as ChallengeMode builds it
 ---@param maxFrames integer
+---@param closeCover integer
 ---@return ChallengeGameResult
-local function play(name, seed, stage, maxFrames)
+local function play(name, seed, stage, maxFrames, closeCover)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
@@ -43,22 +50,70 @@ local function play(name, seed, stage, maxFrames)
   local player = ComputerPlayer.load(name, stack, match)
   match.computerPlayers[1] = player
 
-  local result = {won = false, frames = 0, toppedOut = 0}
+  local meter = challengeMeter.new(stack, challenger, closeCover)
+  local outcome = "timed out"
   for _ = 1, maxFrames do
     HeadlessMatch.runFrame(match)
-    result.frames = result.frames + 1
-    if stack:isToppedOut() then
-      result.toppedOut = result.toppedOut + 1
-    end
+    meter:measure()
     if match:hasEnded() then
       local winners = match:getWinners()
-      result.won = #winners == 1 and tableUtils.contains(winners, stack)
+      outcome = not tableUtils.contains(winners, stack) and "lost" or #winners == 1 and "won" or "tied"
       break
     end
   end
-  result.worstMillis = player.thinkBudget:worst() * 1000
+  local result = meter:report(outcome == "lost" or outcome == "tied")
+  result.stage, result.seed, result.outcome, result.won = stage.index, seed, outcome, outcome == "won"
+  result.frames, result.worstMillis = meter.frames, player.thinkBudget:worst() * 1000
 
   return result
+end
+
+---A game's measurements on one line, after what the line about it already says.
+---@param result ChallengeGameResult
+---@return string
+local function measured(result)
+  return string.format("thin=%d close=%d low=%s long=%d stock=%d/%.0f gpm=%.1f recv=%.1f", result.thin, result.closeCalls,
+                       result.lowestCover or "-", result.longestToppedOut, result.stock.min, result.stock.mean, result.gpm,
+                       result.received)
+end
+
+---Logs how a game the stack lost ended: the cover of its last frames, oldest first, and the board it died on.
+---@param bot ScriptBot
+---@param result ChallengeGameResult
+local function logDeath(bot, result)
+  local death = result.death
+  if death then
+    bot:log(string.format("  %s on frame %d, stock %d, %d incoming; last frames %s", result.outcome, death.frame, death.stock,
+                          death.incoming, death.protection))
+    bot:log(death.board)
+  end
+end
+
+---Logs the run's totals over every game it played, and writes every game to challenge.json in the results folder.
+---@param bot ScriptBot
+---@param games ChallengeGameResult[]
+---@param run table what the run was asked to play
+local function report(bot, games, run)
+  local summary = {games = #games, won = 0, lost = 0, tied = 0, ["timed out"] = 0, thin = 0, closeCalls = 0, gpm = 0,
+                   frames = 0}
+  for _, game in ipairs(games) do
+    summary[game.outcome] = summary[game.outcome] + 1
+    summary.thin, summary.closeCalls = summary.thin + game.thin, summary.closeCalls + game.closeCalls
+    summary.lowestCover = game.lowestCover and math.min(summary.lowestCover or game.lowestCover, game.lowestCover)
+                          or summary.lowestCover
+    summary.gpm, summary.frames = summary.gpm + game.gpm / #games, summary.frames + game.frames / #games
+  end
+  bot:log(string.format("measured: %d lost, %d tied, %d timed out of %d games; thin=%d close=%d (cover <= %d) lowest cover %s; mean gpm %.1f, mean %.0f frames a game",
+                        summary.lost, summary.tied, summary["timed out"], #games, summary.thin, summary.closeCalls,
+                        run.closeCover, summary.lowestCover or "-", summary.gpm, summary.frames))
+
+  local path = bot:resultsPath("challenge.json")
+  if path then
+    run.summary, run.games = summary, games
+    local file = assert(io.open(path, "w"))
+    file:write(json.encode(run, {indent = true}))
+    file:close()
+  end
 end
 
 return function(bot)
@@ -67,6 +122,7 @@ return function(bot)
   local continuesAllowed = cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES)
   local maxFrames = cpuRun.number(bot, "frames", 36000)
   local startIndex = cpuRun.number(bot, "start", 0)
+  local closeCover = cpuRun.number(bot, "close", 10)
   cpuRun.switches(bot)
   if difficulty < 1 or difficulty > ChallengeMode.numDifficulties or difficulty % 1 ~= 0 then
     bot:fail("--difficulty must be a whole number from 1 to " .. ChallengeMode.numDifficulties)
@@ -78,25 +134,33 @@ return function(bot)
   bot:log(string.format("%s in challenge mode, difficulty %d, %d stages at level %d, %d continues", name, difficulty, #stages,
                         stages[1].playerLevel, continuesAllowed))
   local seeds = cpuRun.number(bot, "seeds", 0)
+  local run = {cpu = name, difficulty = difficulty, start = startIndex, frames = maxFrames, closeCover = closeCover}
+  local played = {}
   if seeds > 0 then
+    run.mode, run.seeds = "seeds", seeds
     quietLogging.quietly(function()
       local total = 0
       for _, stage in ipairs(stages) do
         local wins, frames = 0, 0
         for index = 1, seeds do
           local seed = cpuRun.seed(startIndex + index)
-          local result = play(name, seed, stage, maxFrames)
+          local result = play(name, seed, stage, maxFrames, closeCover)
+          played[#played + 1] = result
           wins, frames = wins + (result.won and 1 or 0), frames + result.frames
-          bot:log(string.format("game stage %d seed %d: %s", stage.index, seed, result.won and "won" or "lost"))
+          bot:log(string.format("game stage %d seed %d: %s in %d frames, toppedOut=%d %s", stage.index, seed, result.outcome,
+                                result.frames, result.toppedOut, measured(result)))
+          logDeath(bot, result)
         end
         total = total + wins
         bot:log(string.format("stage %2d: won %d of %d, mean %.1fs a game", stage.index, wins, seeds, frames / seeds / 60))
       end
+      report(bot, played, run)
       bot:log(string.format("%s difficulty %d: won %d of %d games over %d stages", name, difficulty, total, seeds * #stages, #stages))
     end)
 
     return
   end
+  run.mode, run.continues = "continues", continuesAllowed
   quietLogging.quietly(function()
     local continues, games, totalFrames, worst, beaten = 0, 0, 0, 0, 0
     local started = love.timer.getTime()
@@ -105,22 +169,25 @@ return function(bot)
       while not won and continues <= continuesAllowed do
         games = games + 1
         local seed = cpuRun.seed(startIndex + games)
-        local result = play(name, seed, stage, maxFrames)
+        local result = play(name, seed, stage, maxFrames, closeCover)
+        played[#played + 1] = result
         won = result.won
         totalFrames, worst = totalFrames + result.frames, math.max(worst, result.worstMillis)
         if not won then
           continues = continues + 1
         end
         local spent = continues > continuesAllowed and "no continues left" or "continues " .. continues
-        bot:log(string.format("stage %2d seed %d: %s in %d frames (%.1fs), toppedOut=%d worst=%.1fms, %s", stage.index, seed,
-                              won and "won" or (result.frames >= maxFrames and "timed out" or "lost"), result.frames,
-                              result.frames / 60, result.toppedOut, result.worstMillis, spent))
+        bot:log(string.format("stage %2d seed %d: %s in %d frames (%.1fs), toppedOut=%d worst=%.1fms %s, %s", stage.index, seed,
+                              result.outcome, result.frames, result.frames / 60, result.toppedOut, result.worstMillis,
+                              measured(result), spent))
+        logDeath(bot, result)
       end
       if not won then
         break
       end
       beaten = beaten + 1
     end
+    report(bot, played, run)
     local verdict = beaten == #stages and "cleared" or "stopped at stage " .. (beaten + 1)
     bot:log(string.format("%s difficulty %d: %s, %d of %d stages beaten, %d continues, %d games, %.1f minutes played, worst=%.1fms (%.0fs)",
                           name, difficulty, verdict, beaten, #stages, math.min(continues, continuesAllowed), games,

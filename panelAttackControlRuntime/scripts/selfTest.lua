@@ -15,6 +15,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.LauncherTests",
   "tools.panelAttackControlRuntime.tests.QuietLoggingTests",
   "tools.panelAttackControlRuntime.tests.CpuRunTests",
+  "tools.panelAttackControlRuntime.tests.ChallengeMeterTests",
   "tools.panelAttackControlRuntime.tests.CpuFilmTests",
   "tools.panelAttackControlRuntime.tests.PuzzleSetPathTests",
   "tools.panelAttackControlRuntime.tests.PuzzlePathsTests",

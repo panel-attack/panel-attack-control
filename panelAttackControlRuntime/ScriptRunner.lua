@@ -812,6 +812,16 @@ function Bot:log(message)
   host.log(message)
 end
 
+-- Returns the full path of a file in the run's results folder, beside its command.log, for a script
+-- that writes out what it measured as well as logging it. Nil when no job is running the script.
+---@param name string
+---@return string?
+function Bot:resultsPath(name)
+  local folder = ScriptRunner.logPath and ScriptRunner.logPath:match("^(.*)/[^/]*$")
+
+  return folder and folder .. "/" .. name
+end
+
 -- Returns how many frames the script has been running for
 ---@return integer
 function Bot:frame()
