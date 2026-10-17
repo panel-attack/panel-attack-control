@@ -1,5 +1,5 @@
 --- Hand one stack of a saved replay to a CPU at a frame and trace what it does from there
---- Plays the replay headless to the frame on its own inputs, then drops that stack's recorded inputs after it and seats the CPU on it, while the other stack keeps playing its recorded inputs. Logs every plan the CPU commits, the board every time its colours move, and when the game ends. A decision the CPU fails is logged by the game to game.log as "skipped a failed decision".
+--- Plays the replay headless to the frame on its own inputs, then drops that stack's recorded inputs after it and seats the CPU on it, while the other stack keeps playing its recorded inputs. Logs every plan the CPU commits, the board every time its colours move, the first clock it pressed something other than the replay did, and when the game ends. A decision the CPU fails is logged by the game to game.log as "skipped a failed decision".
 --- @required replay  A replay file: an absolute path, or one under the save directory
 --- @required frame  The clock the CPU takes the stack over at
 --- @required cpu  A folder under common/engine/computerPlayers
@@ -7,6 +7,7 @@
 --- @arg frames  How long to play after the takeover at most, 600 by default
 --- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
 --- @flag spent  Count the presses the replay made inside the input window as spent, in the arena's budget and in the CPU's own allowance when it keeps one
+--- @flag restart  Count them in the arena's budget only, as the game's CPU seat does when it rebuilds a CPU whose frame overran: the new CPU's own allowance starts empty
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -35,6 +36,23 @@ local function status(stack)
     stack.pre_stop_time or 0, stack.shake_time, stack.health or 0, stack.chain_counter or 0, stack.cur_row, stack.cur_col)
 end
 
+-- The first clock after the takeover the CPU pressed something other than the replay did, or how far they agree.
+local function divergence(recorded, played, from)
+  local last = from
+  for at = from + 1, #played do
+    if recorded[at] == nil then
+      break
+    end
+    if played[at] ~= recorded[at] then
+      return string.format("diverged from the replay at clock %d: pressed %s where it pressed %s", at, tostring(played[at]),
+        tostring(recorded[at]))
+    end
+    last = at
+  end
+
+  return string.format("pressed what the replay pressed through clock %d", last)
+end
+
 return function(bot)
   local path = bot:arg("replay")
   local frame = cpuRun.number(bot, "frame", 0)
@@ -42,7 +60,8 @@ return function(bot)
   local maxFrames = cpuRun.number(bot, "frames", 600)
   local name = bot:arg("cpu")
   local where = cpuRun.number(bot, "where", 0)
-  local spent = bot:arg("spent")
+  local restart = bot:arg("restart")
+  local spent = bot:arg("spent") or restart
 
   quietLogging.quietly(function()
     local data = json.decode(readReplay(bot, path))
@@ -61,7 +80,9 @@ return function(bot)
     while stack.clock < frame and not match:hasEnded() do
       match:run()
     end
+    local recorded = {}
     for at = #stack.confirmedInput, stack.clock + 1, -1 do
+      recorded[at] = stack.confirmedInput[at]
       stack.confirmedInput[at] = nil
     end
     local player = ComputerPlayer.load(name, stack, match)
@@ -74,7 +95,7 @@ return function(bot)
       for at = math.max(1, stack.clock - window + 1), stack.clock do
         player.inputBudget:press(stack.confirmedInput[at], at)
       end
-      if found and brain.allowance then
+      if found and brain.allowance and not restart then
         for _, age in ipairs(player.inputBudget:ages(stack.clock)) do
           Allowance.press(brain.allowance, stack.clock - age)
         end
@@ -116,6 +137,7 @@ return function(bot)
       end
     end
     bot:log(status(stack))
+    bot:log(divergence(recorded, stack.confirmedInput, frame))
     local lines = {}
     for i, each in ipairs(match.stacks) do
       lines[#lines + 1] = string.format("stack %d: game over clock %d", i, each.game_over_clock or -1)
