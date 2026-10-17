@@ -4,6 +4,8 @@
 --- @required file  A cut's log file, whose situation table is read between its "{" and "}" lines, or a Lua file returning the situation
 --- @arg frames  How long to play on from the cut at most, 1200 by default
 --- @arg boards  Set to log the board every time its colours move
+--- @arg why  Set to log why each plan a ranking looked at was passed over
+--- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
@@ -24,6 +26,8 @@ end
 
 return function(bot)
   local cpu, path, frames, boards = bot:arg("cpu"), bot:arg("file"), tonumber(bot:arg("frames", "1200")), bot:arg("boards", "") ~= ""
+  local where = tonumber(bot:arg("where", "0"))
+  local why = bot:arg("why", "") ~= ""
   local situation = situationIn(path)
   quietLogging.quietly(function()
     local match, stack, opponent = CpuSituations.encodedMatch(situation)
@@ -35,11 +39,42 @@ return function(bot)
       end
     end
     local cut = stack.clock
-    local seen, decision, landed, previous = {}, nil, 0, nil
+    if why and player.implementation then
+      player.implementation.alternativesListener = function(ranked, _, context, passedOver)
+        for index, answer in ipairs(ranked) do
+          local reason = passedOver and passedOver[answer]
+          if reason and index <= 6 then
+            bot:log(string.format("PASSED %d at clock %d (read %d): %s %s", index, stack.clock, context.readAt, tostring(answer.name), reason))
+          end
+        end
+      end
+    end
+    -- the lines the stack sends, estimated the way the game's analytics count them: each chain link a line, each combo its
+    -- estimated lines
+    local sent = {lines = 0}
+    stack:connectSignal("matched", sent, function(tally, _, _, isChainLink, comboSize)
+      if isChainLink then
+        tally.lines = tally.lines + 1
+      end
+      if comboSize >= 4 then
+        tally.lines = tally.lines + stack.getEstimatedGarbageLinesForCombo(comboSize)
+      end
+    end)
+    local seen, decision, landed, previous, running = {}, nil, 0, nil, 0
     bot:log(string.format("cut at clock %d, played %d frames at most", cut, frames))
     while stack.clock < cut + frames and not match:hasEnded() do
       match:run()
       local brain = player.implementation or {}
+      local planning = brain.planning
+      if where > 0 and planning and coroutine.status(planning) == "suspended" then
+        running = running + 1
+        if running % where == 0 then
+          bot:log(string.format("decision %d running %d frames at clock %d:\n%s", brain.decisions or -1, running, stack.clock,
+            debug.traceback(planning)))
+        end
+      else
+        running = 0
+      end
       for _, plan in ipairs(brain.queuedPlans or {}) do
         if not seen[plan] then
           seen[plan] = true
@@ -60,5 +95,6 @@ return function(bot)
       previous = now
     end
     bot:log(string.format("%s at clock %d, %d frames after the cut", match:hasEnded() and "DIED" or "lived", stack.clock, stack.clock - cut))
+    bot:log(string.format("SENT %d lines over %d frames", sent.lines, stack.clock - cut))
   end)
 end
