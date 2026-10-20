@@ -10,6 +10,8 @@ menus.TOP_OUT_FRAMES = 60 * 120
 menus.RESULT_LOCK_FRAMES = 70
 -- a match that has ended has its result screen up well inside this
 local RESULT_FRAMES = 900
+-- longer than the half second two local players have to hold a button to leave the result screen
+local RESULT_HOLD_SECONDS = 0.7
 -- the input device overlay claims a device for a key held a quarter of a second
 local CLAIM_SECONDS = 0.4
 
@@ -271,8 +273,10 @@ end
 function menus.dismissResult(bot, expectedText, setupScene)
   local result = menus.expectResult(bot, expectedText, "result")
   bot:wait(menus.RESULT_LOCK_FRAMES)
-  -- backspace is a menu key, so it counts as a press, and no character select cursor reads it
-  bot:tap("backspace", 10)
+  -- backspace is a menu key, so it counts as a press, and no character select cursor reads it; it is held
+  -- because with two local players the result screen only lets go of a button held for half a second
+  bot:hold("backspace", RESULT_HOLD_SECONDS)
+  bot:wait(10)
   bot:waitForScene(setupScene, menus.SCENE_FRAMES)
 
   return result

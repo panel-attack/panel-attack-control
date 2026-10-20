@@ -192,6 +192,8 @@ return function(bot)
              .. tostring(steps) .. ", opens a challenge " .. tostring(opened) .. ", readies " .. tostring(readied)
              .. "; " .. leftovers())
   end
+  -- escape on the frame the stage scene is pushed does not reach its pause check yet
+  menus.checkClockRuns(bot)
   menus.abortMatch(bot, "CharacterSelectChallenge")
   menus.leaveSetup(bot, "CharacterSelectChallenge")
   bot:quit()
