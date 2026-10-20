@@ -33,7 +33,7 @@ return function(bot)
     local match, stack, opponent = CpuSituations.encodedMatch(situation)
     local player = CpuSituations.seat(cpu, match, stack, opponent, situation)
     local allowance = player.implementation and player.implementation.allowance
-    if allowance then
+    if allowance and #allowance.pressed == 0 then
       for _, age in ipairs(situation.spent or {}) do
         allowance.pressed[#allowance.pressed + 1] = stack.clock - age
       end
@@ -61,7 +61,8 @@ return function(bot)
       end
     end)
     local seen, decision, landed, previous, running = {}, nil, 0, nil, 0
-    bot:log(string.format("cut at clock %d, played %d frames at most", cut, frames))
+    bot:log(string.format("cut at clock %d, played %d frames at most, the window holding %d of the CPU's presses (%d spent at the cut)",
+                          cut, frames, allowance and #allowance.pressed - allowance.oldest + 1 or -1, #(situation.spent or {})))
     while stack.clock < cut + frames and not match:hasEnded() do
       match:run()
       local brain = player.implementation or {}
