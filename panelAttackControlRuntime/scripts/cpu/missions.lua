@@ -88,6 +88,14 @@ return function(bot)
       if attempt.failure then
         say(attempt.failure)
       end
+      if not attempt.solved then
+        local goals = {}
+        for _, goal in ipairs(mission.puzzle.goals) do
+          goals[#goals + 1] = goal.kind .. (goal.size and (" " .. goal.size) or "")
+        end
+        say(string.format("         goal: %s %s, moves=%d; made: %s; missing: %s", mission.puzzle.puzzleType,
+                          table.concat(goals, ", "), mission.puzzle.moves or 0, attempt.made, attempt.missing))
+      end
       local latency = counted and counted.inputLatency
       if latency and latency.started > 0 then
         say(string.format("         input latency: plans=%d total=%df mean=%.1ff worst=%df",
