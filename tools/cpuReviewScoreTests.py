@@ -114,6 +114,13 @@ class ModeCheckTests(unittest.TestCase):
     self.assertNotRegex("if #match.stacks == 0 then", score.MODE_CHECK)
 
 
+class ProductionTests(unittest.TestCase):
+  def test_excludes_docs_and_verification(self):
+    kept = [p for p in ["Board.lua", "docs/Notes.lua", "verification/Boards.lua", "verification.lua", "docs/ReviewPlan.md"]
+            if score.isProduction(p)]
+    self.assertEqual(kept, ["Board.lua"])
+
+
 class TestReachTests(unittest.TestCase):
   def test_counts_uses_of_a_required_internal_module(self):
     text = ('local Board = require(CPU_MODULES .. "Board")\nlocal CPU = require(CPU_MODULES .. "StateBasedCPU")\n'

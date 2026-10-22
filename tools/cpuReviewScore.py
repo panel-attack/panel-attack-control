@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static simplicity scoreboard for the StateBasedCPU (docs/cpu-review/Plan.md, "How we know it is simpler").
+"""Static simplicity scoreboard for the StateBasedCPU (StateBasedCPU/docs/ReviewPlan.md, "How we know it is simpler").
 
 Usage:
   cpuReviewScore.py <game checkout> [--ref <rev>] [--json]
@@ -20,6 +20,8 @@ CPU_DIR = "common/engine/computerPlayers/StateBasedCPU"
 CPU_PACKAGE = "common.engine.computerPlayers.StateBasedCPU"
 TOP_MODULE = "StateBasedCPU"
 VERIFICATION = ("verification/", "verification.lua")
+# Folders inside the CPU folder that are not production code.
+NOT_PRODUCTION = ("docs/",)
 TEST_GLOBS = [
   "common/tests/engine/StateBasedCPU*.lua",
   "common/tests/engine/CpuSituations.lua",
@@ -373,6 +375,10 @@ class GitRevision:
     return path in self.all
 
 
+def isProduction(relative):
+  return relative.endswith(".lua") and not isVerification(relative) and not relative.startswith(NOT_PRODUCTION)
+
+
 def isVerification(relative):
   return relative.startswith(VERIFICATION[0]) or relative == VERIFICATION[1]
 
@@ -412,7 +418,7 @@ def internalLines(text, moduleNames):
 
 def score(source):
   everything = source.files(CPU_DIR)
-  production = [p for p in everything if p.endswith(".lua") and not isVerification(p[len(CPU_DIR) + 1:])]
+  production = [p for p in everything if isProduction(p[len(CPU_DIR) + 1:])]
   moduleNames = {os.path.basename(p)[:-4] for p in everything if p.endswith(".lua") and "/" not in p[len(CPU_DIR) + 1:]}
   totals = {"code": 0, "comment": 0, "blank": 0, "total": 0}
   modules, allFunctions, graph = [], [], {}
@@ -540,7 +546,7 @@ def summary(result):
   largest = result["largestClasses"][0]
   return [
     ("Production lines", p["total"]),
-    ("  code + blank (Plan.md's 'code')", p["code"] + p["blank"]),
+    ("  code + blank (ReviewPlan's 'code')", p["code"] + p["blank"]),
     ("  code", p["code"]),
     ("  comment", p["comment"]),
     ("  blank", p["blank"]),
