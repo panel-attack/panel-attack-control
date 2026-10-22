@@ -245,6 +245,8 @@ local function cut(named)
   puzzle.GarbagePanelBuffer = PuzzleCut.revealedRows(stack, asked)
   puzzle.PanelBuffer = PuzzleCut.risingRows(stack, RISING_ROWS)
   puzzle["Puzzle Type"] = "clear"
+  -- at rest, the board can wait for the CPU's first press, which the think allowance holds it to
+  puzzle.StartTiming = Puzzle.START_TIMING_IN_FILE.firstInput
   puzzle["Help Description"] = string.format("From %s, %s: the board as it came to rest %d frames after the cut. Clear the "
                                              .. "blocks on the board (%d rows) and the %d on their way or sent after (at least %d "
                                              .. "rows): the puzzle asks for the fewest rows clearing all of them reveals.", TESTS,
@@ -272,7 +274,7 @@ local function played(cpu, entry)
   local attempt = HeadlessMission.attempt(assert(set.puzzles[1], "the cut does not load"),
                                           function(match, stack)
     return cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), stack, checks)
-  end, nil, {thinkFrames = cpuRun.THINK_ALLOWANCE_FRAMES})
+  end)
   attempt.reason = attempt.reason .. " refused=" .. checks.refusedSwaps
 
   return attempt

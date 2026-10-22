@@ -142,7 +142,7 @@ local function rowsRevealed(cpu, situation)
       return run(self, playing)
     end
     return player
-  end, nil, {thinkFrames = cpuRun.THINK_ALLOWANCE_FRAMES})
+  end)
 
   return inWindow, attempt.rowsRevealed, attempt.reason
 end

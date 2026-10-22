@@ -1,6 +1,7 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
 -- and the puzzles they score against
 
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local PuzzleSet = require("client.src.PuzzleSet")
 
 local cpuRun = {}
@@ -65,7 +66,7 @@ function cpuRun.seatAttacker(match, stack, puzzle)
 end
 
 
--- The frames a CPU may think, at its usual allowance a frame, before a mission's clock starts without it.
+-- The frames a CPU may think, at its usual allowance a frame, before its first input on a mission that waits for one.
 cpuRun.THINK_ALLOWANCE_FRAMES = 60
 
 ---The level a set's name asks its missions to be played at, " at level 8" at its end; nil for the usual level.
@@ -192,23 +193,24 @@ function cpuRun.missionsMatching(bot, filter)
   return kept
 end
 
----What the checks every mission is played under found: swaps the engine refused, and frames that left more presses inside
----the input window than the budget allows. And how the mission started: the frames the CPU thought before it did, and
----whether the allowance ran out first.
+---What the checks every mission is played under found: swaps the engine refused, frames that left more presses inside
+---the input window than the budget allows, and, on a mission that waits for the first input or swap, the frames the CPU
+---thought before its first input and whether that was past the allowance.
 ---@class MissionChecks
 ---@field refusedSwaps integer
 ---@field overBudget integer
 ---@field thought integer
----@field forced boolean
+---@field late boolean
 
 ---Checks before a mission is played, all clear.
 ---@return MissionChecks
 function cpuRun.noChecks()
-  return {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+  return {refusedSwaps = 0, overBudget = 0, thought = 0, late = false}
 end
 
----Counts into checks what a CPU seated on a mission pressed that the game refused or the budget did not allow, and how
----long it thought before the mission started: HeadlessMission's thinkFrames option holds the mission for it.
+---Counts into checks what a CPU seated on a mission pressed that the game refused or the budget did not allow, and, when
+---the mission waits for its first input or swap, how long it thought before its first input. Thinking starts on frame 2,
+---frames 0 and 1 setting the match up.
 ---@param player table the computer player
 ---@param stack table the mission's stack
 ---@param checks MissionChecks
@@ -217,13 +219,18 @@ function cpuRun.checked(player, stack, checks)
   stack:connectSignal("swapDenied", checks, function()
     checks.refusedSwaps = checks.refusedSwaps + 1
   end)
+  local delay = stack.behaviours.delaySimulationUntil
+  local waiting = delay == "firstInput" or delay == "firstSwap"
   local run = player.run
   player.run = function(self, playing)
-    if not playing.stopWatchIsRunning and playing.clock > 1 then
+    if waiting and playing.clock > 1 then
       checks.thought = checks.thought + 1
-      checks.forced = checks.thought >= cpuRun.THINK_ALLOWANCE_FRAMES
+      checks.late = checks.thought > cpuRun.THINK_ALLOWANCE_FRAMES
     end
     run(self, playing)
+    if waiting and playing.confirmedInput[#playing.confirmedInput] ~= KeyDataEncoding.idle then
+      waiting = false
+    end
     self.inputBudget:forget(playing.clock)
     if self.inputBudget:count() > self.inputBudget.limit then
       checks.overBudget = checks.overBudget + 1

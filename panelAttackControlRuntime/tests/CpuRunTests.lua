@@ -55,22 +55,39 @@ local function testASetNamedForALevelIsPlayedAtIt()
   end
 end
 
--- A mission the CPU does not press in starts once the allowance is thought through, and the attacker waits for it.
-local function testAMissionStartsOnceTheAllowanceIsThought()
-  local mission = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS, cpu = "DummyCpu"}))[1]
+---A player that presses `input` from its frame `from` on, and nothing before.
+---@param from integer
+---@param input string
+local function pressingFrom(from, input)
+  local asked = 0
+  return {run = function(_, playing)
+    asked = asked + 1
+    playing:receiveConfirmedInput(asked >= from and input or KeyDataEncoding.idle)
+  end, statistics = function() end, inputBudget = InputBudget.standard()}
+end
+
+---The checks of a CPU played on the first built mission, which waits for its first input.
+---@param player table
+---@return MissionChecks
+local function checksOn(player)
+  local mission = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS}))[1]
   local checks = cpuRun.noChecks()
-  local startedOn
   HeadlessMission.attempt(mission.puzzle, function(_, stack)
-    local idle = {run = function(_, playing)
-      if playing.stopWatchIsRunning and not startedOn then
-        startedOn = playing.clock
-      end
-      playing:receiveConfirmedInput(KeyDataEncoding.idle)
-    end, statistics = function() end, inputBudget = InputBudget.standard()}
-    return cpuRun.checked(idle, stack, checks)
-  end, 200, {thinkFrames = cpuRun.THINK_ALLOWANCE_FRAMES})
-  assert(checks.forced and checks.thought == cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
-  assert(startedOn == cpuRun.THINK_ALLOWANCE_FRAMES + 2, tostring(startedOn))
+    return cpuRun.checked(player, stack, checks)
+  end, 200)
+
+  return checks
+end
+
+-- A mission that waits for the CPU's first input holds it to pressing within the allowance.
+local function testAFirstInputPastTheAllowanceIsLate()
+  local checks = checksOn(pressingFrom(1000, KeyDataEncoding.idle))
+  assert(checks.late and checks.thought > cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
+end
+
+local function testAFirstInputOnTheAllowancesLastFrameIsNotLate()
+  local checks = checksOn(pressingFrom(cpuRun.THINK_ALLOWANCE_FRAMES + 2, "C"))
+  assert(not checks.late and checks.thought == cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
 end
 
 local function testAFileGivenIsPlayedOnItsOwn()
@@ -90,6 +107,7 @@ testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
 testACpuWithItsOwnMissionsIsScoredOnTheGamesFollowedByThem()
 testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
 testASetNamedForALevelIsPlayedAtIt()
-testAMissionStartsOnceTheAllowanceIsThought()
+testAFirstInputPastTheAllowanceIsLate()
+testAFirstInputOnTheAllowancesLastFrameIsNotLate()
 testAFileGivenIsPlayedOnItsOwn()
 testAFileWithNoPuzzlesFailsTheCommand()
