@@ -1,5 +1,5 @@
 --- Measure how far a CPU gets through challenge mode on a number of continues
---- Plays the game's own stages for a difficulty in order: a stage lost costs a continue and is played again on a new seed, and the run ends when the last stage is beaten or the continues are spent. The same arguments play the same run every time. Each game's line carries what held the stack up at the ceiling, its panels and its attack, and every game's measurements, with a snapshot of each death, go to challenge.json in the results folder.
+--- Plays the game's own stages for a difficulty in order: a stage lost costs a continue and is played again on a new seed, and the run ends when the last stage is beaten or the continues are spent. The same arguments play the same run every time. Each game's line carries what held the stack up at the ceiling, its panels and its attack, and every game's measurements, with a snapshot of each death, go to challenge.json in the results folder. Each game there carries the md5 of the CPU's confirmed inputs and its think time, so two checkouts' sweeps compare game by game with tools/compareSweeps.py challenge.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
 --- @arg continues  How many continues the run may spend, 10 by default
@@ -29,6 +29,8 @@ local json = require("common.lib.dkjson")
 ---@field frames integer
 ---@field toppedOut integer frames the stack stood topped out
 ---@field worstMillis number
+---@field thinkSeconds number what the CPU's thinking cost over the whole game, wall clock
+---@field inputs string md5 of the CPU stack's confirmed input stream: two CPUs that played a game alike print the same
 
 ---One game against one stage, wired the way the client wires it: the stage's attack pattern sends
 ---at the CPU, and what the CPU sends wears the stage's health down.
@@ -64,6 +66,8 @@ local function play(name, seed, stage, maxFrames, closeCover)
   local result = meter:report(outcome == "lost" or outcome == "tied")
   result.stage, result.seed, result.outcome, result.won = stage.index, seed, outcome, outcome == "won"
   result.frames, result.worstMillis = meter.frames, player.thinkBudget:worst() * 1000
+  result.thinkSeconds = player.thinkBudget.totalCharged
+  result.inputs = love.data.encode("string", "hex", love.data.hash("md5", table.concat(stack.confirmedInput)))
 
   return result
 end
