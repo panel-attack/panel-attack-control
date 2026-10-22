@@ -133,7 +133,7 @@ local function rowsRevealed(cpu, situation)
   local window = situation.frames - COUNTDOWN
   local inWindow = 0
   local attempt = HeadlessMission.attempt(puzzle, function(match, stack)
-    local player = cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), stack, checks)
+    local player = cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), match, stack, checks)
     local run = player.run
     player.run = function(self, playing)
       if playing.stopWatch <= window then

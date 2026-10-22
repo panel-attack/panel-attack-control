@@ -72,8 +72,8 @@ end
 local function checksOn(player)
   local mission = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS}))[1]
   local checks = cpuRun.noChecks()
-  HeadlessMission.attempt(mission.puzzle, function(_, stack)
-    return cpuRun.checked(player, stack, checks)
+  HeadlessMission.attempt(mission.puzzle, function(match, stack)
+    return cpuRun.checked(player, match, stack, checks)
   end, 200)
 
   return checks
@@ -88,6 +88,36 @@ end
 local function testAFirstInputOnTheAllowancesLastFrameIsNotLate()
   local checks = checksOn(pressingFrom(cpuRun.THINK_ALLOWANCE_FRAMES + 2, "C"))
   assert(not checks.late and checks.thought == cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
+end
+
+-- A CPU that reads the colours its blocks will turn into while it thinks is caught at it.
+local function testAReadOfTheUnseenWhileThinkingIsCounted()
+  local player = pressingFrom(1, KeyDataEncoding.idle)
+  local stack
+  player.implementation = {getInput = function()
+    return string.sub(stack.panelSource.garbagePanelBuffer, 1, 0) .. KeyDataEncoding.idle
+  end}
+  local run = player.run
+  player.run = function(self, playing)
+    stack = playing
+    self.implementation:getInput()
+    run(self, playing)
+  end
+  local checks = checksOn(player)
+  assert(checks.unseenReads.count > 0, tostring(checks.unseenReads.count))
+end
+
+local function testNothingUnseenIsCountedForACpuThatDoesNotLook()
+  local player = pressingFrom(1, KeyDataEncoding.idle)
+  player.implementation = {getInput = function()
+    return KeyDataEncoding.idle
+  end}
+  local run = player.run
+  player.run = function(self, playing)
+    self.implementation:getInput()
+    run(self, playing)
+  end
+  assert(checksOn(player).unseenReads.count == 0)
 end
 
 local function testAFileGivenIsPlayedOnItsOwn()
@@ -109,5 +139,7 @@ testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
 testASetNamedForALevelIsPlayedAtIt()
 testAFirstInputPastTheAllowanceIsLate()
 testAFirstInputOnTheAllowancesLastFrameIsNotLate()
+testAReadOfTheUnseenWhileThinkingIsCounted()
+testNothingUnseenIsCountedForACpuThatDoesNotLook()
 testAFileGivenIsPlayedOnItsOwn()
 testAFileWithNoPuzzlesFailsTheCommand()

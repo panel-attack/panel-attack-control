@@ -273,7 +273,7 @@ local function played(cpu, entry)
   local checks = cpuRun.noChecks()
   local attempt = HeadlessMission.attempt(assert(set.puzzles[1], "the cut does not load"),
                                           function(match, stack)
-    return cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), stack, checks)
+    return cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), match, stack, checks)
   end)
   attempt.reason = attempt.reason .. " refused=" .. checks.refusedSwaps
 

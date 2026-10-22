@@ -3,6 +3,8 @@
 
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local PuzzleSet = require("client.src.PuzzleSet")
+-- The game's guard on what a player cannot see, in a checkout that has it: an older one plays without the check.
+local hasUnseenGuard, UnseenGuard = pcall(require, "client.tests.StateBasedCPUUnseenGuard")
 
 local cpuRun = {}
 
@@ -195,27 +197,33 @@ end
 
 ---What the checks every mission is played under found: swaps the engine refused, frames that left more presses inside
 ---the input window than the budget allows, and, on a mission that waits for the first input or swap, the frames the CPU
----thought before its first input and whether that was past the allowance.
+---thought before its first input and whether that was past the allowance. And where it read what a player cannot see
+---while it thought (client/tests/StateBasedCPUUnseenGuard).
 ---@class MissionChecks
 ---@field refusedSwaps integer
 ---@field overBudget integer
 ---@field thought integer
 ---@field late boolean
+---@field unseenReads UnseenReads
 
 ---Checks before a mission is played, all clear.
 ---@return MissionChecks
 function cpuRun.noChecks()
-  return {refusedSwaps = 0, overBudget = 0, thought = 0, late = false}
+  return {refusedSwaps = 0, overBudget = 0, thought = 0, late = false, unseenReads = {count = 0, sites = {}}}
 end
 
 ---Counts into checks what a CPU seated on a mission pressed that the game refused or the budget did not allow, and, when
 ---the mission waits for its first input or swap, how long it thought before its first input. Thinking starts on frame 2,
----frames 0 and 1 setting the match up.
+---frames 0 and 1 setting the match up. A player with an implementation has its reads of the unseen counted too.
 ---@param player table the computer player
+---@param match table
 ---@param stack table the mission's stack
 ---@param checks MissionChecks
 ---@return table player
-function cpuRun.checked(player, stack, checks)
+function cpuRun.checked(player, match, stack, checks)
+  if hasUnseenGuard and player.implementation then
+    UnseenGuard.watch(player, match, stack, checks.unseenReads)
+  end
   stack:connectSignal("swapDenied", checks, function()
     checks.refusedSwaps = checks.refusedSwaps + 1
   end)

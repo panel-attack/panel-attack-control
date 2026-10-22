@@ -27,6 +27,7 @@ return function(bot)
   local driverFor
   local checks = cpuRun.noChecks()
   local totalRefused, totalOverBudget, totalLate = 0, 0, 0
+  local unseenSites = {}
   if id == "solutions" then
     say(id .. " = the input string recorded with each puzzle")
     driverFor = function(mission, _, stack) return HeadlessMission.solutionPlayer(mission.puzzle, stack) end
@@ -36,7 +37,7 @@ return function(bot)
     driverFor = function(_, match, stack)
       checks = cpuRun.noChecks()
       local player = HeadlessMission.playerFor(id, match, stack)
-      return cpuRun.checked(player, stack, checks)
+      return cpuRun.checked(player, match, stack, checks)
     end
   end
 
@@ -50,13 +51,18 @@ return function(bot)
     local score = HeadlessMission.score(missions, driverFor, nil, function(mission, attempt)
       local think = HeadlessMission.lastThinkBudget
       local counted = HeadlessMission.lastStatistics
-      say(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d decisions=%d refused=%d overBudget=%d thought=%d%s",
+      say(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d decisions=%d refused=%d overBudget=%d thought=%d unseen=%d%s",
                         attempt.reason, mission.name, attempt.frames, attempt.garbageLeft, attempt.panelsLeft, attempt.rowsRevealed,
                         (think and think.totalCharged or 0) * 1000, (think and think.worstCharge or 0) * 1000,
                         think and think.overrunCount or 0,
                         counted and counted.decisions or 0, checks.refusedSwaps, checks.overBudget, checks.thought,
-                        checks.late and " (pressed late)" or ""))
+                        checks.unseenReads.count, checks.late and " (pressed late)" or ""))
       totalLate = totalLate + (checks.late and 1 or 0)
+      for site, read in pairs(checks.unseenReads.sites) do
+        unseenSites[site] = unseenSites[site] or {read = read, missions = 0, count = 0}
+        unseenSites[site].missions = unseenSites[site].missions + 1
+        unseenSites[site].count = unseenSites[site].count + read.count
+      end
       totalRefused, totalOverBudget = totalRefused + checks.refusedSwaps, totalOverBudget + checks.overBudget
       totalDecisions = totalDecisions + (counted and counted.decisions or 0)
       totalRankings = totalRankings + (counted and counted.rankings or 0)
@@ -178,6 +184,21 @@ return function(bot)
                       love.timer.getTime() - started))
     say(string.format("swaps the engine refused: %d; frames over the input budget: %d; first inputs past the allowance: %d",
                       totalRefused, totalOverBudget, totalLate))
+    local sites = {}
+    for site in pairs(unseenSites) do
+      sites[#sites + 1] = site
+    end
+    table.sort(sites)
+    say(string.format("lines that read what a player cannot see while thinking: %d", #sites))
+    for _, site in ipairs(sites) do
+      local fields = {}
+      for field in pairs(unseenSites[site].read.fields) do
+        fields[#fields + 1] = field
+      end
+      table.sort(fields)
+      say(string.format("  %s read %s %d times in %d missions%s", site, table.concat(fields, ", "), unseenSites[site].count,
+                        unseenSites[site].missions, (unseenSites[site].read.traceback:gsub("\n", "\n    "))))
+    end
     if shadowChecked + shadowMissed > 0 then
       say(string.format("the engine replayed %d claims and disagreed with %d, %d it could not reach; %d frames in %.0fms, %.2fms a claim",
                         shadowChecked, shadowWrong, shadowMissed, shadowFrames, shadowMillis,
