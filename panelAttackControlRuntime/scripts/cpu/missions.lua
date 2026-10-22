@@ -1,8 +1,12 @@
 --- Score a CPU against the game's mission puzzles
 --- Each puzzle's line is reported as it finishes, then the totals by tier and by set.
+--- Every mission is held until the CPU's first input, and starts without it once the CPU has thought for 60 frames.
+--- After the game's missions come the CPU's own, every file in client/tests/<cpu>Missions, or the built ones for a CPU without that folder.
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
---- @arg file  A puzzle file to score on its own instead of the game's missions and the built ones, e.g. tools/panelAttackControlRuntime/useCases/BuiltMissions.json
+--- @arg file  A puzzle file to score on its own instead of the game's missions and the CPU's, e.g. tools/panelAttackControlRuntime/useCases/BuiltMissions.json
+--- @arg level  The level every mission is played at, instead of 10 or the level its set's name asks for (" at level 8")
+--- @arg allowance  none to play each mission with its own start timing, as missions were played before the think allowance
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
@@ -16,14 +20,33 @@ return function(bot)
   end
 
   local missions = cpuRun.missionsMatching(bot, bot:arg("filter"))
+  local level = bot:arg("level") and cpuRun.number(bot, "level", 10)
+  local held = id ~= "solutions" and bot:arg("allowance") ~= "none"
+  for _, mission in ipairs(missions) do
+    mission.level = level or mission.level
+    if held then
+      mission.puzzle = cpuRun.heldForThinking(mission.puzzle)
+    end
+  end
 
   local driverFor
+  local checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+  local totalRefused, totalOverBudget, totalForced = 0, 0, 0
   if id == "solutions" then
     say(id .. " = the input string recorded with each puzzle")
     driverFor = function(mission, _, stack) return HeadlessMission.solutionPlayer(mission.puzzle, stack) end
   else
-    say(id .. " = common/engine/computerPlayers/" .. id)
-    driverFor = function(_, match, stack) return HeadlessMission.playerFor(id, match, stack) end
+    say(id .. " = common/engine/computerPlayers/" .. id .. (held and ", thinking at most " .. cpuRun.THINK_ALLOWANCE_FRAMES
+                                                              .. " frames before a mission starts" or ""))
+    driverFor = function(_, match, stack)
+      checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+      local player = HeadlessMission.playerFor(id, match, stack)
+      if held then
+        return cpuRun.withThinkAllowance(player, match, stack, checks)
+      end
+
+      return player
+    end
   end
 
   quietLogging.quietly(function()
@@ -36,11 +59,14 @@ return function(bot)
     local score = HeadlessMission.score(missions, driverFor, nil, function(mission, attempt)
       local think = HeadlessMission.lastThinkBudget
       local counted = HeadlessMission.lastStatistics
-      say(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d decisions=%d",
+      say(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d decisions=%d refused=%d overBudget=%d thought=%d%s",
                         attempt.reason, mission.name, attempt.frames, attempt.garbageLeft, attempt.panelsLeft, attempt.rowsRevealed,
                         (think and think.totalCharged or 0) * 1000, (think and think.worstCharge or 0) * 1000,
                         think and think.overrunCount or 0,
-                        counted and counted.decisions or 0))
+                        counted and counted.decisions or 0, checks.refusedSwaps, checks.overBudget, checks.thought,
+                        checks.forced and " (started without it)" or ""))
+      totalForced = totalForced + (checks.forced and 1 or 0)
+      totalRefused, totalOverBudget = totalRefused + checks.refusedSwaps, totalOverBudget + checks.overBudget
       totalDecisions = totalDecisions + (counted and counted.decisions or 0)
       totalRankings = totalRankings + (counted and counted.rankings or 0)
       for name, tally in pairs(counted and counted.audit or {}) do
@@ -159,6 +185,8 @@ return function(bot)
     cpuRun.reportTally(bot, score.bySet, "by set:")
     say(string.format("%s solved %d of %d missions in %.0fs", id, score.solved, score.attempted,
                       love.timer.getTime() - started))
+    say(string.format("swaps the engine refused: %d; frames over the input budget: %d; missions started before the CPU pressed: %d",
+                      totalRefused, totalOverBudget, totalForced))
     if shadowChecked + shadowMissed > 0 then
       say(string.format("the engine replayed %d claims and disagreed with %d, %d it could not reach; %d frames in %.0fms, %.2fms a claim",
                         shadowChecked, shadowWrong, shadowMissed, shadowFrames, shadowMillis,

@@ -1,6 +1,7 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
 -- and the puzzles they score against
 
+local Puzzle = require("common.engine.Puzzle")
 local PuzzleSet = require("client.src.PuzzleSet")
 
 local cpuRun = {}
@@ -64,9 +65,19 @@ function cpuRun.seatAttacker(match, stack, puzzle)
   end
 end
 
--- Puzzles built for situations the game's missions never reach. Never installed into the game; every
--- command that plays the missions plays these after them.
+-- Puzzles built for situations the game's missions never reach, played after them by a CPU that keeps no missions of its
+-- own. Never installed into the game.
 cpuRun.BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
+
+-- The frames a CPU may think, at its usual allowance a frame, before a mission's clock starts without it.
+cpuRun.THINK_ALLOWANCE_FRAMES = 60
+
+---The level a set's name asks its missions to be played at, " at level 8" at its end; nil for the usual level.
+---@param setName string
+---@return integer?
+local function levelAskedBy(setName)
+  return tonumber(string.match(setName, " at level (%d+)$"))
+end
 
 ---Every puzzle of every set in a puzzle file, in the shape HeadlessMission.all gives the game's missions, with each
 ---set of the file as a tier the way each set of the mission set is one. HeadlessMission only reads the game's own file,
@@ -80,7 +91,8 @@ local function missionsInFile(file)
   local missions = {}
   local function collect(set, tier)
     for index, puzzle in ipairs(set.puzzles) do
-      missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle}
+      missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle,
+                                 level = levelAskedBy(set.setName)}
     end
     for _, subset in ipairs(set.puzzleSets) do
       collect(subset, tier == "" and subset.setName or tier)
@@ -93,14 +105,44 @@ local function missionsInFile(file)
   return missions
 end
 
----The game's missions followed by the built ones.
+---The folder in the game checkout a CPU keeps missions of its own in.
+---@param cpu string a folder under common/engine/computerPlayers
+---@return string
+function cpuRun.missionFolder(cpu)
+  return "client/tests/" .. cpu .. "Missions"
+end
+
+---The puzzle files played after the game's missions: every one in the CPU's mission folder, or the built missions for a
+---CPU without one.
+---@param cpu string?
+---@return string[] files
+function cpuRun.missionFiles(cpu)
+  local folder = cpu and cpuRun.missionFolder(cpu)
+  if not folder or not love.filesystem.getInfo(folder, "directory") then
+    return {cpuRun.BUILT_MISSIONS}
+  end
+  local files = {}
+  for _, item in ipairs(love.filesystem.getDirectoryItems(folder)) do
+    if string.find(item, "%.json$") then
+      files[#files + 1] = folder .. "/" .. item
+    end
+  end
+  table.sort(files)
+
+  return files
+end
+
+---The game's missions followed by the CPU's own, or by the built ones.
+---@param cpu string? a folder under common/engine/computerPlayers
 ---@return table[] missions
-function cpuRun.everyMission()
+function cpuRun.everyMission(cpu)
   -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
   -- and a script that only wants that should not be unable to load in a branch without the missions.
   local missions = require("client.src.debug.HeadlessMission").all()
-  for _, mission in ipairs(missionsInFile(cpuRun.BUILT_MISSIONS)) do
-    missions[#missions + 1] = mission
+  for _, file in ipairs(cpuRun.missionFiles(cpu)) do
+    for _, mission in ipairs(missionsInFile(file)) do
+      missions[#missions + 1] = mission
+    end
   end
 
   return missions
@@ -112,7 +154,7 @@ end
 function cpuRun.allMissions(bot)
   local file = bot:arg("file")
   if not file then
-    return cpuRun.everyMission()
+    return cpuRun.everyMission(bot:arg("cpu"))
   end
   local missions = missionsInFile(file)
   if #missions == 0 then
@@ -149,6 +191,75 @@ function cpuRun.missionsMatching(bot, filter)
   end
 
   return kept
+end
+
+---The puzzle as a CPU plays it: held until the first input, so the think allowance decides when its clock starts.
+---@param puzzle table
+---@return table
+function cpuRun.heldForThinking(puzzle)
+  local held = setmetatable({}, getmetatable(puzzle))
+  for key, value in pairs(puzzle) do
+    held[key] = value
+  end
+  held.startTiming = Puzzle.START_TIMINGS.firstInput
+
+  return held
+end
+
+---What the checks every mission is played under found: swaps the engine refused, and frames that left more presses inside
+---the input window than the budget allows. And how the mission started: the frames the CPU thought before it did, and
+---whether the allowance ran out first.
+---@class MissionChecks
+---@field refusedSwaps integer
+---@field overBudget integer
+---@field thought integer
+---@field forced boolean
+
+---Seats a CPU on a mission held until its first input (cpuRun.heldForThinking): the clock starts on that input or once the
+---CPU has had THINK_ALLOWANCE_FRAMES frames to think, whichever is first, and the stack sending the attack pattern waits
+---with it. What it pressed that the game refused or the budget did not allow is counted into checks.
+---@param player table the computer player
+---@param match table
+---@param stack table the mission's stack
+---@param checks MissionChecks
+---@return table player
+function cpuRun.withThinkAllowance(player, match, stack, checks)
+  local started, thought = stack.stopWatchIsRunning, 0
+  for _, other in ipairs(match.stacks) do
+    if other ~= stack then
+      local runOther = other.run
+      other.run = function(self)
+        if started then
+          return runOther(self)
+        end
+        self.clock = self.clock + 1
+        self:emitSignal("finishedRun")
+      end
+    end
+  end
+  stack:connectSignal("swapDenied", checks, function()
+    checks.refusedSwaps = checks.refusedSwaps + 1
+  end)
+  local run = player.run
+  player.run = function(self, playing)
+    if not playing.stopWatchIsRunning then
+      if thought >= cpuRun.THINK_ALLOWANCE_FRAMES then
+        playing.stopWatchIsRunning = true
+        checks.forced = true
+      elseif playing.clock > 1 then
+        thought = thought + 1
+      end
+    end
+    started = playing.stopWatchIsRunning
+    checks.thought = thought
+    run(self, playing)
+    self.inputBudget:forget(playing.clock)
+    if self.inputBudget:count() > self.inputBudget.limit then
+      checks.overBudget = checks.overBudget + 1
+    end
+  end
+
+  return player
 end
 
 ---A run's tally, a line per name in name order.
