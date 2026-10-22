@@ -4,7 +4,7 @@
 --- After the game's missions come the CPU's own, every file in client/tests/<cpu>Missions, or the built ones for a CPU without that folder.
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
---- @arg file  A puzzle file to score on its own instead of the game's missions and the CPU's, e.g. tools/panelAttackControlRuntime/useCases/BuiltMissions.json
+--- @arg file  A puzzle file to score on its own instead of the game's missions and the CPU's, e.g. client/tests/StateBasedCPUMissions/BuiltMissions.json
 --- @arg level  The level every mission is played at, instead of 10 or the level its set's name asks for (" at level 8")
 --- @arg allowance  none to play each mission with its own start timing, as missions were played before the think allowance
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
@@ -24,13 +24,11 @@ return function(bot)
   local held = id ~= "solutions" and bot:arg("allowance") ~= "none"
   for _, mission in ipairs(missions) do
     mission.level = level or mission.level
-    if held then
-      mission.puzzle = cpuRun.heldForThinking(mission.puzzle)
-    end
+    mission.thinkFrames = held and cpuRun.THINK_ALLOWANCE_FRAMES or nil
   end
 
   local driverFor
-  local checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+  local checks = cpuRun.noChecks()
   local totalRefused, totalOverBudget, totalForced = 0, 0, 0
   if id == "solutions" then
     say(id .. " = the input string recorded with each puzzle")
@@ -39,13 +37,9 @@ return function(bot)
     say(id .. " = common/engine/computerPlayers/" .. id .. (held and ", thinking at most " .. cpuRun.THINK_ALLOWANCE_FRAMES
                                                               .. " frames before a mission starts" or ""))
     driverFor = function(_, match, stack)
-      checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+      checks = cpuRun.noChecks()
       local player = HeadlessMission.playerFor(id, match, stack)
-      if held then
-        return cpuRun.withThinkAllowance(player, match, stack, checks)
-      end
-
-      return player
+      return cpuRun.checked(player, stack, checks)
     end
   end
 

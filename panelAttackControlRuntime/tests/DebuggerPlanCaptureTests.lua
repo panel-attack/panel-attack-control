@@ -9,7 +9,7 @@ local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Priority = require("common.engine.computerPlayers." .. CPU .. ".Priority")
 
-local BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
+local BUILT_MISSIONS = "client/tests/StateBasedCPUMissions/BuiltMissions.json"
 
 -- bridge#1 of the CPU missions: a clear under a block that takes the CPU a few decisions and four swaps
 local function seatCpuOnAClearPuzzle()

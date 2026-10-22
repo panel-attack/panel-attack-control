@@ -128,12 +128,12 @@ end
 ---@return string reason how the longer play ended
 local function rowsRevealed(cpu, situation)
   local entry = entryFor(situation, MEASURED_ROWS, "")
-  local puzzle = cpuRun.heldForThinking(puzzleOf(entry))
-  local checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+  local puzzle = puzzleOf(entry)
+  local checks = cpuRun.noChecks()
   local window = situation.frames - COUNTDOWN
   local inWindow = 0
   local attempt = HeadlessMission.attempt(puzzle, function(match, stack)
-    local player = cpuRun.withThinkAllowance(HeadlessMission.playerFor(cpu, match, stack), match, stack, checks)
+    local player = cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), stack, checks)
     local run = player.run
     player.run = function(self, playing)
       if playing.stopWatch <= window then
@@ -142,7 +142,7 @@ local function rowsRevealed(cpu, situation)
       return run(self, playing)
     end
     return player
-  end)
+  end, nil, {thinkFrames = cpuRun.THINK_ALLOWANCE_FRAMES})
 
   return inWindow, attempt.rowsRevealed, attempt.reason
 end

@@ -33,24 +33,18 @@ local function testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
   assert(cpuRun.seed(3) == 20261129)
 end
 
-local function testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
-  local missions = cpuRun.allMissions(fakeBot({}))
+local function testACpuWithItsOwnMissionsIsScoredOnTheGamesFollowedByThem()
+  local missions = cpuRun.allMissions(fakeBot({cpu = "StateBasedCPU"}))
   local game = HeadlessMission.all()
+  local files = cpuRun.missionFiles("StateBasedCPU")
+  assert(string.find(files[1], "client/tests/StateBasedCPUMissions/", 1, true), files[1])
   assert(missions[1].name == game[1].name, missions[1].name)
   assert(missions[#game + 1] and missions[#game + 1].name == "bridge#1", tostring(missions[#game + 1] and missions[#game + 1].name))
 end
 
-local function testACpuWithItsOwnMissionsIsScoredOnThemInsteadOfTheBuiltOnes()
-  local missions = cpuRun.allMissions(fakeBot({cpu = "StateBasedCPU"}))
-  local game = HeadlessMission.all()
-  local files = cpuRun.missionFiles("StateBasedCPU")
-  assert(files[1] ~= cpuRun.BUILT_MISSIONS and string.find(files[1], "client/tests/StateBasedCPUMissions/", 1, true), files[1])
-  assert(#missions > #game, tostring(#missions))
-end
-
-local function testACpuWithoutMissionsOfItsOwnIsScoredOnTheBuiltOnes()
-  local files = cpuRun.missionFiles("DummyCpu")
-  assert(#files == 1 and files[1] == cpuRun.BUILT_MISSIONS, tostring(files[1]))
+local function testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
+  assert(#cpuRun.missionFiles("DummyCpu") == 0)
+  assert(#cpuRun.allMissions(fakeBot({cpu = "DummyCpu"})) == #HeadlessMission.all())
 end
 
 -- A set named for a level is played at it, the rest at the level the missions were recorded at.
@@ -64,17 +58,17 @@ end
 -- A mission the CPU does not press in starts once the allowance is thought through, and the attacker waits for it.
 local function testAMissionStartsOnceTheAllowanceIsThought()
   local mission = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS, cpu = "DummyCpu"}))[1]
-  local checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+  local checks = cpuRun.noChecks()
   local startedOn
-  HeadlessMission.attempt(cpuRun.heldForThinking(mission.puzzle), function(match, stack)
+  HeadlessMission.attempt(mission.puzzle, function(_, stack)
     local idle = {run = function(_, playing)
       if playing.stopWatchIsRunning and not startedOn then
         startedOn = playing.clock
       end
       playing:receiveConfirmedInput(KeyDataEncoding.idle)
     end, statistics = function() end, inputBudget = InputBudget.standard()}
-    return cpuRun.withThinkAllowance(idle, match, stack, checks)
-  end, 200)
+    return cpuRun.checked(idle, stack, checks)
+  end, 200, {thinkFrames = cpuRun.THINK_ALLOWANCE_FRAMES})
   assert(checks.forced and checks.thought == cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
   assert(startedOn == cpuRun.THINK_ALLOWANCE_FRAMES + 2, tostring(startedOn))
 end
@@ -93,9 +87,8 @@ testANumberNotGivenIsTheDefault()
 testANumberGivenIsRead()
 testSomethingOtherThanANumberFailsTheCommand()
 testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
-testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
-testACpuWithItsOwnMissionsIsScoredOnThemInsteadOfTheBuiltOnes()
-testACpuWithoutMissionsOfItsOwnIsScoredOnTheBuiltOnes()
+testACpuWithItsOwnMissionsIsScoredOnTheGamesFollowedByThem()
+testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
 testASetNamedForALevelIsPlayedAtIt()
 testAMissionStartsOnceTheAllowanceIsThought()
 testAFileGivenIsPlayedOnItsOwn()

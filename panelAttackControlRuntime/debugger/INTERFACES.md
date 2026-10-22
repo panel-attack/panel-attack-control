@@ -303,7 +303,7 @@ PuzzleCut.cut(item, track, frame, seat, note) --> PuzzleDraft
 
 ```lua
 PuzzleQueue.QUEUE_DIR           -- "tools/panelAttackControlRuntime/useCases/queue", a LÖVE path: write through io at love.filesystem.getRealDirectory
-PuzzleQueue.BUILT_MISSIONS      -- "tools/panelAttackControlRuntime/useCases/BuiltMissions.json", as cpuRun.BUILT_MISSIONS
+PuzzleQueue.BUILT_MISSIONS      -- cpuRun.BUILT_MISSIONS, "client/tests/StateBasedCPUMissions/BuiltMissions.json" in the game checkout
 PuzzleQueue.writeDraft(draft)              --> string path
 PuzzleQueue.listDrafts()                   --> {path: string, draft: PuzzleDraft}[]
 PuzzleQueue.appendToSet(puzzle, setName)   --> integer index  adds to that set of BuiltMissions.json, creating the set if needed

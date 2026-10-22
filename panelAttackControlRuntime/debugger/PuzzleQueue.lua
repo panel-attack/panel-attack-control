@@ -1,10 +1,11 @@
--- Claude's puzzle queue: drafts land in useCases/queue/, finished puzzles go into a set of
--- BuiltMissions.json, and the reviewer's recorded run is saved as a puzzle's Solution.
+-- Claude's puzzle queue: drafts land in useCases/queue/, finished puzzles go into a set of the game checkout's
+-- client/tests/StateBasedCPUMissions/BuiltMissions.json, and the reviewer's recorded run is saved as a puzzle's Solution.
 -- BuiltMissions.json is formatted by hand, so it is edited as text: an entry is inserted where it goes and the
 -- result is loaded with the game's puzzle loader before it replaces the file.
 local PuzzleSet = require("client.src.PuzzleSet")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 local Puzzle = require("common.engine.Puzzle")
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local json = require("common.lib.dkjson")
 local logger = require("common.lib.logger")
 
@@ -12,11 +13,11 @@ local PuzzleQueue = {}
 
 -- paths in LÖVE's filesystem, where the runtime is mounted; written through io at their real directory
 PuzzleQueue.QUEUE_DIR = "tools/panelAttackControlRuntime/useCases/queue"
-PuzzleQueue.BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
+PuzzleQueue.BUILT_MISSIONS = cpuRun.BUILT_MISSIONS
 -- where a file about to be written is loaded with the game's loader first, in the save directory
 PuzzleQueue.CHECK_FILE = "debuggerPuzzleQueueCheck.json"
 PuzzleQueue.README = "A puzzle cut in the CPU debugger. Agree the puzzle and its set with the reviewer, then "
-  .. "PuzzleQueue.finish(path, set, help description) puts it in useCases/BuiltMissions.json and removes this file; "
+  .. "PuzzleQueue.finish(path, set, help description) puts it in client/tests/StateBasedCPUMissions/BuiltMissions.json and removes this file; "
   .. "see 'Working the queue' in debugger/DESIGN.md."
 
 -- the order an entry's keys are written in, as the file's own entries read
@@ -60,10 +61,11 @@ function PuzzleQueue.builtMissionsFile()
   return assert(PuzzleQueue.realPath(PuzzleQueue.BUILT_MISSIONS), "cannot find " .. PuzzleQueue.BUILT_MISSIONS .. " on disk")
 end
 
--- The queue folder on disk, next to BuiltMissions.json
+-- The queue folder on disk, in the runtime's useCases folder
 ---@return string
 function PuzzleQueue.queueDirectory()
-  return (PuzzleQueue.builtMissionsFile():gsub("/[^/]+$", "")) .. "/queue"
+  local useCases = PuzzleQueue.QUEUE_DIR:gsub("/[^/]+$", "")
+  return assert(PuzzleQueue.realPath(useCases), "cannot find " .. useCases .. " on disk") .. "/queue"
 end
 
 ---@param path string

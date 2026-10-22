@@ -268,11 +268,11 @@ local function played(cpu, entry)
   handle:write(json.encode({Version = 3, ["Puzzle Sets"] = {{["Set Name"] = "cut", Puzzles = {entry}}}}))
   handle:close()
   local set = assert(PuzzleSet.loadFromFile("situationCut.json")[1], "the cut does not load")
-  local checks = {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
-  local attempt = HeadlessMission.attempt(cpuRun.heldForThinking(assert(set.puzzles[1], "the cut does not load")),
+  local checks = cpuRun.noChecks()
+  local attempt = HeadlessMission.attempt(assert(set.puzzles[1], "the cut does not load"),
                                           function(match, stack)
-    return cpuRun.withThinkAllowance(HeadlessMission.playerFor(cpu, match, stack), match, stack, checks)
-  end)
+    return cpuRun.checked(HeadlessMission.playerFor(cpu, match, stack), stack, checks)
+  end, nil, {thinkFrames = cpuRun.THINK_ALLOWANCE_FRAMES})
   attempt.reason = attempt.reason .. " refused=" .. checks.refusedSwaps
 
   return attempt

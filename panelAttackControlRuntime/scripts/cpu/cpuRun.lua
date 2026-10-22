@@ -1,7 +1,6 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
 -- and the puzzles they score against
 
-local Puzzle = require("common.engine.Puzzle")
 local PuzzleSet = require("client.src.PuzzleSet")
 
 local cpuRun = {}
@@ -65,9 +64,6 @@ function cpuRun.seatAttacker(match, stack, puzzle)
   end
 end
 
--- Puzzles built for situations the game's missions never reach, played after them by a CPU that keeps no missions of its
--- own. Never installed into the game.
-cpuRun.BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
 
 -- The frames a CPU may think, at its usual allowance a frame, before a mission's clock starts without it.
 cpuRun.THINK_ALLOWANCE_FRAMES = 60
@@ -112,14 +108,17 @@ function cpuRun.missionFolder(cpu)
   return "client/tests/" .. cpu .. "Missions"
 end
 
----The puzzle files played after the game's missions: every one in the CPU's mission folder, or the built missions for a
----CPU without one.
+-- Puzzles built for situations the game's missions never reach, kept with the state-based CPU's missions: the debugger
+-- finishes cut puzzles into it.
+cpuRun.BUILT_MISSIONS = cpuRun.missionFolder("StateBasedCPU") .. "/BuiltMissions.json"
+
+---The puzzle files played after the game's missions: every one in the CPU's mission folder, none for a CPU without one.
 ---@param cpu string?
 ---@return string[] files
 function cpuRun.missionFiles(cpu)
   local folder = cpu and cpuRun.missionFolder(cpu)
   if not folder or not love.filesystem.getInfo(folder, "directory") then
-    return {cpuRun.BUILT_MISSIONS}
+    return {}
   end
   local files = {}
   for _, item in ipairs(love.filesystem.getDirectoryItems(folder)) do
@@ -132,7 +131,7 @@ function cpuRun.missionFiles(cpu)
   return files
 end
 
----The game's missions followed by the CPU's own, or by the built ones.
+---The game's missions followed by the CPU's own.
 ---@param cpu string? a folder under common/engine/computerPlayers
 ---@return table[] missions
 function cpuRun.everyMission(cpu)
@@ -193,19 +192,6 @@ function cpuRun.missionsMatching(bot, filter)
   return kept
 end
 
----The puzzle as a CPU plays it: held until the first input, so the think allowance decides when its clock starts.
----@param puzzle table
----@return table
-function cpuRun.heldForThinking(puzzle)
-  local held = setmetatable({}, getmetatable(puzzle))
-  for key, value in pairs(puzzle) do
-    held[key] = value
-  end
-  held.startTiming = Puzzle.START_TIMINGS.firstInput
-
-  return held
-end
-
 ---What the checks every mission is played under found: swaps the engine refused, and frames that left more presses inside
 ---the input window than the budget allows. And how the mission started: the frames the CPU thought before it did, and
 ---whether the allowance ran out first.
@@ -215,43 +201,28 @@ end
 ---@field thought integer
 ---@field forced boolean
 
----Seats a CPU on a mission held until its first input (cpuRun.heldForThinking): the clock starts on that input or once the
----CPU has had THINK_ALLOWANCE_FRAMES frames to think, whichever is first, and the stack sending the attack pattern waits
----with it. What it pressed that the game refused or the budget did not allow is counted into checks.
+---Checks before a mission is played, all clear.
+---@return MissionChecks
+function cpuRun.noChecks()
+  return {refusedSwaps = 0, overBudget = 0, thought = 0, forced = false}
+end
+
+---Counts into checks what a CPU seated on a mission pressed that the game refused or the budget did not allow, and how
+---long it thought before the mission started: HeadlessMission's thinkFrames option holds the mission for it.
 ---@param player table the computer player
----@param match table
 ---@param stack table the mission's stack
 ---@param checks MissionChecks
 ---@return table player
-function cpuRun.withThinkAllowance(player, match, stack, checks)
-  local started, thought = stack.stopWatchIsRunning, 0
-  for _, other in ipairs(match.stacks) do
-    if other ~= stack then
-      local runOther = other.run
-      other.run = function(self)
-        if started then
-          return runOther(self)
-        end
-        self.clock = self.clock + 1
-        self:emitSignal("finishedRun")
-      end
-    end
-  end
+function cpuRun.checked(player, stack, checks)
   stack:connectSignal("swapDenied", checks, function()
     checks.refusedSwaps = checks.refusedSwaps + 1
   end)
   local run = player.run
   player.run = function(self, playing)
-    if not playing.stopWatchIsRunning then
-      if thought >= cpuRun.THINK_ALLOWANCE_FRAMES then
-        playing.stopWatchIsRunning = true
-        checks.forced = true
-      elseif playing.clock > 1 then
-        thought = thought + 1
-      end
+    if not playing.stopWatchIsRunning and playing.clock > 1 then
+      checks.thought = checks.thought + 1
+      checks.forced = checks.thought >= cpuRun.THINK_ALLOWANCE_FRAMES
     end
-    started = playing.stopWatchIsRunning
-    checks.thought = thought
     run(self, playing)
     self.inputBudget:forget(playing.clock)
     if self.inputBudget:count() > self.inputBudget.limit then
