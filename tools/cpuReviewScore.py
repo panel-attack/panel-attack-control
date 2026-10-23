@@ -39,7 +39,7 @@ LAYERS = [
   ("ranking", ["Priority", "Runway", "Mode", "Raise", "OfferedPlans", "Goals"]),
   ("search", ["PlanFinders", "Chains", "Reach", "Coming", "Survival", "Downstack", "Shoguns",
               "GarbageRevealedPanels"]),
-  ("player", ["StateBasedCPU", "Allowance", "SwapCheck", "Shadow", "Unseen", "Retrace", "WarmUp", "ClaimAudit"]),
+  ("player", ["StateBasedCPU", "Allowance", "SwapCheck", "Shadow", "BlindSource", "Retrace", "WarmUp", "ClaimAudit"]),
 ]
 
 # Each mechanic and the implementations of it, as "Module.name" (a function defined in that module, local or not) or
