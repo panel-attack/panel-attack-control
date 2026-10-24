@@ -65,7 +65,8 @@ ENV_FLAG = re.compile(r"os\.getenv\s*\(\s*[\"']([^\"']+)[\"']")
 INSTRUMENTATION = re.compile(r"os\.getenv|logger\.(?:trace|debug)\b|\btrac(?:e|es|ed|ing)\b|\btrace[A-Z]|[a-z]Trac(?:e|es|ing)\b"
                              r"|[Aa]udit|[Vv]erif|\bclaims?\b|[a-z]Claims?\b|ClaimAudit|\.found\b")
 MODE_CHECK = re.compile(r"#\s*[\w.:]*\bstacks\s*(?:==|~=|>=|<=|>|<)\s*[12]\b|[12]\s*(?:==|~=|>=|<=|>|<)\s*#\s*[\w.:]*\bstacks\b")
-INTERNAL_FIELDS = re.compile(r"\bimplementation\.|\blastDecision\b|\blastSwapPlan\b|\bplannedInputs\b|\bBoard\.passes\b")
+# A player's fields, bar getInput: what the arena asks every computer player for, which a test may wrap.
+INTERNAL_FIELDS = re.compile(r"\bimplementation\.(?!getInput\b)|\blastDecision\b|\blastSwapPlan\b|\bplannedInputs\b|\bBoard\.passes\b")
 KNOB = re.compile(r"(?:^|[^\w.])(?:local\s+)?(?:[A-Za-z_]\w*\.)?([A-Z][A-Z0-9_]*[A-Z0-9])\s*=\s*[-(]*\s*\d")
 CRITERION = re.compile(r"\{\s*field\s*=\s*[\"'](\w+)[\"']")
 SELF_FIELD = re.compile(r"\bself\.(\w+)\s*=[^=]")

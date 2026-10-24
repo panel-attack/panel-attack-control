@@ -134,6 +134,10 @@ class TestReachTests(unittest.TestCase):
   def test_counts_a_private_field_of_the_player(self):
     self.assertEqual(score.internalLines("x = player.implementation.allowance\n", {"StateBasedCPU"}), {1})
 
+  def test_wrapping_the_input_the_arena_asks_for_is_fine(self):
+    text = "local getInput = player.implementation.getInput\nplayer.implementation.getInput = function(self) end\n"
+    self.assertEqual(score.internalLines(text, {"StateBasedCPU"}), set())
+
   def test_counts_replacing_a_function_of_a_module_from_a_support_table(self):
     text = "local Fall = Support.Fall\nFall.project = nil\nFall.project(b)\n"
     self.assertEqual(score.internalLines(text, {"Fall", "StateBasedCPU"}), {2})
