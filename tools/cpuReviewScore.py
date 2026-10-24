@@ -429,20 +429,27 @@ def publicMembers(sources, moduleNames):
   return public
 
 
-def internalLines(text, moduleNames, public):
-  """Lines of a test file that reach into the CPU's internals: a module member no other module uses, a replaced
-  module function, or a private field of the player."""
+def internalLines(text, moduleNames):
+  """Lines of a test file that reach into the CPU's internals: a replaced module function, or a private field of the
+  player. Calling what a module exports is its public interface."""
   tokens = tokenize(text)
   code = codeOnly(text, tokens)
   aliases = moduleAliases(text, moduleNames, tokens, code)
   replaced = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(aliases)) + r")\s*\.\s*\w+\s*=[^=]") if aliases else None
-  internal = set()
-  for number, line in enumerate(code, start=1):
-    if INTERNAL_FIELDS.search(line) or (replaced and replaced.search(line)):
-      internal.add(number)
-    elif any(member not in public.get(module, ()) for module, member in memberUses(line, aliases)):
-      internal.add(number)
-  return internal
+  return {number for number, line in enumerate(code, start=1)
+          if INTERNAL_FIELDS.search(line) or (replaced and replaced.search(line))}
+
+
+def testOnlyMembers(testTexts, moduleNames, public):
+  """The module members tests name that no other production module uses: exported for the tests alone."""
+  members = set()
+  for text in testTexts:
+    aliases = moduleAliases(text, moduleNames)
+    for line in codeOnly(text):
+      for module, member in memberUses(line, aliases):
+        if member not in public.get(module, ()):
+          members.add("%s.%s" % (module, member))
+  return members
 
 
 def score(source):
@@ -558,15 +565,16 @@ def mechanicsReport(source, allFunctions):
 
 def testReport(source, moduleNames, public):
   total, reaching, reachingFiles, files = 0, 0, 0, testFiles(source)
-  for path in files:
-    text = source.read(path)
+  texts = [source.read(path) for path in files]
+  for text in texts:
     lines = lineKinds(text)["total"]
-    hits = internalLines(text, moduleNames, public)
+    hits = internalLines(text, moduleNames)
     total += lines
     reaching += len(hits)
     if hits:
       reachingFiles += lines
-  return {"files": len(files), "lines": total, "reachingLines": reaching, "linesInReachingFiles": reachingFiles}
+  return {"files": len(files), "lines": total, "reachingLines": reaching, "linesInReachingFiles": reachingFiles,
+          "testOnlyMembers": sorted(testOnlyMembers(texts, moduleNames, public))}
 
 
 def summary(result):
@@ -605,6 +613,7 @@ def summary(result):
     ("  % of test lines", round(100.0 * t["reachingLines"] / t["lines"], 1) if t["lines"] else 0),
     ("Test lines in files reaching internals", t["linesInReachingFiles"]),
     ("  % of test lines", round(100.0 * t["linesInReachingFiles"] / t["lines"], 1) if t["lines"] else 0),
+    ("Members only tests use", len(t["testOnlyMembers"])),
     ("print( calls", len(result["style"]["print"])),
     ("Lines > %d chars" % LONG_LINE, result["style"]["longLines"]),
     ("Requires not at top", len(result["style"]["lateRequires"])),

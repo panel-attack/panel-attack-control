@@ -122,25 +122,27 @@ class ProductionTests(unittest.TestCase):
 
 
 class TestReachTests(unittest.TestCase):
-  def test_requiring_a_module_and_calling_what_other_modules_call_is_fine(self):
+  def test_requiring_a_module_and_calling_its_functions_is_fine(self):
     text = ('local Board = require(CPU_MODULES .. "Board")\nlocal CPU = require(CPU_MODULES .. "StateBasedCPU")\n'
-            'local b = Board.new()\nlocal c = CPU()\n')
-    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), set())
-
-  def test_counts_a_member_no_other_module_uses(self):
-    text = 'local Board = require(CPU_MODULES .. "Board")\nlocal b = Board.new()\nBoard.trimmedRows(b)\n'
-    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), {3})
-
-  def test_counts_a_member_of_a_module_taken_from_a_support_table(self):
-    text = "local Fall = Support.Fall\nFall.project(b)\nFall.inner(b)\n"
-    self.assertEqual(score.internalLines(text, {"Fall", "StateBasedCPU"}, {"Fall": {"project"}}), {3})
+            'local b = Board.new()\nBoard.trimmedRows(b)\nlocal c = CPU()\n')
+    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}), set())
 
   def test_counts_replacing_a_module_function(self):
     text = 'local Board = require(CPU_MODULES .. "Board")\nBoard.new = function() end\n'
-    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), {2})
+    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}), {2})
 
   def test_counts_a_private_field_of_the_player(self):
-    self.assertEqual(score.internalLines("x = player.implementation.allowance\n", {"StateBasedCPU"}, {}), {1})
+    self.assertEqual(score.internalLines("x = player.implementation.allowance\n", {"StateBasedCPU"}), {1})
+
+  def test_counts_replacing_a_function_of_a_module_from_a_support_table(self):
+    text = "local Fall = Support.Fall\nFall.project = nil\nFall.project(b)\n"
+    self.assertEqual(score.internalLines(text, {"Fall", "StateBasedCPU"}), {2})
+
+
+class TestTestOnlyMembers(unittest.TestCase):
+  def test_a_member_only_tests_name_is_listed(self):
+    tests = ['local Board = require(CPU_MODULES .. "Board")\nBoard.new()\nBoard.trimmedRows(b)\n']
+    self.assertEqual(score.testOnlyMembers(tests, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), {"Board.trimmedRows"})
 
 
 class TestPublicMembers(unittest.TestCase):
