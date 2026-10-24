@@ -36,7 +36,7 @@ TEST_GLOBS = [
 LAYERS = [
   ("model", ["Board", "Frames", "Move", "MoveResolver", "Fall", "Census", "Matches", "PotentialMatchLines", "PlannedWalks",
              "PanelRoute", "Rise", "Survival", "Shortfall", "Telegraph",
-             "Cascade", "Snapshot"]),
+             "Cascade", "Snapshot", "Health"]),
   ("ranking", ["Priority", "Runway", "Mode", "Raise", "OfferedPlans", "Goals", "Rules", "Stance"]),
   ("search", ["PlanFinders", "Chains", "Reach", "Coming", "Downstack", "Shoguns", "GarbageRevealedPanels", "Offer",
              "Hold", "AfterLanding"]),
@@ -47,11 +47,11 @@ LAYERS = [
 # Each mechanic and the implementations of it, as "Module.name" (a function defined in that module, local or not) or
 # "file:<path>" (a file that exists). A mechanic is modelled once when one implementation is left.
 DUPLICATED_MECHANICS = {
-  "fall": ["Fall.project", "MoveResolver.settle", "GarbageRevealedPanels.landedBoard", "Chains.afterFall",
+  "fall": ["Fall.project", "MoveResolver.settle", "GarbageRevealedPanels.landedBoard", "Cascade.afterFall",
            "Coming.landSent", "Shadow.settle"],
   "fall timing": ["Priority.fallsAt", "PlanFinders.framesUntilItStands", "PlanFinders.framesUntilTheRowIsDown",
                   "Chains.framesUntilFall", "Board.airborneLandsIn"],
-  "top-out": ["Coming.framesUntilToppedOut", "Priority.framesUntilToppedOut", "Survival.diesAt"],
+  "top-out": ["Coming.framesUntilToppedOut", "Health.framesUntilToppedOut", "Survival.diesAt"],
   "match marking": ["Board.markStandingMatch", "Board.markMatchThrough", "MoveResolver.markMatches"],
   "board after the queue": ["StateBasedCPU.boardAfterTheQueue", "StateBasedCPU.planPastTheQueue",
                             "StateBasedCPU.withTheBlocksDownBy"],
