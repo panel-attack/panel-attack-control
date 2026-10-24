@@ -28,6 +28,8 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.StateBasedClaimAuditTests",
   "tools.panelAttackControlRuntime.tests.StateBasedWatchTests",
   "tools.panelAttackControlRuntime.tests.StateBasedSituationWatchTests",
+  "tools.panelAttackControlRuntime.tests.StateBasedSituationInternalsTests",
+  "tools.panelAttackControlRuntime.tests.StateBasedWorkTests",
   "tools.panelAttackControlRuntime.tests.StateBasedAuditTests",
   "tools.panelAttackControlRuntime.tests.OnlineRoomTests",
   "tools.panelAttackControlRuntime.tests.PadRepairTests",
