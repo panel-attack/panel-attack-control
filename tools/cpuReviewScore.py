@@ -34,12 +34,12 @@ TEST_GLOBS = [
 # search because search hands plans to ranking (Chains -> Priority), so ranking requiring search is a back-edge too.
 # Modules missing from the map are reported as unlayered.
 LAYERS = [
-  ("model", ["Board", "Move", "MoveResolver", "Fall", "Census", "Matches", "PotentialMatchLines", "PlannedWalks",
-             "PanelRoute", "Rise"]),
-  ("ranking", ["Priority", "Runway", "Mode", "Raise", "OfferedPlans", "Goals"]),
-  ("search", ["PlanFinders", "Chains", "Reach", "Coming", "Survival", "Downstack", "Shoguns",
-              "GarbageRevealedPanels"]),
-  ("player", ["StateBasedCPU", "Allowance", "SwapCheck", "Shadow", "BlindSource", "Retrace", "WarmUp", "ClaimAudit"]),
+  ("model", ["Board", "Frames", "Move", "MoveResolver", "Fall", "Census", "Matches", "PotentialMatchLines", "PlannedWalks",
+             "PanelRoute", "Rise", "Survival", "Shortfall", "Telegraph"]),
+  ("ranking", ["Priority", "Runway", "Mode", "Raise", "OfferedPlans", "Goals", "Rules", "Stance"]),
+  ("search", ["PlanFinders", "Chains", "Reach", "Coming", "Downstack", "Shoguns", "GarbageRevealedPanels", "Offer"]),
+  ("player", ["StateBasedCPU", "Allowance", "SwapCheck", "Shadow", "Outlook", "BlindSource", "Retrace", "WarmUp",
+              "ClaimAudit", "Think", "Watchers"]),
 ]
 
 # Each mechanic and the implementations of it, as "Module.name" (a function defined in that module, local or not) or
