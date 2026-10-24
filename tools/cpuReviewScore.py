@@ -35,9 +35,11 @@ TEST_GLOBS = [
 # Modules missing from the map are reported as unlayered.
 LAYERS = [
   ("model", ["Board", "Frames", "Move", "MoveResolver", "Fall", "Census", "Matches", "PotentialMatchLines", "PlannedWalks",
-             "PanelRoute", "Rise", "Survival", "Shortfall", "Telegraph"]),
+             "PanelRoute", "Rise", "Survival", "Shortfall", "Telegraph",
+             "Cascade", "Snapshot"]),
   ("ranking", ["Priority", "Runway", "Mode", "Raise", "OfferedPlans", "Goals", "Rules", "Stance"]),
-  ("search", ["PlanFinders", "Chains", "Reach", "Coming", "Downstack", "Shoguns", "GarbageRevealedPanels", "Offer"]),
+  ("search", ["PlanFinders", "Chains", "Reach", "Coming", "Downstack", "Shoguns", "GarbageRevealedPanels", "Offer",
+             "Hold", "AfterLanding"]),
   ("player", ["StateBasedCPU", "Allowance", "SwapCheck", "Shadow", "Outlook", "BlindSource", "Retrace", "WarmUp",
               "ClaimAudit", "Think", "Watchers"]),
 ]

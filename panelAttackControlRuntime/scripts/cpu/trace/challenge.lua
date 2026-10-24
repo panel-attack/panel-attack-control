@@ -54,7 +54,11 @@ return function(bot)
     -- by rows the board holds: frames spent there, frames the raise was held, panels cleared there,
     -- each split by whether anything was on the telegraph
     local byRows, clearedBefore = {}, 0
-    local Coming = require("common.engine.computerPlayers." .. name .. ".Coming")
+    -- StateBasedCPU reads the telegraph in Telegraph; a CPU copied from before that split reads it in Coming
+    local split, Telegraph = pcall(require, "common.engine.computerPlayers." .. name .. ".Telegraph")
+    if not split then
+      Telegraph = require("common.engine.computerPlayers." .. name .. ".Coming")
+    end
     local Raise = require("common.engine.computerPlayers." .. name .. ".Raise")
     for _ = 1, maxFrames do
       if handingOver and stack.clock == handover then
@@ -86,7 +90,7 @@ return function(bot)
         bot:log(string.format("HELD at clock %d until %d: %s", stack.clock, brain.heldSwap.giveUpAt, brain.heldSwap.description))
       end
       local rows = Raise.rowsOccupied(stack)
-      local quiet = Coming.of(stack, match) == nil and "quiet" or "attacked"
+      local quiet = Telegraph.of(stack, match) == nil and "quiet" or "attacked"
       byRows[rows] = byRows[rows] or {quiet = {frames = 0, raised = 0, cleared = 0, stopped = 0}, attacked = {frames = 0, raised = 0, cleared = 0, stopped = 0}}
       local tally = byRows[rows][quiet]
       tally.frames = tally.frames + 1
