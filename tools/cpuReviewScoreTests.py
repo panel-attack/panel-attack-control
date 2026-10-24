@@ -122,17 +122,38 @@ class ProductionTests(unittest.TestCase):
 
 
 class TestReachTests(unittest.TestCase):
-  def test_counts_uses_of_a_required_internal_module(self):
+  def test_requiring_a_module_and_calling_what_other_modules_call_is_fine(self):
     text = ('local Board = require(CPU_MODULES .. "Board")\nlocal CPU = require(CPU_MODULES .. "StateBasedCPU")\n'
             'local b = Board.new()\nlocal c = CPU()\n')
-    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}), {1, 3})
+    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), set())
 
-  def test_counts_a_module_taken_from_a_support_table(self):
-    text = "local Fall = Support.Fall\nFall.project(b)\n"
-    self.assertEqual(score.internalLines(text, {"Fall", "StateBasedCPU"}), {1, 2})
+  def test_counts_a_member_no_other_module_uses(self):
+    text = 'local Board = require(CPU_MODULES .. "Board")\nlocal b = Board.new()\nBoard.trimmedRows(b)\n'
+    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), {3})
+
+  def test_counts_a_member_of_a_module_taken_from_a_support_table(self):
+    text = "local Fall = Support.Fall\nFall.project(b)\nFall.inner(b)\n"
+    self.assertEqual(score.internalLines(text, {"Fall", "StateBasedCPU"}, {"Fall": {"project"}}), {3})
+
+  def test_counts_replacing_a_module_function(self):
+    text = 'local Board = require(CPU_MODULES .. "Board")\nBoard.new = function() end\n'
+    self.assertEqual(score.internalLines(text, {"Board", "StateBasedCPU"}, {"Board": {"new"}}), {2})
 
   def test_counts_a_private_field_of_the_player(self):
-    self.assertEqual(score.internalLines("x = player.implementation.allowance\n", {"StateBasedCPU"}), {1})
+    self.assertEqual(score.internalLines("x = player.implementation.allowance\n", {"StateBasedCPU"}, {}), {1})
+
+
+class TestPublicMembers(unittest.TestCase):
+  def test_a_member_is_public_when_another_module_uses_it(self):
+    sources = {
+      "Board": "local Board = {}\nfunction Board.new() end\nfunction Board.helper() end\nBoard.helper()\nreturn Board\n",
+      "Fall": 'local here = ...\nlocal Board = require(here .. ".Board")\nlocal b = Board.new()\n',
+    }
+    self.assertEqual(score.publicMembers(sources, {"Board", "Fall"}), {"Board": {"new"}})
+
+  def test_an_aliased_require_still_names_the_module(self):
+    sources = {"Board": "return {}\n", "Fall": 'local B = require(here .. ".Board")\nB.lowest(x)\n'}
+    self.assertEqual(score.publicMembers(sources, {"Board", "Fall"}), {"Board": {"lowest"}})
 
 
 if __name__ == "__main__":

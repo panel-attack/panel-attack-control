@@ -390,30 +390,57 @@ def testFiles(source):
   return sorted(path for path in candidates if any(fnmatch.fnmatch(path, glob) for glob in TEST_GLOBS))
 
 
-def internalLines(text, moduleNames):
-  """Lines of a test file that reach into the CPU's internals, and whether the file does at all."""
-  tokens = tokenize(text)
-  code = codeOnly(text, tokens)
-  aliases = set()
-  internal = set()
+def moduleAliases(text, moduleNames, tokens=None, code=None):
+  """The local names a file binds to CPU modules other than the top one, by a require or from a Support table."""
+  tokens = tokenize(text) if tokens is None else tokens
+  code = codeOnly(text, tokens) if code is None else code
+  aliases = {}
   for entry in requires(text, tokens):
     module = requiredModule(entry, moduleNames)
     if module is None and entry["prefix"] and entry["path"].lstrip(".") in moduleNames:
       module = entry["path"].lstrip(".")
-    if module is not None and module != TOP_MODULE:
-      internal.add(entry["line"])
-      bound = re.match(r"\s*local\s+(\w+)\s*=", code[entry["line"] - 1])
-      if bound:
-        aliases.add(bound.group(1))
-  internalModules = "|".join(sorted(moduleNames - {TOP_MODULE}))
-  for number, line in enumerate(code, start=1):
-    bound = re.match(r"\s*local\s+(\w+)\s*=\s*[\w.]+\.(" + internalModules + r")\s*$", line)
+    bound = re.match(r"\s*local\s+(\w+)\s*=", code[entry["line"] - 1])
+    if module is not None and module != TOP_MODULE and bound:
+      aliases[bound.group(1)] = module
+  others = "|".join(sorted(moduleNames - {TOP_MODULE}))
+  for line in code:
+    bound = re.match(r"\s*local\s+(\w+)\s*=\s*[\w.]+\.(" + others + r")\s*$", line)
     if bound:
-      aliases.add(bound.group(1))
-      internal.add(number)
-  aliasUse = re.compile(r"\b(?:" + "|".join(sorted(aliases)) + r")\s*[.:]") if aliases else None
+      aliases[bound.group(1)] = bound.group(2)
+  return aliases
+
+
+def memberUses(line, aliases):
+  """Each (module, member) a line names through an alias."""
+  if not aliases:
+    return []
+  pattern = r"(?<![\w.])(" + "|".join(sorted(aliases)) + r")\s*[.:]\s*(\w+)"
+  return [(aliases[m.group(1)], m.group(2)) for m in re.finditer(pattern, line)]
+
+
+def publicMembers(sources, moduleNames):
+  """For each module, the members production code in other modules uses: its public interface."""
+  public = {}
+  for name, text in sources.items():
+    aliases = {alias: module for alias, module in moduleAliases(text, moduleNames).items() if module != name}
+    for line in codeOnly(text):
+      for module, member in memberUses(line, aliases):
+        public.setdefault(module, set()).add(member)
+  return public
+
+
+def internalLines(text, moduleNames, public):
+  """Lines of a test file that reach into the CPU's internals: a module member no other module uses, a replaced
+  module function, or a private field of the player."""
+  tokens = tokenize(text)
+  code = codeOnly(text, tokens)
+  aliases = moduleAliases(text, moduleNames, tokens, code)
+  replaced = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(aliases)) + r")\s*\.\s*\w+\s*=[^=]") if aliases else None
+  internal = set()
   for number, line in enumerate(code, start=1):
-    if INTERNAL_FIELDS.search(line) or (aliasUse and aliasUse.search(line)):
+    if INTERNAL_FIELDS.search(line) or (replaced and replaced.search(line)):
+      internal.add(number)
+    elif any(member not in public.get(module, ()) for module, member in memberUses(line, aliases)):
       internal.add(number)
   return internal
 
@@ -421,6 +448,7 @@ def internalLines(text, moduleNames):
 def score(source):
   everything = source.files(CPU_DIR)
   production = [p for p in everything if isProduction(p[len(CPU_DIR) + 1:])]
+  productionSources = {os.path.basename(p)[:-4]: source.read(p) for p in production}
   moduleNames = {os.path.basename(p)[:-4] for p in everything if p.endswith(".lua") and "/" not in p[len(CPU_DIR) + 1:]}
   totals = {"code": 0, "comment": 0, "blank": 0, "total": 0}
   modules, allFunctions, graph = [], [], {}
@@ -496,7 +524,7 @@ def score(source):
     "levelConstants": {"uses": levelUses, "files": sorted(levelFiles)},
     "modeChecks": modeChecks,
     "duplicatedMechanics": mechanicsReport(source, allFunctions),
-    "tests": testReport(source, moduleNames),
+    "tests": testReport(source, moduleNames, publicMembers(productionSources, moduleNames)),
     "style": {"print": prints, "longLines": len(longLines), "lateRequires": lateRequires},
   }
 
@@ -528,12 +556,12 @@ def mechanicsReport(source, allFunctions):
   return report
 
 
-def testReport(source, moduleNames):
+def testReport(source, moduleNames, public):
   total, reaching, reachingFiles, files = 0, 0, 0, testFiles(source)
   for path in files:
     text = source.read(path)
     lines = lineKinds(text)["total"]
-    hits = internalLines(text, moduleNames)
+    hits = internalLines(text, moduleNames, public)
     total += lines
     reaching += len(hits)
     if hits:
