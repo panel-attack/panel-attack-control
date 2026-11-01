@@ -87,7 +87,6 @@
           "Shake": 0,
           "Stack": "000135\n[====]\n400002\n100001\n500004\n100004\n400006\n520002\n630603\n544246\n365211",
           "PanelBuffer": "535154341436236354353135241213",
-          "GarbagePanelBuffer": "464564",
           "CursorStartLeft": {
             "Column": 3,
             "Row": 2
@@ -176,7 +175,7 @@
           "Solution": "A2I1A70I1A4I1A4B1A3Q1A36I1A4C1A2Q1A4E1A3E1A2E1A4B1A4B1A4Q1A5C1A2C1A4C1A3Q1A2B1A4Q1A2E1A3Q1A25I1A4I1A2C1A2Q1A3C1A3Q1A2I1A3Q1A4E1A4B1A4Q1A2B1A3Q1A186I1A4I1A4I1A4B1A2Q1A4I1A2C1A2C1A3Q1A4B1A3Q1A5",
           "Stack": "0[=]00\n00[==]\n[==]00\n[=][=]\n[=====\n=====]\n164623\n243232\n[====]\n006500\n416430\n656352\n354522",
           "PanelBuffer": "252643",
-          "GarbagePanelBuffer": "634645125361613546542624623453516216641541",
+          "GarbagePanelBuffer": "634645125361613546542624623453516216",
           "Help Description": "Cut from a league game Modem lost to c97, at level 10: the three 6s clear the bottom block, and the blocks above land and top the stack out. Plan the swaps under the revealed row before its panels are down, and keep pressing on the landed board before the stop time runs out."
         }
       ]
@@ -245,7 +244,7 @@
           "Solution": "E1A1E1A1Q1A6C1A1Q1A6C1A1Q1A85I1A1B1A1Q1A6B1A1Q1A134C1A1C1A1Q1A6I1A1B1A1Q1A300",
           "Stack": "00[==]\n062430\n[====]\n054003\n012065\n226132\n651313\n313661",
           "PanelBuffer": "623626342453531261464326656264435132316543261431",
-          "GarbagePanelBuffer": "315241126136364252",
+          "GarbagePanelBuffer": "315241126136",
           "GarbageDropColumns": [1, 1, 4, 1, 1, 1],
           "AttackPattern": {
             "delayBeforeStart": 0,
@@ -275,7 +274,7 @@
           "Solution": "E1A1Q1A6C1A1Q1A6C1A1Q1A6B1A1B1A1B1A1Q1A6B1A1Q1A6I1A1I1A1C1A1C1A1C1A1C1A1Q1A25I1A1I1A1I1A1Q1A27E1A1E1A1E1A1Q1A87E1A1B1A1B1A1B1A1B1A1Q1A300",
           "Stack": "[====]\n300000\n600000\n100000\n300000\n500005\n400005\n600002\n525603",
           "PanelBuffer": "651315165462321343216214421451516265324346136423",
-          "GarbagePanelBuffer": "632163516242",
+          "GarbagePanelBuffer": "632163",
           "AttackPattern": {
             "delayBeforeStart": 0,
             "delayBeforeRepeat": 930,
@@ -302,7 +301,7 @@
           "Solution": "E1A1E1A1E1A1E1A1E1A1C1A1C1A1Q1A6B1A1Q1A6B1A1Q1A6I1A1C1A1C1A1Q1A6C1A1Q1A6B1A1B1A1Q1A25B1A1Q1A87I1A1C1A1C1A1C1A1C1A1Q1A300",
           "Stack": "[==]00\n[=====\n======\n=====]\n000003\n000022\n100066\n460155\n416123",
           "PanelBuffer": "525246253132124516451235636124363653524216262323",
-          "GarbagePanelBuffer": "245343536125345346",
+          "GarbagePanelBuffer": "245343536125",
           "AttackPattern": {
             "delayBeforeStart": 0,
             "delayBeforeRepeat": 881,
@@ -329,7 +328,7 @@
           "Solution": "A18E1A4Q1A4I1A3B1A2Q1A161I1A1B1A1B1A1Q1A4I1A1C1A1C1A1C1A1Q1A91I1A1B1A1B1A1Q1A4B1A1Q1A23E1A1E1A1Q1A300",
           "Stack": "[====]\n000326\n[==]11\n123054\n153416\n542323\n631565\n412626",
           "PanelBuffer": "243461525146634654242123536345451432213261421345",
-          "GarbagePanelBuffer": "246345651263463612",
+          "GarbagePanelBuffer": "246345651263",
           "AttackPattern": {
             "delayBeforeStart": 0,
             "delayBeforeRepeat": 3600,
@@ -358,7 +357,6 @@
           "Solution": "A5E1A4E1A4E1A3C1A2C1A2C1A2Q1A4C1A2Q1A5I1A3I1A55Q1A5E1A4E1A1",
           "Stack": "400000\n500005\n402205\n314503",
           "PanelBuffer": "246251124145",
-          "GarbagePanelBuffer": "342425",
           "StartClockReference": 759,
           "OutgoingGarbage": {"stagedGarbage":[{"width":6,"height":11,"isChain":true,"isMetal":false,"finalized":true,"finalizedClock":749,"frameEarned":700,"linkTimes":[0,70,140,210,280,350,420,490,560,630,700]}]},
           "Help Description": "Cut from Modem's level 10 versus game against Modem36 (seed 402105365) at clock 652, where Modem had 66 frames of stop time and a chain block on its way. The chain Modem36 sent was four rows; here it is eleven, earned when that one was, so it drops around frame 100 and tops the stack out, and only its shake time is left. Walk the yellow in row 1 two columns left into the left column, which then reads yellow, yellow, pink, yellow from the bottom. When the block has landed on the top yellow, swap the pink in row 3 out to the right: the yellow falls onto the two below with the block on it, and the three yellows clear the block."
