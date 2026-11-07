@@ -288,7 +288,7 @@ function Watch:pressed(cpu, input, plan)
   end
   if plan and input ~= KeyDataEncoding.idle and not self.started[plan] then
     self.started[plan] = true
-    local frames = clock - plan.readAt
+    local frames = clock - (plan.readAt or plan.from)
     local latency = self.inputLatency
     latency.started = latency.started + 1
     latency.totalFrames = latency.totalFrames + frames
@@ -340,7 +340,7 @@ function Watch:statistics()
   local audit = self.audit
   return {decisions = self.decisions, rankings = self.rankings, commits = self.commits, raises = self.raises, found = self.found,
           nothingFound = self.nothingFound, inputLatency = self.inputLatency, asks = self.asks, refusals = self.refusals,
-          mode = self.cpu.stance.mode, audit = audit and audit.tallies or {}, auditExamples = audit and audit.examples or {},
+          mode = self.cpu.stance and self.cpu.stance.mode, audit = audit and audit.tallies or {}, auditExamples = audit and audit.examples or {},
           auditOutranked = audit and audit.outranked or 0}
 end
 
