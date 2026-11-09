@@ -6,7 +6,8 @@
 --- @arg cpu  A folder under common/engine/computerPlayers, played with --play=cpu
 --- @arg entry  The league entry this side plays, for the league's status page
 --- @arg input  pad to play on the controller, keyboard by default
---- @arg server  localhost to play on a local server instead of the public one
+--- @arg server  The address to play on, such as localhost, instead of the public server
+--- @arg port  The server's port, 49569 by default
 --- @arg firstTo  Wins that decide the series; without it matches go on until stopped
 --- @arg maxGames  Games after which the series ends, no limit by default
 --- @arg side  The league side this game plays, left or right, left by default

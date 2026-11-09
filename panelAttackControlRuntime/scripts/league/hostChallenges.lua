@@ -10,7 +10,8 @@
 --- @arg tallyFile  The file each set's line is appended to
 --- @arg stopFile  The champion leaves the lobby once this file exists, checked between sets only
 --- @arg loginFile  The file the server's answer to the login is written to
---- @arg server  localhost to play on a local server instead of the public one
+--- @arg server  The address to play on, such as localhost, instead of the public server
+--- @arg port  The server's port, 49569 by default
 
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")

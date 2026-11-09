@@ -339,10 +339,12 @@ function OnlineRoom.enterLobby(bot)
   GAME.netClient:connectSignal("loginFinished", login, function(_, result)
     login.result = result
   end)
-  if bot:arg("server") == "localhost" then
-    -- The local debug-server menu is optional and requires a persisted UI setting. Pushing its
-    -- scene directly keeps an unattended league entirely self-contained.
-    GAME.navigationStack:push(Lobby({serverIp = "localhost"}))
+  local server = bot:arg("server")
+  if server then
+    -- The main menu only reaches the public server and, behind a persisted debug setting, beta and
+    -- localhost. Pushing the lobby directly reaches any address and keeps an unattended league
+    -- entirely self-contained.
+    GAME.navigationStack:push(Lobby({serverIp = server, serverPort = tonumber(bot:arg("port"))}))
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_online")
   end
