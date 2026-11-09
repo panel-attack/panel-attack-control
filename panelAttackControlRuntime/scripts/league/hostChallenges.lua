@@ -15,7 +15,6 @@
 
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
-local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local CpuProvider = require("client.src.debug.CpuProvider")
 local Challengers = require("tools.panelAttackControlRuntime.scripts.league.Challengers")
 local CpuSeat = require("tools.panelAttackControlRuntime.scripts.league.CpuSeat")
@@ -175,8 +174,7 @@ local function host(bot)
   local stopFile = bot:arg("stopFile")
   Controllers.ignore()
   local driver = inputDrivers.create(bot, false)
-  -- built once so a CPU that does not load fails here and not in front of a challenger
-  ComputerPlayer.load(cpuName, {clock = 0})
+  CpuSeat.build(cpuName, level)
   local difficulty = bot:arg("difficulty")
   assert(not difficulty or CpuProvider.setDifficulty(difficulty, false), "the game has no CPU difficulty named " .. tostring(difficulty))
   assert(CpuSeat.seat(cpuName), "the game has no CPU named " .. cpuName .. " to seat")
