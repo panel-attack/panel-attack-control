@@ -65,7 +65,22 @@ end
 
 local function testAnythingElseAnObjectIsAskedDoesNothing()
   local image = windowless.graphics(fakeImageApi(2, 2)).newImage("a.png")
-  assert(image:setFilter("nearest", "nearest") == image)
+  assert(image:setMipmapFilter("nearest") == image)
+end
+
+local function testAnImageRemembersTheFilterItWasGiven()
+  local image = windowless.graphics(fakeImageApi(2, 2)).newImage("a.png")
+  assert(image:getFilter() == "linear", "an image starts linear, as LÖVE's default filter")
+  assert(image:setFilter("nearest", "linear", 4) == nil)
+  local min, mag, anisotropy = image:getFilter()
+  assert(min == "nearest" and mag == "linear" and anisotropy == 4, tostring(min) .. " " .. tostring(mag) .. " " .. tostring(anisotropy))
+end
+
+local function testACanvasRunsWhatIsRenderedToIt()
+  local canvas = windowless.graphics(fakeImageApi(1, 1)).newCanvas(64, 32)
+  local ran = false
+  canvas:renderTo(function() ran = true end)
+  assert(ran, "renderTo should run the function, whose drawing does nothing")
 end
 
 local function testTheWindowIsClosed()
@@ -84,4 +99,6 @@ testAnImageFromDecodedPixelsIsNotFreed()
 testACanvasHasTheSizeAskedFor()
 testAFontMeasuresText()
 testAnythingElseAnObjectIsAskedDoesNothing()
+testAnImageRemembersTheFilterItWasGiven()
+testACanvasRunsWhatIsRenderedToIt()
 testTheWindowIsClosed()

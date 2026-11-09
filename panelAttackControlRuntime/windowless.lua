@@ -22,6 +22,8 @@ end
 local function standIn(kind, width, height, scale)
   scale = scale or 1
   local object = {}
+  -- LÖVE's default filter, until the game sets another
+  local filter = {"linear", "linear", 1}
   local answers = {
     type = function() return kind end,
     typeOf = function(_, name) return name == kind or name == "Object" or name == "Drawable" or name == "Texture" end,
@@ -33,7 +35,13 @@ local function standIn(kind, width, height, scale)
     getPixelHeight = function() return height * scale end,
     getDPIScale = function() return scale end,
     getViewport = function() return 0, 0, width, height end,
-    getFilter = function() return "linear", "linear", 1 end,
+    getFilter = function() return filter[1], filter[2], filter[3] end,
+    setFilter = function(_, min, mag, anisotropy)
+      filter = {min, mag or min, anisotropy or 1}
+    end,
+    renderTo = function(_, draw, ...)
+      draw(...)
+    end,
     getWrap = function() return "clamp", "clamp" end,
     release = function() return true end,
   }
