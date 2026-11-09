@@ -90,14 +90,21 @@ return function(bot)
     end
     bot:log(name .. " running tweens: " .. count)
   end
+  if scene.sceneAnimation then
+    local count = 0
+    for _ in ipairs(scene.sceneAnimation.tweens) do
+      count = count + 1
+    end
+    bot:log(name .. " scene animation running tweens: " .. count)
+  end
 
   local found, AnimationLoader = pcall(require, "client.src.graphics.AnimationLoader")
   if found then
     local Flux = require("client.lib.flux.flux")
-    local scenePath = themes[config.theme].path .. "/scenes/"
+    local themeFolder = themes[config.theme].path .. "/"
     for _, file in ipairs({"MainMenu.json", "MainMenuDay.json"}) do
       local start = love.timer.getTime()
-      local drawables = AnimationLoader.loadFromFile(scenePath, scenePath .. file, Flux.group())
+      local drawables = AnimationLoader.loadFromFile(themeFolder, themeFolder .. "scenes/" .. file, Flux.group())
       local ms = (love.timer.getTime() - start) * 1000
       local totals = {area = 0, nodes = 0, images = 0, bytes = 0, seen = {}}
       for _, d in ipairs(drawables) do

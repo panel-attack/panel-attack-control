@@ -93,9 +93,9 @@ end
 
 return function(bot)
   local canvas = love.graphics.newCanvas(1280, 720)
-  local scenePath = themes[config.theme].path .. "/scenes/"
-  for _, file in ipairs({"MainMenu.json", "TitleScreen.json"}) do
-    local drawables = AnimationLoader.loadFromFile(scenePath, scenePath .. file, Flux.group())
+  local themeFolder = themes[config.theme].path .. "/"
+  for _, file in ipairs({"TitleScreen.json"}) do
+    local drawables = AnimationLoader.loadFromFile(themeFolder, themeFolder .. "scenes/" .. file, Flux.group())
     for _, d in ipairs(drawables) do
       rememberStencil(d)
     end
@@ -153,6 +153,7 @@ return function(bot)
       for _, d in ipairs(drawables) do
         setStencilRecursively(d, false)
       end
+      local plainCalls, plainMs = measure(bot, canvas, nestedPass)
       local flatCalls, flatMs = measure(bot, canvas, function() drawFlat(flat) end)
       local sortedCalls, sortedMs = measure(bot, canvas, function() drawFlat(sorted) end)
       for _, d in ipairs(drawables) do
@@ -160,8 +161,8 @@ return function(bot)
       end
 
       bot:log(string.format(
-        "%s x%d: %d textured nodes, %d textures | as the scene draws it %d calls %.3fms | flat same order, no stencil %d calls %.3fms | flat sorted by texture, no stencil %d calls %.3fms",
-        file, copies, #flat, textureCount(flat), nestedCalls, nestedMs, flatCalls, flatMs, sortedCalls, sortedMs))
+        "%s x%d: %d textured nodes, %d textures | as the scene draws it %d calls %.3fms | nested, no stencil %d calls %.3fms | flat same order, no stencil %d calls %.3fms | flat sorted by texture, no stencil %d calls %.3fms",
+        file, copies, #flat, textureCount(flat), nestedCalls, nestedMs, plainCalls, plainMs, flatCalls, flatMs, sortedCalls, sortedMs))
       bot:wait(1)
     end
   end
