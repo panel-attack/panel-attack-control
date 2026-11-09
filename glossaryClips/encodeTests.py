@@ -92,6 +92,14 @@ class TrimTests(unittest.TestCase):
         events = [{"event": "x2", "frame": 102}]
         self.assertEqual(encode.last_frame({"to": 300}, {"events": events}, 400), 300)
 
+    def test_a_clip_that_ends_on_the_rise_but_never_rose_plays_to_its_last_frame(self):
+        events = [{"event": "+4", "frame": 40}]
+        self.assertEqual(encode.last_frame({"to": "rise"}, {"events": events}, 600), 600)
+
+    def test_a_clip_that_ends_on_the_rise_ends_a_while_after_the_stack_last_starts_rising(self):
+        events = [{"event": "+4", "frame": 40}, {"event": "rise", "frame": 120}, {"event": "rise", "frame": 300}]
+        self.assertEqual(encode.last_frame({"to": "rise"}, {"events": events}, 600), 300 + encode.RISE_SHOWN)
+
     def test_a_card_near_the_end_of_the_film_does_not_reach_past_it(self):
         self.assertEqual(encode.last_frame({}, {"events": [{"event": "x2", "frame": 390}]}, 400), 400)
 
@@ -171,6 +179,53 @@ class GlossaryFileTests(unittest.TestCase):
         encode.point_at_clips(self.site, {"chain": [288, 198]})
         text = (self.site / "guide" / "glossary.js").read_text()
         self.assertTrue(text.startswith("// a comment with = in it\nwindow.GLOSSARY = "))
+
+
+class HowToPlayFileTests(unittest.TestCase):
+    def setUp(self):
+        self.site = Path(tempfile.mkdtemp())
+        (self.site / "guide").mkdir()
+        self.how_to_play = {"title": "How to Play", "lessons": [
+            {"name": "The Basics", "steps": [{"id": "moving", "title": "Moving", "clip": {"rows": 4}}]},
+            {"name": "VS Mode", "steps": [{"id": "vs", "title": "Sending Garbage", "glossary": "incoming-garbage"}]}]}
+        (self.site / "guide" / "howToPlay.js").write_text(
+            "// Everything after the = is plain JSON\nwindow.HOW_TO_PLAY = " + json.dumps(self.how_to_play, indent=2) + ";\n")
+
+    def test_the_steps_of_every_lesson_are_read(self):
+        steps = encode.terms(encode.read_glossary(self.site, "howToPlay"))
+        self.assertEqual([s["id"] for s in steps], ["moving", "vs"])
+
+    # a step's id can be a glossary term's too, so the clips go in a folder of their own
+    def test_a_filmed_step_is_pointed_at_its_clip_in_the_pages_own_folder(self):
+        encode.point_at_clips(self.site, {"moving": [288, 198]}, "howToPlay")
+        steps = encode.terms(encode.read_glossary(self.site, "howToPlay"))
+        self.assertEqual(steps[0]["image"], "images/howToPlay/moving.mp4")
+        self.assertEqual(steps[0]["size"], [288, 198])
+        self.assertNotIn("image", steps[1])
+
+    def test_the_assignment_survives_a_rewrite(self):
+        encode.point_at_clips(self.site, {"moving": [288, 198]}, "howToPlay")
+        text = (self.site / "guide" / "howToPlay.js").read_text()
+        self.assertTrue(text.startswith("// Everything after the = is plain JSON\nwindow.HOW_TO_PLAY = {"))
+
+    def test_a_steps_film_is_looked_for_under_its_pages_capture_folder(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "profile" / "capture" / "howToPlay" / "moving").mkdir(parents=True)
+        (root / "profile" / "capture" / "howToPlay" / "moving" / "frame.json").write_text("{}")
+        self.assertEqual(encode.newest_film("moving", page="howToPlay", saves=root),
+                         root / "profile" / "capture" / "howToPlay" / "moving")
+        self.assertIsNone(encode.newest_film("moving", saves=root))
+
+
+class LessonsFileTests(unittest.TestCase):
+    def test_a_lessons_example_is_pointed_at_its_clip_in_the_lessons_folder(self):
+        site = Path(tempfile.mkdtemp())
+        (site / "guide").mkdir()
+        lessons = {"lessons": [{"name": "Your First Combos", "steps": [{"id": "vertical-4", "title": "Vertical +4", "clip": {}}]}]}
+        (site / "guide" / "lessons.js").write_text("window.GUIDE_LESSONS = " + json.dumps(lessons) + ";\n")
+        encode.point_at_clips(site, {"vertical-4": [96, 120]}, "lessons")
+        examples = encode.terms(encode.read_glossary(site, "lessons"))
+        self.assertEqual(examples[0]["image"], "images/lessons/vertical-4.mp4")
 
 
 if __name__ == "__main__":
