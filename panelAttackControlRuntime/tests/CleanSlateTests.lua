@@ -73,6 +73,16 @@ local function testTheTitleScreenIsPressedThrough()
   assert(deps.events[2][1] == "keyreleased" and deps.events[2][2] == "return")
 end
 
+local function testReturnIsReleasedWhenTheTitleScreenLeavesOnThePress()
+  local game = fakeGame({scene("TitleScreen")})
+  local deps = slateFor(game)
+  deps.slate:update()
+  game.navigationStack.scenes[1] = mainMenu()
+  deps.slate:update()
+  local last = deps.events[#deps.events]
+  assert(last[1] == "keyreleased" and last[2] == "return", "return is still held after the title screen left")
+end
+
 local function testScenesAboveTheMainMenuAreLeft()
   local game = fakeGame({mainMenu(), scene("CharacterSelectVsSelf"), scene("VsSelfGame")})
   slateFor(game).slate:update()
@@ -140,6 +150,7 @@ end
 testNothingIsSettledWhileAScreenIsChanging()
 testNothingIsSettledWhileTheGameBoots()
 testTheTitleScreenIsPressedThrough()
+testReturnIsReleasedWhenTheTitleScreenLeavesOnThePress()
 testScenesAboveTheMainMenuAreLeft()
 testABattleRoomIsShutDownWhenItsScenesAreLeft()
 testABattleRoomLeftOnTheMainMenuIsShutDown()

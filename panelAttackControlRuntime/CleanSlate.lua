@@ -7,11 +7,13 @@ local class = require("common.lib.class")
 ---@field snapshot table? the config as it was the first time the game settled
 ---@field rebuilt boolean whether this reset has built the main menu again
 ---@field titleFrames integer frames spent on the title screen, which paces the presses through it
+---@field returnHeld boolean whether a title screen press of return still waits for its release
 local CleanSlate = class(function(self, deps)
   self.deps = deps
   self.snapshot = nil
   self.rebuilt = false
   self.titleFrames = 0
+  self.returnHeld = false
 end)
 
 ---@class CleanSlateDeps
@@ -54,10 +56,20 @@ function CleanSlate:pressThroughTitle()
   local step = self.titleFrames % TITLE_PRESS_EVERY
   if step == 0 then
     self.deps.pushEvent("keypressed", "return", "return", false)
+    self.returnHeld = true
   elseif step == TITLE_PRESS_HOLD then
-    self.deps.pushEvent("keyreleased", "return", "return")
+    self:releaseReturn()
   end
   self.titleFrames = self.titleFrames + 1
+end
+
+-- Releases the title screen's press of return. The title screen leaves on the press itself, before the
+-- release is due, and a return the game never saw released stays held for the whole script.
+function CleanSlate:releaseReturn()
+  if self.returnHeld then
+    self.deps.pushEvent("keyreleased", "return", "return")
+    self.returnHeld = false
+  end
 end
 
 -- Removes scenes above the bottom scene and cleans up their matches and the battle room.
@@ -105,6 +117,7 @@ function CleanSlate:update()
     self:pressThroughTitle()
     return false
   end
+  self:releaseReturn()
   if top.name ~= "MainMenu" then
     return false
   end
