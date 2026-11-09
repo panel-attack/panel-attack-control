@@ -9,22 +9,6 @@ local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 local START_ROW, BOTTOM_ROW = 7, 1
 local WRONG_COLUMN, RIGHT_COLUMN = 3, 2
 
--- Which keyboard configuration the puzzle's player holds. A game that already ran a one player mode
--- hands the player the keyboard it used then, without asking.
----@param bot ScriptBot
----@return integer
-local function claimedKeyboard(bot)
-  local player = GAME.battleRoom and GAME.battleRoom.players[1]
-  for index, configuration in ipairs(GAME.input.inputConfigurations) do
-    if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
-      return index
-    end
-  end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:stateSummary())
-
-  return 1
-end
-
 -- Moves the puzzle cursor until it covers the column on the bottom row
 ---@param bot ScriptBot
 ---@param keys table the player's keys
@@ -75,7 +59,7 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local held = claimedKeyboard(bot)
+  local held = menus.claimedKeyboard(bot)
   local keys = menus.PLAYER_KEYS[held]
   -- the set's level slider and colors toggle only read the Left and Right of a keyboard no player holds
   local menuKeys = menus.PLAYER_KEYS[3 - held]

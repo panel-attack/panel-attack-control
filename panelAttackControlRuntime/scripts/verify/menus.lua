@@ -131,6 +131,22 @@ function menus.claimDevices(bot, keys)
   end
 end
 
+-- Which keyboard configuration the first player holds, as an index into PLAYER_KEYS. A game that already
+-- ran a one player mode hands the player the keyboard it used then, without asking.
+---@param bot ScriptBot
+---@return integer
+function menus.claimedKeyboard(bot)
+  local player = GAME.battleRoom and GAME.battleRoom.players[1]
+  for index, configuration in ipairs(GAME.input.inputConfigurations) do
+    if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
+      return index
+    end
+  end
+  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:stateSummary())
+
+  return 1
+end
+
 -- Moves the character select cursor with one key until it sits on the named grid element
 ---@param bot ScriptBot
 ---@param element string the element's grid name, such as "levelSelection"
