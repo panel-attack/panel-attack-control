@@ -14,7 +14,7 @@
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local puzzleCapture = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleCapture")
 
 local cpuFilm = {}

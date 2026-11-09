@@ -6,15 +6,13 @@
 --- @arg frames  The longest a game may run, 7200 by default
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level both play at, 10 by default
---- @arg difficulty  The challenger's difficulty, a name from Difficulty.NAMES; full strength when not given
---- @arg opponentDifficulty  The champion's difficulty, the same way
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 --- @arg stacks  An absolute file to write one tab separated line per stack to, how each side played, and the mean rows each
 ---               side held to the log
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")
-local HeadlessMatch = require("client.src.debug.HeadlessMatch")
+local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 
 return function(bot)
   local challenger = bot:arg("cpu")
@@ -23,12 +21,10 @@ return function(bot)
   local maxFrames = cpuRun.number(bot, "frames", 7200)
   local startIndex = cpuRun.number(bot, "start", 0)
   local level = cpuRun.number(bot, "level", 10)
-  local difficulties = {left = bot:arg("difficulty"), right = bot:arg("opponentDifficulty")}
   local stacksPath = bot:arg("stacks")
   cpuRun.switches(bot)
 
-  bot:log(string.format("%s (%s) vs %s (%s) from common/engine/computerPlayers at level %d", challenger,
-                        difficulties.left or "full strength", champion, difficulties.right or "full strength", level))
+  bot:log(string.format("%s vs %s from common/engine/computerPlayers at level %d", challenger, champion, level))
 
   quietLogging.quietly(function()
     local wins, losses, draws = 0, 0, 0
@@ -46,7 +42,7 @@ return function(bot)
           end
         end
       end
-      local winner = HeadlessMatch.play(challenger, champion, seed, maxFrames, level, difficulties, onFrame)
+      local winner = HeadlessMatch.play(challenger, champion, seed, maxFrames, level, onFrame)
       local result = winner == "draw" and "draw" or (winner == "left" and "win" or "loss")
       if result == "draw" then
         draws = draws + 1

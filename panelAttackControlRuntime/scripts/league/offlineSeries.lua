@@ -15,7 +15,7 @@
 --- @arg level  The level both play at, 10 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
-local HeadlessMatch = require("client.src.debug.HeadlessMatch")
+local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 local Sprt = require("tools.panelAttackControlRuntime.scripts.cpu.sprt")
 
 local SEED_STEP = 101

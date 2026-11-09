@@ -35,6 +35,13 @@ end
 ---@param tally table
 ---@param stack table
 function stackStyle.tallyFrame(tally, stack)
+  if tally.frames == 0 then
+    stack:connectSignal("matched", tally, function(_, _, _, _, comboSize)
+      if comboSize >= 4 then
+        tally.combos[comboSize] = (tally.combos[comboSize] or 0) + 1
+      end
+    end)
+  end
   tally.frames = tally.frames + 1
   local keys = KeyDataEncoding.base64decode[stack.confirmedInput[stack.clock] or KeyDataEncoding.idle] or {}
   if keys[1] then
@@ -55,9 +62,6 @@ function stackStyle.tallyFrame(tally, stack)
     end
   end
   tally.rows = tally.rows + math.min(height, 12)
-  for size, count in pairs(stack.tally.combos) do
-    tally.combos[size] = count
-  end
   if stack.chain_counter > 0 then
     tally.chain = math.max(tally.chain, stack.chain_counter)
   elseif tally.chain > 0 then

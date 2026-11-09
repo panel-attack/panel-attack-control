@@ -9,7 +9,7 @@
 --- @arg staged  A block already waiting to drop as play begins, as widthxheight, none by default
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local Puzzle = require("common.engine.Puzzle")

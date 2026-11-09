@@ -3,7 +3,7 @@
 --- @arg window  The window in frames the densest stretch is measured over, 600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 

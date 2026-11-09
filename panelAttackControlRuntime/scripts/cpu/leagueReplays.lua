@@ -8,7 +8,7 @@
 --- @arg level  The level both play at, 10 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
-local HeadlessMatch = require("client.src.debug.HeadlessMatch")
+local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 local json = require("common.lib.dkjson")
 
 -- A replay's name: the version and the time it was saved, the two players with their levels, the mode and which side won.

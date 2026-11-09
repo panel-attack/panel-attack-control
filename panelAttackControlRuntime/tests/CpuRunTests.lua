@@ -1,5 +1,5 @@
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 
 ---@param args table<string, string>
 local function fakeBot(args)
@@ -48,6 +48,25 @@ local function testAFileWithNoPuzzlesFailsTheCommand()
   assert(not ok and err.failed == "no puzzles in no/such/file.json", tostring(ok and "passed" or err.failed))
 end
 
+local function testThinkingIsReadFromEitherShapeOfThinkBudget()
+  local current = {
+    totalThinkingSeconds = function() return 2 end,
+    longestThinkingSeconds = function() return 0.5 end,
+    overrunFrameCount = function() return 3 end,
+  }
+  local older = {
+    charged = function() return 2 end,
+    worst = function() return 0.5 end,
+    overruns = function() return 3 end,
+  }
+  for _, budget in ipairs({current, older}) do
+    local total, longest, overruns = cpuRun.thinking(budget)
+    assert(total == 2, tostring(total))
+    assert(longest == 0.5, tostring(longest))
+    assert(overruns == 3, tostring(overruns))
+  end
+end
+
 testANumberNotGivenIsTheDefault()
 testANumberGivenIsRead()
 testSomethingOtherThanANumberFailsTheCommand()
@@ -55,3 +74,4 @@ testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
 testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
 testAFileGivenIsPlayedOnItsOwn()
 testAFileWithNoPuzzlesFailsTheCommand()
+testThinkingIsReadFromEitherShapeOfThinkBudget()

@@ -7,7 +7,7 @@ local Solo = require("tools.panelAttackControlRuntime.debugger.catalog.Solo")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local PuzzleSet = require("client.src.PuzzleSet")
 
 local SCRATCH = os.tmpname()

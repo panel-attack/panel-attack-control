@@ -11,7 +11,7 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local Match = require("common.engine.Match")
-local HeadlessMatch = require("client.src.debug.HeadlessMatch")
+local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 
 ---Plays one time attack to its engine-defined end and reports the final score.
 ---@param bot ScriptBot

@@ -3,7 +3,7 @@
 -- BuiltMissions.json is formatted by hand, so it is edited as text: an entry is inserted where it goes and the
 -- result is loaded with the game's puzzle loader before it replaces the file.
 local PuzzleSet = require("client.src.PuzzleSet")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local Puzzle = require("common.engine.Puzzle")
 local json = require("common.lib.dkjson")
 local logger = require("common.lib.logger")

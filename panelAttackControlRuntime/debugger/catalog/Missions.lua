@@ -1,6 +1,6 @@
 -- The Missions branch: the game's puzzle sets as it nests them, and the CPU sets of BuiltMissions.json
 local PuzzleSet = require("client.src.PuzzleSet")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local Setups = require("tools.panelAttackControlRuntime.debugger.catalog.Setups")
 

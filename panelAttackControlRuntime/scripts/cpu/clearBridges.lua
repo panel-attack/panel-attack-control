@@ -3,7 +3,7 @@
 --- comes to rest along the same row on a panel that is not clearing: the clear was the floor it crossed on.
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local HeadlessMission = require("client.src.debug.HeadlessMission")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 

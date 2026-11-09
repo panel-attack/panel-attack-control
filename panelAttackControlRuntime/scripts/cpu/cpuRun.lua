@@ -98,7 +98,7 @@ end
 function cpuRun.everyMission()
   -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
   -- and a script that only wants that should not be unable to load in a branch without the missions.
-  local missions = require("client.src.debug.HeadlessMission").all()
+  local missions = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission").all()
   for _, mission in ipairs(missionsInFile(cpuRun.BUILT_MISSIONS)) do
     missions[#missions + 1] = mission
   end
@@ -166,6 +166,20 @@ function cpuRun.reportTally(bot, tally, title)
   for _, name in ipairs(names) do
     bot:log(string.format("  %-52s %2d/%2d", name, tally[name].solved, tally[name].attempted))
   end
+end
+
+---What a computer player's ThinkBudget spent. The StateBasedCPU line's ThinkBudget names its readings differently
+---from beta's, and the league still measures that line's entries.
+---@param budget ThinkBudget
+---@return number totalSeconds
+---@return number longestSeconds
+---@return integer overrunFrames
+function cpuRun.thinking(budget)
+  if budget.totalThinkingSeconds then
+    return budget:totalThinkingSeconds(), budget:longestThinkingSeconds(), budget:overrunFrameCount()
+  end
+
+  return budget:charged(), budget:worst(), budget:overruns()
 end
 
 ---The attack settings the training menu builds for its named patterns: a volley of fifty blocks,
