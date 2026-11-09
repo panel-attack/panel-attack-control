@@ -26,7 +26,7 @@ local MAX_FRAMES = 3600
 local function play(puzzle, clip, steps)
   local match = demoMatch.start(puzzle, clip)
   local engine = match.stacks[1].engine
-  local driver = DemoDriver(steps)
+  local driver = DemoDriver(steps, clip.pace)
   local watcher = demoMatch.watch(engine)
   local inputs = {}
   local settled = 0

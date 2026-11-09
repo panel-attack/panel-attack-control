@@ -29,7 +29,7 @@ local function playUntilDone(driver, stack, limit)
 end
 
 local function testASwapUnderTheCursorIsPressedOnTheFirstFrame()
-  local driver = DemoDriver({{row = 3, column = 2}})
+  local driver = DemoDriver({{row = 3, column = 2}}, 1)
   local inputs = playUntilDone(driver, fakeStack(3, 2))
 
   assert(inputs == KeyDataEncoding.swap, inputs)
@@ -38,7 +38,7 @@ end
 -- A direction held down only moves the cursor once until the repeat delay runs out, so the steps are
 -- pressed with a release between them; the swap needs no release after the last one.
 local function testTheCursorIsWalkedToTheSwapOneCellAtATime()
-  local driver = DemoDriver({{row = 3, column = 4}})
+  local driver = DemoDriver({{row = 3, column = 4}}, 1)
   local stack = fakeStack(3, 2)
   local inputs = playUntilDone(driver, stack)
 
@@ -46,8 +46,35 @@ local function testTheCursorIsWalkedToTheSwapOneCellAtATime()
   assert(inputs == expected, inputs)
 end
 
+-- a cursor tapped every other frame crosses the board faster than anyone watching can follow
+local function testAPacedDemoWaitsThatManyFramesBetweenMoves()
+  local driver = DemoDriver({{row = 3, column = 4}}, 4)
+  local inputs = playUntilDone(driver, fakeStack(3, 2))
+
+  local wait = string.rep(KeyDataEncoding.idle, 3)
+  local expected = KeyDataEncoding.right .. wait .. KeyDataEncoding.right .. wait .. KeyDataEncoding.swap
+  assert(inputs == expected, inputs)
+end
+
+-- a viewer follows a cursor moved at an even, unhurried pace, which only a frame trick needs to beat
+local function testADemoWithoutAPaceWaitsTheDefaultBetweenMoves()
+  local driver = DemoDriver({{row = 3, column = 4}})
+  local inputs = playUntilDone(driver, fakeStack(3, 2))
+
+  local wait = string.rep(KeyDataEncoding.idle, DemoDriver.DEFAULT_PACE - 1)
+  local expected = KeyDataEncoding.right .. wait .. KeyDataEncoding.right .. wait .. KeyDataEncoding.swap
+  assert(DemoDriver.DEFAULT_PACE == 10 and inputs == expected, inputs)
+end
+
+local function testAPacedDemoWaitsThatManyFramesBetweenSwaps()
+  local driver = DemoDriver({{row = 1, column = 1}, {row = 1, column = 1}}, 4)
+  local inputs = playUntilDone(driver, fakeStack(1, 1))
+
+  assert(inputs == KeyDataEncoding.swap .. string.rep(KeyDataEncoding.idle, 3) .. KeyDataEncoding.swap, inputs)
+end
+
 local function testASwapWithAFrameWaitsForThatFrame()
-  local driver = DemoDriver({{row = 3, column = 2, frame = 5}})
+  local driver = DemoDriver({{row = 3, column = 2, frame = 5}}, 1)
   local stack = fakeStack(3, 2)
   playUntilDone(driver, stack)
 
@@ -56,7 +83,7 @@ end
 
 -- A frame the cursor cannot reach in time is a demo that will not do what it says, so it is said.
 local function testASwapTheCursorCannotReachInTimeIsReported()
-  local driver = DemoDriver({{row = 3, column = 5, frame = 2}})
+  local driver = DemoDriver({{row = 3, column = 5, frame = 2}}, 1)
   playUntilDone(driver, fakeStack(3, 1))
 
   assert(driver.problems[1] and driver.problems[1]:find("frame 2"), tostring(driver.problems[1]))
@@ -64,7 +91,7 @@ end
 
 -- Swap held on two frames running would be read as two swaps, so back to back swaps get a release.
 local function testTwoSwapsInOnePlaceAreSeparatedByARelease()
-  local driver = DemoDriver({{row = 1, column = 1}, {row = 1, column = 1}})
+  local driver = DemoDriver({{row = 1, column = 1}, {row = 1, column = 1}}, 1)
   local inputs = playUntilDone(driver, fakeStack(1, 1))
 
   assert(inputs == KeyDataEncoding.swap .. KeyDataEncoding.idle .. KeyDataEncoding.swap, inputs)
@@ -102,6 +129,32 @@ local function testAPressWithAFrameWaitsForThatFrame()
   assert(inputs == string.rep(KeyDataEncoding.idle, 4) .. KeyDataEncoding.left, inputs)
 end
 
+-- a move straight after a press would be the hurried cursor the pace is there to stop
+local function testAMoveAfterAPressWaitsThePace()
+  local driver = DemoDriver({{press = {"raise"}, frames = 2}, {row = 1, column = 1}}, 4)
+  local inputs = playUntilDone(driver, fakeStack(1, 1))
+
+  local raise = KeyDataEncoding.base64encode[33]
+  assert(inputs == raise .. raise .. string.rep(KeyDataEncoding.idle, 3) .. KeyDataEncoding.swap, inputs)
+end
+
+-- a stealth is two presses two frames apart, a trick no pace may slow down
+local function testAPressIsNotHeldUpByThePace()
+  local driver = DemoDriver({{press = {"swap"}, frame = 0}, {press = {"right", "swap"}, frame = 2}})
+  local inputs = playUntilDone(driver, fakeStack(1, 1))
+
+  assert(#inputs == 3, inputs)
+end
+
+-- a cursor already on its swap that was kept waiting by the pace is no fault of the cursor
+local function testASwapThePaceHeldPastItsFrameBlamesThePace()
+  local driver = DemoDriver({{row = 1, column = 1}, {row = 1, column = 1, frame = 2}}, 6)
+  playUntilDone(driver, fakeStack(1, 1))
+
+  local problem = tostring(driver.problems[1])
+  assert(problem:find("pace") and not problem:find("cursor"), problem)
+end
+
 local function testAButtonThatIsNotOneIsAnError()
   local ok = pcall(DemoDriver, {{press = {"jump"}}})
 
@@ -114,7 +167,13 @@ testTheButtonsOfAPressAreDownTogether()
 testAPressWithAFrameWaitsForThatFrame()
 testAButtonThatIsNotOneIsAnError()
 testTheCursorIsWalkedToTheSwapOneCellAtATime()
+testAPacedDemoWaitsThatManyFramesBetweenMoves()
+testAPacedDemoWaitsThatManyFramesBetweenSwaps()
+testADemoWithoutAPaceWaitsTheDefaultBetweenMoves()
 testASwapWithAFrameWaitsForThatFrame()
 testASwapTheCursorCannotReachInTimeIsReported()
 testTwoSwapsInOnePlaceAreSeparatedByARelease()
 testOnceEverySwapIsMadeTheDriverIdles()
+testAMoveAfterAPressWaitsThePace()
+testAPressIsNotHeldUpByThePace()
+testASwapThePaceHeldPastItsFrameBlamesThePace()
