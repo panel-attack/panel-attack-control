@@ -382,7 +382,7 @@ class OutsideCheckoutTests(unittest.TestCase):
 
 class ToolOptionTests(unittest.TestCase):
     def test_a_profile_names_the_save_profile(self):
-        identity, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
+        identity, _, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
         self.assertEqual(identity, "panel-attack-testing-x")
         self.assertEqual(rest, ["list"])
 
@@ -394,11 +394,11 @@ class ToolOptionTests(unittest.TestCase):
                 self.assertNotIn(word, text)
 
     def test_there_is_no_timeout_unless_one_is_given(self):
-        _, _, timeout, _ = tool.parse_tool_options(["run", "test"])
+        _, _, timeout, _, _ = tool.parse_tool_options(["run", "test"])
         self.assertIsNone(timeout)
 
     def test_a_timeout_is_read_in_seconds(self):
-        _, _, timeout, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
+        _, _, timeout, _, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
         self.assertEqual(timeout, 30)
         self.assertEqual(rest, ["run", "test"])
 
@@ -413,12 +413,21 @@ class ToolOptionTests(unittest.TestCase):
         self.assertIn("--scale", str(caught.exception))
 
     def test_a_scale_sizes_the_window_from_the_canvas(self):
-        _, window, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
+        _, window, _, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
         self.assertEqual(window, "640x360@0,0")
 
     def test_a_game_can_be_opened_with_no_window(self):
-        _, window, _, _ = tool.parse_tool_options(["--window=none", "list"])
+        _, window, _, _, _ = tool.parse_tool_options(["--window=none", "list"])
         self.assertEqual(window, "none")
+
+    def test_games_are_silent_unless_sound_is_asked_for(self):
+        _, _, _, sound, _ = tool.parse_tool_options(["launch"])
+        self.assertFalse(sound)
+
+    def test_sound_keeps_a_game_audible(self):
+        _, _, _, sound, rest = tool.parse_tool_options(["--sound", "launch"])
+        self.assertTrue(sound)
+        self.assertEqual(rest, ["launch"])
 
 
 class SeedTests(unittest.TestCase):
@@ -440,8 +449,8 @@ class SeedTests(unittest.TestCase):
         (panels / "config.json").write_text(json.dumps({"id": panel_id}))
         (panels / "panel-1@2x.png").write_text(image)
 
-    def seed(self, identity="panel-attack-testing-x"):
-        instance = tool.Instance(identity, None, None)
+    def seed(self, identity="panel-attack-testing-x", sound=False):
+        instance = tool.Instance(identity, None, None, sound=sound)
         instance.seed_save_dir()
         return instance.save_dir
 
@@ -450,6 +459,10 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(settings["language_code"], "EN")
         self.assertEqual(settings["master_volume"], 0)
         self.assertFalse(settings["maximizeOnStartup"])
+
+    def test_a_profile_seeded_with_sound_plays_at_the_players_volume(self):
+        settings = json.loads((self.seed(sound=True) / "conf.json").read_text())
+        self.assertEqual(settings["master_volume"], 80)
 
     def test_a_profile_takes_the_players_panels_but_not_their_other_settings(self):
         settings = json.loads((self.seed() / "conf.json").read_text())

@@ -89,6 +89,7 @@ VERBS = tuple(COMMANDS)
 GLOBAL_FLAGS = [
     ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
     ("--scale=N", "Open games at N times 1280x720, at the top left"),
+    ("--sound", "Play at the player's own volume instead of muted"),
     ("--timeout=SECONDS", "Fail a command that runs longer and close its game (default: no limit)"),
     ("--window=WxH[@X,Y]|none", "Open games at this size and position, or with no window at all (default: 1024x576@0,0)"),
 ]
@@ -509,10 +510,10 @@ def option_number(option, parse):
 
 
 def parse_tool_options(args):
-    """Read the options before the command. Returns the identity, window, timeout and the command.
+    """Read the options before the command. Returns the identity, window, timeout, sound and the command.
     The identity is None when --profile is not given, since the default comes from the checkout."""
     args = list(args)
-    identity, window, timeout = None, None, None
+    identity, window, timeout, sound = None, None, None, False
     while args and args[0].startswith("-"):
         option = args.pop(0)
         if option.startswith("--profile="):
@@ -526,14 +527,16 @@ def parse_tool_options(args):
         elif option.startswith("--scale="):
             scale = option_number(option, float)
             window = "%dx%d@0,0" % (CANVAS_WIDTH * scale, CANVAS_HEIGHT * scale)
+        elif option == "--sound":
+            sound = True
         elif option in ("--help", "-h"):
-            return identity, window, timeout, ["help"]
+            return identity, window, timeout, sound, ["help"]
         else:
             raise ToolError("unknown option %s; see: %s help" % (option, PROGRAM))
     if identity is not None and not re.match(r"^[A-Za-z0-9_ -]+$", identity):
         raise ToolError("a profile name must be letters, digits, spaces, - or _")
 
-    return identity, window, timeout, args
+    return identity, window, timeout, sound, args
 
 
 # -- logs ---------------------------------------------------------------------------------------
@@ -577,11 +580,12 @@ def file_size(path):
 
 class Instance:
     """Manage one save identity, its game process, and its script queue. root is the checkout the game runs."""
-    def __init__(self, identity, window, timeout, root=None):
+    def __init__(self, identity, window, timeout, root=None, sound=False):
         self.identity = identity
         self.window = window
         self.timeout = timeout
         self.root = root
+        self.sound = sound
         self.state_dir = STATE_ROOT / identity
         self.current = self.state_dir / "current.json"
         self.queue_dir = self.state_dir / "queue"
@@ -606,7 +610,7 @@ class Instance:
         if STATE_ROOT.exists():
             for path in STATE_ROOT.iterdir():
                 if re.fullmatch(re.escape(self.identity) + r"-\d+", path.name):
-                    found.append(Instance(path.name, self.window, self.timeout, self.root))
+                    found.append(Instance(path.name, self.window, self.timeout, self.root, self.sound))
 
         return sorted(found, key=lambda instance: int(instance.identity.rsplit("-", 1)[1]))
 
@@ -626,7 +630,7 @@ class Instance:
     # -- seed -----------------------------------------------------------------------------------
 
     def seed_save_dir(self):
-        """Skip first-run setup for new test profiles, mute audio, and copy the player's panels.
+        """Skip first-run setup for new test profiles, mute audio unless --sound, and copy the player's panels.
         Copy controller bindings only if missing. Skip these changes for the player's profile.
         """
         if self.identity == PLAYER_IDENTITY:
@@ -640,6 +644,8 @@ class Instance:
         player = PLAYER_SAVE_DIR
         chosen = read_json(player / "conf.json") or {}
         settings.update({key: chosen[key] for key in CONFIG_FROM_PLAYER if key in chosen})
+        if self.sound:
+            settings["master_volume"] = chosen.get("master_volume", 100)
         conf.write_text(json.dumps(settings, indent=2))
         for name in COPY_FROM_PLAYER:
             source, target = player / name, self.save_dir / name
@@ -753,7 +759,7 @@ class Instance:
         and the operating system drops it when a run is killed."""
         number = 2
         while True:
-            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout, self.root)
+            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout, self.root, self.sound)
             sibling.state_dir.mkdir(parents=True, exist_ok=True)
             lock = open(sibling.state_dir / "reserved.lock", "w")
             try:
@@ -974,7 +980,7 @@ def help_command(args):
 
 def main():
     try:
-        identity, window, timeout, args = parse_tool_options(sys.argv[1:])
+        identity, window, timeout, sound, args = parse_tool_options(sys.argv[1:])
         if not args:
             print(overview_help())
             return
@@ -992,7 +998,7 @@ def main():
         root = game_root(Path.cwd())
         if verb == "diagnostics":
             sys.exit(diagnostics(root))
-        instance = Instance(identity or default_identity(root), window, timeout, root)
+        instance = Instance(identity or default_identity(root), window, timeout, root, sound)
         verbs = {
             "run": lambda: instance.run(rest),
             "suite": lambda: instance.suite(rest),
