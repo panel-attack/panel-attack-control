@@ -2,7 +2,8 @@
 --- Needs a puzzle set named "Goal Check" in the profile's puzzles folder: a ["+5"] puzzle on the five
 --- combo board with a leftover, then a ["x2", "x2"] puzzle on two stacked two chain boards. Loses the
 --- first by spending the combo's panels on a match of three, wins it, then makes the second's chains one
---- at a time, with a shot of the goal box at the start, half completed, won and lost.
+--- at a time, with a shot of the goal box at the start, half completed, won and lost, and once the winning card's
+--- stamp has played out.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
@@ -116,5 +117,8 @@ return function(bot)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_win"), "chains-won")
   bot:log("the second x2 won the puzzle")
+  -- the chain that wins also completes the last card, so its 0.4 second stamp plays out on the result screen
+  bot:wait(30)
+  bot:shot("chains-won-settled")
   bot:quit()
 end
