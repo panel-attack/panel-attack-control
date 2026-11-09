@@ -2,6 +2,7 @@
 --- Plays the steps each term's clip lists in guide/glossary.js on its board in guide/glossary-puzzles.json and writes the inputs as the puzzle's Solution. A step's frame may be a range, [first, last], and each frame in it is tried in that order - backwards when first is the later one - until the clip's expect is met. A clip with an expect has the chains and combos made checked against it, and with matches the number of matches of any kind; one that makes something else is reported and its Solution left alone.
 --- @required site  The website checkout, the folder guide.html is in
 --- @arg term  Only the term with this id
+--- @arg page  glossary, the default, howToPlay for the How to Play steps in guide/howToPlay.js and their boards in guide/howToPlay-puzzles.json, or lessons for the examples of the guide's lessons in guide/lessons.js
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local DemoDriver = require("tools.panelAttackControlRuntime.scripts.glossary.DemoDriver")
@@ -114,15 +115,16 @@ end
 return function(bot)
   local site = bot:arg("site")
   local only = bot:arg("term")
-  local data = glossaryData.puzzleFile(site)
+  local page = glossaryData.page(bot:arg("page"))
+  local data = glossaryData.puzzleFile(site, page.name)
   local solved, failed = 0, 0
 
-  for _, term in ipairs(glossaryData.terms(site)) do
+  for _, term in ipairs(glossaryData.terms(site, page.name)) do
     local clip = term.clip
     if clip and clip.steps and (not only or term.id == only) then
       local puzzle = glossaryData.puzzle(data, term.id)
       if not puzzle then
-        bot:log(term.id .. ": no puzzle set named " .. term.id .. " in " .. glossaryData.PUZZLES)
+        bot:log(term.id .. ": no puzzle set named " .. term.id .. " in " .. page.puzzles)
         failed = failed + 1
       else
         local inputs, made, problems, found
@@ -143,7 +145,7 @@ return function(bot)
   end
 
   if solved > 0 then
-    glossaryData.writePuzzleFile(site, data)
+    glossaryData.writePuzzleFile(site, data, page.name)
   end
   bot:log(string.format("%d solved, %d failed", solved, failed))
   if failed > 0 then

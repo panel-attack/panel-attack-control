@@ -1,18 +1,31 @@
--- The website's glossary, as the glossary commands read it.
+-- The website's pages that show clips, as the glossary commands read them.
 --
--- Two files in the website checkout. guide/glossary.js holds the terms and how each one's clip is
--- made - the swaps, what they should make, how to crop it - and is JavaScript only so the page can
--- load it from disk; everything after its = is plain JSON. guide/glossary-puzzles.json is an
--- ordinary puzzle file, one set per term named by the term's id, so the game itself can open every
--- demo board and nothing in it is anything the game does not read.
+-- Two files in the website checkout for each. guide/glossary.js holds the terms and how each one's
+-- clip is made - the swaps, what they should make, how to crop it - and is JavaScript only so the
+-- page can load it from disk; everything after its = is plain JSON. guide/glossary-puzzles.json is
+-- an ordinary puzzle file, one set per term named by the term's id, so the game itself can open
+-- every demo board and nothing in it is anything the game does not read. How to Play is the same
+-- pair, its steps in place of terms.
 local json = require("common.lib.dkjson")
 local Puzzle = require("common.engine.Puzzle")
 local PuzzleSet = require("client.src.PuzzleSet")
 
 local glossaryData = {}
 
-glossaryData.TERMS = "guide/glossary.js"
-glossaryData.PUZZLES = "guide/glossary-puzzles.json"
+-- How to Play's steps share some of their ids with glossary terms, so each page has its boards in a
+-- puzzle file of its own
+glossaryData.PAGES = {
+  glossary = {name = "glossary", entries = "guide/glossary.js", puzzles = "guide/glossary-puzzles.json"},
+  howToPlay = {name = "howToPlay", entries = "guide/howToPlay.js", puzzles = "guide/howToPlay-puzzles.json"},
+  -- the guide's lessons, each example of the image guide it was written from as a step
+  lessons = {name = "lessons", entries = "guide/lessons.js", puzzles = "guide/lessons-puzzles.json"},
+}
+
+---@param name string? the glossary when absent
+---@return {name: string, entries: string, puzzles: string}
+function glossaryData.page(name)
+  return assert(glossaryData.PAGES[name or "glossary"], "no page named " .. tostring(name))
+end
 
 -- the order a puzzle file's keys are written in, so the file reads like the game's own
 local KEY_ORDER = {}
@@ -31,38 +44,54 @@ local function readFile(path)
   return text
 end
 
----The JSON a glossary.js assigns, from the first brace after its = to the last brace in the file.
+---The JSON a page's .js file assigns, from the first brace after its = to the last brace in the file.
 ---@param text string
 ---@return string
 function glossaryData.jsonOf(text)
-  local assignment = assert(text:find("=", 1, true), "glossary.js assigns nothing")
-  local first = assert(text:find("{", assignment, true), "glossary.js assigns no object")
+  local assignment = assert(text:find("=", 1, true), "the page assigns nothing")
+  local first = assert(text:find("{", assignment, true), "the page assigns no object")
   local last = text:match(".*()}")
   return text:sub(first, last)
 end
 
----Every term, each carrying the name of the category it is filed under.
----@param site string the website checkout
+---A page's entries - the glossary's terms, How to Play's steps - each carrying the name of the
+---category or lesson it is filed under.
+---@param document table
 ---@return table[]
-function glossaryData.terms(site)
-  local glossary, _, problem = json.decode(glossaryData.jsonOf(readFile(site .. "/" .. glossaryData.TERMS)))
-  assert(glossary, "guide/glossary.js is not JSON after its =: " .. tostring(problem))
-  local terms = {}
-  for _, category in ipairs(glossary.categories) do
-    for _, term in ipairs(category.terms) do
-      term.category = category.name
-      terms[#terms + 1] = term
+function glossaryData.entriesOf(document)
+  local entries = {}
+  local function add(groups, key)
+    for _, group in ipairs(groups or {}) do
+      for _, entry in ipairs(group[key]) do
+        entry.category = group.name
+        entries[#entries + 1] = entry
+      end
     end
   end
-  return terms
+  add(document.categories, "terms")
+  add(document.lessons, "steps")
+  return entries
 end
 
----The glossary's puzzle file as decoded data, so a command can change a Solution and write it back.
+---Every entry of a page.
+---@param site string the website checkout
+---@param page string? the glossary when absent
+---@return table[]
+function glossaryData.terms(site, page)
+  local path = glossaryData.page(page).entries
+  local document, _, problem = json.decode(glossaryData.jsonOf(readFile(site .. "/" .. path)))
+  assert(document, path .. " is not JSON after its =: " .. tostring(problem))
+  return glossaryData.entriesOf(document)
+end
+
+---A page's puzzle file as decoded data, so a command can change a Solution and write it back.
 ---@param site string
+---@param page string?
 ---@return table
-function glossaryData.puzzleFile(site)
-  local data, _, problem = json.decode(readFile(site .. "/" .. glossaryData.PUZZLES))
-  assert(data, glossaryData.PUZZLES .. " is not JSON: " .. tostring(problem))
+function glossaryData.puzzleFile(site, page)
+  local path = glossaryData.page(page).puzzles
+  local data, _, problem = json.decode(readFile(site .. "/" .. path))
+  assert(data, path .. " is not JSON: " .. tostring(problem))
   return data
 end
 
@@ -129,8 +158,9 @@ end
 
 ---@param site string
 ---@param data table
-function glossaryData.writePuzzleFile(site, data)
-  local path = site .. "/" .. glossaryData.PUZZLES
+---@param page string?
+function glossaryData.writePuzzleFile(site, data, page)
+  local path = site .. "/" .. glossaryData.page(page).puzzles
   local file = assert(io.open(path, "w"), "cannot write " .. path)
   file:write(encode(data, ""), "\n")
   file:close()

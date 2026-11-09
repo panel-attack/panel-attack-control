@@ -10,6 +10,9 @@ local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset
 
 local filming = {}
 
+-- the colour behind the board in every frame filmed
+filming.BACKGROUND = {0.05, 0.05, 0.07}
+
 local STRIP_HEIGHT = 44
 local GAUGE_HEIGHT = 16
 -- the telegraph's icons and the padding either side of them, above the stack's frame
@@ -138,7 +141,7 @@ function filming.captureFrame(stack, path, withMultibar, strip, sender)
   end
 
   love.graphics.setCanvas(canvas)
-  love.graphics.clear(0.05, 0.05, 0.07, 1)
+  love.graphics.clear(filming.BACKGROUND[1], filming.BACKGROUND[2], filming.BACKGROUND[3], 1)
   love.graphics.push("transform")
   -- The stack draws itself at its position on a full screen, so the whole thing is shifted back to
   -- the origin - and the same shift is handed to render, because the scissor it sets is in canvas
@@ -199,6 +202,7 @@ end
 ---@field withMultibar boolean? whether the stop time and health bars are in the picture
 ---@field withInputs boolean? whether the strip of inputs left is under the picture
 ---@field withTelegraph boolean? whether the garbage sent to the stack is shown above it
+---@field withEndFrame boolean? whether the board a match ended on is filmed too, inside `to`
 
 ---Films a started, dressed match's first stack playing the inputs.
 ---@param clientMatch ClientMatch
@@ -234,6 +238,11 @@ function filming.record(clientMatch, inputs, directory, options)
     if stack.engine.clock == clock then
       break
     end
+  end
+  -- the frame the match ended on is the board as the player is left looking at it
+  if options.withEndFrame and clientMatch.engine:hasEnded() and stack.engine.clock >= from and stack.engine.clock < to then
+    filming.captureFrame(stack, string.format("%s/%05d.png", directory, stack.engine.clock), options.withMultibar, strip, sender)
+    frames = frames + 1
   end
 
   return frames
