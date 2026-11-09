@@ -211,7 +211,7 @@ function menus.pauseAndResume(bot)
   menus.checkClockRuns(bot)
 end
 
--- Pauses and leaves the match through the pause menu's back entry, which aborts it
+-- Pauses and leaves the match through the pause menu's last entry, which aborts it
 ---@param bot ScriptBot
 ---@param setupScene string the scene the match returns to
 function menus.abortMatch(bot, setupScene)
@@ -221,7 +221,13 @@ function menus.abortMatch(bot, setupScene)
   end, 60) then
     bot:fail("escape did not pause the match: " .. bot:stateSummary())
   end
-  menus.chooseEntry(bot, "back", true)
+  -- a mode that counts leaving as a loss offers "leave" in place of "back" and warns before it leaves
+  if bot:selectEntry("leave", {exact = true}) then
+    bot:tap("z", 20)
+    menus.chooseEntry(bot, "leave", true)
+  else
+    menus.chooseEntry(bot, "back", true)
+  end
   bot:waitForScene(setupScene, menus.SCENE_FRAMES)
 end
 

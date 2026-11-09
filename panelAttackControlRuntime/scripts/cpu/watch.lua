@@ -17,6 +17,7 @@
 local CpuProvider = require("client.src.debug.CpuProvider")
 local InputCompression = require("common.data.InputCompression")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
+local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
@@ -118,13 +119,14 @@ end
 ---@return string? verdict nil while the run goes on
 local function challengeOver(bot)
   local room = GAME.battleRoom
-  if not room or room.continues == nil then
+  local state = ScriptRunner.roomState(room)
+  if state.continues == nil then
     return nil
   end
-  if room.challengeComplete then
-    return string.format("challenge cleared on %d continues", room.continues)
+  if state.challengeComplete then
+    return string.format("challenge cleared on %d continues", state.continues)
   end
-  if room.continues > cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES) then
+  if state.continues > cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES) then
     return string.format("out of continues at stage %d of %d", room.stageIndex, #room.stages)
   end
 

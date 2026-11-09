@@ -1,6 +1,7 @@
 --- Play Challenge mode: lose a stage, then abort the retry
 --- Steps the difficulty, loses stage one by topping out and checks it costs a continue, aborts the retry
 --- from the pause menu and checks that costs another, then leaves to the main menu.
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
 -- Fails unless the challenge is still on its first stage with this many continues spent
@@ -26,7 +27,7 @@ return function(bot)
   if bot:entryValue() ~= difficulty + 1 then
     bot:fail("the difficulty did not step from " .. tostring(difficulty) .. " to " .. tostring(difficulty + 1))
   end
-  menus.chooseEntry(bot, "go_", true)
+  challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)
   menus.claimDevices(bot, {"z"})
   checkProgress(bot, 0, "starting the challenge")

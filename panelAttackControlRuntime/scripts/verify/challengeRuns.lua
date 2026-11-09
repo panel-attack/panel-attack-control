@@ -1,0 +1,44 @@
+-- Shares the Challenge Mode menu's saved runs between verification scripts.
+---@class VerifyChallengeRuns
+local challengeRuns = {}
+
+local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+
+-- Starts a new run of the selected difficulty, throwing away the unfinished one an earlier run left
+---@param bot ScriptBot
+function challengeRuns.startNewRun(bot)
+  if not GAME.challengeModeSave then
+    -- a game without saved runs starts every run from its one start entry
+    menus.chooseEntry(bot, "go_", true)
+    return
+  end
+  local menu = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  local hasRun = challengeRuns.savedRun(menu.difficultyStepper.value) ~= nil
+  menus.chooseEntry(bot, "challenge_new_game", true)
+  if hasRun then
+    menus.chooseEntry(bot, "challenge_discard_run_confirm", true)
+  end
+end
+
+-- The unfinished run of the difficulty as the game read it from its save
+---@param difficulty integer
+---@return table?
+function challengeRuns.savedRun(difficulty)
+  return GAME.challengeModeSave:getRun(difficulty)
+end
+
+-- A line for the log saying where the difficulty's unfinished run stands
+---@param difficulty integer
+---@return string
+function challengeRuns.describe(difficulty)
+  local run = challengeRuns.savedRun(difficulty)
+  if not run then
+    return "difficulty " .. difficulty .. " has no unfinished run"
+  end
+  local attempts = run.stages[run.stageIndex].attempts
+  local lastAttempt = attempts[#attempts]
+  return string.format("difficulty %d run: stage %d, %d continues, last attempt %s", difficulty, run.stageIndex, run.continues,
+                       lastAttempt and lastAttempt.result or "none")
+end
+
+return challengeRuns

@@ -841,6 +841,12 @@ local function testTheChallengeStateComesFromTheBattleRoom()
   assert(state.challengeStage == 2 and state.continues == 1 and state.challengeComplete == false)
 end
 
+-- a game that saves challenge runs keeps their progress on the run
+local function testTheChallengeStateComesFromTheRunWhenTheRoomHasOne()
+  local state = ScriptRunner.roomState({stageIndex = 3, run = {continues = 4, complete = true}, players = {}})
+  assert(state.challengeStage == 3 and state.continues == 4 and state.challengeComplete == true)
+end
+
 testTypeSendsOneTextInputPerCharacter()
 testHoldKeepsTheKeyDownForTheSeconds()
 testSelectEntryCanInsistOnTheWholeLabel()
@@ -861,6 +867,7 @@ testTheMatchStateReportsTheStackCursor()
 testThePuzzleStateSaysWhetherItWasSolved()
 testAReplayReportsItsPlaybackSpeed()
 testTheChallengeStateComesFromTheBattleRoom()
+testTheChallengeStateComesFromTheRunWhenTheRoomHasOne()
 testAScriptThatDoesNothingFinishesImmediately()
 testWaitSuspendsForTheRequestedNumberOfFrames()
 testPressSendsAKeypressedThenAKeyreleased()
