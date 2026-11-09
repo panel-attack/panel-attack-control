@@ -401,26 +401,6 @@
   outline: none;
 }
 
-.puzzle-footer {
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 1px solid #333;
-  max-width: 78ch;
-}
-
-.puzzle-footer p {
-  font-family: 'Noto Sans', system-ui, Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.7;
-  color: #B8B8B8;
-  margin: 0;
-}
-
-.puzzle-footer b {
-  color: #FFF;
-  font-weight: 700;
-}
-
 @media (max-width: 980px) {
   .puzzle-sidebar {
     width: 100%;
@@ -443,5 +423,16 @@
 
   .puzzle-main header.overview .portrait {
     max-width: 280px;
+  }
+}
+
+@media (max-width: 600px) {
+  .puzzle-main figure.puzzle {
+    grid-template-columns: 1fr;
+  }
+
+  .puzzle-main figure.puzzle figcaption {
+    grid-row: auto;
+    grid-column: 1;
   }
 }

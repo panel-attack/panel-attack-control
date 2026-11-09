@@ -87,6 +87,14 @@ class PageTests(unittest.TestCase):
         self.assertIn('<script src="../../clips.js"></script>', page)
         self.assertIn('<script src="../puzzles.js"></script>', page)
 
+    # the server sends Cache-Control: no-cache for stylesheets and scripts, so a browser checks for a
+    # new copy on every load and a page has no version number to keep in step
+    def test_a_page_asks_for_its_stylesheets_and_scripts_by_name_alone(self):
+        page = buildGuide.render(TEMPLATE, "t", "", "", "../", buildGuide.SET_SCRIPTS)
+        for name in ("style.css", "guide.css", "header.js", "clips.js", "puzzles.js"):
+            self.assertIn('%s"' % name, page)
+        self.assertNotIn("?v=", page)
+
     def test_the_overview_has_no_solutions_and_loads_no_scripts_for_them(self):
         page = buildGuide.render(TEMPLATE, "t", "", "", "")
         self.assertNotIn("clips.js", page)
