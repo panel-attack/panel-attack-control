@@ -847,6 +847,13 @@ local function testTheChallengeStateComesFromTheRunWhenTheRoomHasOne()
   assert(state.challengeStage == 3 and state.continues == 4 and state.challengeComplete == true)
 end
 
+-- a run that counts its continues from its attempts keeps its own stage too
+local function testTheChallengeStateIsCountedByARunThatCountsItsContinues()
+  local run = {stageIndex = 5, complete = false, getContinues = function() return 2 end}
+  local state = ScriptRunner.roomState({run = run, players = {}})
+  assert(state.challengeStage == 5 and state.continues == 2 and state.challengeComplete == false)
+end
+
 testTypeSendsOneTextInputPerCharacter()
 testHoldKeepsTheKeyDownForTheSeconds()
 testSelectEntryCanInsistOnTheWholeLabel()
@@ -868,6 +875,7 @@ testThePuzzleStateSaysWhetherItWasSolved()
 testAReplayReportsItsPlaybackSpeed()
 testTheChallengeStateComesFromTheBattleRoom()
 testTheChallengeStateComesFromTheRunWhenTheRoomHasOne()
+testTheChallengeStateIsCountedByARunThatCountsItsContinues()
 testAScriptThatDoesNothingFinishesImmediately()
 testWaitSuspendsForTheRequestedNumberOfFrames()
 testPressSendsAKeypressedThenAKeyreleased()

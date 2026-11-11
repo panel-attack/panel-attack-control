@@ -202,8 +202,13 @@ function ScriptRunner.roomState(room)
     return {}
   end
 
-  if room.run then
-    return {challengeStage = room.stageIndex, continues = room.run.continues, challengeComplete = room.run.complete}
+  local run = room.run
+  if run then
+    -- a run that counts its continues from its attempts also keeps the stage it is on
+    if run.getContinues then
+      return {challengeStage = run.stageIndex, continues = run:getContinues(), challengeComplete = run.complete}
+    end
+    return {challengeStage = room.stageIndex, continues = run.continues, challengeComplete = run.complete}
   end
   return {challengeStage = room.stageIndex, continues = room.continues, challengeComplete = room.challengeComplete}
 end

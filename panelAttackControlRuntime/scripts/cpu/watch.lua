@@ -127,7 +127,7 @@ local function challengeOver(bot)
     return string.format("challenge cleared on %d continues", state.continues)
   end
   if state.continues > cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES) then
-    return string.format("out of continues at stage %d of %d", room.stageIndex, #room.stages)
+    return string.format("out of continues at stage %d of %d", state.challengeStage, #room.stages)
   end
 
   return nil
