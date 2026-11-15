@@ -35,7 +35,17 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
-LOVE_SAVES = Path.home() / "Library/Application Support/LOVE"
+
+
+def love_saves(platform, environ, home):
+    """The folder holding every unfused game's save directory, where glossary/film writes its frames."""
+    if platform == "darwin":
+        return home / "Library/Application Support/LOVE"
+
+    return Path(environ.get("XDG_DATA_HOME") or home / ".local/share") / "love"
+
+
+LOVE_SAVES = love_saves(sys.platform, os.environ, Path.home())
 PAGES = {"glossary": "guide/glossary.js", "howToPlay": "guide/howToPlay.js", "lessons": "guide/lessons.js"}
 ASSIGNMENT = re.compile(r"window\.\w+ = ")
 # how much of the board around the kept rows is kept too, in the game's own pixels

@@ -28,17 +28,28 @@ SCRIPTS = RUNTIME / "scripts"
 MOUNTED_RUNTIME = "tools/panelAttackControlRuntime"
 RUN_ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
 STATE_ROOT = Path("/tmp/panel-verify")
-LOVE_SAVE_ROOT = Path.home() / "Library/Application Support/LOVE"
 IDENTITY_PREFIX = "panel-attack-testing-"
 PLAYER_IDENTITY = "Panel Attack"
-# The released game is fused, so the player's own settings and mods live here rather than under LOVE
-PLAYER_SAVE_DIR = Path.home() / "Library/Application Support/Panel Attack"
+
+
+def save_roots(platform, environ, home):
+    """LÖVE's save root for unfused games, and the released game's own save directory. The released
+    game is fused, so the player's own settings and mods live beside LÖVE's folder rather than in it."""
+    if platform == "darwin":
+        data = home / "Library/Application Support"
+        return data / "LOVE", data / PLAYER_IDENTITY
+    data = Path(environ.get("XDG_DATA_HOME") or home / ".local/share")
+
+    return data / "love", data / PLAYER_IDENTITY
+
+
+LOVE_SAVE_ROOT, PLAYER_SAVE_DIR = save_roots(sys.platform, os.environ, Path.home())
 # the game's own canvas (common/engine/consts.lua), which --scale multiplies
 CANVAS_WIDTH, CANVAS_HEIGHT = 1280, 720
 POLL_SECONDS = 0.25
 # A game past this is closed: on 2026-10-09 one leaking probe grew to 189 GB and pushed the whole machine into swap
 MEMORY_LIMIT_BYTES = 8 * 1024 ** 3
-LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib")
+LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib") if sys.platform == "darwin" else None
 # struct rusage_info_v2 from <libproc.h>: a 16-byte uuid, then uint64 fields with ri_phys_footprint the eighth
 RUSAGE_INFO_V2, RUSAGE_INFO_SIZE, PHYS_FOOTPRINT_OFFSET = 2, 512, 16 + 7 * 8
 # the first-run setup scenes a fresh save directory would otherwise push in front of the title screen
@@ -223,9 +234,36 @@ def started_at(pid):
         return None
 
 
+def linux_memory_from_status(status):
+    """Resident plus swapped bytes from a /proc/<pid>/status text, Linux's nearest match to macOS's footprint."""
+    kilobytes = 0
+    for line in status.splitlines():
+        name, _, value = line.partition(":")
+        if name in ("VmRSS", "VmSwap"):
+            kilobytes += int(value.split()[0])
+
+    return kilobytes * 1024
+
+
+def game_environment(environ, control_path, control_root):
+    """The game's environment: this run's config, and the CPU league and hill climb seed log, which unless
+    set are the checkouts' neighbours, panel-attack-cpu-league and hillclimb beside this one."""
+    environment = dict(environ)
+    environment[RUN_ENVIRONMENT] = str(control_path)
+    environment.setdefault("CPU_LEAGUE", str(control_root.parent / "panel-attack-cpu-league"))
+    environment.setdefault("HILLCLIMB_SEEDS", str(control_root.parent / "hillclimb" / "seeds.tsv"))
+
+    return environment
+
+
 def memory_used(pid):
     """The process's physical footprint in bytes, as Activity Monitor and jetsam count it: resident set size
     leaves out compressed and swapped pages, which is where a runaway game's memory goes. None when unreadable."""
+    if LIBPROC is None:
+        try:
+            return linux_memory_from_status(Path("/proc/%d/status" % pid).read_text())
+        except OSError:
+            return None
     info = ctypes.create_string_buffer(RUSAGE_INFO_SIZE)
     if LIBPROC.proc_pid_rusage(pid, RUSAGE_INFO_V2, info) != 0:
         return None
@@ -686,8 +724,7 @@ class Instance:
         control_path = run_dir / "control.json"
         control_path.write_text(json.dumps(control, indent=2))
 
-        environment = dict(os.environ)
-        environment[RUN_ENVIRONMENT] = str(control_path)
+        environment = game_environment(os.environ, control_path, RUNTIME.parent)
         command = [os.environ.get("LOVE", "love"), str(RUNTIME)] + list(game_args)
 
         return command, environment

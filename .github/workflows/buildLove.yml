@@ -25,6 +25,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         path: control
+        persist-credentials: false
 
     - name: Choose the commit
       id: commit
@@ -38,9 +39,12 @@ jobs:
           exit 1
         fi
         echo "hash=$hash" >> "$GITHUB_OUTPUT"
-        if gh release view "love-$hash" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+        if found="$(gh release view "love-$hash" -R "$GITHUB_REPOSITORY" 2>&1)"; then
           echo "exists=true" >> "$GITHUB_OUTPUT"
           echo "love-$hash is already released"
+        elif [ "$found" != "release not found" ]; then
+          echo "::error::could not check for release love-$hash: $found"
+          exit 1
         fi
 
     - name: Install dependencies
@@ -68,8 +72,10 @@ jobs:
       uses: actions/checkout@v4
       with:
         repository: love2d/love-appimage-source
-        ref: main
+        # pinned so one LÖVE hash always builds the same AppImage; move it on deliberately
+        ref: 0591237f5de186ab01e2d3ca047d94ec95986b5d
         path: build
+        persist-credentials: false
 
     - name: Check out LÖVE
       if: steps.commit.outputs.exists != 'true'
@@ -78,6 +84,7 @@ jobs:
         repository: love2d/love
         ref: ${{ steps.commit.outputs.hash }}
         path: build/love2d-${{ steps.commit.outputs.hash }}
+        persist-credentials: false
 
     - name: Build the AppImage
       if: steps.commit.outputs.exists != 'true'

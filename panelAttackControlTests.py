@@ -586,6 +586,36 @@ class MemoryLimitTests(unittest.TestCase):
     def test_the_memory_of_a_running_process_is_read(self):
         self.assertGreater(tool.memory_used(os.getpid()), 0)
 
+    def test_linux_memory_counts_resident_and_swapped_pages(self):
+        status = "Name:\tlove\nVmRSS:\t   2048 kB\nVmSwap:\t    1024 kB\n"
+        self.assertEqual(tool.linux_memory_from_status(status), 3072 * 1024)
+
+
+class SavePathTests(unittest.TestCase):
+    def test_macos_saves_under_application_support(self):
+        roots = tool.save_roots("darwin", {}, Path("/Users/j"))
+        self.assertEqual(roots, (Path("/Users/j/Library/Application Support/LOVE"),
+                                 Path("/Users/j/Library/Application Support/Panel Attack")))
+
+    def test_linux_saves_under_local_share(self):
+        roots = tool.save_roots("linux", {}, Path("/home/j"))
+        self.assertEqual(roots, (Path("/home/j/.local/share/love"), Path("/home/j/.local/share/Panel Attack")))
+
+    def test_linux_saves_follow_xdg_data_home(self):
+        roots = tool.save_roots("linux", {"XDG_DATA_HOME": "/data"}, Path("/home/j"))
+        self.assertEqual(roots, (Path("/data/love"), Path("/data/Panel Attack")))
+
+
+class GameEnvironmentTests(unittest.TestCase):
+    def test_the_league_and_seed_log_default_to_beside_this_checkout(self):
+        environment = tool.game_environment({}, Path("/run/control.json"), Path("/work/control"))
+        self.assertEqual(environment["CPU_LEAGUE"], "/work/panel-attack-cpu-league")
+        self.assertEqual(environment["HILLCLIMB_SEEDS"], "/work/hillclimb/seeds.tsv")
+
+    def test_a_league_already_set_is_kept(self):
+        environment = tool.game_environment({"CPU_LEAGUE": "/league"}, Path("/run/control.json"), Path("/work/control"))
+        self.assertEqual(environment["CPU_LEAGUE"], "/league")
+
 
 class SiblingTests(unittest.TestCase):
     def setUp(self):

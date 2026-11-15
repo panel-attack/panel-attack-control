@@ -4,6 +4,7 @@ local GameModes = require("common.data.GameModes")
 local logger = require("common.lib.logger")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local Setups = require("tools.panelAttackControlRuntime.debugger.catalog.Setups")
+local loveSaveRoot = require("tools.panelAttackControlRuntime.loveSaveRoot")
 
 local Versus = {}
 
@@ -20,7 +21,7 @@ function Versus.resultsDir()
   if fromEnvironment and #fromEnvironment > 0 then
     return fromEnvironment
   end
-  return (os.getenv("HOME") or "") .. "/Library/Application Support/LOVE/panel-attack-league/results"
+  return loveSaveRoot() .. "/panel-attack-league/results"
 end
 
 -- A two-stack vs battle on a seed, as cpu/tournament and the offline series play it
@@ -90,14 +91,11 @@ local function keepPages(parentId, start, count)
   return nodes
 end
 
--- The hill climb's seed log, where every keep test's --start is drawn
+-- The hill climb's seed log, where every keep test's --start is drawn: HILLCLIMB_SEEDS, which panelAttackControl
+-- sets to its own neighbour unless already set
 ---@return string
 function Versus.seedLogPath()
-  local fromEnvironment = os.getenv("HILLCLIMB_SEEDS")
-  if fromEnvironment and #fromEnvironment > 0 then
-    return fromEnvironment
-  end
-  return (os.getenv("HOME") or "") .. "/Applications/panel-attack/hillclimb/seeds.tsv"
+  return os.getenv("HILLCLIMB_SEEDS") or ""
 end
 
 -- Every keep test's seed draw in the seed log, newest first: drawn, purpose, start, count, tab separated

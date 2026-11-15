@@ -16,6 +16,15 @@ GEOMETRY = {"scale": 3, "panelX": 4, "panelY": 4, "displacement": 16}
 FRAME_SIZE = (312, 612)
 
 
+class SaveFolderTests(unittest.TestCase):
+    def test_macos_frames_are_under_application_support(self):
+        self.assertEqual(encode.love_saves("darwin", {}, Path("/Users/j")),
+                         Path("/Users/j/Library/Application Support/LOVE"))
+
+    def test_linux_frames_are_under_local_share(self):
+        self.assertEqual(encode.love_saves("linux", {}, Path("/home/j")), Path("/home/j/.local/share/love"))
+
+
 class CropTests(unittest.TestCase):
     # the frame's bottom edge is right under the bottom row, and a white line under a clip reads as
     # part of the board, so the margin is only above

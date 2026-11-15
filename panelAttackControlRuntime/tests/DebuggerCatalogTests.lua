@@ -244,6 +244,18 @@ local function testAMissingIdIsNotFound()
   assert(Catalog.find("nowhere") == nil)
 end
 
+-- every identity's save directory sits in one folder, wherever the platform puts it
+local function testTheSaveRootHoldsThisGamesSaveDirectory()
+  assert(realSaveRoot() .. "/" .. love.filesystem.getIdentity() == love.filesystem.getSaveDirectory(), realSaveRoot())
+end
+
+local function testTheLeagueResultsAreInTheLeaguesSaveDirectory()
+  if os.getenv("CPU_LEAGUE_RESULTS") then
+    return
+  end
+  assert(realResultsDir() == realSaveRoot() .. "/panel-attack-league/results", realResultsDir())
+end
+
 testTheRootsAreTheFiveBranchesInOrder()
 testBuiltInHoldsEveryMissionTheGameRuns()
 testCpuHoldsEverySetOfBuiltMissions()
@@ -258,6 +270,8 @@ testSoloModesPlayTheLeagueSeeds()
 testReplaysAreGroupedByPairingThenDateWithoutDuplicates()
 testABadgeIsShownOnAReadNodeAndKeptAcrossFinds()
 testAMissingIdIsNotFound()
+testTheSaveRootHoldsThisGamesSaveDirectory()
+testTheLeagueResultsAreInTheLeaguesSaveDirectory()
 Versus.resultsDir, OnlineReplays.saveRoot = realResultsDir, realSaveRoot
 Catalog.reload()
 os.execute('rm -rf "' .. SCRATCH .. '"')

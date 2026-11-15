@@ -12,10 +12,10 @@ local seatedFolder = nil
 -- folders of the sealed entries seated this session, by entry
 local seatedEntries = {}
 
--- The league repository, CPU_LEAGUE when set, as seatChampion.sh finds it
+-- The league repository, CPU_LEAGUE, which panelAttackControl sets to its own neighbour unless already set
 ---@return string
 function Champion.leagueRoot()
-  return os.getenv("CPU_LEAGUE") or ((os.getenv("HOME") or "") .. "/Applications/panel-attack/panel-attack-cpu-league")
+  return os.getenv("CPU_LEAGUE") or ""
 end
 
 -- The checkout the game runs from, on disk, where seated folders are written

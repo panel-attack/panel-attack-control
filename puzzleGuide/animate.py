@@ -14,8 +14,18 @@ game pixel on whole 2x2 blocks, where yuv420 keeps its colour exactly.
 import os, sys, glob, json, subprocess
 from PIL import Image
 
-SAVE = os.environ.get("PUZZLE_FRAMES",
-                      os.path.expanduser("~/Library/Application Support/LOVE/Panel Attack/capture"))
+
+
+def frames_folder(platform, environ, home):
+    """Where the puzzle capture writes its frames: capture/ in love's save directory."""
+    if platform == "darwin":
+        saves = os.path.join(home, "Library/Application Support/LOVE")
+    else:
+        saves = os.path.join(environ.get("XDG_DATA_HOME") or os.path.join(home, ".local/share"), "love")
+    return os.path.join(saves, "Panel Attack", "capture")
+
+
+SAVE = os.environ.get("PUZZLE_FRAMES") or frames_folder(sys.platform, os.environ, os.path.expanduser("~"))
 OUT = os.environ.get("PUZZLE_ANIM", os.path.join(os.getcwd(), "puzzleAnimations"))
 os.makedirs(OUT, exist_ok=True)
 

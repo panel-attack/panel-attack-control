@@ -1,4 +1,6 @@
 -- The Online replays branch: the league's saved show matches and lobby sets, by pairing then date
+local loveSaveRoot = require("tools.panelAttackControlRuntime.loveSaveRoot")
+
 local OnlineReplays = {}
 
 -- Both show-match clients save every game, so only the left one's copies are listed
@@ -8,7 +10,7 @@ OnlineReplays.LOBBY_IDENTITIES = {"panel-attack-league-easy", "panel-attack-leag
 -- where the game's save directories live, each identity's replays under <identity>/replays/<version>/YYYY/MM/DD/<pairing>/
 ---@return string
 function OnlineReplays.saveRoot()
-  return (os.getenv("HOME") or "") .. "/Library/Application Support/LOVE"
+  return loveSaveRoot()
 end
 
 ---@class ReplayFile

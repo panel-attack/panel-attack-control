@@ -22,6 +22,15 @@ TEMPLATE = open(os.path.join(HERE, "template.html")).read()
 GEOMETRY = {"scale": 3, "panelX": 4, "panelY": 4, "displacement": 16}
 
 
+class FramesFolderTests(unittest.TestCase):
+    def test_macos_frames_are_under_application_support(self):
+        self.assertEqual(animate.frames_folder("darwin", {}, "/Users/j"),
+                         "/Users/j/Library/Application Support/LOVE/Panel Attack/capture")
+
+    def test_linux_frames_are_under_local_share(self):
+        self.assertEqual(animate.frames_folder("linux", {}, "/home/j"), "/home/j/.local/share/love/Panel Attack/capture")
+
+
 class CropTests(unittest.TestCase):
     # the frame is not filmed, and a sliver of where it would be reads as part of the board
     def test_the_crop_is_the_board_columns_exactly(self):
