@@ -1,0 +1,108 @@
+# Builds a LÖVE AppImage from a love2d/love commit and keeps it as a release of this private repo, so a cloud
+# session downloads the LÖVE it needs in seconds instead of compiling LÖVE and SDL3 for longer than the
+# environment cache allows. The steps follow love2d/love's own Linux CI job.
+#
+#   gh workflow run buildLove.yml -R <owner>/<this repo> -f hash=<love commit>
+#
+# Without a hash it builds the one cloud/loveHash.txt pins. A hash that already has a release is skipped.
+name: Build LÖVE
+
+on:
+  workflow_dispatch:
+    inputs:
+      hash:
+        description: "love2d/love commit (full hash); empty builds the one cloud/loveHash.txt pins"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    # LÖVE's own CI builds on 22.04 so the AppImage's glibc is old enough for newer systems too
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: control
+
+    - name: Choose the commit
+      id: commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REQUESTED: ${{ inputs.hash }}
+      run: |
+        hash="${REQUESTED:-$(cat control/cloud/loveHash.txt)}"
+        if ! [[ "$hash" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::'$hash' is not a full 40-character commit hash"
+          exit 1
+        fi
+        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+        if gh release view "love-$hash" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+          echo "love-$hash is already released"
+        fi
+
+    - name: Install dependencies
+      if: steps.commit.outputs.exists != 'true'
+      run: |
+        sudo apt-get update
+        sudo apt-get install --assume-yes build-essential git make cmake autoconf automake \
+          libtool pkg-config libasound2-dev libpulse-dev libaudio-dev \
+          libjack-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+          libxfixes-dev libxi-dev libxinerama-dev libxxf86vm-dev libxss-dev \
+          libxtst-dev \
+          libgl1-mesa-dev libdbus-1-dev libudev-dev libgles2-mesa-dev \
+          libegl1-mesa-dev libibus-1.0-dev fcitx-libs-dev libsamplerate0-dev \
+          libsndio-dev libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev \
+          libcurl4-openssl-dev libfuse2 \
+          libpipewire-0.3-dev libdecor-0-dev liburing-dev libvulkan1
+        wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo tee /etc/apt/trusted.gpg.d/lunarg.asc
+        sudo wget -qO /etc/apt/sources.list.d/lunarg-vulkan-1.3.283-jammy.list \
+          https://packages.lunarg.com/vulkan/1.3.283/lunarg-vulkan-1.3.283-jammy.list
+        sudo apt-get update
+        sudo apt-get install --assume-yes vulkan-sdk
+
+    - name: Check out love-appimage-source
+      if: steps.commit.outputs.exists != 'true'
+      uses: actions/checkout@v4
+      with:
+        repository: love2d/love-appimage-source
+        ref: main
+        path: build
+
+    - name: Check out LÖVE
+      if: steps.commit.outputs.exists != 'true'
+      uses: actions/checkout@v4
+      with:
+        repository: love2d/love
+        ref: ${{ steps.commit.outputs.hash }}
+        path: build/love2d-${{ steps.commit.outputs.hash }}
+
+    - name: Build the AppImage
+      if: steps.commit.outputs.exists != 'true'
+      working-directory: build
+      env:
+        HASH: ${{ steps.commit.outputs.hash }}
+      run: |
+        # getdeps clones a dozen libraries and any one clone can fail on a network blip
+        for attempt in 1 2 3 4 5; do
+          make getdeps LOVE_BRANCH="$HASH" && break
+          if [ "$attempt" = 5 ]; then
+            exit 1
+          fi
+          sleep 10
+        done
+        make LOVE_BRANCH="$HASH"
+        mv "love-$HASH.AppImage" "love-$HASH-x86_64.AppImage"
+
+    - name: Release it
+      if: steps.commit.outputs.exists != 'true'
+      working-directory: build
+      env:
+        GH_TOKEN: ${{ github.token }}
+        HASH: ${{ steps.commit.outputs.hash }}
+      run: |
+        gh release create "love-$HASH" "love-$HASH-x86_64.AppImage" -R "$GITHUB_REPOSITORY" \
+          --title "LÖVE $HASH" --notes "love2d/love@$HASH built by buildLove.yml for cloud sessions" \
+          --target "$GITHUB_SHA"
