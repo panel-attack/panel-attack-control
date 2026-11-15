@@ -59,8 +59,27 @@ start_display() {
   exit 1
 }
 
+# a cloud session's git identity is Claude's; the checkouts commit as the owner instead, with their GitHub noreply
+# address, so nothing they push carries Claude as an author or committer
+set_git_identity() {
+  local owner
+  if ! owner="$(gh api user --jq '[(.name // .login), "\(.id)+\(.login)@users.noreply.github.com"] | @tsv')"; then
+    echo "-- could not read the owner from gh api user; commits keep this session's git identity" >&2
+    return
+  fi
+  local name email checkout
+  IFS=$'\t' read -r name email <<< "$owner"
+  for checkout in "$(dirname "$CONTROL")"/*/; do
+    if [ -d "$checkout/.git" ]; then
+      git -C "$checkout" config user.name "$name"
+      git -C "$checkout" config user.email "$email"
+    fi
+  done
+}
+
 install_love
 start_display
+set_git_identity
 $SUDO ln -sfn "$CONTROL/panelAttackControl" /usr/local/bin/panelAttackControl
 
 renderer="$(DISPLAY=":$DISPLAY_NUMBER" glxinfo -B 2>/dev/null | sed -n 's/^OpenGL renderer string: //p')"
