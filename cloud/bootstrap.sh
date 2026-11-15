@@ -25,7 +25,12 @@ install_love() {
     local download
     download="$(mktemp -d)"
     echo "-- fetching LÖVE $HASH"
-    if ! gh release download "love-$HASH" -R "$REPO" -p "*.AppImage" -D "$download"; then
+    # over REST: gh release download uses GraphQL, which the cloud session's GitHub proxy refuses
+    local asset
+    if ! asset="$(gh api "repos/$REPO/releases/tags/love-$HASH" \
+        --jq '[.assets[] | select(.name | endswith(".AppImage")) | .id][0] // empty')" \
+      || [ -z "$asset" ] \
+      || ! gh api -H "Accept: application/octet-stream" "repos/$REPO/releases/assets/$asset" > "$download/love.AppImage"; then
       echo "Could not download release love-$HASH from $REPO; gh's error is above. If the release does not exist" >&2
       echo "yet, build it (about 15 minutes), then run this again:" >&2
       echo "  gh workflow run buildLove.yml -R $REPO -f hash=$HASH" >&2
