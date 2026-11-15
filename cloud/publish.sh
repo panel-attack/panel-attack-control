@@ -47,7 +47,9 @@ done
 [ -n "$private_dir" ] || die "this session has no private game checkout"
 fork_repo="$(repo_of "$fork_dir")"
 private_repo="$(repo_of "$private_dir")"
-upstream_base="$(gh api "repos/$upstream" --jq .default_branch)"
+# the public repo is outside the session's GitHub API access, so its default branch comes from git, which reads it
+upstream_base="$(git ls-remote --symref "https://github.com/$upstream" HEAD | sed -n 's#^ref: refs/heads/\(.*\)\tHEAD$#\1#p')"
+[ -n "$upstream_base" ] || die "could not read the default branch of $upstream"
 private_base="$(gh api "repos/$private_repo" --jq .default_branch)"
 
 cd "$fork_dir"
