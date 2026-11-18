@@ -13,7 +13,7 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
   bot:log(challengeRuns.describe(DIFFICULTY))
   local run = challengeRuns.savedRun(DIFFICULTY)
-  if not run or run.stageIndex ~= 1 or run.continues ~= continues then
+  if not run or run.stageIndex ~= 1 or run:getContinues() ~= continues then
     bot:fail("the menu should offer stage 1 with " .. continues .. " continues: " .. challengeRuns.describe(DIFFICULTY))
   end
   if not bot:selectEntry("challenge_continue", {exact = true}) then

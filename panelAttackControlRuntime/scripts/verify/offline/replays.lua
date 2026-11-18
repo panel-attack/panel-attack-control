@@ -1,5 +1,5 @@
 --- Watch a replay: play a short Endless game, find its replay in the browser and play it back
---- Changes the playback speed, pauses, leaves the replay and the browser.
+--- Changes the playback speed, pauses, advances a frame, resumes and pauses with Return, leaves the replay, goes up a folder with Backspace and leaves the browser.
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
 -- Plays Endless to game over so the browser opens on a folder with a fresh replay in it
@@ -44,10 +44,29 @@ return function(bot)
   end, 60) then
     bot:fail("escape did not pause the replay: " .. bot:stateSummary())
   end
+  bot:shot("replay-paused")
+  local clock = bot:state().matchClock
+  bot:tap("z", 15)
+  if bot:state().matchClock ~= clock + 1 then
+    bot:fail("z did not advance the paused replay one frame, from " .. clock .. " to " .. bot:state().matchClock)
+  end
+  bot:tap("return", 15)
+  if bot:state().matchPaused then
+    bot:fail("return did not resume the replay")
+  end
+  bot:tap("return", 15)
+  if not bot:state().matchPaused then
+    bot:fail("return did not pause the replay again")
+  end
+  bot:log("z advanced a frame, return resumed and paused again")
   bot:tap("escape", 15)
   bot:waitForScene("ReplayBrowser", 120)
   -- the browser comes back on the replay's info screen, one escape away from its file list
   bot:tap("escape", 15)
+  bot:shot("replay-browser-back")
+  -- backspace goes up to the folder above the replay's
+  bot:tap("backspace", 15)
+  bot:shot("replay-browser-parent")
   bot:tap("escape", 15)
   bot:waitForScene("MainMenu", 60)
   bot:quit()

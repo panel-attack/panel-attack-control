@@ -792,6 +792,18 @@ local function testASubMenuWinsOverTheMenuBelowIt()
   assert(ScriptRunner.activeMenu({menu = {selectedIndex = 1}, playerSubMenu = sub}) == sub)
 end
 
+-- the main menu's list of rows sits inside its menu screen, which also holds the top bar and preview
+local function testAMenuScreensListIsTheActiveMenu()
+  local list = {selectedIndex = 1}
+  assert(ScriptRunner.activeMenu({menuScreen = {listWithPreview = {menu = list}}}) == list)
+end
+
+-- a menu row draws its texts with a layout, which keeps the localization key of each
+local function testAMenuRowIsNamedByItsTitle()
+  local layout = {keys = {title = "menu_settings", subtitle = "menu_settings_sub"}}
+  assert(ScriptRunner.entryLabel({layout = layout, children = {}}) == "menu_settings")
+end
+
 -- the pause menu is built with the game scene but only takes input while it is shown
 local function testAShownPauseMenuIsTheActiveMenu()
   local pause = {selectedIndex = 1, isVisible = true}
@@ -869,6 +881,8 @@ testTheActiveMenuOfAnOptionsPageIsThatPage()
 testTheSoundTestMenuIsTheActiveMenu()
 testASubMenuWinsOverTheMenuBelowIt()
 testAShownPauseMenuIsTheActiveMenu()
+testAMenuScreensListIsTheActiveMenu()
+testAMenuRowIsNamedByItsTitle()
 testTheMatchStateReportsTheResultAndTheStacks()
 testTheMatchStateReportsTheStackCursor()
 testThePuzzleStateSaysWhetherItWasSolved()

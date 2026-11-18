@@ -1,5 +1,6 @@
 local logger = require("common.lib.logger")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
+local LayoutDump = require("tools.panelAttackControlRuntime.LayoutDump")
 
 -- Splits a saved controller binding, "<guid>:<name>:<input>", into the pad's guid and its input
 ---@param binding any
@@ -111,7 +112,11 @@ function ScriptRunner.activeMenu(scene)
     return scene.pauseMenu.isVisible and scene.pauseMenu or nil
   end
 
-  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or scene.menu
+  -- a menu screen takes input in its list, or in the pane beside it once the player entered the pane
+  local list = scene.menuScreen and scene.menuScreen.listWithPreview
+  local menuScreenList = list and (list.paneFocused and list.paneMenu or list.menu)
+
+  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menuScreenList or scene.menu
       or (scene.ui and scene.ui.menu)
 end
 
@@ -122,6 +127,14 @@ end
 function ScriptRunner.entryLabel(entry)
   if type(entry) ~= "table" then
     return nil
+  end
+  -- a menu row draws its texts with a layout, which keeps the key or the text of each
+  if entry.layout then
+    return entry.layout.keys.title or entry.layout.valueTexts.title
+  end
+  -- a menu row keeps its title label, whatever parts follow it
+  if type(entry.title) == "table" and type(entry.title.text) == "string" then
+    return entry.title.text
   end
   local children = entry.children or {}
   local last = children[#children]
@@ -417,9 +430,11 @@ defaultHost = {
   config = function(key)
     return config and config[key]
   end,
-  -- Draws the game as it stands and writes it into the run's evidence folder, see DebugShot
+  -- Draws the game as it stands and writes it into the run's evidence folder, see DebugShot, with its layout beside it
   shot = function(name)
-    return DebugShot.capture(name)
+    local path = DebugShot.capture(name)
+    LayoutDump.writeBeside(path)
+    return path
   end,
   -- also written to the job's log, which is where the tool reads a script's output and outcome
   log = function(message)

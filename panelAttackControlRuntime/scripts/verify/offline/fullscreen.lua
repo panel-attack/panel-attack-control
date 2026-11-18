@@ -5,7 +5,8 @@ local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 ---@param bot ScriptBot
 ---@param wanted boolean
 local function toggleTo(bot, wanted)
-  menus.chooseEntry(bot, "mm_fullscreen")
+  -- the nested main menu keeps fullscreen among its settings
+  menus.chooseEntry(bot, menus.onMenuScreen() and "menu_fullscreen" or "mm_fullscreen", true)
   local reached = bot:waitForState(function(state)
     return state.fullscreen == wanted
   end, 120)
@@ -19,6 +20,9 @@ return function(bot)
   menus.toMainMenu(bot)
   if bot:state().fullscreen then
     bot:fail("the game starts in fullscreen, which the tool's window size should prevent")
+  end
+  if menus.onMenuScreen() then
+    menus.openMenuScreenPath(bot, {"menu_settings"})
   end
   toggleTo(bot, true)
   bot:shot("fullscreen")

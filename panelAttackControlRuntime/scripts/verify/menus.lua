@@ -24,6 +24,69 @@ menus.PLAYER_KEYS = {
    tauntUp = "i", tauntDown = "l"},
 }
 
+-- the rows of the nested main menu that lead to what each entry of the old flat main menu opened
+local NEW_MENU_PATHS = {
+  mm_1_endless = {"menu_single_player", "menu_endless"},
+  mm_1_puzzle = {"menu_single_player", "menu_missions"},
+  mm_1_time = {"menu_single_player", "menu_time_attack"},
+  mm_1_vs = {"menu_single_player", "menu_vs_yourself"},
+  mm_1_training = {"menu_single_player", "menu_training"},
+  mm_1_challenge_mode = {"menu_single_player", "menu_challenge"},
+  mm_2_vs_online = {"menu_online"},
+  mm_replay_browser = {"menu_replays"},
+  mm_configure = {"menu_settings", "menu_controls"},
+  mm_set_name = {"menu_settings", "menu_profile"},
+  -- About opens the old options menu, on its about page
+  mm_options = {"menu_settings", "op_about"},
+  mod_manage_title = {"menu_settings", "menu_mods"},
+}
+-- the Settings rows of the nested main menu that open a page of the old options menu straight, by the entry of the options'
+-- base page that opens it, which the nested menu has no way to
+local OPTIONS_PAGE_PATHS = {
+  op_debug = {"menu_settings", "menu_developer"},
+  op_about = {"menu_settings", "op_about"},
+  ["Modify User ID"] = {"menu_settings", "menu_user_id"},
+}
+-- the rows of the nested main menu that start what each entry of the old local mode menu started
+local NEW_LOCAL_MODE_PATHS = {
+  vs = {"menu_multiplayer", "menu_versus"},
+  rp_browser_info_time_trial = {"menu_multiplayer", "menu_time_attack"},
+}
+
+-- Returns whether the main menu is the nested menu screen rather than the old flat menu
+---@return boolean
+function menus.onMenuScreen()
+  local scenes = GAME.navigationStack.scenes
+  local top = scenes[#scenes]
+  return top ~= nil and top.menuScreen ~= nil
+end
+
+-- Opens the rows of the nested main menu one after another
+---@param bot ScriptBot
+---@param path string[] the rows' title keys
+function menus.openMenuScreenPath(bot, path)
+  for _, entry in ipairs(path) do
+    if not bot:selectEntry(entry, {exact = true}) then
+      bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
+    end
+    bot:tap("return", 30)
+  end
+end
+
+-- Backs the nested main menu out to Home, as it stays on the menu a scene was opened from
+---@param bot ScriptBot
+function menus.toMenuScreenHome(bot)
+  local scenes = GAME.navigationStack.scenes
+  local menuScreen = scenes[#scenes].menuScreen
+  for _ = 1, 10 do
+    if #menuScreen.levels == 1 and not menuScreen.listWithPreview.paneFocused then
+      return
+    end
+    bot:tap("escape", 15)
+  end
+  bot:fail("the menu never got back to Home")
+end
+
 -- Confirms the script starts where every script does: the runtime boots the game, presses through
 -- the title screen and builds a fresh main menu before it starts one
 ---@param bot ScriptBot
@@ -38,14 +101,48 @@ end
 --- the menu reports as its text, and it is the same in every language.
 ---@param sceneName string? the scene the entry opens; without it, leaving the main menu is enough
 function menus.openMainMenuEntry(bot, entryText, sceneName)
-  if not bot:selectEntry(entryText) then
-    bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
+  local path = menus.onMenuScreen() and NEW_MENU_PATHS[entryText]
+  if path then
+    menus.toMenuScreenHome(bot)
+    menus.openMenuScreenPath(bot, path)
+  else
+    if not bot:selectEntry(entryText) then
+      bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
+    end
+    bot:tap("return", 30)
   end
-  bot:tap("return", 30)
   bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
   -- the entry has opened its scene by now, so a wrong name fails in a second rather than after the long wait
   if sceneName then
     bot:waitForScene(sceneName, 60)
+  end
+end
+
+-- Opens a page of the options: from its Settings row on the nested main menu, through the options' base page on the old one
+---@param bot ScriptBot
+---@param entry string the base page's entry for the page: op_debug, op_about or Modify User ID
+function menus.openOptionsPage(bot, entry)
+  local path = menus.onMenuScreen() and OPTIONS_PAGE_PATHS[entry]
+  if path then
+    menus.toMenuScreenHome(bot)
+    menus.openMenuScreenPath(bot, path)
+    bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
+    bot:waitForScene("OptionsMenu", 60)
+  else
+    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+    menus.chooseEntry(bot, entry, true)
+  end
+end
+
+-- Opens mod management: from Settings on the nested main menu, through the options' base page on the old one
+---@param bot ScriptBot
+function menus.openModManagement(bot)
+  if menus.onMenuScreen() then
+    menus.openMainMenuEntry(bot, "mod_manage_title", "ModManagement")
+  else
+    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+    menus.chooseEntry(bot, "mod_manage_title", true)
+    bot:waitForScene("ModManagement", 120)
   end
 end
 
@@ -359,6 +456,19 @@ function menus.leaveSetup(bot, setupScene, destination)
   bot:waitForScene(destination or "MainMenu", 60)
 end
 
+-- Opens a mode of the old local mode menu, through the rows of the nested main menu that start it when there is one
+---@param bot ScriptBot
+---@param modeEntry string the local mode menu entry
+function menus.openLocalMode(bot, modeEntry)
+  if menus.onMenuScreen() then
+    menus.toMenuScreenHome(bot)
+    menus.openMenuScreenPath(bot, NEW_LOCAL_MODE_PATHS[modeEntry])
+  else
+    menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
+    menus.chooseEntry(bot, modeEntry, true)
+  end
+end
+
 -- Plays a local two player match on two keyboards from the local mode menu to its result and back out:
 -- both claim a device, both ready, both raise until the match ends, and the result names a winner or a draw
 ---@param bot ScriptBot
@@ -366,8 +476,8 @@ end
 ---@param gameScene string
 function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
-  menus.chooseEntry(bot, modeEntry, true)
+  local nested = menus.onMenuScreen()
+  menus.openLocalMode(bot, modeEntry)
   bot:waitForScene("CharacterSelect2p", 60)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   bot:shot("character-select-2p")
@@ -384,9 +494,13 @@ function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   end
   bot:log("result: " .. tostring(result.resultText) .. ", wins " .. tostring(result.p1Wins) .. "-" .. tostring(result.p2Wins))
 
-  menus.leaveSetup(bot, "CharacterSelect2p", "LocalGameModeSelectionScene")
-  menus.chooseEntry(bot, "back", true)
-  bot:waitForScene("MainMenu", 60)
+  if nested then
+    menus.leaveSetup(bot, "CharacterSelect2p")
+  else
+    menus.leaveSetup(bot, "CharacterSelect2p", "LocalGameModeSelectionScene")
+    menus.chooseEntry(bot, "back", true)
+    bot:waitForScene("MainMenu", 60)
+  end
 end
 
 return menus

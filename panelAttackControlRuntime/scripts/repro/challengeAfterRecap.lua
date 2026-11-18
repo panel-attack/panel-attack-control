@@ -6,6 +6,7 @@
 --- @arg keyboard  Which default keyboard the player claims the challenge with, 1 or 2 (default 1)
 --- @flag pad  Claim and drive the challenge with the connected controller instead of a keyboard
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
 
 local COUNTDOWN_FRAMES = 190
 local CLAIM_FRAMES = 25
@@ -117,7 +118,7 @@ end
 ---@param controls table
 local function beatChallenge(bot, controls)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
-  menus.chooseEntry(bot, "go_", true)
+  challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)
   claim(bot, controls)
 
