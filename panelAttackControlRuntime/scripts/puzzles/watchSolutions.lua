@@ -9,7 +9,7 @@ local InputCompression = require("common.data.InputCompression")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 -- The puzzles were recorded at level 10, any other level plays their inputs on a different board

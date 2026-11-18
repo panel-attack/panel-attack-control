@@ -2,7 +2,7 @@
 --- Steps the set's level slider and random colors toggle and puts both back, holds the hint key, moves
 --- the cursor and resets the puzzle, makes the wrong swap and checks the puzzle is lost and offered again,
 --- makes the right swap and checks it is solved, then leaves the next puzzle from the pause menu.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Classic Set 1 Puzzle 1 has three panels on the bottom row with a gap in column 3 and one swap to spend.
 -- The cursor starts on row 7 above them and covers its column and the one to its right.

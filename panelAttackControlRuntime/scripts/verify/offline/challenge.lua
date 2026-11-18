@@ -1,8 +1,8 @@
 --- Play Challenge mode: lose a stage, then abort the retry
 --- Steps the difficulty, loses stage one by topping out and checks it costs a continue, aborts the retry
 --- from the pause menu and checks that costs another, then leaves to the main menu.
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Fails unless the challenge is still on its first stage with this many continues spent
 ---@param bot ScriptBot

@@ -7,7 +7,7 @@
 --- @arg name  the name to log in with, for the lobby case
 --- @arg server  localhost for the lobby case on a local server
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 local touchHandler = require("client.src.ui.touchHandler")
 

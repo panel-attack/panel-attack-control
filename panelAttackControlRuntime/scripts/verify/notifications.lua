@@ -2,7 +2,7 @@
 --- On the main menu presses f2, photographs the notification and waits for it to leave, then presses f2 five times
 --- and photographs three notifications shown with two waiting their turn. In a Vs Self match presses ctrl+c and does the same.
 --- Checks a screenshot file was written and the clipboard holds the stacks.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the notification has slid in after 0.45 seconds
 local RISEN_FRAMES = 30

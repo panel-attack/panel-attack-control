@@ -4,8 +4,8 @@
 --- a second per frame, so the notifications move on film as they do when played however long a shot takes.
 --- @required out the absolute directory the frames go into
 --- @required clip screenshot, copy, stack or sceneChange
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
-local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.verify.filmClock")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")
 
 local LEAD_FRAMES = 40
 local TAIL_FRAMES = 40

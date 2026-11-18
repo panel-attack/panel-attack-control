@@ -2,10 +2,10 @@
 --- Chooses Whirlwind in the Challenge Mode menu, plays its last stage as a real match with no swaps until the stack tops
 --- out, and checks the match end reported its insert swaps to the run. Winning a level 10 stage is out of reach for a
 --- script, so the earlier stages and the run's last win are recorded through stand-in matches, as
---- verify/challengeAchievement does. Checks forbidden-tech and beat-whirlwind were saved to achievements.json.
+--- achievements/challengeAchievement does. Checks forbidden-tech and beat-whirlwind were saved to achievements.json.
 local json = require("common.lib.dkjson")
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local WHIRLWIND = 6
 

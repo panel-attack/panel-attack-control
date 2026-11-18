@@ -3,7 +3,7 @@
 --- then one confirms or cancels and the other must still be able to leave. Runs all four orders:
 --- player 1 or 2 leaving first, by confirming or cancelling. Fails when a cursor stays stuck.
 --- @arg selector  The grid element both players open, stageSelection by default
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local KEYS = menus.PLAYER_KEYS
 

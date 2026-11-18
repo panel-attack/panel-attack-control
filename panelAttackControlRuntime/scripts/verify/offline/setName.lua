@@ -1,6 +1,6 @@
 --- Set the player name: leave without saving, refuse a blank name, then type and confirm a new one
 --- The profile's own name is put back afterwards.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local NEW_NAME = "JamBoxBot"
 

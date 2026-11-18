@@ -6,7 +6,7 @@
 --- @arg name  the name to log in with, LobbyScreens if not given
 local Lobby = require("client.src.scenes.Lobby")
 local NetClient = require("client.src.network.NetClient")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)

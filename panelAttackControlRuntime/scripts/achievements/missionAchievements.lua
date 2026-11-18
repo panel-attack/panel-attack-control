@@ -8,7 +8,7 @@
 --- Both clear the profile's puzzle records and achievements first, and the records check clears its records again.
 --- @arg check solve (the default) or records
 local json = require("common.lib.dkjson")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 
 local SET_NAME = "Achievement Mission Check"

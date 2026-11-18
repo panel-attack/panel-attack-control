@@ -1,7 +1,7 @@
 --- Photograph the black fade between two scenes, held a quarter of the way through over the main menu
 --- Puts a fade from the main menu to itself on the navigation stack with its update held at a quarter of its length,
 --- where the black is half opaque, and shoots it. A render check: the real fade, starting a match, lasts 0.4 seconds.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local BlackFadeTransition = require("client.src.scenes.Transitions.BlackFadeTransition")
 
 return function(bot)

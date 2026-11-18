@@ -2,7 +2,7 @@
 ---@class VerifyChallengeRuns
 local challengeRuns = {}
 
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Starts a new run of the selected difficulty, throwing away the unfinished one an earlier run left
 ---@param bot ScriptBot

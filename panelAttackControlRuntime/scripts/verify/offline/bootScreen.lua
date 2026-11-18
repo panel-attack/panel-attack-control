@@ -1,7 +1,7 @@
 --- Photograph the loading screen the game shows while it boots
 --- Shows a boot scene whose setup reports one loading step and never finishes, and shoots it. A render check: the real
 --- boot passes before a command can shoot it.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local BootScene = require("client.src.scenes.BootScene")
 
 return function(bot)

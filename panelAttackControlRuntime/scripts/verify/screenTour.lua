@@ -3,7 +3,7 @@
 --- so two runs' shots folders can be compared. Next to each shot, a .layout.txt file lists every element on screen with
 --- where the layout put it, for comparing two checkouts' layouts without animations in the way.
 --- @arg settle  frames to wait after a screen opens before photographing it, 45 if left out
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the main menu entries photographed, with the scene each opens
 local SCREENS = {

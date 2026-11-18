@@ -1,7 +1,7 @@
 --- Walk the puzzle menu through a path of entries and photograph it with the last one highlighted
 --- Opens each entry of the path but the last, highlights the last, and takes a screenshot of the menu with its preview.
 --- @required path  Entries to walk, separated by commas, such as "Missions,Intermediate,Intermediate Inserts,4"
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---Splits the path argument into its entries.
 ---@param text string

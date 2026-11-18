@@ -21,7 +21,7 @@ local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 
 -- The mission set of the game's own puzzle file, which is what the mission suite scores a CPU against

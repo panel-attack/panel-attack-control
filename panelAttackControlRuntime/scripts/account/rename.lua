@@ -8,7 +8,7 @@
 local Lobby = require("client.src.scenes.Lobby")
 local save = require("client.src.save")
 local AccountLogin = require("tools.panelAttackControlRuntime.scripts.account.AccountLogin")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- how long the server may take to answer the login
 local LOGIN_FRAMES = 60 * 90

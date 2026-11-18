@@ -9,7 +9,7 @@ local PuzzleSet = require("client.src.PuzzleSet")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DEFAULT_FILE = "tools/panelAttackControlRuntime/useCases/ModemBlockStagedUseCases.json"
 -- a person takes as long as they take

@@ -4,7 +4,7 @@
 --- the Bronze preset at level 8 with one hidden column, the context the Invisible Area rule needs. Then plays Endless and
 --- Vs Yourself straight after, while the player still holds Invisible Area's training settings, and a plain Factory
 --- training, and checks each covers nothing.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local LEVEL = 8
 

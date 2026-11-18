@@ -4,7 +4,7 @@
 --- and is logged with the path that holds it.
 --- @arg only  Run only the offline scripts whose name contains this text
 local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the offline scripts that open a mode or a menu; fullscreen only toggles the window
 local SCRIPTS = {"challenge", "endless", "inputConfig", "localTimeAttack", "localVs", "options", "puzzle",

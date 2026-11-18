@@ -1,7 +1,7 @@
 --- Play Training with a preset garbage pattern and a custom one
 --- Steps the garbage pattern, checks moving the width slider switches it back to Custom, plays a match
 --- against the preset to game over, then leaves through the training menu to the main menu.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local PATTERN = "Garbage Pattern"
 

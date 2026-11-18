@@ -1,6 +1,6 @@
 --- Open the user id screen for the main server from the options, leave it with escape, then with return
 --- Shoots the screen with its prompt, field and warning. Return with the field left empty keeps the saved id.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Opens the user id screen for the main server from the user id page of the options
 ---@param bot ScriptBot

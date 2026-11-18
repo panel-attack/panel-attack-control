@@ -3,7 +3,7 @@
 --- presses Escape: in the frame the scene handles it, the match is aborted and the navigation stack drops towards the
 --- lobby, here the main menu as there is none. A behaviour check: watching a match takes two other games in an online
 --- room, and the offline Vs Self room starts its next game after the abort, so the leave is read in the frame it happens.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local inputManager = require("client.src.inputManager")
 
 return function(bot)

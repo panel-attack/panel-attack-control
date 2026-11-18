@@ -2,7 +2,7 @@
 --- Starts the mode through the main menu, waits into the match, then shoots it plain, with a score and less health,
 --- with stop time on the first stack and shake on the second, and with more prestop than the bar holds.
 --- @arg mode vsSelf, endless, timeAttack, puzzle or vs2p
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SETUPS = {
   vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame"},

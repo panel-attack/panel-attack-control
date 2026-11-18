@@ -9,8 +9,8 @@
 --- lastPlayedBefore (playing another difficulty before the game is closed), lastPlayedAfter (the menu after relaunching).
 --- @required out the absolute directory the frames go into
 --- @required clip menu, leave, quitBefore, quitAfter, nextStage, finish, lastPlayedBefore or lastPlayedAfter
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DIFFICULTY = 1
 local LAST_PLAYED_DIFFICULTY = 3

@@ -6,7 +6,7 @@
 --- @arg mode timeattack (the default) or training
 --- @arg preset for training: factory (the default), armageddon (the first attack file) or custom (4 wide, 2 high)
 local json = require("common.lib.dkjson")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@return table<string, boolean> unlocked
 local function savedUnlocks()

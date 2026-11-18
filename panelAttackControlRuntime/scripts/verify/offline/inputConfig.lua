@@ -2,7 +2,7 @@
 --- Moves the configuration slider to a keyboard configuration, rebinds its raise2 key to another key,
 --- checks the configuration took it, binds the original key back and leaves. Clear All Inputs and Reset
 --- Keys To Default are left out: leaving the menu saves the bindings, which would wipe the profile's own.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local KEY = "Raise2"
 local SPARE_KEY = "p"

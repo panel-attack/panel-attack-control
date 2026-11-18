@@ -5,8 +5,8 @@
 --- ends, so the game ends the match and records the win itself.
 --- @arg keyboard  Which default keyboard the player claims the challenge with, 1 or 2 (default 1)
 --- @flag pad  Claim and drive the challenge with the connected controller instead of a keyboard
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
 
 local COUNTDOWN_FRAMES = 190

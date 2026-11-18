@@ -11,7 +11,7 @@
 --- @arg expect the solution's swaps as row,column pairs separated by ;, for the captions
 --- @arg level the puzzle level to play at, default the profile's
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 

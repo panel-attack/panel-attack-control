@@ -7,7 +7,7 @@
 --- @arg board verticalInsert (the default), horizontalInsert, slide, holeSlide (the horizontal insert's board with the
 --- panel swapped into the bottom of the hole), stealth, catch, groundedCatch, tornado or shogun
 local json = require("common.lib.dkjson")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SET_NAME = "Achievement Frame Trick Check"
 -- the plans' waits are timed to this level's pop and hover times

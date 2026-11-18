@@ -17,7 +17,7 @@ local save = require("client.src.save")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- a card is fully risen this many frames into its animation
 local CARD_RISEN_FRAME = 12

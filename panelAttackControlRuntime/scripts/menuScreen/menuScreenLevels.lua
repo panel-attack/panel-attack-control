@@ -2,7 +2,7 @@
 --- Opens Single Player and Settings from Home with the keyboard and comes back with escape, checking back lands on
 --- the row that was opened, then moves the mouse onto Multiplayer, checking that leaves the selection alone, clicks it
 --- and photographs the menu it opens. Needs a checkout whose main menu is a menu screen of levels.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- where Home's second row sits on the 1280x720 canvas: the list starts at 40,86 and rows are about 60 tall
 local MULTIPLAYER_ROW = {x = 200, y = 86 + 60 + 6 + 30}

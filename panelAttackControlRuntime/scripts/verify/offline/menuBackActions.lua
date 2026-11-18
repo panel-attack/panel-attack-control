@@ -2,7 +2,7 @@
 --- Opens the design helper over the main menu, shoots it and presses Escape, then leaves the options menu through a 5 second
 --- message transition: Return at a third of a second must not skip it, Return after a second and a half must. A render
 --- and behaviour check: the design helper is only on the main menu with a debug setting, and messages come from network errors.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local DesignHelper = require("client.src.scenes.DesignHelper")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 

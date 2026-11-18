@@ -13,7 +13,7 @@
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local LevelPresets = require("common.data.LevelPresets")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 

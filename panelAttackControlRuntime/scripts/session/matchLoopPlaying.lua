@@ -4,7 +4,7 @@
 --- @arg play  random to mash, or cpu to read the grid and swap on purpose through CpuPlanner, random by default
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   local driver = inputDrivers.create(bot, bot:arg("input", "keyboard") == "pad")

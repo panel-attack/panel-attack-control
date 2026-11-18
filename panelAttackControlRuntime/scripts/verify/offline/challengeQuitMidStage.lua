@@ -1,8 +1,8 @@
 --- Start a Challenge Mode stage and stay in it
 --- Starts a new run of the easiest difficulty, starts its first stage and leaves the game in the running
 --- match, so the game can be force quit mid-stage. verify/offline/challengeContinue checks what that cost.
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DIFFICULTY = 1
 

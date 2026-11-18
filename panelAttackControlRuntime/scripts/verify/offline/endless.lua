@@ -1,7 +1,7 @@
 --- Play Endless from its menu to game over
 --- Raises the level, pauses and resumes, raises the stack until it tops out, checks the result and the
 --- saved replay, then leaves to the main menu.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)

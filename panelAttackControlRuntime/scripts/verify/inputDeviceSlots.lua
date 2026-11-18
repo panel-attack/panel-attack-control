@@ -1,7 +1,7 @@
 --- Photograph the input device icons: the claim overlay's slots and character select's input button
 --- Opens local Vs, claims a keyboard for player one and shoots the overlay, shoots it again with player two's key
 --- half held, finishes the claim and shoots character select, then leaves to the main menu.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)

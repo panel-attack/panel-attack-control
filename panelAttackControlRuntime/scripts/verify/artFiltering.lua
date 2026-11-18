@@ -4,7 +4,7 @@
 --- The character is whatever the profile's conf.json selects.
 --- @required panels  id of the panel set to pick in the panel selector
 --- @arg scale  canvas scale the run has to be at, fails otherwise; any scale if left out
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local KEYS = menus.PLAYER_KEYS[1]
 -- long enough for the countdown to finish and panels to be on screen

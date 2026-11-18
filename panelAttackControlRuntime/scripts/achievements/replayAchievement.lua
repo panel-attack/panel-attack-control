@@ -2,7 +2,7 @@
 --- Plays Endless to game over to record a replay, then watches it fast-forwarded twice from the replay browser: first
 --- under another name, which must unlock nothing, then under the player's own name, which must unlock the row.
 local json = require("common.lib.dkjson")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local STUDY_REPLAY = "study-a-replay-of-one-of-your-games"
 

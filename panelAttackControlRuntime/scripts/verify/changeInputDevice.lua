@@ -3,7 +3,7 @@
 --- cursors after player 1's run that frame with no device. Checks the overlay opens, both players can
 --- claim again and player 1's cursor still moves afterwards.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local KEYS = menus.PLAYER_KEYS
 

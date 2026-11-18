@@ -2,8 +2,8 @@
 --- Checks the menu offers to continue the easiest difficulty's run with the expected continues spent,
 --- continues it, checks leaving its stage warns that it counts as a loss, and leaves to count it.
 --- @arg continues  How many continues the run should have spent, 1 by default
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DIFFICULTY = 1
 

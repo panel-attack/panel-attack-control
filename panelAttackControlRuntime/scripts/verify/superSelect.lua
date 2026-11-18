@@ -3,7 +3,7 @@
 --- one, then puts the cursor on Magellan: a tap of the select key picks the character and leaves the stage, holding it
 --- for most of a second picks the character's stage as well.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local CHARACTER = "PA_Magellan"
 local KEYS = menus.PLAYER_KEYS[1]

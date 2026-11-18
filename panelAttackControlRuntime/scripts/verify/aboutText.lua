@@ -1,6 +1,6 @@
 --- Photograph the options' About Themes text at the top, a few lines down and a page down, for comparing two checkouts
 --- @arg settle  frames to wait before each photograph, 30 if left out
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   local settle = tonumber(bot:arg("settle", "30"))

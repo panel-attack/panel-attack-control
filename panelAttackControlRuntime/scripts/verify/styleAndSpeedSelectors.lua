@@ -1,7 +1,7 @@
 --- Open Endless's style selector and speed slider and check each changes its setting and lets the cursor go
 --- Switches the style through the style selector, and again if that left it modern so the speed slider
 --- shows, raises the speed with it, and after each checks the setting changed and the cursor moves off the element again.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local KEYS = menus.PLAYER_KEYS[1]
 

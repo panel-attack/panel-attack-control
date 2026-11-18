@@ -2,7 +2,7 @@
 --- Plays every swap of the board the match starts with headlessly, picks one that makes a x2 chain or a +4,
 --- walks the cursor there with the player's keys and swaps, aborts from the pause menu, then checks the
 --- game logged the unlock, saved it to achievements.json in the save directory and showed its notification.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local Puzzle = require("common.engine.Puzzle")
 local LevelPresets = require("common.data.LevelPresets")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")

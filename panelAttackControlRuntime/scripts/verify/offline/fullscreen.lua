@@ -1,5 +1,5 @@
 --- Toggle fullscreen from the main menu on and back off
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Activates the fullscreen entry and fails unless the window ends up in the wanted mode
 ---@param bot ScriptBot

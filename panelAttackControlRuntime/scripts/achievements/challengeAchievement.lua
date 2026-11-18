@@ -3,8 +3,8 @@
 --- the run wins of every stage through ChallengeMode:recordStageResult, since playing all ten stages is out of reach for
 --- a script. Checks beat-breezy and its no-continues row were saved to achievements.json.
 local json = require("common.lib.dkjson")
-local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@return table<string, boolean> unlocked
 local function savedUnlocks()

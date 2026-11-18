@@ -3,7 +3,7 @@
 --- steps Save replays publicly with right, raises the master volume with right, checks each reached config and puts it back,
 --- photographing every menu. Needs a checkout whose settings menus change settings in place.
 --- @arg language a language code such as GE or JP to show the menus in, the profile's language by default
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@param bot ScriptBot
 ---@param entry string

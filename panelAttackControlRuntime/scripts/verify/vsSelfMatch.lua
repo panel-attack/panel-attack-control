@@ -1,6 +1,6 @@
 --- Start a Vs Self match and check that its simulation clock advances
 --- Takes screenshots of character select and the match. Does not check their contents or play the match.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- long enough for the countdown to finish and panels to be on screen
 local SETTLE_FRAMES = 240

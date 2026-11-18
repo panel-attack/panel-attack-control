@@ -2,7 +2,7 @@
 --- Opens the Characters tab, moves down past the last row onto the back button and shoots it, checks up returns to the last
 --- row and down from the button wraps to the first, then leaves the tab from the button with x (back) and, reopened, with
 --- z (select), and finally with Escape.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local function scene()
   return GAME.navigationStack:getActiveScene()

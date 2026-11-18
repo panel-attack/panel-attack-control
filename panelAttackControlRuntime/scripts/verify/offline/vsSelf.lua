@@ -1,7 +1,7 @@
 --- Play Vs Self: abort one match from the pause menu, then play another to game over
 --- Lowers the level, leaves the first match through pause and back, readies up again, raises the stack
 --- until it tops out, checks the result and the saved replay, then leaves to the main menu.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)

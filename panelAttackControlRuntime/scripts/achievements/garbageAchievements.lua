@@ -5,7 +5,7 @@
 --- @arg board chain (a chain off garbage, the default), secondTier, thirdTier, twoHeights (one garbage clear whose panels
 --- land at two heights), threeHeights or sameHeight (its panels land together, one link)
 local json = require("common.lib.dkjson")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SET_NAME = "Achievement Garbage Check"
 

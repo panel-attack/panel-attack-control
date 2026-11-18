@@ -5,7 +5,7 @@
 --- @arg seconds how long to film, default 12
 --- @arg every frames between shots, default 3
 -- The cover is a mock drawn by this command only; the game has no hidden column option yet.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local PlayerStack = require("client.src.PlayerStack")
 
 local LEVEL = 8

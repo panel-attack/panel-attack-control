@@ -3,7 +3,7 @@
 --- the sound test, a debug toggle, system info, and the character and stage grids in Manage Mods.
 --- Leaves out the about page links, which open a browser. On a nested main menu, whose Settings change most settings in place,
 --- it steps Language in the Settings list and opens the debug, about, user id and mod pages from their Settings rows.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Opens an options page from the base page and checks it is the one showing
 ---@param bot ScriptBot

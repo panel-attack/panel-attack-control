@@ -1,7 +1,7 @@
 --- Paint into the puzzle editor's garbage queue and check the buffer after each step
 --- Opens a garbage chain puzzle in the editor and clicks and drags through the game's touch handler, since love's event queue cannot carry a drag.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local touchHandler = require("client.src.ui.touchHandler")
 

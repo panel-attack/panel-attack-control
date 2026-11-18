@@ -2,7 +2,7 @@
 --- Starts Vs Self through the menus, then shows the catch-up scene for that match with its update held, so it neither
 --- runs the match nor leaves, and shoots it once its progress is filled in. A render check: a spectator reaches this
 --- screen only by joining an online match already under way, which no command drives yet.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local GameCatchUp = require("client.src.scenes.GameCatchUp")
 
 return function(bot)

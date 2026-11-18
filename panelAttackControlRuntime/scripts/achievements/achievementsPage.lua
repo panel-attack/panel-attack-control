@@ -3,7 +3,7 @@
 --- row tagged UNLOCKED and marked done and the locked x7 row's best so far, marked open. Picks Open in the filter row at
 --- the top of the list and checks the x2 row is gone, then leaves and comes back to check the UNLOCKED tag cleared.
 --- Needs a checkout whose main menu has the Achievements row.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@param bot ScriptBot
 ---@param entry string

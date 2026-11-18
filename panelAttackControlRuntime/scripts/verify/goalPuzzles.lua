@@ -5,7 +5,7 @@
 --- at a time, with a shot of the goal box at the start, half completed, won and lost, and once the winning card's
 --- stamp has played out.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SET_NAME = "Goal Check"
 

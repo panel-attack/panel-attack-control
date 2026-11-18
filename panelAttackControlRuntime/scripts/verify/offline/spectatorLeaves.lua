@@ -3,7 +3,7 @@
 --- joining as a spectator would have at load, shoots it, presses Escape and checks the main menu returns. A behaviour
 --- check: spectating needs two other games in an online room.
 --- @flag notSpectating leave the room unspectated, to check Escape alone does not leave it
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)

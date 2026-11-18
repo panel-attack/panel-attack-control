@@ -4,7 +4,7 @@
 --- was replaced in the pane by a new one at the end. Then records a best toward a goal any mode can do, checks it is
 --- marked partly done with its best in a badge, opens it and checks Single Player opened and the pane was left, checks
 --- back returns into the pane on that goal, and opens a goal of one mode and checks that mode's scene opened. Needs a checkout whose main menu has the Goals row.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local AchievementGoalLevels = require("client.src.achievements.AchievementGoalLevels")
 
 ---@return table

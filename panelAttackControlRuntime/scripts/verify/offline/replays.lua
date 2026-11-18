@@ -1,6 +1,6 @@
 --- Watch a replay: play a short Endless game, find its replay in the browser and play it back
 --- Changes the playback speed, pauses, advances a frame, resumes and pauses with Return, leaves the replay, goes up a folder with Backspace and leaves the browser.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Plays Endless to game over so the browser opens on a folder with a fresh replay in it
 ---@param bot ScriptBot

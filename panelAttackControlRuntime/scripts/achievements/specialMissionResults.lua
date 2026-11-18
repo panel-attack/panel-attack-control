@@ -5,7 +5,7 @@
 --- held on every frame of play. The log names the measurements.
 --- @arg mode timeattack (the default), endless, vsSelf, factory (training's Factory pattern), training6x3 (a custom 6 by 3
 --- pattern) or largeGarbage (training's Large Garbage pattern, played at level 8)
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DEFAULT_LEVEL = 10
 

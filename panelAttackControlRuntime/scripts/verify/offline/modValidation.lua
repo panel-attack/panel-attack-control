@@ -2,7 +2,7 @@
 --- Shows the warning for a made-up invalid mod with a reason too long for the screen, as boot would with broken mods installed, shoots it, scrolls it down a
 --- page and shoots it again, then checks Escape returns to the main menu. A render check: the real warning needs broken
 --- mods in the save directory at boot.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local ModLoader = require("client.src.mods.ModLoader")
 local ModValidationScene = require("client.src.scenes.ModValidationScene")
 

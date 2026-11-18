@@ -16,8 +16,8 @@ local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.Onlin
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
-local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.verify.filmClock")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")
 
 -- how long either side waits for the other to arrive or answer
 local PARTNER_FRAMES = 60 * 120

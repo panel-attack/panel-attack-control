@@ -2,7 +2,7 @@
 --- Single Player > Endless must open EndlessMenu, Settings > About the options on their about page, Settings >
 --- Controls the input configuration. Leaving each must land on the level and row it was opened from. Needs a
 --- checkout whose main menu is a menu screen of levels.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@param bot ScriptBot
 ---@param entry string

@@ -2,7 +2,7 @@
 --- Enters General's pane, clicks the Audio row in the list and checks Audio's pane is the one entered with only Audio marked
 --- opened, backs out to the list, then changes the fixed scale in Graphics and checks leaving the pane stops showing the
 --- game scale. Photographs every step and puts the scale type back. Needs a checkout whose menu levels have onLeave.
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the window position of a canvas point, the inverse of Game:transform_coordinates
 ---@param x number

@@ -3,7 +3,7 @@
 --- presses a finger on player one's slot for a few frames, which is too short, then holds it there until touch is
 --- claimed and the overlay closes.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local finger = {down = false, x = 0, y = 0}
 local originalIsDown, originalGetPosition = love.mouse.isDown, love.mouse.getPosition

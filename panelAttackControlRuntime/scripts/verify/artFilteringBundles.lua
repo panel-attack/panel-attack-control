@@ -5,7 +5,7 @@
 --- @required character  id of the character bundle
 --- @required stage  id of the stage bundle to pick in the stage selector
 --- @arg scale  canvas scale the run has to be at, fails otherwise; any scale if left out
-local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 
 local KEYS = menus.PLAYER_KEYS[1]
