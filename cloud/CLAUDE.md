@@ -60,8 +60,8 @@ frame%05d.png -pix_fmt yuv420p clip.mp4` gives a smooth video whatever the rende
 
 ## Reproducing, fixing and showing a fix
 
-1. Reproduce first: a failing test (TDD), or a script under `panelAttackControlRuntime/scripts/repro/` with a
-   screenshot of the bug.
+1. Reproduce first: a failing test (TDD), or a script under `panelAttackControlRuntime/scripts/scratch/` with a
+   screenshot of the bug. Scratch scripts are not committed.
 2. Fix, then run the failing test, the full suite and diagnostics.
 3. Capture after shots or a video of the fix in the game.
 4. Commit on a branch (`cloud/<topic>`) and push it to origin.
