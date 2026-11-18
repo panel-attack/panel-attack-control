@@ -3,6 +3,7 @@
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required name  The variation's whole name, as cpu/situations prints it
 --- @arg boards  Set to log the board every time its colours move
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
@@ -24,8 +25,9 @@ return function(bot)
                 bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
               end
             end
-            if brain.lastDecision and brain.lastDecision ~= decision then
-              decision = brain.lastDecision
+            local last = cpuWatch.lastDecision(brain)
+            if last and last ~= decision then
+              decision = last
               bot:log(decision)
             end
             local now = picture(stack, {converting = true, rowDigits = 2})

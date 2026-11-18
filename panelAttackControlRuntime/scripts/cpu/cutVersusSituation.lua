@@ -17,6 +17,7 @@
 --- @arg player  Which of the game's stacks is cut, 1 by default
 --- @arg sends  How many frames past the cut to record what the sender sends, 0 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
@@ -63,6 +64,10 @@ local function checked(player)
   player.thinkBudget = ThinkBudget.new(math.huge)
   player.strict = false
   local brain = player.implementation
+  -- Played as cpu/claims plays it, its checks changing nothing a cut takes off the stack.
+  if cpuWatch.on(brain, {claims = true, audit = true}) then
+    return
+  end
   brain.verifying, brain.auditing = true, true
   local swapRefused = brain.swapRefused
   if swapRefused then
@@ -507,6 +512,11 @@ local function logCut(bot, cut, sendFrames, risingRows, revealedRows)
   end
 
   local problems = {}
+  if not cut.sender and #situation.pieces > 0 then
+    problems[#problems + 1] = string.format("%d blocks on their way, which a situation with no sender cannot carry",
+                                            #situation.pieces)
+    situation.pieces = {}
+  end
   local _, built = CpuSituations.encodedMatch(situation)
   situation.fields = fieldsBetween(stack, built, ids)
   _, built = CpuSituations.encodedMatch(situation)

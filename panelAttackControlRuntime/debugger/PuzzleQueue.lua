@@ -556,6 +556,28 @@ local function unreadKeysOf(entry)
   return names
 end
 
+-- The puzzle as a file of this version writes it: a version 4 file lists goals where a version 3 one names a type
+---@param puzzle table Version 3 puzzle keys
+---@param text string the file's text
+---@return table
+local function inFileVersion(puzzle, text)
+  local version = tonumber(string.match(text, '"Version"%s*:%s*(%d+)'))
+  local puzzleType = puzzle["Puzzle Type"]
+  if not version or version < 4 or type(puzzleType) ~= "string" then
+    return puzzle
+  end
+  local written = {}
+  for key, value in pairs(puzzle) do
+    written[key] = value
+  end
+  written["Puzzle Type"] = {}
+  for i, goal in ipairs(Puzzle.goalsOfLegacyType(string.lower(puzzleType))) do
+    written["Puzzle Type"][i] = Puzzle.goalToFile(goal)
+  end
+
+  return written
+end
+
 -- Adds a puzzle to the named set of BuiltMissions.json, creating the set when it is new. A puzzle with a key this
 -- game's loader does not read is refused unless allowUnread, since that loader then hides the whole set.
 ---@param puzzle table Version 3 puzzle keys
@@ -577,7 +599,7 @@ function PuzzleQueue.appendToSet(puzzle, setName, file, setDescription, allowUnr
   if not text then
     return nil, "cannot read " .. file
   end
-  local ok, updated, index = pcall(PuzzleQueue.insertEntry, text, puzzle, setName, setDescription)
+  local ok, updated, index = pcall(PuzzleQueue.insertEntry, text, inFileVersion(puzzle, text), setName, setDescription)
   if not ok then
     return nil, "cannot place the puzzle in " .. file .. ": " .. tostring(updated)
   end

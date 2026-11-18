@@ -36,6 +36,7 @@ local GAME_SCALE = 3
 -- PlanOverlay.drawGhost draws 8 * scale pixel cells, 6 wide and 12 or more rows tall
 local GHOST_SCALE = 2
 local GHOST_HEIGHT = 14 * 8 * GHOST_SCALE + PAD
+local GHOST_WIDTH = 6 * 8 * GHOST_SCALE + PAD
 local NOTE_HEIGHT = 30
 local NOTE_LIMIT = 200
 local WHEEL_ROWS = 3
@@ -960,7 +961,7 @@ function DebuggerScene:releaseCharacters()
   self.modUsers = {}
 end
 
--- Draws one stack of a slot where layout put it, with the plan's route over it while paused
+-- Draws one stack of a slot where layout put it, with its cards and pop effects, and the plan's route over all of it while paused
 ---@param slot DebuggerSlot
 ---@param rect DebuggerSlotRect
 ---@param stack table PlayerStack
@@ -972,6 +973,7 @@ function DebuggerScene:drawStack(slot, rect, stack, matchEnded)
     stack:moveForRenderIndex(stack.renderIndex or rect.seat)
   end
   stack:render(matchEnded, 0, 0)
+  stack:renderEffects()
   stack:drawMultibar()
   if stack.garbageTarget then
     Telegraph:render(stack, stack.garbageTarget)
@@ -1145,10 +1147,11 @@ function DebuggerScene:drawPlanPanel()
   -- garbage on a stack is drawn as its sender's, as PlayerStack:render does
   local stack = self:selectedStack(slot)
   local source = stack and (stack.garbageSource or stack)
-  PlanOverlay.drawGhost(preview or plan, textX, top, GHOST_SCALE, panels[stack and stack.panels_dir or config.panels],
-                        source and source.character)
-  local hits = PlanOverlay.drawPanel(plan, textX, top + GHOST_HEIGHT, limit, height - top - GHOST_HEIGHT - PAD,
-                                     ranking ~= plan and ranking or nil, ranks, previewIndex)
+  -- the lines run down the column's whole height, beside the board the plan claims and then under it
+  local hits = PlanOverlay.drawPanel(plan, textX, top, limit, height - top - PAD, ranking ~= plan and ranking or nil, ranks,
+                                     previewIndex, {width = GHOST_WIDTH + PAD, bottom = top + GHOST_HEIGHT})
+  PlanOverlay.drawGhost(preview or plan, textX + PAD, top + PAD, GHOST_SCALE,
+                        panels[stack and stack.panels_dir or config.panels], source and source.character)
   self.planHits = ranking and {slot = self.selectedSlot, seat = self.selectedSeat, frame = ranking.frame, hits = hits} or nil
   GraphicsUtil.setColor(1, 1, 1, 1)
 end

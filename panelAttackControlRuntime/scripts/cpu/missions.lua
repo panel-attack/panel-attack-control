@@ -6,8 +6,10 @@
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
 --- @arg file  A puzzle file to score on its own instead of the game's missions and the CPU's, e.g. client/tests/StateBasedCPUMissions/BuiltMissions.json
 --- @arg level  The level every mission is played at, instead of 10 or the level its set's name asks for (" at level 8")
+--- @arg frames  The longest a mission may run before it counts as a timeout, 4000 by default
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("client.src.debug.HeadlessMission")
 
@@ -20,6 +22,7 @@ return function(bot)
 
   local missions = cpuRun.missionsMatching(bot, bot:arg("filter"))
   local level = bot:arg("level") and cpuRun.number(bot, "level", 10)
+  local maxFrames = bot:arg("frames") and cpuRun.number(bot, "frames", 4000)
   for _, mission in ipairs(missions) do
     mission.level = level or mission.level
   end
@@ -37,6 +40,18 @@ return function(bot)
     driverFor = function(_, match, stack)
       checks = cpuRun.noChecks()
       local player = HeadlessMission.playerFor(id, match, stack)
+      -- HeadlessMission asks the player for its claims under CPU_VERIFY and for its statistics after every mission: a
+      -- player that takes an observer answers both through its watch.
+      local watch = cpuWatch.on(player.implementation, {claims = os.getenv("CPU_VERIFY") ~= nil,
+                                                        audit = os.getenv("STATE_BASED_CPU_AUDIT") ~= nil})
+      if watch then
+        player.verify = function()
+          return watch:verify()
+        end
+        player.statistics = function()
+          return watch:statistics()
+        end
+      end
       return cpuRun.checked(player, match, stack, checks)
     end
   end
@@ -48,7 +63,7 @@ return function(bot)
     local totalRankings, totalCommits = 0, 0
     local found, audit, outranked = {}, {}, 0
     local started = love.timer.getTime()
-    local score = HeadlessMission.score(missions, driverFor, nil, function(mission, attempt)
+    local score = HeadlessMission.score(missions, driverFor, maxFrames, function(mission, attempt)
       local think = HeadlessMission.lastThinkBudget
       local counted = HeadlessMission.lastStatistics
       say(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d decisions=%d refused=%d overBudget=%d thought=%d unseen=%d%s",

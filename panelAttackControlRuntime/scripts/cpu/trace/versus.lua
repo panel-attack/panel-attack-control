@@ -9,6 +9,7 @@
 --- @arg boards  Set to log the board every time its colours move
 --- @arg replay  Set to save the game as a replay under replays/trace, to watch with replays/watch
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
@@ -75,8 +76,9 @@ return function(bot)
                                 stack.chain_counter, plan.description))
         end
       end
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
       local pressing = (brain.queuedPlans or {})[1]
