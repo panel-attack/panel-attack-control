@@ -1,8 +1,9 @@
 --- Check that Training's Special Missions start Invisible Area: Training Bronze with the leftmost column covered
 --- Opens Training, then Special Missions, picks Invisible Area, sets level 8 in character select and plays until the stack
 --- tops out. Checks the stack covers one column, shoots the match, and checks the match end was evaluated as training on
---- the Bronze preset at level 8 with one hidden column, the context the Invisible Area rule needs. Then opens a plain
---- Factory training and checks it covers nothing.
+--- the Bronze preset at level 8 with one hidden column, the context the Invisible Area rule needs. Then plays Endless and
+--- Vs Yourself straight after, while the player still holds Invisible Area's training settings, and a plain Factory
+--- training, and checks each covers nothing.
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
 local LEVEL = 8
@@ -18,6 +19,27 @@ local function chooseLevel(bot, wanted)
   if bot:state().level ~= wanted then
     bot:fail("the level is " .. tostring(bot:state().level) .. ", not " .. wanted)
   end
+end
+
+-- the modes played after Invisible Area that must show every column: the Single Player row, its setup and game scenes
+local LATER_MODES = {
+  {row = "menu_endless", setup = "EndlessMenu", game = "EndlessGame", shot = "endless-match"},
+  {row = "menu_vs_yourself", setup = "CharacterSelectVsSelf", game = "VsSelfGame", shot = "vs-self-match"},
+}
+
+-- Opens a Single Player row from the main menu, which leaving a mode returns to inside Single Player
+---@param bot ScriptBot
+---@param mode table
+local function openSinglePlayerMode(bot, mode)
+  if bot:selectEntry("menu_single_player", {exact = true}) then
+    bot:tap("return", 30)
+  end
+  if not bot:selectEntry(mode.row, {exact = true}) then
+    bot:fail("no row " .. mode.row .. ", highlighted: " .. tostring(bot:selectedText()))
+  end
+  bot:tap("return", 30)
+  bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForScene(mode.setup, 60)
 end
 
 ---@param bot ScriptBot
@@ -42,10 +64,10 @@ return function(bot)
 
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
-  menus.chooseEntry(bot, "Special Missions", true)
+  menus.chooseEntry(bot, "achievement_category_special_missions", true)
   bot:waitForScene("SpecialMissionsMenu", 60)
   bot:shot("special-missions")
-  menus.chooseEntry(bot, "Invisible Area", true)
+  menus.chooseEntry(bot, "special_mission_invisible_area", true)
   bot:waitForScene("CharacterSelectVsSelf", 60)
   menus.claimDevices(bot, {"z"})
   chooseLevel(bot, LEVEL)
@@ -77,6 +99,27 @@ return function(bot)
   menus.leaveSetup(bot, "CharacterSelectVsSelf", "SpecialMissionsMenu")
   menus.chooseEntry(bot, "back", true)
   bot:waitForScene("TrainingMenu", 60)
+  menus.chooseEntry(bot, "back", true)
+  menus.toMainMenu(bot)
+
+  -- straight after Invisible Area, while the player still holds its training settings
+  for _, mode in ipairs(LATER_MODES) do
+    openSinglePlayerMode(bot, mode)
+    menus.claimDevices(bot, {"z"})
+    menus.startMatch(bot, mode.setup, mode.game)
+    menus.checkClockRuns(bot)
+    local modeStack = localStack(bot)
+    bot:log(mode.game .. " hidden columns " .. tostring(modeStack.hiddenColumns))
+    if modeStack.hiddenColumns ~= 0 then
+      bot:fail(mode.game .. " after Invisible Area should cover nothing")
+    end
+    bot:wait(120)
+    bot:shot(mode.shot)
+    menus.abortMatch(bot, mode.setup)
+    menus.leaveSetup(bot, mode.setup)
+  end
+
+  openSinglePlayerMode(bot, {row = "menu_training", setup = "TrainingMenu"})
   if not bot:selectEntry("Garbage Pattern", {exact = true}) then
     bot:fail("no Garbage Pattern entry")
   end

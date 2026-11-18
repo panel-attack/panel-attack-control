@@ -1,19 +1,20 @@
 --- Make a x2 chain or a +4 combo in Vs Self, abort the match and check the achievement unlocked
 --- Plays every swap of the board the match starts with headlessly, picks one that makes a x2 chain or a +4,
 --- walks the cursor there with the player's keys and swaps, aborts from the pause menu, then checks the
---- game logged the unlock and saved it to achievements.json in the save directory.
+--- game logged the unlock, saved it to achievements.json in the save directory and showed its notification.
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 local Puzzle = require("common.engine.Puzzle")
 local LevelPresets = require("common.data.LevelPresets")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
-local ChainDetector = require("client.src.achievements.detectors.ChainDetector")
-local ComboDetector = require("client.src.achievements.detectors.ComboDetector")
+local AchievementChainDetector = require("client.src.achievements.detectors.AchievementChainDetector")
+local AchievementComboDetector = require("client.src.achievements.detectors.AchievementComboDetector")
 local json = require("common.lib.dkjson")
 
 -- the trial match is a moves puzzle that settles well inside this
 local TRIAL_FRAMES = 400
 local RAISE_ATTEMPTS = 6
+local MATCH_ATTEMPTS = 5
 
 ---@return Stack
 local function playerStack()
@@ -28,14 +29,15 @@ local function trySwap(boardString, row, column)
                                                                 LevelPresets.getModern(1))
   local stack = match.stacks[1]
   stack:receiveConfirmedInput("AA" .. KeyDataEncoding.swap .. string.rep(stack:idleInput(), TRIAL_FRAMES))
-  local chains, combos = ChainDetector(stack), ComboDetector(stack)
+  local chains, combos = AchievementChainDetector(stack), AchievementComboDetector(stack)
   while not match:hasEnded() and stack.clock < TRIAL_FRAMES do
     match:run()
   end
   return chains.values.bestChain, combos.values.bestCombo
 end
 
--- Finds a swap on the player's board that makes a x2 chain or a +4 and returns its left panel
+-- Finds a swap on the player's board that makes a x2 chain or a +4 and returns its left panel, the row it unlocks and
+-- the board it was found on
 local function findUnlockingSwap(bot, stack)
   local boardString = Puzzle.toPuzzleString(stack.panels)
   bot:log("board " .. boardString)
@@ -49,7 +51,7 @@ local function findUnlockingSwap(bot, stack)
         end
         if chain >= 2 or combo >= 4 then
           bot:log("swap at row " .. row .. " column " .. column .. " makes chain " .. chain .. " and combo " .. combo)
-          return left, chain >= 2 and "x2-chain" or "4-combo"
+          return left, chain >= 2 and "x2-chain" or "4-combo", boardString
         end
       end
     end
@@ -68,12 +70,16 @@ local function locate(stack, panel)
 end
 
 -- Walks the cursor onto the panel, following it if the stack rises meanwhile, and swaps
-local function swapAt(bot, stack, panel, keys)
+-- Returns false without swapping if a new row came in, since the search's board is then not the board any more
+local function swapAt(bot, stack, panel, keys, boardString)
   for _ = 1, 30 do
     local row, column = locate(stack, panel)
     if stack.cur_row == row and stack.cur_col == column then
+      if Puzzle.toPuzzleString(stack.panels) ~= boardString then
+        return false
+      end
       bot:tap(keys.swap, 4)
-      return
+      return true
     end
     local key = (stack.cur_row < row and keys.up) or (stack.cur_row > row and keys.down) or
                 (stack.cur_col < column and keys.right) or keys.left
@@ -82,15 +88,9 @@ local function swapAt(bot, stack, panel, keys)
   bot:fail("the cursor never reached the swap: " .. bot:stateSummary())
 end
 
-return function(bot)
-  love.filesystem.remove("achievements.json")
-  menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
-  menus.claimDevices(bot, {"z"})
-  menus.moveCursorTo(bot, "levelSelection", "left")
-  menus.adjustSelection(bot, "left", 9)
-  bot:log("level " .. tostring(bot:state().level))
-
+-- Starts a Vs Self match and looks for an unlocking swap, raising new rows in while its board has none
+-- Returns the player's stack and, when one was found, the swap's left panel, the row it unlocks and the board searched
+local function startMatchWithUnlockingSwap(bot)
   menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
   local stack = playerStack()
   if not bot:waitForState(function()
@@ -99,20 +99,64 @@ return function(bot)
     bot:fail("the countdown never ended: " .. bot:stateSummary())
   end
 
-  -- a board without such a swap gets a new row raised in until one has it
-  local panel, expectedId = findUnlockingSwap(bot, stack)
+  local panel, expectedId, board = findUnlockingSwap(bot, stack)
   for _ = 1, RAISE_ATTEMPTS do
     if panel then
       break
     end
     bot:press(menus.PLAYER_KEYS[1].raise, 20)
     bot:wait(10)
-    panel, expectedId = findUnlockingSwap(bot, stack)
+    panel, expectedId, board = findUnlockingSwap(bot, stack)
+  end
+  return stack, panel, expectedId, board
+end
+
+return function(bot)
+  love.filesystem.remove("achievements.json")
+  -- rows unlocked by earlier runs in this profile were loaded at startup and would not be announced again
+  GAME.achievements.progress.unlocked = {}
+  menus.toMainMenu(bot)
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.claimDevices(bot, {"z"})
+  menus.moveCursorTo(bot, "levelSelection", "left")
+  menus.adjustSelection(bot, "left", 9)
+  bot:log("level " .. tostring(bot:state().level))
+
+  -- the board is random, so a match whose board has no such swap is aborted and another started
+  local stack, panel, expectedId, board
+  for attempt = 1, MATCH_ATTEMPTS do
+    stack, panel, expectedId, board = startMatchWithUnlockingSwap(bot)
+    if panel then
+      break
+    end
+    bot:log("match " .. attempt .. " had no unlocking swap, starting another")
+    -- raising may already have topped the match out, which returns to character select by itself
+    if bot:state().scene == "VsSelfGame" and not bot:state().matchEnded then
+      menus.abortMatch(bot, "CharacterSelectVsSelf")
+    else
+      bot:waitForScene("CharacterSelectVsSelf", 600)
+    end
+    love.filesystem.remove("achievements.json")
   end
   if not panel then
-    bot:fail("no swap made a x2 chain or a +4 after raising " .. RAISE_ATTEMPTS .. " times")
+    bot:fail("no swap made a x2 chain or a +4 in " .. MATCH_ATTEMPTS .. " matches")
   end
-  swapAt(bot, stack, panel, menus.PLAYER_KEYS[1])
+  -- the stack keeps rising, so a swap whose board changed on the way is searched for again
+  local swapped = false
+  for _ = 1, MATCH_ATTEMPTS do
+    swapped = swapAt(bot, stack, panel, menus.PLAYER_KEYS[1], board)
+    if swapped then
+      break
+    end
+    bot:log("a new row came in before the swap, searching again")
+    panel, expectedId, board = findUnlockingSwap(bot, stack)
+    if not panel then
+      bot:fail("the new row left no unlocking swap")
+    end
+  end
+  if not swapped then
+    bot:fail("the board kept changing before the swap")
+  end
   bot:wait(150)
   bot:shot("after-swap")
   bot:log("best chain so far " .. tostring(stack.chain_counter) .. ", " .. bot:stateSummary())
@@ -133,6 +177,25 @@ return function(bot)
   if not (saved.unlocked and saved.unlocked[expectedId]) then
     bot:fail(expectedId .. " was not unlocked")
   end
+
+  local expectedText = GAME.achievements.catalog:getRow(expectedId).text
+  local shown
+  bot:waitForState(function()
+    for _, notification in ipairs(GAME.notificationCenter.notifications) do
+      if notification.label.text == expectedText and notification.slideOffset == 0 then
+        shown = notification
+        return true
+      end
+    end
+    return false
+  end, 120)
+  if not shown then
+    bot:fail("no notification for " .. expectedId .. " slid in")
+  end
+  if not shown.icon then
+    bot:fail("the notification for " .. expectedId .. " has no icon")
+  end
+  bot:log("notification: " .. shown.label.text .. ", with its icon")
   bot:shot("character-select-after-abort")
   bot:quit()
 end

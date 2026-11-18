@@ -22,6 +22,8 @@ local function recordReplay(bot)
   menus.dismissResult(bot, nil, "EndlessMenu")
   menus.checkReplaySaved(bot, before, folderBefore)
   menus.leaveSetup(bot, "EndlessMenu")
+  -- leaving the setup returns to the Single Player level, and the replays row is on Home
+  bot:tap("x", 20)
 end
 
 -- Opens the newest replay from the browser, fast-forwards it to its end and goes back to the main menu

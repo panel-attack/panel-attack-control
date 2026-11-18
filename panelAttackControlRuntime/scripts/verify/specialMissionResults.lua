@@ -67,6 +67,19 @@ local function chooseTraining(bot, setup)
   bot:waitForScene("CharacterSelectVsSelf", 60)
 end
 
+-- Switches a classic setup to modern through the style selector, whose right is modern, so the level selection shows
+---@param bot ScriptBot
+local function chooseModernStyle(bot)
+  if bot:state().style ~= 1 then
+    return
+  end
+  menus.moveCursorTo(bot, "styleSelection", "left")
+  menus.adjustSelection(bot, "right", 1)
+  if bot:state().style ~= 2 then
+    bot:fail("the style selector did not switch to modern: " .. bot:stateSummary())
+  end
+end
+
 ---@param bot ScriptBot
 ---@param wanted integer
 local function chooseLevel(bot, wanted)
@@ -104,6 +117,7 @@ return function(bot)
   end
   menus.claimDevices(bot, {"z"})
   local level = setup.level or DEFAULT_LEVEL
+  chooseModernStyle(bot)
   chooseLevel(bot, level)
   menus.startMatch(bot, setup.setup, setup.game)
   -- held from the countdown, so every frame of play has raise down

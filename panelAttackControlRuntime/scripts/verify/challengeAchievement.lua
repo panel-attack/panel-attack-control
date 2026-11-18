@@ -1,7 +1,7 @@
 --- Check that completing a challenge unlocks its achievements in the running game
 --- Opens Challenge Mode from the main menu on the easiest difficulty and reaches its character select, then hands
---- the run its last stage and records a win there through ChallengeMode:recordStageResult, since playing all ten stages
---- is out of reach for a script. Checks beat-breezy and its no-continues row were saved to achievements.json.
+--- the run wins of every stage through ChallengeMode:recordStageResult, since playing all ten stages is out of reach for
+--- a script. Checks beat-breezy and its no-continues row were saved to achievements.json.
 local json = require("common.lib.dkjson")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
@@ -12,6 +12,21 @@ local function savedUnlocks()
   return saved.unlocked or {}
 end
 
+-- The menu remembers the difficulty last played, which an earlier command in the same profile may have changed
+---@param bot ScriptBot
+local function chooseEasiest(bot)
+  if not bot:selectEntry("difficulty", {exact = true}) then
+    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
+  end
+  local menu = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  for _ = 1, 20 do
+    if menu.difficultyStepper.value == 1 then
+      break
+    end
+    bot:tap("left", 8)
+  end
+end
+
 return function(bot)
   -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
   love.filesystem.remove("achievements.json")
@@ -19,18 +34,20 @@ return function(bot)
 
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
+  chooseEasiest(bot)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)
   menus.claimDevices(bot, {"z"})
   local challenge = GAME.battleRoom
-  bot:log(string.format("difficulty %d, %d stages, %d continues", challenge.difficulty, #challenge.stages, challenge.continues))
+  bot:log(string.format("difficulty %d, %d stages, %d continues", challenge.difficulty, #challenge.stages,
+                        challenge.run:getContinues()))
   if challenge.difficulty ~= 1 then
     bot:fail("expected the easiest difficulty, got " .. tostring(challenge.difficulty))
   end
 
-  challenge:setStage(#challenge.stages)
-  challenge:recordStageResult({GAME.localPlayer}, 60 * 60)
-  if not challenge.challengeComplete then
+  challengeRuns.winToLastStage(challenge)
+  challengeRuns.winStage(challenge)
+  if not challenge.run.complete then
     bot:fail("winning the last stage did not complete the challenge: " .. bot:stateSummary())
   end
 

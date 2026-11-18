@@ -1,5 +1,6 @@
 --- Play a frame trick board as a puzzle and check that its achievement, and no other frame trick, unlocked when it ended
---- Writes a one puzzle set to the profile's puzzles folder, opens it from the Puzzle menu and plays the board's plan with
+--- Writes a one puzzle set to the profile's puzzles folder, opens it from the Puzzle menu at level 10, the level the plans'
+--- waits are timed for, and plays the board's plan with
 --- the player's keys, each press timed by the stack's clock, then checks the game saved the trick's unlock to
 --- achievements.json only once the result showed, and that no other frame trick was unlocked. The log names the clock
 --- of every swap, to compare with the plan.
@@ -9,6 +10,8 @@ local json = require("common.lib.dkjson")
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 
 local SET_NAME = "Achievement Frame Trick Check"
+-- the plans' waits are timed to this level's pop and hover times
+local PUZZLE_LEVEL = 10
 
 local FRAME_TRICKS = {
   "perform-a-vertical-insert", "perform-a-horizontal-insert", "perform-a-stealth", "perform-a-catch",
@@ -159,6 +162,23 @@ local function playPresses(bot, keys, stack, presses)
   end
 end
 
+-- Moves the Puzzle menu's level slider to PUZZLE_LEVEL, as a player would
+---@param bot ScriptBot
+---@param keys table the keys of the keyboard the slider reads
+local function choosePuzzleLevel(bot, keys)
+  if not bot:selectEntry("level", {exact = true}) then
+    bot:fail("no level entry in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
+  end
+  for _ = 1, 11 do
+    local level = bot:config("puzzle_level")
+    if level == PUZZLE_LEVEL then
+      return
+    end
+    bot:tap(level < PUZZLE_LEVEL and keys.right or keys.left, 15)
+  end
+  bot:fail("the puzzle level stayed " .. tostring(bot:config("puzzle_level")) .. " instead of " .. PUZZLE_LEVEL)
+end
+
 ---@return table<string, boolean> unlocked
 local function savedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
@@ -182,9 +202,13 @@ return function(bot)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local keys = claimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
+  -- the set's level slider only reads the Left and Right of a keyboard no player holds
+  choosePuzzleLevel(bot, menus.PLAYER_KEYS[3 - menus.claimedKeyboard(bot)])
   menus.chooseEntry(bot, loc("start"), true)
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  -- waiting for the scene's name returned as late as clock 10, past a plan's first press, so wait for the stack itself
+  bot:waitForState(function() return puzzleStack() ~= nil end, menus.SCENE_FRAMES)
   local stack = puzzleStack()
+  bot:log("puzzle stack found at clock " .. tostring(stack and stack.clock) .. " in " .. tostring(bot:scene()))
   if not stack then
     bot:fail("the puzzle has no stack: " .. bot:stateSummary())
     return
@@ -196,6 +220,7 @@ return function(bot)
 
   playPresses(bot, keys, stack, presses)
   bot:shot(boardName .. "-played")
+  bot:log("swaps at clocks " .. table.concat(swapClocks, ", ") .. " after the plan")
   if savedUnlocks()[board.achievements[1]] then
     bot:fail(board.achievements[1] .. " was saved before the puzzle ended")
   end

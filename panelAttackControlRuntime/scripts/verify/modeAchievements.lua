@@ -31,11 +31,11 @@ end
 ---@return table seat
 local function watchedSeat(bot)
   local match = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].match
-  local seats = GAME.achievements.watchedSeats[match]
-  if not seats then
+  local seat = GAME.achievements.watchedSeat
+  if not seat or seat.match ~= match then
     bot:fail("the achievements watch no seat of the match: " .. bot:stateSummary())
   end
-  return seats[1]
+  return seat
 end
 
 ---@param bot ScriptBot
