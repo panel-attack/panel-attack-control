@@ -1,0 +1,25 @@
+--- Check a spectator leaves character select with Escape
+--- Opens Vs Self character select through the menus, claims a keyboard, turns its room into a spectated one the way
+--- joining as a spectator would have at load, shoots it, presses Escape and checks the main menu returns. A behaviour
+--- check: spectating needs two other games in an online room.
+--- @flag notSpectating leave the room unspectated, to check Escape alone does not leave it
+local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+
+return function(bot)
+  menus.toMainMenu(bot)
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.claimDevices(bot, {"z"})
+  bot:wait(30)
+  local scene = GAME.navigationStack:getActiveScene()
+  if not bot:arg("notSpectating") then
+    scene.battleRoom.spectating = true
+    if scene.letSpectatorsLeave then
+      scene:letSpectatorsLeave()
+    end
+  end
+  bot:shot("character-select")
+  bot:tap("escape", 10)
+  bot:waitForScene("MainMenu", 120)
+  bot:log("escape left the spectated room")
+  bot:quit()
+end

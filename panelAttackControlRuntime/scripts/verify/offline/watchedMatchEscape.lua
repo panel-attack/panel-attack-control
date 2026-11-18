@@ -1,0 +1,45 @@
+--- Check Escape leaves a match no local player plays in
+--- Starts Vs Self through the menus, then hands its player to no one on this machine, as a spectated online match has, and
+--- presses Escape: in the frame the scene handles it, the match is aborted and the navigation stack drops towards the
+--- lobby, here the main menu as there is none. A behaviour check: watching a match takes two other games in an online
+--- room, and the offline Vs Self room starts its next game after the abort, so the leave is read in the frame it happens.
+local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
+local inputManager = require("client.src.inputManager")
+
+return function(bot)
+  menus.toMainMenu(bot)
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.claimDevices(bot, {"z"})
+  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.checkClockRuns(bot)
+
+  local game = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  -- a watched online match has no local player and never pauses
+  for _, player in ipairs(game.match.players) do
+    player.isLocal = false
+  end
+  game.match.supportsPause = false
+  if game.letWatchersLeave then
+    game:letWatchersLeave()
+  end
+  local left
+  local update = game.update
+  game.update = function(scene, dt)
+    update(scene, dt)
+    if inputManager.isDown.MenuEsc and not left then
+      local scenes = GAME.navigationStack.scenes
+      left = {aborted = scene.match.engine.aborted, top = scenes[#scenes].name}
+    end
+  end
+  bot:shot("watched-match")
+  bot:tap("escape", 10)
+  game.update = update
+  if not left then
+    bot:fail("the watched match never saw the escape")
+  end
+  bot:log("in the escape frame: aborted " .. tostring(left.aborted) .. ", top scene " .. left.top)
+  if not left.aborted or left.top ~= "MainMenu" then
+    bot:fail("escape did not abort the watched match and leave it")
+  end
+  bot:quit()
+end
