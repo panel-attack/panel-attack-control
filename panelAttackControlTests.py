@@ -421,6 +421,20 @@ class ToolOptionTests(unittest.TestCase):
         self.assertEqual(window, "none")
 
 
+    def test_a_window_can_fill_the_screen(self):
+        _, window, _, _ = tool.parse_tool_options(["--window=fit", "list"])
+        self.assertEqual(window, "fit")
+
+    def test_the_debugger_fills_the_screen_unless_told_otherwise(self):
+        self.assertEqual(tool.default_window(None, ["debugger", "--cpu=StateBasedCPU"]), "fit")
+
+    def test_an_asked_for_window_is_kept_for_the_debugger(self):
+        self.assertEqual(tool.default_window("800x600", ["debugger"]), "800x600")
+
+    def test_other_commands_keep_the_default_window(self):
+        self.assertIsNone(tool.default_window(None, ["test"]))
+
+
 class SeedTests(unittest.TestCase):
     def setUp(self):
         self.saves = Path(tempfile.mkdtemp())

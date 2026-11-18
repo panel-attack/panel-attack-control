@@ -49,6 +49,7 @@ local function fakeWindowApi(width, height, fullscreen)
   api.setTitle = record("setTitle")
   api.updateMode = record("updateMode")
   api.setPosition = record("setPosition")
+  api.maximize = record("maximize")
 
   return api
 end
@@ -109,6 +110,31 @@ local function testParkingWithNoWindowAskedForUsesTheDefault()
   assert(#updates == 1 and updates[1][1] == 1024 and updates[1][2] == 576 and updates[1][3].x == 0)
 end
 
+local function testFitFillsTheScreen()
+  local api = fakeWindowApi(1024, 576, false)
+  window.park("fit", "title", api)
+
+  assert(#callsNamed(api, "maximize") == 1)
+  assert(#callsNamed(api, "updateMode") == 0, "a fit window is not resized to the default first")
+end
+
+local function testFitBringsAFullscreenWindowBackBeforeFilling()
+  local api = fakeWindowApi(1024, 576, true)
+  window.park("fit", "title", api)
+
+  local updates = callsNamed(api, "updateMode")
+  assert(#updates == 1 and updates[1][3].fullscreen == false)
+  assert(api.calls[#api.calls].name == "maximize")
+end
+
+local function testFitOpensAtTheDefaultSize()
+  local width, height = window.resolve("fit")
+  assert(width == 1024 and height == 576)
+end
+
+testFitFillsTheScreen()
+testFitBringsAFullscreenWindowBackBeforeFilling()
+testFitOpensAtTheDefaultSize()
 testAResizeCarriesThePositionWithIt()
 testAWindowAlreadyTheRightSizeIsOnlyMoved()
 testAFullscreenWindowIsBroughtBackWithItsPosition()
