@@ -9,6 +9,7 @@
 --- @flag spent  Count the presses the replay made inside the input window as spent, in the arena's budget and in the CPU's own allowance when it keeps one
 --- @flag restart  Count them in the arena's budget only, as the game's CPU seat does when it rebuilds a CPU whose frame overran: the new CPU's own allowance starts empty
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
@@ -131,8 +132,9 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left or -1, tostring(brain.mode), plan.description))
         end
       end
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
     end

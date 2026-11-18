@@ -83,6 +83,10 @@ Tests go in `panelAttackControlRuntime/tests/Debugger<Module>Tests.lua`, one fil
 ---@field combo integer largest combo, 0 for none
 ---@field picked boolean
 ---@field reason string? why it won or lost the ranking
+---@field cut string? set on a plan a rule took off the offer before the ranking: the rule's reason. Cut plans follow the ranked ones
+---@field lasts integer? frames from its decision's start the plan leaves the stack at the least, its presses and the time in hand after them; nil where the health is not counting
+---@field diesOn integer? the frame that time runs out on, the frame its health starts to drain
+---@field diesPressing boolean? the stack tops out before the plan's last press; `diesOn` is that frame
 
 ---@class PlanFrame
 ---@field frame integer the stack clock this plan was read on
@@ -91,10 +95,12 @@ Tests go in `panelAttackControlRuntime/tests/Debugger<Module>Tests.lua`, one fil
 ---@field route {swaps: PlanSwap[], cursorPath: PlanSwap[]} swaps in press order; cursor positions in walk order
 ---@field expectedBoard string? Board.snapshot string of the board the plan claims it leads to, never a pooled board
 ---@field alternatives PlanAlternative[] ranked best first, empty when nothing was ranked this frame
----@field mode string the state-based CPU's mode name
+---@field mode string the mode the state-based CPU's last decision ranked its plans in
+---@field modeWhy string? what on the board put it in that mode, and the frame the live board was read on
 ---@field coming {width: integer, height: integer, col: integer, frames: integer, growing: boolean}? the block on its way
 ---@field stopTime integer frames of stop time
 ---@field framesInHand integer? Priority.framesInHand at the decision
+---@field live boolean? decided frames: whether the plan was made on the live board, false past the queue
 
 ---@class Keyframe
 ---@field frame integer
@@ -282,7 +288,7 @@ PlanCapture.attach(cpu)                          -- turns tracing on and sets th
 PlanCapture.capture(cpu, stack, frame, seat)     --> PlanFrame?  nil when nothing changed since the last capture
 ```
 
-The game-side hook (lane 4 adds it to `StateBasedCPU/StateBasedCPU.lua`, with no name of the control tool): a field `StateBasedCpu.alternativesListener` of type `fun(ranked: table[], picked: table?)?`, called at the end of `chooseAndQueue` with the ranked answers before they are released. The listener copies what it needs; the answers and their boards are pooled.
+The game-side hook is the CPU's observer: `attach` calls `StateBasedCpu:setObserver` with an observer whose `decided(observer, cpu, decision)` hears every decision that ranked plans (`decision.ranked`, `decision.pick`, `decision.passedOver`, `decision.reading`, `decision.time`), and replaces any other observer the CPU had. The listener copies what it needs; the answers and their boards are pooled. A CPU from before the observer takes the field `StateBasedCpu.alternativesListener` of type `fun(ranked: table[], picked: table?, context: table?, passedOver: table?)?` instead, called at the end of `chooseAndQueue`.
 
 ### PlanOverlay (lane 4)
 
@@ -303,7 +309,7 @@ PuzzleCut.cut(item, track, frame, seat, note) --> PuzzleDraft
 
 ```lua
 PuzzleQueue.QUEUE_DIR           -- "tools/panelAttackControlRuntime/useCases/queue", a LÖVE path: write through io at love.filesystem.getRealDirectory
-PuzzleQueue.BUILT_MISSIONS      -- "tools/panelAttackControlRuntime/useCases/BuiltMissions.json", as cpuRun.BUILT_MISSIONS
+PuzzleQueue.BUILT_MISSIONS      -- cpuRun.BUILT_MISSIONS, "client/tests/StateBasedCPUMissions/BuiltMissions.json" in the game checkout
 PuzzleQueue.writeDraft(draft)              --> string path
 PuzzleQueue.listDrafts()                   --> {path: string, draft: PuzzleDraft}[]
 PuzzleQueue.appendToSet(puzzle, setName)   --> integer index  adds to that set of BuiltMissions.json, creating the set if needed
@@ -316,7 +322,7 @@ PuzzleQueue.saveSolution(source, solution) --> boolean  writes Solution into the
 
 ## Change requests from catalog
 
-- **`MatchSetup.maxFrames integer`** (added): the frame a recording stops at with outcome "timeout"/"draw", the same limit the measuring command uses: puzzle 3600, challenge 36000, keep test 7200, series 36000, vs self 7200, time attack 8000, training 18000 (`catalog/Setups.lua` `Setups.MAX_FRAMES`). Recorder should stop there.
+- **`MatchSetup.maxFrames integer`** (added): the frame a recording stops at with outcome "timeout"/"draw", the same limit the measuring command uses: puzzle 4000, challenge 36000, keep test 7200, series 36000, vs self 7200, time attack 8000, training 18000 (`catalog/Setups.lua` `Setups.MAX_FRAMES`). Recorder should stop there.
 - **Participant `"entry"` and `TrackSpec.entries string[]?`** (added): a league series game is played by two sealed entries that need not be the current champion or the working copy, e.g. Modem-35 vs Modem-36. Its track is `{name = "Modem-36 vs Modem-35", seats = {"entry", "entry"}, entries = {"Modem-36", "Modem-35"}}`, seats as played (`championSeat`). Lane 4: `Champion.cpuNameFor(participant, entry)` seats `sealed/<entry>/cpu/Modem` as `computerPlayers/<folder>` the way `seat()` does for the champion; lane 3: Recorder passes `spec.entries[seat]`.
 - **`Catalog.reload()`** (added): drops every node read so far, so the next `roots()`/`find()` reads the puzzle files, league results and replays again (after `PuzzleQueue.appendToSet`, say). Badges are kept. `roots()` returns the same node tables until then, and each node's `children()` is read once and cached, so `TreeView` can hold the nodes.
 - Stacks in `setup.match.stacks` are in seat order; extra stacks after the seats are SimulatedStacks (challenge stage's challenger, training's attacker, a puzzle's attack pattern). A stack is created with `is_local = true` for a `"player"` seat and for every puzzle stack (as HeadlessMission does), false otherwise.
@@ -360,7 +366,7 @@ PuzzleQueue.saveSolution(source, solution) --> boolean  writes Solution into the
 
 ## Change requests from playback
 
-- **`Recorder(spec, setup?, replayPath?, working?)`** and **`Recorder.forReplay(spec, path)`**: a replay file is indexed by a Recorder with no setup (Track does this for a string source). `Recording` gains **`inputs table<integer, string[]>`**, each stack's live `confirmedInput`, which Track copies into its playback as the recording grows. `MatchSetup.maxFrames` is honoured; without it a puzzle stops at `Recorder.PUZZLE_MAX_FRAMES` (3600) and anything else at `Recorder.MAX_FRAMES` (36000), and a replay at its duration + 60.
+- **`Recorder(spec, setup?, replayPath?, working?)`** and **`Recorder.forReplay(spec, path)`**: a replay file is indexed by a Recorder with no setup (Track does this for a string source). `Recording` gains **`inputs table<integer, string[]>`**, each stack's live `confirmedInput`, which Track copies into its playback as the recording grows. `MatchSetup.maxFrames` is honoured; without it a puzzle stops at `Recorder.PUZZLE_MAX_FRAMES` (4000) and anything else at `Recorder.MAX_FRAMES` (36000), and a replay at its duration + 60.
 - **Recorder seats `"entry"` seats** with `Champion.cpuNameFor(participant, spec.entries[seat], working)`, and captures plans with `frame = stack.clock`, as asked by catalog and plans.
 - **`Track:setSource(source)`** starts a track over on a new recorder (a re-run after a hot reload); **`Track:startLive()`** starts a PlayerRecorder source. Added fields **`Track.frame`** (the frame playback is on), **`Track.playback`**, **`Track.expectedFrames`** (a replay's duration, else the recorder's frame cap) and **`Track:engineMatch()`**, as asked by ui and cut.
 - **`PlayerRecorder:isLive()`**, **`PlayerRecorder:stop()`** (ends the run as "timeout"; the scene calls it on escape) and a replaceable **`PlayerRecorder.readInput`** (the keyboard and pads by default; tests feed a solution). A PlayerRecorder runs one frame per `update`, so the scene calls `Timeline:update` once per game frame while a track is live; `Timeline` follows the live track's frame and does not take transport keys then.

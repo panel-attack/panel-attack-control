@@ -28,7 +28,7 @@ Opened with `panelAttackControl debugger --cpu=<folder>` (own game) or `panelAtt
 | Branch | Children | Leaf opens |
 |---|---|---|
 | Missions > Built In | puzzle sets as the game nests them | that puzzle |
-| Missions > CPU | the sets of `useCases/BuiltMissions.json` (categories) | that puzzle |
+| Missions > CPU | the sets of the game checkout's `client/tests/StateBasedCPUMissions/BuiltMissions.json` (categories) | that puzzle |
 | Challenge mode | Difficulty 1-8 > Stage > Game | the stage on that game's seed: every game number the league's climb can reach it on after losses, and the seeds mode's games |
 | Vs battle | Keep-test seeds (`cpuRun.seed`, 480 in pages of 60) and each league series file > game | working copy vs champion on that seed (series: the two entries, seats as played) |
 | Vs self / Time attack / Training | league seeds | that game |
@@ -80,7 +80,7 @@ For the Claude session working with the reviewer. Drafts are in `panelAttackCont
 1. Agree with the reviewer on what the puzzle asks, its Help Description and its set (a CPU category, or a new set with a description). Set the draft's `status` to `agreed` and `category` to the set name.
 2. `panelAttackControl debugger/finish --draft=<file> --set=<name> --description=<help text> [--setDescription=<text>]` (`PuzzleQueue.finish(draftPath, setName, helpDescription[, file, setDescription])`) inserts the entry as text at the end of that set of `BuiltMissions.json` (or a new set at the end of the file), leaving the rest of the hand-formatted file as it was. It loads the result with the game's `PuzzleSet` loader before writing it, and removes the draft. It returns the puzzle's index in its set, the place in the file that the tree id `missions/cpu/<set>/<index>` uses. A puzzle with a key this game's loader does not read is refused, since that loader would hide the whole set; with `--allowUnread` (`allowUnread` argument) it is added and the keys are named in the warnings.
 3. The reviewer opens `missions/cpu/<set>/<index>` in the debugger, plays it, and uses **Save my run as solution**, which calls `PuzzleQueue.saveSolution` (`setSolution(set, index, solution)` underneath; `panelAttackControl debugger/solution --set --index --solution` does the same from the terminal) to write `Solution` into that entry. The solution is played back first through `HeadlessMission.solutionPlayer`, as `cpu/missions` plays it, and refused unless it solves the puzzle.
-4. The working copy has to pass every CPU mission: `panelAttackControl cpu/missions --cpu=StateBasedCPU --file=tools/panelAttackControlRuntime/useCases/BuiltMissions.json` has to show every one solved, then the full `cpu/missions` run. A new puzzle it fails is the failing situation for the next CPU fix.
+4. The working copy has to pass every CPU mission: `panelAttackControl cpu/missions --cpu=StateBasedCPU --file=client/tests/StateBasedCPUMissions/BuiltMissions.json` has to show every one solved, then the full `cpu/missions` run. A new puzzle it fails is the failing situation for the next CPU fix.
 
 ## Left out
 

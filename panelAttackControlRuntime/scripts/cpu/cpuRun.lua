@@ -1,7 +1,10 @@
 -- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
 -- and the puzzles they score against
 
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local PuzzleSet = require("client.src.PuzzleSet")
+-- The game's guard on what a player cannot see, in a checkout that has it: an older one plays without the check.
+local hasUnseenGuard, UnseenGuard = pcall(require, "client.tests.StateBasedCPUUnseenGuard")
 
 local cpuRun = {}
 
@@ -64,9 +67,16 @@ function cpuRun.seatAttacker(match, stack, puzzle)
   end
 end
 
--- Puzzles built for situations the game's missions never reach. Never installed into the game; every
--- command that plays the missions plays these after them.
-cpuRun.BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
+
+-- The frames a CPU may think, at its usual allowance a frame, before its first input on a mission that waits for one.
+cpuRun.THINK_ALLOWANCE_FRAMES = 60
+
+---The level a set's name asks its missions to be played at, " at level 8" at its end; nil for the usual level.
+---@param setName string
+---@return integer?
+local function levelAskedBy(setName)
+  return tonumber(string.match(setName, " at level (%d+)$"))
+end
 
 ---Every puzzle of every set in a puzzle file, in the shape HeadlessMission.all gives the game's missions, with each
 ---set of the file as a tier the way each set of the mission set is one. HeadlessMission only reads the game's own file,
@@ -80,7 +90,8 @@ local function missionsInFile(file)
   local missions = {}
   local function collect(set, tier)
     for index, puzzle in ipairs(set.puzzles) do
-      missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle}
+      missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle,
+                                 level = levelAskedBy(set.setName)}
     end
     for _, subset in ipairs(set.puzzleSets) do
       collect(subset, tier == "" and subset.setName or tier)
@@ -93,14 +104,47 @@ local function missionsInFile(file)
   return missions
 end
 
----The game's missions followed by the built ones.
+---The folder in the game checkout a CPU keeps missions of its own in.
+---@param cpu string a folder under common/engine/computerPlayers
+---@return string
+function cpuRun.missionFolder(cpu)
+  return "client/tests/" .. cpu .. "Missions"
+end
+
+-- Puzzles built for situations the game's missions never reach, kept with the state-based CPU's missions: the debugger
+-- finishes cut puzzles into it.
+cpuRun.BUILT_MISSIONS = cpuRun.missionFolder("StateBasedCPU") .. "/BuiltMissions.json"
+
+---The puzzle files played after the game's missions: every one in the CPU's mission folder, none for a CPU without one.
+---@param cpu string?
+---@return string[] files
+function cpuRun.missionFiles(cpu)
+  local folder = cpu and cpuRun.missionFolder(cpu)
+  if not folder or not love.filesystem.getInfo(folder, "directory") then
+    return {}
+  end
+  local files = {}
+  for _, item in ipairs(love.filesystem.getDirectoryItems(folder)) do
+    if string.find(item, "%.json$") then
+      files[#files + 1] = folder .. "/" .. item
+    end
+  end
+  table.sort(files)
+
+  return files
+end
+
+---The game's missions followed by the CPU's own.
+---@param cpu string? a folder under common/engine/computerPlayers
 ---@return table[] missions
-function cpuRun.everyMission()
+function cpuRun.everyMission(cpu)
   -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
   -- and a script that only wants that should not be unable to load in a branch without the missions.
   local missions = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission").all()
-  for _, mission in ipairs(missionsInFile(cpuRun.BUILT_MISSIONS)) do
-    missions[#missions + 1] = mission
+  for _, file in ipairs(cpuRun.missionFiles(cpu)) do
+    for _, mission in ipairs(missionsInFile(file)) do
+      missions[#missions + 1] = mission
+    end
   end
 
   return missions
@@ -112,7 +156,7 @@ end
 function cpuRun.allMissions(bot)
   local file = bot:arg("file")
   if not file then
-    return cpuRun.everyMission()
+    return cpuRun.everyMission(bot:arg("cpu"))
   end
   local missions = missionsInFile(file)
   if #missions == 0 then
@@ -149,6 +193,62 @@ function cpuRun.missionsMatching(bot, filter)
   end
 
   return kept
+end
+
+---What the checks every mission is played under found: swaps the engine refused, frames that left more presses inside
+---the input window than the budget allows, and, on a mission that waits for the first input or swap, the frames the CPU
+---thought before its first input and whether that was past the allowance. And where it read what a player cannot see
+---while it thought (client/tests/StateBasedCPUUnseenGuard).
+---@class MissionChecks
+---@field refusedSwaps integer
+---@field overBudget integer
+---@field thought integer
+---@field late boolean
+---@field unseenReads UnseenReads
+
+---Checks before a mission is played, all clear.
+---@return MissionChecks
+function cpuRun.noChecks()
+  return {refusedSwaps = 0, overBudget = 0, thought = 0, late = false, unseenReads = {count = 0, sites = {}}}
+end
+
+---Counts into checks what a CPU seated on a mission pressed that the game refused or the budget did not allow, and, when
+---the mission waits for its first input or swap, how long it thought before its first input. Thinking starts on frame 2,
+---frames 0 and 1 setting the match up. A player with an implementation has its reads of the unseen counted too.
+---@param player table the computer player
+---@param match table
+---@param stack table the mission's stack
+---@param checks MissionChecks
+---@return table player
+function cpuRun.checked(player, match, stack, checks)
+  if hasUnseenGuard and player.implementation then
+    UnseenGuard.watch(player, match, stack, checks.unseenReads)
+  end
+  stack:connectSignal("swapDenied", checks, function()
+    checks.refusedSwaps = checks.refusedSwaps + 1
+  end)
+  local delay = stack.behaviours.delaySimulationUntil
+  local waiting = delay == "firstInput" or delay == "firstSwap"
+  local run = player.run
+  player.run = function(self, playing)
+    if waiting and playing.clock > 1 then
+      checks.thought = checks.thought + 1
+      checks.late = checks.thought > cpuRun.THINK_ALLOWANCE_FRAMES
+    end
+    run(self, playing)
+    if waiting and playing.confirmedInput[#playing.confirmedInput] ~= KeyDataEncoding.idle then
+      waiting = false
+    end
+    -- beta's computer players keep no input budget
+    if self.inputBudget then
+      self.inputBudget:forget(playing.clock)
+      if self.inputBudget:count() > self.inputBudget.limit then
+        checks.overBudget = checks.overBudget + 1
+      end
+    end
+  end
+
+  return player
 end
 
 ---A run's tally, a line per name in name order.

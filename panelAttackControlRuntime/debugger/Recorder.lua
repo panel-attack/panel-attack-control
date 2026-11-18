@@ -8,7 +8,7 @@ local Champion = require("tools.panelAttackControlRuntime.debugger.Champion")
 local PlanCapture = require("tools.panelAttackControlRuntime.debugger.PlanCapture")
 
 -- the frame cap of a puzzle, as HeadlessMission plays them
-local PUZZLE_MAX_FRAMES = 3600
+local PUZZLE_MAX_FRAMES = 4000
 -- the frame cap of every other game: ten minutes
 local MAX_FRAMES = 36000
 

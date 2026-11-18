@@ -1,12 +1,13 @@
 --- Check Challenge Mode still works after finishing a challenge
 --- Beats every stage of the easiest challenge, leaves the recap, opens Challenge Mode again and fails unless
---- the player's own input still moves through the menu, changes the difficulty, starts a new challenge and
+--- the finished challenge and its scenes were released and the player's own input still moves through the menu, changes the difficulty, starts a new challenge and
 --- readies into its first stage. Each stage is won by running the opponent's health out once the countdown
 --- ends, so the game ends the match and records the win itself.
 --- @arg keyboard  Which default keyboard the player claims the challenge with, 1 or 2 (default 1)
 --- @flag pad  Claim and drive the challenge with the connected controller instead of a keyboard
 local menus = require("tools.panelAttackControlRuntime.scripts.verify.menus")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.verify.challengeRuns")
+local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
 
 local COUNTDOWN_FRAMES = 190
 local CLAIM_FRAMES = 25
@@ -58,7 +59,7 @@ local function controlsFor(bot)
     claim = function()
       bot:hold(keys.swap, 0.4)
     end,
-    swap = key("swap"), down = key("down"), right = key("right"), left = key("left"),
+    swap = key("swap"), down = key("down"), right = key("right"), left = key("left"), backKey = keys.back,
   }, "keyboard " .. keyboard
 end
 
@@ -144,14 +145,27 @@ local function beatChallenge(bot, controls)
   bot:wait(140)
   controls.swap(10)
   bot:waitForScene("MainMenu", 120)
+  -- the shutdown runs once the transition to the main menu has finished, which the scene name runs ahead of
+  bot:wait(30)
   bot:log("after the recap: " .. leftovers())
+
+  local ignore = {}
+  for _, scene in ipairs(GAME.navigationStack.scenes) do
+    ignore[scene] = true
+  end
+  local leaks = LeakCheck.find({BattleRoom = BattleRoom, Scene = require("client.src.scenes.Scene")}, ignore)
+  for _, leak in ipairs(leaks) do
+    bot:log("the finished challenge leaks a " .. leak.class .. " through " .. leak.path)
+  end
+  bot:log("the finished challenge was released: " .. tostring(#leaks == 0))
+  return #leaks == 0
 end
 
 return function(bot)
   local controls, name = controlsFor(bot)
   menus.toMainMenu(bot)
   bot:log("before the challenge: " .. leftovers())
-  beatChallenge(bot, controls)
+  local released = beatChallenge(bot, controls)
 
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
   local before = bot:selectedText()
@@ -188,14 +202,14 @@ return function(bot)
     end
   end
 
-  if not (moves and steps and opened and readied) then
-    bot:fail("after finishing a challenge " .. name .. ": moves " .. tostring(moves) .. ", steps the difficulty "
-             .. tostring(steps) .. ", opens a challenge " .. tostring(opened) .. ", readies " .. tostring(readied)
-             .. "; " .. leftovers())
+  if not (released and moves and steps and opened and readied) then
+    bot:fail("after finishing a challenge " .. name .. ": released " .. tostring(released) .. ", moves "
+             .. tostring(moves) .. ", steps the difficulty " .. tostring(steps) .. ", opens a challenge "
+             .. tostring(opened) .. ", readies " .. tostring(readied) .. "; " .. leftovers())
   end
   -- escape on the frame the stage scene is pushed does not reach its pause check yet
   menus.checkClockRuns(bot)
   menus.abortMatch(bot, "CharacterSelectChallenge")
-  menus.leaveSetup(bot, "CharacterSelectChallenge")
+  menus.leaveSetup(bot, "CharacterSelectChallenge", nil, controls.backKey)
   bot:quit()
 end

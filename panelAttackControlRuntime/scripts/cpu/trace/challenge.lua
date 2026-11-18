@@ -10,6 +10,7 @@
 --- @arg before  A CPU that plays the game up to the handover, where cpu takes over the same stack
 --- @arg handover  The clock the before CPU hands over on, 0 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
@@ -54,7 +55,11 @@ return function(bot)
     -- by rows the board holds: frames spent there, frames the raise was held, panels cleared there,
     -- each split by whether anything was on the telegraph
     local byRows, clearedBefore = {}, 0
-    local Coming = require("common.engine.computerPlayers." .. name .. ".Coming")
+    -- StateBasedCPU reads the telegraph in Telegraph; a CPU copied from before that split reads it in Coming
+    local split, Telegraph = pcall(require, "common.engine.computerPlayers." .. name .. ".Telegraph")
+    if not split then
+      Telegraph = require("common.engine.computerPlayers." .. name .. ".Coming")
+    end
     local Raise = require("common.engine.computerPlayers." .. name .. ".Raise")
     for _ = 1, maxFrames do
       if handingOver and stack.clock == handover then
@@ -77,8 +82,9 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
         end
       end
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
       if brain.heldSwap and not seen[brain.heldSwap] then
@@ -86,7 +92,7 @@ return function(bot)
         bot:log(string.format("HELD at clock %d until %d: %s", stack.clock, brain.heldSwap.giveUpAt, brain.heldSwap.description))
       end
       local rows = Raise.rowsOccupied(stack)
-      local quiet = Coming.of(stack, match) == nil and "quiet" or "attacked"
+      local quiet = Telegraph.of(stack, match) == nil and "quiet" or "attacked"
       byRows[rows] = byRows[rows] or {quiet = {frames = 0, raised = 0, cleared = 0, stopped = 0}, attacked = {frames = 0, raised = 0, cleared = 0, stopped = 0}}
       local tally = byRows[rows][quiet]
       tally.frames = tally.frames + 1

@@ -9,6 +9,9 @@ window.DEFAULT = "1024x576@0,0"
 -- a run that opens no window: the game runs without drawing, see windowless.lua
 window.NONE = "none"
 
+-- the biggest window the screen holds: it opens at the default size and is then maximized
+window.FIT = "fit"
+
 ---@param spec string?
 ---@return boolean
 function window.isNone(spec)
@@ -62,6 +65,14 @@ function window.park(spec, title, api)
     return
   end
   api.setTitle(title)
+  if spec == window.FIT then
+    local currentWidth, currentHeight, flags = api.getMode()
+    if flags.fullscreen then
+      api.updateMode(currentWidth, currentHeight, {fullscreen = false})
+    end
+    api.maximize()
+    return
+  end
   local width, height, x, y = window.resolve(spec)
   local currentWidth, currentHeight, flags = api.getMode()
   if currentWidth ~= width or currentHeight ~= height or flags.fullscreen then

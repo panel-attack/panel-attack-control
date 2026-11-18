@@ -7,6 +7,7 @@
 --- @arg width  How wide each block is, 6 by default
 --- @arg height  How tall each block is, 12 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
@@ -53,11 +54,13 @@ return function(bot)
     local player = ComputerPlayer.load(cpu, stack, match)
     player.strict = false
     -- STATE_BASED_CPU_AUDIT plays every plan on offer on the engine, which no frame budget covers
-    if os.getenv("STATE_BASED_CPU_AUDIT") then
+    local auditing = os.getenv("STATE_BASED_CPU_AUDIT") ~= nil
+    if auditing then
       player.thinkBudget = ThinkBudget.new(math.huge)
     end
     match.computerPlayers[1] = player
     local brain = player.implementation
+    local watch = cpuWatch.on(brain, {audit = auditing, tracing = os.getenv("STATE_BASED_CPU_TRACE") ~= nil})
     bot:log(string.format("%s training seed %d", cpu, seed))
 
     local previous, seen, decision = nil, {}, nil
@@ -70,8 +73,9 @@ return function(bot)
                                 brain.scarce and " scarce" or "", plan.description))
         end
       end
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
       local now = picture(stack, {converting = true, rowDigits = 2})
@@ -84,7 +88,7 @@ return function(bot)
       end
       if match:hasEnded() then
         bot:log("ended at clock " .. stack.clock)
-        local found = brain.found or {}
+        local found = watch and watch.found or brain.found or {}
         bot:log(string.format("found: prepared %d spared %d refilled %d downstack %d blocks %d", found.prepared or 0, found.spared or 0,
                               found.refilled or 0, found.downstack or 0, found.blocks or 0))
         break

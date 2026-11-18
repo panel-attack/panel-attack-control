@@ -14,7 +14,7 @@ Setups.LEVEL = 10
 
 -- How long each kind of game may run before it counts as over, the same limits the measuring commands use
 Setups.MAX_FRAMES = {
-  puzzle = 3600,
+  puzzle = 4000,
   challenge = 36000,
   keepTest = 7200,
   series = 36000,

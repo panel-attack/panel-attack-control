@@ -8,6 +8,7 @@
 --- @arg detail  A frame range, such as 2270-2360, over which the queue and the press are logged every frame
 --- @arg cell  A row,col such as 7,1 whose neighbourhood is logged with the detail, with the cursor
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
@@ -48,12 +49,12 @@ return function(bot)
       local remaining = Allowance.remaining(brain.allowance, stack.clock)
       if stack.clock >= detailFrom and stack.clock <= detailTo then
         local head = (brain.queuedPlans or {})[1]
-        bot:log(string.format("  frame %d input %s asked %s queued %d allowance %d hold %s head %s dropped %d landed %d heldTooLong %d heldAtPress %d swaps %d",
+        bot:log(string.format("  frame %d input %s asked %s queued %d allowance %d hold %s head %s swaps %d",
                               stack.clock, tostring(lastInput), tostring(asked == stack.clock), #brain.plannedInputs, remaining,
                               tostring(brain.holdUntilLive),
                               head and string.format("left %d started %s heldSince %s relies %d", head.left, tostring(head.started),
                                                      tostring(head.heldSince), head.reliesOn and #head.reliesOn or 0) or "none",
-                              brain.asks.dropped, brain.asks.landed, brain.found.heldTooLong, brain.found.heldAtPress, stack.swapCount or 0))
+                              stack.swapCount or 0))
         local cell = bot:arg("cell", "")
         local row, col = string.match(cell, "^(%d+),(%d+)$")
         if row then
@@ -80,8 +81,9 @@ return function(bot)
           end
         end
       end
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
       if stack.chain_counter > 0 then

@@ -8,6 +8,9 @@ local PlanOverlay = {}
 local PANEL = 16
 local FRAME_INSET = 4
 local TEXT_SIZE = 11
+local ROUTE_TEXT_SIZE = 14
+-- how many pixels of black surround route text, so it reads over any panel
+local BORDER = 2
 local LINE = 14
 
 -- Panel colours by engine colour number, for the ghost board
@@ -50,7 +53,13 @@ end
 ---@param color number[]
 local function label(text, x, y, color)
   love.graphics.setColor(0, 0, 0, 0.8)
-  love.graphics.print(text, x + 1, y + 1)
+  for dx = -BORDER, BORDER do
+    for dy = -BORDER, BORDER do
+      if dx ~= 0 or dy ~= 0 then
+        love.graphics.print(text, x + dx, y + dy)
+      end
+    end
+  end
   love.graphics.setColor(color[1], color[2], color[3], color[4] or 1)
   love.graphics.print(text, x, y)
 end
@@ -67,7 +76,8 @@ function PlanOverlay.drawRoute(plan, stack, x, y, scale)
   end
   local elapsed = (stack.clock or plan.frame) - plan.frame
   love.graphics.push("all")
-  love.graphics.setFont(GraphicsUtil.getGlobalFontWithSize(TEXT_SIZE))
+  local font = GraphicsUtil.getGlobalFontWithSize(ROUTE_TEXT_SIZE)
+  love.graphics.setFont(font)
   love.graphics.setLineWidth(math.max(1, scale))
 
   local path = plan.route.cursorPath or {}
@@ -92,7 +102,8 @@ function PlanOverlay.drawRoute(plan, stack, x, y, scale)
       love.graphics.line(lx, ly, rx, ly)
       love.graphics.polygon("fill", lx - 2 * scale, ly, lx + half / 2, ly - half / 2, lx + half / 2, ly + half / 2)
       love.graphics.polygon("fill", rx + 2 * scale, ly, rx - half / 2, ly - half / 2, rx - half / 2, ly + half / 2)
-      label(tostring(number), cx - 3, ly - half - TEXT_SIZE, color)
+      local text = tostring(number)
+      label(text, cx - font:getWidth(text) / 2, ly - half - font:getHeight(), color)
     end
   end
   love.graphics.pop()
@@ -221,68 +232,165 @@ function PlanOverlay.previewOf(alternative, decision)
   }
 end
 
----The panel's text, line by line
+-- The colour of each kind of line the panel draws, by the style linesOf gives it
+local STYLE_COLORS = {
+  title = {1, 1, 1},
+  fact = {0.78, 0.80, 0.84},
+  note = {1, 0.78, 0.35},
+  heading = {0.45, 0.85, 1},
+  picked = {1, 0.85, 0.3},
+  plan = {0.95, 0.95, 0.95},
+  detail = {0.62, 0.64, 0.68},
+  reason = {0.72, 0.74, 0.78},
+  passed = {1, 0.65, 0.35},
+  cut = {1, 0.5, 0.45},
+}
+local PICKED_BAR = {1, 0.85, 0.3, 0.12}
+local PREVIEW_BAR = {0.45, 0.85, 1, 0.18}
+
+---@param count integer
+---@param one string
+---@return string
+local function counted(count, one)
+  return count .. " " .. one .. (count == 1 and "" or "s")
+end
+
+---The panel's text, line by line, with the style each line is drawn in: the situation, the ranked plans best first, then
+---the plans a rule cut before the ranking with why
 ---@param plan PlanFrame
 ---@param decision PlanFrame? the decision a carried-over plan came from
 ---@param ranks boolean? whether the CPU records its ranking at all, true when a decision is given
 ---@return string[] lines
----@return table<integer, integer> owners the ranked plan each line describes, by line
+---@return table<integer, integer> owners the plan each line describes, by line: its index in the decision's alternatives
+---@return table<integer, string> styles each line's style, a key of STYLE_COLORS
 function PlanOverlay.linesOf(plan, decision, ranks)
-  local lines, owners = {}, {}
-  lines[#lines + 1] = string.format("Plan of frame %d, seat %d%s", plan.frame, plan.seat or 1,
-                                    plan.decided and (" (decided, read at " .. tostring(plan.readAt) .. ")") or "")
-  lines[#lines + 1] = "Mode: " .. tostring(plan.mode)
-  local coming = plan.coming
-  if coming then
-    lines[#lines + 1] = string.format("Coming: %dx%d block at column %d in %d frames%s", coming.width or 0, coming.height or 0,
-                                      coming.col or 0, coming.frames or 0, coming.growing and ", growing" or "")
-  else
-    lines[#lines + 1] = "Coming: nothing"
+  local lines, owners, styles = {}, {}, {}
+  local function add(text, style, owner)
+    lines[#lines + 1] = text
+    styles[#lines] = style
+    owners[#lines] = owner
   end
-  lines[#lines + 1] = "Stop time: " .. tostring(plan.stopTime or 0) .. " frames"
-  lines[#lines + 1] = "Frames in hand: " .. (plan.framesInHand and tostring(plan.framesInHand) or "not counting")
+  add(string.format("Plan of frame %d, seat %d%s", plan.frame, plan.seat or 1,
+                    plan.decided and (", decided on the board read at " .. tostring(plan.readAt)) or ""), "title")
+  local coming = plan.coming
+  add(string.format("Mode: %s   Stop time: %d   Frames in hand: %s", tostring(plan.mode), plan.stopTime or 0,
+                    plan.framesInHand and tostring(plan.framesInHand) or "not counting"), "fact")
+  if plan.modeWhy then
+    add("Why " .. tostring(plan.mode) .. ": " .. plan.modeWhy, "fact")
+  end
+  add(coming and string.format("Coming: %dx%d block at column %d in %d frames%s", coming.width or 0, coming.height or 0,
+                               coming.col or 0, coming.frames or 0, coming.growing and ", growing" or "")
+      or "Coming: nothing", "fact")
   if plan.noPlan then
-    lines[#lines + 1] = "No plan: nothing was picked, so the CPU stands still and reads the board again"
+    add("No plan: nothing was picked, so the CPU stands still and reads the board again", "note")
   end
   local route = plan.route or {}
-  lines[#lines + 1] = string.format("Route: %d swaps, %d cursor steps%s", #(route.swaps or {}), math.max(#(route.cursorPath or {}) - 1, 0),
-                                    (route.raises or 0) > 0 and (", " .. route.raises .. " raise presses") or "")
+  add(string.format("Route: %s, %s%s", counted(#(route.swaps or {}), "swap"), counted(math.max(#(route.cursorPath or {}) - 1, 0), "cursor step"),
+                    (route.raises or 0) > 0 and (", " .. counted(route.raises, "raise press")) or ""), "fact")
   for _, queued in ipairs(plan.queued or {}) do
-    lines[#lines + 1] = string.format("  queued (%d frames left at frame %d): %s", queued.left or 0, plan.frame, queued.description)
+    add(string.format("  queued (%d frames left at frame %d): %s", queued.left or 0, plan.frame, queued.description), "detail")
   end
   local ranked = plan
   if not plan.decided and decision then
     ranked = decision
   end
-  if #(ranked.alternatives or {}) > 0 then
-    lines[#lines + 1] = ranked == plan and "Ranked (garbage panels / chain / combo):"
-                        or string.format("Ranked at frame %d, the decision this plan came from (garbage panels / chain / combo):", ranked.frame)
-    for index, alternative in ipairs(ranked.alternatives) do
-      local first = #lines + 1
-      lines[#lines + 1] = string.format("%s%d. %s  %d moves  %d / %d / %d", alternative.picked and "*" or " ", index, alternative.name,
-                                        alternative.moves, alternative.garbage, alternative.chain, alternative.combo)
-      if alternative.detail and alternative.detail ~= "" then
-        lines[#lines + 1] = "      " .. alternative.detail
-      end
-      if alternative.reason then
-        lines[#lines + 1] = "      " .. alternative.reason
-      end
-      for line = first, #lines do
-        owners[line] = index
-      end
+  if ranked.decided and ranked.live ~= nil then
+    add(ranked.live and "Planned on the live board" or "Planned on the board the queue leaves", "fact")
+    if not ranked.live then
+      add("Standing still is offered only on the live board", "note")
+    end
+  end
+  local inRanking, cut = {}, {}
+  for index, alternative in ipairs(ranked.alternatives or {}) do
+    local into = alternative.cut and cut or inRanking
+    into[#into + 1] = index
+  end
+  local function addPlan(index, marker, style)
+    local alternative = ranked.alternatives[index]
+    local lasts = ""
+    if alternative.diesPressing then
+      lasts = string.format("  dies pressing, on %d", alternative.diesOn)
+    elseif alternative.lasts then
+      lasts = string.format("  lasts %d, dies on %d", alternative.lasts, alternative.diesOn)
+    end
+    add(string.format("%s %s  %s  %d / %d / %d%s", marker, alternative.name, counted(alternative.moves, "move"), alternative.garbage,
+                      alternative.chain, alternative.combo, lasts), style, index)
+    if alternative.detail and alternative.detail ~= "" then
+      add("      " .. alternative.detail, "detail", index)
+    end
+    local why = alternative.cut or alternative.reason
+    if why then
+      local whyStyle = alternative.cut and "cut" or alternative.picked and "picked" or "passed"
+      add("      " .. why, whyStyle, index)
+    end
+  end
+  if #inRanking > 0 then
+    add(ranked == plan and string.format("Ranked (%d, garbage panels / chain / combo):", #inRanking)
+        or string.format("Ranked at frame %d, the decision this plan came from (garbage panels / chain / combo):", ranked.frame),
+        "heading")
+    for rank, index in ipairs(inRanking) do
+      local picked = ranked.alternatives[index].picked
+      addPlan(index, string.format("%s%d.", picked and "*" or " ", rank), picked and "picked" or "plan")
     end
   elseif ranked.decided then
-    lines[#lines + 1] = ranked == plan and "Nothing ranked" or string.format("The decision at frame %d ranked nothing", ranked.frame)
+    add(ranked == plan and "Nothing ranked" or string.format("The decision at frame %d ranked nothing", ranked.frame), "note")
   elseif ranks or decision then
-    lines[#lines + 1] = "No decision yet"
+    add("No decision yet", "note")
   else
-    lines[#lines + 1] = "No ranking: this CPU does not report its ranking"
+    add("No ranking: this CPU does not report its ranking", "note")
+  end
+  if #cut > 0 then
+    add(string.format("Cut before ranking (%d):", #cut), "heading")
+    for _, index in ipairs(cut) do
+      addPlan(index, "  x", "plan")
+    end
   end
 
-  return lines, owners
+  return lines, owners, styles
 end
 
--- The ranked alternatives and the plan's situation as text in a box
+---Where each of the panel's lines goes. Lines start 6 below the top; a line that starts beside the inset is wrapped to
+---the width right of it, and one that starts below takes the whole width. Lines that would pass the bottom are left off.
+---@param lines string[]
+---@param styles string[]
+---@param x number
+---@param y number
+---@param width number
+---@param height number
+---@param inset {width: number, bottom: number}? the board drawn at the panel's top left
+---@param wrap fun(text: string, width: number): string[] how a line breaks at a width
+---@return {index: integer, x: number, width: number, top: number, bottom: number, parts: string[]}[]
+function PlanOverlay.layoutOf(lines, styles, x, y, width, height, inset, wrap)
+  local placed = {}
+  local lineY = y + 6
+  for index, line in ipairs(lines) do
+    if styles[index] == "heading" and index > 1 then
+      lineY = lineY + 4
+    end
+    local left, across = x, width
+    if inset and lineY < inset.bottom then
+      left, across = x + inset.width, width - inset.width
+    end
+    local parts = {}
+    for _, part in ipairs(wrap(line, across - 16)) do
+      if lineY > y + height - LINE then
+        if #parts > 0 then
+          placed[#placed + 1] = {index = index, x = left, width = across, top = lineY - #parts * LINE, bottom = lineY,
+                                 parts = parts}
+        end
+        return placed
+      end
+      parts[#parts + 1] = part
+      lineY = lineY + LINE
+    end
+    placed[#placed + 1] = {index = index, x = left, width = across, top = lineY - #parts * LINE, bottom = lineY, parts = parts}
+  end
+
+  return placed
+end
+
+-- The plan's situation, its ranked plans and the ones cut before the ranking as text in a box, each kind of line in its
+-- colour, the picked plan and the one previewed on a bar
 ---@param plan PlanFrame
 ---@param x number
 ---@param y number
@@ -290,43 +398,46 @@ end
 ---@param height number
 ---@param decision PlanFrame? the decision a carried-over plan came from
 ---@param ranks boolean? whether the CPU records its ranking at all
----@param previewIndex integer? the ranked plan being previewed, drawn highlighted
----@return {top: number, bottom: number, index: integer}[] hits where each ranked plan's lines were drawn, for clicking one
-function PlanOverlay.drawPanel(plan, x, y, width, height, decision, ranks, previewIndex)
+---@param previewIndex integer? the plan being previewed, drawn highlighted
+---@param inset {width: number, bottom: number}? the board drawn at the panel's top left, which the lines flow around
+---@return {top: number, bottom: number, index: integer}[] hits where each plan's lines were drawn, for clicking one
+function PlanOverlay.drawPanel(plan, x, y, width, height, decision, ranks, previewIndex, inset)
   local hits = {}
   if not plan then
     return hits
   end
   love.graphics.push("all")
-  love.graphics.setColor(0, 0, 0, 0.75)
-  love.graphics.rectangle("fill", x, y, width, height)
-  love.graphics.setColor(1, 1, 1, 0.4)
-  love.graphics.rectangle("line", x, y, width, height)
+  love.graphics.setColor(0.04, 0.05, 0.07, 0.88)
+  love.graphics.rectangle("fill", x, y, width, height, 4, 4)
+  love.graphics.setColor(1, 1, 1, 0.25)
+  love.graphics.rectangle("line", x, y, width, height, 4, 4)
   love.graphics.setScissor(x, y, width, height)
   local font = GraphicsUtil.getGlobalFontWithSize(TEXT_SIZE)
   love.graphics.setFont(font)
-  local lineY = y + 4
-  local lines, owners = PlanOverlay.linesOf(plan, decision, ranks)
-  for index, line in ipairs(lines) do
-    local owner = owners[index]
-    local picked = string.sub(line, 1, 1) == "*"
-    if owner and owner == previewIndex then
-      love.graphics.setColor(PREVIEW_COLOR)
-    else
-      love.graphics.setColor(picked and 1 or 0.92, picked and 0.85 or 0.92, picked and 0.3 or 0.92, 1)
+  local lines, owners, styles = PlanOverlay.linesOf(plan, decision, ranks)
+  local function wrap(text, across)
+    local _, wrapped = font:getWrap(text, across)
+    return wrapped
+  end
+  for _, line in ipairs(PlanOverlay.layoutOf(lines, styles, x, y, width, height, inset, wrap)) do
+    local index = line.index
+    local owner, style = owners[index], styles[index]
+    if style == "heading" and index > 1 then
+      love.graphics.setColor(STYLE_COLORS.heading[1], STYLE_COLORS.heading[2], STYLE_COLORS.heading[3], 0.35)
+      love.graphics.line(line.x + 6, line.top - 2, line.x + line.width - 6, line.top - 2)
     end
-    local lineTop = lineY
-    local _, wrapped = font:getWrap(line, width - 12)
-    for _, part in ipairs(wrapped) do
-      if lineY > y + height - LINE then
-        love.graphics.pop()
-        return hits
-      end
-      love.graphics.print(part, x + 6, lineY)
-      lineY = lineY + LINE
+    local bar = owner and owner == previewIndex and PREVIEW_BAR or style == "picked" and PICKED_BAR or nil
+    if bar then
+      love.graphics.setColor(bar)
+      love.graphics.rectangle("fill", line.x + 3, line.top - 1, line.width - 6, line.bottom - line.top)
+    end
+    local color = owner and owner == previewIndex and PREVIEW_COLOR or STYLE_COLORS[style] or STYLE_COLORS.plan
+    love.graphics.setColor(color[1], color[2], color[3], 1)
+    for part, text in ipairs(line.parts) do
+      love.graphics.print(text, line.x + 8, line.top + (part - 1) * LINE)
     end
     if owner then
-      hits[#hits + 1] = {top = lineTop, bottom = lineY, index = owner}
+      hits[#hits + 1] = {top = line.top, bottom = line.bottom, index = owner}
     end
   end
   love.graphics.pop()

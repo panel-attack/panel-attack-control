@@ -99,4 +99,50 @@ function Catalog.setBadge(id, badge)
   end
 end
 
+-- Badges the leaves named in marks, and every branch above one with how many marked leaves it holds, so a list of
+-- missions (failures from a cpu/missions run, say) or of challenge games can be walked in the tree
+---@param marks table<string, string> badges by the mission's set name and index as cpu/missions prints it, "setName#index",
+--- or by a tree id, "challenge/8/3/20"
+function Catalog.markMissions(marks)
+  local counts = {}
+  local function walk(node, ancestors)
+    if node.children then
+      ancestors[#ancestors + 1] = node.id
+      for _, child in ipairs(node.children()) do
+        walk(child, ancestors)
+      end
+      ancestors[#ancestors] = nil
+      return
+    end
+    local source = node.item and node.item.source
+    if not source or source.kind ~= "puzzle" then
+      return
+    end
+    local badge = marks[source.setPath[#source.setPath] .. "#" .. source.puzzleIndex]
+    if badge then
+      Catalog.setBadge(node.id, badge)
+      for _, id in ipairs(ancestors) do
+        counts[id] = (counts[id] or 0) + 1
+      end
+    end
+  end
+  for _, root in ipairs(Catalog.roots()) do
+    if root.id == "missions" then
+      walk(root, {})
+    end
+  end
+  for id, badge in pairs(marks) do
+    if string.find(id, "/") and Catalog.find(id) then
+      Catalog.setBadge(id, badge)
+      for ancestor in string.gmatch(id, "()/") do
+        local above = string.sub(id, 1, ancestor - 1)
+        counts[above] = (counts[above] or 0) + 1
+      end
+    end
+  end
+  for id, count in pairs(counts) do
+    Catalog.setBadge(id, count .. " marked")
+  end
+end
+
 return Catalog

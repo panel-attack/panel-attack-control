@@ -7,6 +7,7 @@
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to press the puzzle's recorded Solution
 --- @arg stop  The stop time the board starts with, none by default
 --- @arg staged  A block already waiting to drop as play begins, as widthxheight, none by default
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
@@ -48,8 +49,9 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames): %s", stack.clock, plan.left, plan.description))
         end
       end
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
       local now = picture(stack)

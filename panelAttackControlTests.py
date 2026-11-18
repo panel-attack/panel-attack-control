@@ -430,6 +430,20 @@ class ToolOptionTests(unittest.TestCase):
         self.assertEqual(rest, ["launch"])
 
 
+    def test_a_window_can_fill_the_screen(self):
+        _, window, _, _, _ = tool.parse_tool_options(["--window=fit", "list"])
+        self.assertEqual(window, "fit")
+
+    def test_the_debugger_fills_the_screen_unless_told_otherwise(self):
+        self.assertEqual(tool.default_window(None, ["debugger", "--cpu=StateBasedCPU"]), "fit")
+
+    def test_an_asked_for_window_is_kept_for_the_debugger(self):
+        self.assertEqual(tool.default_window("800x600", ["debugger"]), "800x600")
+
+    def test_other_commands_keep_the_default_window(self):
+        self.assertIsNone(tool.default_window(None, ["test"]))
+
+
 class SeedTests(unittest.TestCase):
     def setUp(self):
         self.saves = Path(tempfile.mkdtemp())
@@ -493,6 +507,12 @@ class SeedTests(unittest.TestCase):
         (save_dir / "keysV3.json").write_text("profile keys")
         self.seed()
         self.assertEqual((save_dir / "keysV3.json").read_text(), "player keys")
+
+    def test_a_profile_plays_on_the_default_keyboards_with_the_players_controllers(self):
+        pad = {"Swap1": "03008fe54c05:1:2", "Up": "03008fe54c05:1:12"}
+        (self.player / "keysV3.json").write_text(json.dumps([{"Swap1": "j", "Up": "w"}, pad]))
+        keys = json.loads((self.seed() / "keysV3.json").read_text())
+        self.assertEqual(keys, tool.DEFAULT_KEYBOARDS + [pad])
 
     def test_the_players_own_profile_is_left_alone(self):
         player_profile = self.saves / tool.PLAYER_IDENTITY

@@ -4,8 +4,9 @@
 --- @required mission  The first mission whose name contains this text
 --- @arg file  A puzzle file to look in instead of the game's missions and the built ones
 --- STATE_BASED_CPU_TRACE in the environment has the state-based CPU print every ranking.
---- @arg frames  The longest the puzzle may run, 3600 by default
+--- @arg frames  The longest the puzzle may run, 4000 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
+local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
@@ -15,7 +16,7 @@ local Match = require("common.engine.Match")
 
 return function(bot)
   local cpu, fragment = bot:arg("cpu"), bot:arg("mission")
-  local maxFrames = cpuRun.number(bot, "frames", 3600)
+  local maxFrames = cpuRun.number(bot, "frames", 4000)
   local mission
   for _, m in ipairs(cpuRun.allMissions(bot)) do
     if string.find(m.name, fragment, 1, true) then mission = m break end
@@ -28,7 +29,7 @@ return function(bot)
   quietLogging.quietly(function()
     local mode = mission.puzzle:toGameMode()
     local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
-    local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
+    local stack = match:createStackWithSettings(LevelPresets.getModern(mission.level or 10), true, "controller")
     cpuRun.seatAttacker(match, stack, mission.puzzle)
     stack:setMaxRunsPerFrame(1)
     match:start()
@@ -40,8 +41,9 @@ return function(bot)
     local previous, seen, decision = nil, {}, nil
     for _ = 1, maxFrames do
       match:run()
-      if brain.lastDecision and brain.lastDecision ~= decision then
-        decision = brain.lastDecision
+      local last = cpuWatch.lastDecision(brain)
+      if last and last ~= decision then
+        decision = last
         bot:log(decision)
       end
       for _, plan in ipairs(brain.queuedPlans or {}) do

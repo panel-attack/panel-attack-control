@@ -9,13 +9,17 @@ local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Priority = require("common.engine.computerPlayers." .. CPU .. ".Priority")
 
-local BUILT_MISSIONS = "tools/panelAttackControlRuntime/useCases/BuiltMissions.json"
+local BUILT_MISSIONS = "client/tests/StateBasedCPUMissions/BuiltMissions.json"
 
--- bridge#1 of the CPU missions: a clear under a block that takes the CPU a few decisions and four swaps
-local function seatCpuOnAClearPuzzle()
-  local bridge = PuzzleSet.loadFromFile(BUILT_MISSIONS)[1]
-  assert(bridge.setName == "bridge", "the first CPU mission set is bridge")
-  local puzzle = bridge.puzzles[1]
+-- The first mission of a set of the CPU missions, seated for the CPU
+local function seatCpuOnAMission(setName)
+  local puzzle
+  for _, set in ipairs(PuzzleSet.loadFromFile(BUILT_MISSIONS)) do
+    if set.setName == setName then
+      puzzle = set.puzzles[1]
+    end
+  end
+  assert(puzzle, "the CPU missions have a set named " .. setName)
   local gameMode = puzzle:toGameMode()
   local match = Match(puzzle:toPanelSource(false), gameMode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
@@ -25,6 +29,11 @@ local function seatCpuOnAClearPuzzle()
   cpu.strict = false
 
   return match, stack, cpu
+end
+
+-- bridge#1 of the CPU missions: a clear under a block that takes the CPU a few decisions and four swaps
+local function seatCpuOnAClearPuzzle()
+  return seatCpuOnAMission("bridge")
 end
 
 local function describeSwaps(swaps)
@@ -40,7 +49,7 @@ end
 local function recordsEveryDecisionAndItsRoute()
   local match, stack, cpu = seatCpuOnAClearPuzzle()
   PlanCapture.attach(cpu)
-  assert(type(cpu.implementation.alternativesListener) == "function", "attach sets the CPU's alternatives listener")
+  assert(cpu.implementation.observer ~= nil, "attach sets the CPU's observer")
   local plans, latest = {}, nil
   local swapsChecked, swapsMissed, frames, missed = 0, 0, 0, {}
   for _ = 1, 1500 do
@@ -315,6 +324,167 @@ local function aHeldKeyMovesTheCursorAsTheEngineRepeatsIt()
   assert(#mismatches == 0, "the route walks the cursor as the engine does:\n" .. table.concat(mismatches, "\n"))
 end
 
+local function aStateBasedCpuShowsTheModeItIsIn()
+  local Mode = require("common.engine.computerPlayers." .. CPU .. ".Mode")
+  -- the modes are the names Mode declares, which change as the CPU does
+  local modes = {}
+  for key, name in pairs(Mode) do
+    if type(name) == "string" and string.match(key, "^[A-Z_]+$") then
+      modes[name] = true
+    end
+  end
+  local match, stack, cpu = seatCpuOnAClearPuzzle()
+  PlanCapture.attach(cpu)
+  local captured = 0
+  for _ = 1, 300 do
+    match:run()
+    local plan = PlanCapture.capture(cpu, stack, stack.clock, 1)
+    if plan then
+      captured = captured + 1
+      assert(modes[plan.mode], "the plan names the mode the board is in, not " .. tostring(plan.mode))
+    end
+  end
+  assert(captured > 0, "the CPU decided something to capture")
+end
+
+-- A CPU watched through its observer: a decision with the plans it ranked, the one it picked and the ones it cut
+local function observedDecision(decision)
+  local stack = {cur_row = 5, cur_col = 2, top_cur_row = 11, height = 12, width = 6, stop_time = 0, pre_stop_time = 0}
+  local cpu = {plannedInputs = {}}
+  function cpu:setObserver(observer)
+    self.observer = observer
+  end
+  PlanCapture.attach(cpu)
+  cpu.readAt = 377
+  cpu.observer.decided(cpu.observer, cpu, decision)
+  return PlanCapture.capture(cpu, stack, 383, 1)
+end
+
+local function plansCutBeforeTheRankingAreListedWithWhy()
+  local reach = {name = "reach", moves = {{row = 4, fromCol = 2, toCol = 1}}, worth = {garbage = 1, chain = 1, combo = 3}}
+  local level = {name = "level", moves = {{row = 5, fromCol = 2, toCol = 1}}, worth = {garbage = 0, chain = 0, combo = 0}}
+  local plan = observedDecision({ranked = {reach}, pick = {answer = reach}, reading = {rankMode = "defend", live = true},
+                                 cut = {{answer = level, why = "garbage is converting"}}})
+  local cut = plan.alternatives[2]
+  assert(cut and cut.name == "level" and cut.cut == "garbage is converting" and not cut.picked, "the cut plan is kept with why")
+  assert(#cut.swaps == 1, "a cut plan can be previewed like a ranked one")
+  local lines, owners, styles = PlanOverlay.linesOf(plan)
+  local heading, reason
+  for index, line in ipairs(lines) do
+    if string.find(line, "Cut before ranking", 1, true) then
+      heading = index
+    elseif string.find(line, "garbage is converting", 1, true) then
+      reason = index
+    end
+  end
+  assert(heading and styles[heading] == "heading", "the cut plans have a heading of their own")
+  assert(reason and reason > heading and owners[reason] == 2 and styles[reason] == "cut", "each cut plan says why, in the cut colour")
+end
+
+-- The mode shown is the one the plans were ranked in, with why the board is in it and the frame the live board was read on
+-- The plan panel runs from the top of the column: its lines start beside the board the plan claims, take the panel's
+-- whole width once below it, and stop at the panel's bottom
+local function thePlanPanelFlowsAroundTheBoardItClaims()
+  local function wrap(text, width)
+    local parts, each = {}, math.floor(width / 10)
+    for start = 1, #text, each do
+      parts[#parts + 1] = string.sub(text, start, start + each - 1)
+    end
+    return parts
+  end
+  local lines = {"beside", "also beside", "below", "still below", "last"}
+  local styles = {"title", "fact", "fact", "fact", "fact"}
+  local placed = PlanOverlay.layoutOf(lines, styles, 0, 0, 300, 6 + 14 * 4, {width = 100, bottom = 28}, wrap)
+  assert(placed[1].x == 100 and placed[1].width == 200, "the first line is beside the board")
+  assert(placed[2].x == 100 and placed[2].top == 20, "so is the next one down")
+  assert(placed[3].x == 0 and placed[3].width == 300, "a line starting below the board takes the whole width")
+  assert(#placed == 4, "and the lines that would pass the bottom are left off, got " .. #placed)
+end
+
+local function aDecisionSaysWhyItIsInItsMode()
+  local reach = {name = "reach", moves = {{row = 4, fromCol = 2, toCol = 1}}, worth = {garbage = 1, chain = 1, combo = 3}}
+  local why = "30 panels to play, 24 to 47, and no block on the board or on its way"
+  local stack = {cur_row = 5, cur_col = 2, top_cur_row = 11, height = 12, width = 6, stop_time = 0, pre_stop_time = 0}
+  local cpu = {plannedInputs = {}, stance = {mode = "defend", readOn = 350}}
+  function cpu:setObserver(observer)
+    self.observer = observer
+  end
+  PlanCapture.attach(cpu)
+  cpu.readAt = 377
+  cpu.observer.decided(cpu.observer, cpu, {ranked = {reach}, pick = {answer = reach},
+                                           reading = {rankMode = "attack", modeWhy = why, live = false}})
+  local plan = PlanCapture.capture(cpu, stack, 383, 1)
+  assert(plan.mode == "attack", "the mode is the ranking's, not the stance's, got " .. tostring(plan.mode))
+  assert(containsLine(PlanOverlay.linesOf(plan), "Why attack: " .. why .. " (read on frame 350)"),
+         "the panel says why the board is in its mode and when that was read")
+end
+
+local function aProjectedBoardSaysStandingStillIsNotOffered()
+  local reach = {name = "reach", moves = {{row = 4, fromCol = 2, toCol = 1}}, worth = {garbage = 1, chain = 1, combo = 3}}
+  local projected = observedDecision({ranked = {reach}, pick = {answer = reach}, reading = {rankMode = "defend", live = false}})
+  local live = observedDecision({ranked = {reach}, pick = {answer = reach}, reading = {rankMode = "defend", live = true}})
+  local note = "Standing still is offered only on the live board"
+  assert(containsLine(PlanOverlay.linesOf(projected), note), "a plan made past the queue says standing still was not on offer")
+  assert(not containsLine(PlanOverlay.linesOf(live), note), "a live decision does not")
+end
+
+-- Each ranked plan in a training game says how long it leaves the stack at the least and the frame that runs out on,
+-- worked out on the side so the CPU plays the same frames with the capture on as off
+local function eachRankedPlanSaysHowLongItLasts()
+  local function play(attached)
+    local match, stack, cpu = seatCpuOnAMission("conserve")
+    if attached then
+      PlanCapture.attach(cpu)
+    end
+    local plans, path = {}, {}
+    for _ = 1, 900 do
+      match:run()
+      path[#path + 1] = string.format("%d,%d,%d", stack.cur_row, stack.cur_col, stack.swapCount or 0)
+      local plan = attached and PlanCapture.capture(cpu, stack, stack.clock, 1)
+      if plan then
+        plans[#plans + 1] = plan
+      end
+      if stack:game_ended() then
+        break
+      end
+    end
+    return table.concat(path, " "), plans
+  end
+  local alone = play(false)
+  local watched, plans = play(true)
+  assert(watched == alone, "the capture leaves the CPU's play as it was")
+  local timed = 0
+  for _, plan in ipairs(plans) do
+    if plan.decided and plan.framesInHand then
+      local from
+      for _, alternative in ipairs(plan.alternatives) do
+        if not alternative.cut then
+          assert(type(alternative.lasts) == "number" and type(alternative.diesOn) == "number",
+                 alternative.name .. " says how long it lasts and the frame it dies on")
+          if not alternative.diesPressing then
+            from = from or alternative.diesOn - alternative.lasts
+            assert(alternative.diesOn - alternative.lasts == from, "every plan of a decision is counted from one frame")
+          end
+          timed = timed + 1
+        end
+      end
+    end
+  end
+  assert(timed > 0, "the CPU ranked plans with the health counting")
+end
+
+local function aRankedPlanShowsHowLongItLasts()
+  local decision = {frame = 189, seat = 1, decided = true, alternatives = {
+    {name = "chain plan", moves = 5, garbage = 12, chain = 2, combo = 0, picked = true, lasts = 140, diesOn = 329},
+    {name = "matches plan", moves = 2, garbage = 0, chain = 1, combo = 3, lasts = 9, diesOn = 198, diesPressing = true},
+    {name = "raise plan", moves = 1, garbage = 0, chain = 0, combo = 0},
+  }}
+  local lines = PlanOverlay.linesOf(decision)
+  assert(containsLine(lines, "lasts 140, dies on 329"), "a plan's least time left and the frame it runs out on")
+  assert(containsLine(lines, "dies pressing, on 198"), "a plan that tops out before its last press says so")
+  assert(not containsLine(lines, "raise plan  1 move  0 / 0 / 0  lasts"), "a plan with no count says nothing of it")
+end
+
 local summary = recordsEveryDecisionAndItsRoute()
 degradesForAPlainCpu()
 shortlistSaysWhyAPlanWasPassedOver()
@@ -330,5 +500,12 @@ aPlanDecidedWhileTheQueueIsPressingKeepsItsBoard()
 revealedPanelsKeepTheirColours()
 aHeldKeyMovesTheCursorAsTheEngineRepeatsIt()
 aQueuedPlanSaysTheFramesItHadLeftOnItsFrame()
+aStateBasedCpuShowsTheModeItIsIn()
+plansCutBeforeTheRankingAreListedWithWhy()
+aProjectedBoardSaysStandingStillIsNotOffered()
+aDecisionSaysWhyItIsInItsMode()
+thePlanPanelFlowsAroundTheBoardItClaims()
+aRankedPlanShowsHowLongItLasts()
+eachRankedPlanSaysHowLongItLasts()
 
 return summary

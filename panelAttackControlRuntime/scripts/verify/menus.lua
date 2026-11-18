@@ -437,21 +437,23 @@ function menus.readyPlayers(bot, players, gameScene)
 end
 
 -- Walks the character select cursor to leave and takes it. Escape does nothing on a grid cursor, so
--- this uses player 1's back key, which first unreadies and then jumps to leave.
+-- this uses the player's back key, which first unreadies and then jumps to leave.
 ---@param bot ScriptBot
 ---@param setupScene string
 ---@param destination string? the scene leaving returns to, the main menu by default
-function menus.leaveSetup(bot, setupScene, destination)
+---@param backKey string? the key the cursor's player backs out with, keyboard 1's by default
+function menus.leaveSetup(bot, setupScene, destination, backKey)
+  backKey = backKey or menus.PLAYER_KEYS[1].back
   for _ = 1, 3 do
     if bot:state().cursorElement == "leaveButton" then
       break
     end
-    bot:tap("x", 15)
+    bot:tap(backKey, 15)
   end
   if bot:state().cursorElement ~= "leaveButton" then
     bot:fail("the back key never reached leave: " .. bot:stateSummary())
   end
-  bot:tap("x", 30)
+  bot:tap(backKey, 30)
   bot:waitForSceneToEnd(setupScene, menus.SCENE_FRAMES)
   bot:waitForScene(destination or "MainMenu", 60)
 end

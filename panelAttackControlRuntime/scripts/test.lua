@@ -4,7 +4,24 @@
 --- @flag debug  Log at debug level
 local Launcher = require("tools.panelAttackControlRuntime.Launcher")
 
+-- The checkout's server/lib/lfs.so is built for the Linux server, so on a Mac every server test fails
+-- to load server.FileIO. The server only calls lfs.mkdir, which the shell can do just as well.
+local function provideLfsOnMac()
+  if love.system.getOS() ~= "OS X" or package.loaded.lfs then
+    return
+  end
+
+  package.preload.lfs = function()
+    return {
+      mkdir = function(path)
+        return os.execute("mkdir '" .. path:gsub("'", "'\\''") .. "' 2>/dev/null")
+      end,
+    }
+  end
+end
+
 return function(bot)
+  provideLfsOnMac()
   local args = {}
   if bot:arg("debug") then
     args[#args + 1] = "debug"

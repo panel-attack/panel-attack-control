@@ -239,6 +239,26 @@ local function testABadgeIsShownOnAReadNodeAndKeptAcrossFinds()
   Catalog.setBadge("solo/vsSelf/1", nil)
 end
 
+local function testMarkedMissionsAreBadgedAndTheirBranchesCountThem()
+  Catalog.markMissions({["puzzle_set_name_novice_clear_puzzles_1#9"] = "W- f493",
+                        ["puzzle_set_name_novice_clear_puzzles_2#6"] = "W- timeout"})
+  assert(found("missions/builtin/mission/novice/novice_clear_puzzles_1/9").badge == "W- f493")
+  assert(found("missions/builtin/mission/novice/novice_clear_puzzles_1").badge == "1 marked")
+  assert(found("missions/builtin/mission/novice").badge == "2 marked")
+  assert(found("missions").badge == "2 marked")
+  assert(found("missions/builtin/mission/novice/novice_clear_puzzles_1/8").badge == nil)
+end
+
+local function testMarkedTreeIdsAreBadgedAndTheirBranchesCountThem()
+  Catalog.markMissions({["challenge/8/3/20"] = "worse", ["challenge/8/1/25"] = "better"})
+  assert(found("challenge/8/3/20").badge == "worse")
+  assert(found("challenge/8/1/25").badge == "better")
+  assert(found("challenge/8/3").badge == "1 marked")
+  assert(found("challenge/8").badge == "2 marked")
+  assert(found("challenge").badge == "2 marked")
+  assert(found("challenge/8/3/19").badge == nil)
+end
+
 local function testAMissingIdIsNotFound()
   assert(Catalog.find("missions/cpu/noSuchSet/1") == nil)
   assert(Catalog.find("nowhere") == nil)
@@ -269,6 +289,8 @@ testASeriesGameSeatsItsEntriesAsTheyPlayed()
 testSoloModesPlayTheLeagueSeeds()
 testReplaysAreGroupedByPairingThenDateWithoutDuplicates()
 testABadgeIsShownOnAReadNodeAndKeptAcrossFinds()
+testMarkedMissionsAreBadgedAndTheirBranchesCountThem()
+testMarkedTreeIdsAreBadgedAndTheirBranchesCountThem()
 testAMissingIdIsNotFound()
 testTheSaveRootHoldsThisGamesSaveDirectory()
 testTheLeagueResultsAreInTheLeaguesSaveDirectory()

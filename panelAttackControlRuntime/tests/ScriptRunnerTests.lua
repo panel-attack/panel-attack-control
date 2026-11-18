@@ -315,6 +315,21 @@ local function testTheScriptCanReadTheCurrentSceneAndLog()
   assert(host.logs[1] == "at Lobby")
 end
 
+-- a script's own files go in its results folder, which is where its log is
+local function testResultsPathIsBesideTheLog()
+  local inFolder, withoutJob
+  ScriptRunner.start(function(bot)
+    ScriptRunner.logPath = "/j/1/command.log"
+    inFolder = bot:resultsPath("games.json")
+    ScriptRunner.logPath = nil
+    withoutJob = bot:resultsPath("games.json")
+  end, fakeHost())
+
+  runFrames(2)
+  assert(inFolder == "/j/1/games.json", tostring(inFolder))
+  assert(withoutJob == nil, tostring(withoutJob))
+end
+
 -- the game stays open for the next script, so quitting ends the script rather than the process
 local function testQuitEndsTheScriptAndLeavesTheGameOpen()
   local host = fakeHost()
@@ -951,6 +966,7 @@ testTheStateReportsWhereTheCursorIsSitting()
 testAScriptThatErrorsStopsAndKeepsTheMessage()
 testUpdateIsHarmlessWhenNoScriptIsLoaded()
 testTheScriptCanReadTheCurrentSceneAndLog()
+testResultsPathIsBesideTheLog()
 testQuitEndsTheScriptAndLeavesTheGameOpen()
 testAScriptThatPassesAddsNothingToItsLog()
 testAWaitThatTimesOutFailsWithOnlyTheReason()

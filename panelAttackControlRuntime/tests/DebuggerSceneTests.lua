@@ -3,6 +3,8 @@ local TreeView = require("tools.panelAttackControlRuntime.debugger.TreeView")
 local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
 local PuzzleQueue = require("tools.panelAttackControlRuntime.debugger.PuzzleQueue")
+local PlanOverlay = require("tools.panelAttackControlRuntime.debugger.PlanOverlay")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 -- the working copy's CPU folder, as the debugger command's --cpu names it
 local WORKING = "StateBasedCPU"
@@ -374,7 +376,83 @@ local function testTheSceneRefusesToOpenWithoutTheWorkingCopysCpu()
   assert(not ok, "a debugger with no --cpu is refused rather than given a default working copy")
 end
 
+-- a stack that records the order it is drawn in, already at the game's scale
+local function drawnStack(order)
+  local stack = {gfxScale = 3, engine = {}}
+  function stack:render() order[#order + 1] = "render" end
+  function stack:renderEffects() order[#order + 1] = "effects" end
+  function stack:drawMultibar() order[#order + 1] = "multibar" end
+  return stack
+end
+
+local function testAStackIsDrawnWithItsCardsAndTheRouteOverThem()
+  local scene = newScene(puzzleItem())
+  local order = {}
+  scene.pausedPlan = function() return {route = {}} end
+  scene.rankingFor = function() return nil end
+  scene.previewFor = function() return nil end
+  local drawRouteOn = PlanOverlay.drawRouteOn
+  PlanOverlay.drawRouteOn = function() order[#order + 1] = "route" end
+  local ok, err = pcall(scene.drawStack, scene, {}, {seat = 1}, drawnStack(order), false)
+  PlanOverlay.drawRouteOn = drawRouteOn
+  assert(ok, err)
+  local drawn = table.concat(order, ",")
+  assert(string.find(drawn, "render,effects", 1, true), "the cards and pop effects are drawn over the stack: " .. drawn)
+  assert(order[#order] == "route", "the route is drawn over everything: " .. drawn)
+end
+
+-- the text drawn over a route of one swap, each print with the colour and font size it was drawn in
+local function routePrints()
+  local prints = {}
+  local graphics = love.graphics
+  local print, setColor, setFont = graphics.print, graphics.setColor, graphics.setFont
+  local fontWithSize = GraphicsUtil.getGlobalFontWithSize
+  local color, size, sizes = {1, 1, 1}, nil, {}
+  GraphicsUtil.getGlobalFontWithSize = function(fontSize)
+    local font = fontWithSize(fontSize)
+    sizes[font] = fontSize
+    return font
+  end
+  graphics.setColor = function(r, g, b, a) color = {r, g, b, a}; setColor(r, g, b, a) end
+  graphics.setFont = function(font) size = sizes[font]; setFont(font) end
+  graphics.print = function(text, x, y) prints[#prints + 1] = {text = text, x = x, y = y, color = color, size = size} end
+  local plan = {frame = 0, route = {swaps = {{row = 2, col = 3}}, cursorPath = {}}}
+  local ok, err = pcall(PlanOverlay.drawRoute, plan, {height = 12, clock = 0}, 0, 0, 3)
+  graphics.print, graphics.setColor, graphics.setFont = print, setColor, setFont
+  GraphicsUtil.getGlobalFontWithSize = fontWithSize
+  assert(ok, err)
+  return prints
+end
+
+local function testARouteNumberIsLargerThanThePanelText()
+  for _, drawn in ipairs(routePrints()) do
+    assert(drawn.size and drawn.size > 11, "the swap's number is drawn larger than the 11 point panel text, at " .. tostring(drawn.size))
+  end
+end
+
+local function testARouteNumberHasABlackBorderTwoPixelsThickAllRound()
+  local white, offsets = nil, {}
+  local prints = routePrints()
+  for _, drawn in ipairs(prints) do
+    if drawn.color[1] == 1 and drawn.color[2] == 1 then
+      white = drawn
+    end
+  end
+  assert(white, "the number is drawn in the route's colour")
+  for _, drawn in ipairs(prints) do
+    if drawn.color[1] == 0 and drawn.color[2] == 0 and drawn.color[3] == 0 then
+      offsets[(drawn.x - white.x) .. "," .. (drawn.y - white.y)] = true
+    end
+  end
+  for _, offset in ipairs({"-2,-2", "0,-2", "2,-2", "-2,0", "2,0", "-2,2", "0,2", "2,2"}) do
+    assert(offsets[offset], "black is drawn " .. offset .. " from the number")
+  end
+end
+
 testClickingARankedPlanPreviewsItAndClickingItAgainStops()
+testAStackIsDrawnWithItsCardsAndTheRouteOverThem()
+testARouteNumberIsLargerThanThePanelText()
+testARouteNumberHasABlackBorderTwoPixelsThickAllRound()
 testTheSceneRefusesToOpenWithoutTheWorkingCopysCpu()
 testOpeningAnItemBuildsOneSlotPerTrackAndKeepsAFailureInItsSlot()
 testTheWheelScrollsTheTreeUnderTheMouseAndStepsFramesElsewhere()

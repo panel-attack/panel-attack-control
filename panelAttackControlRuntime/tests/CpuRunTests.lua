@@ -1,5 +1,7 @@
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
+local InputBudget = require("common.engine.computerPlayers.InputBudget")
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 
 ---@param args table<string, string>
 local function fakeBot(args)
@@ -31,11 +33,91 @@ local function testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
   assert(cpuRun.seed(3) == 20261129)
 end
 
-local function testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
-  local missions = cpuRun.allMissions(fakeBot({}))
+local function testACpuWithItsOwnMissionsIsScoredOnTheGamesFollowedByThem()
+  local missions = cpuRun.allMissions(fakeBot({cpu = "StateBasedCPU"}))
   local game = HeadlessMission.all()
+  local files = cpuRun.missionFiles("StateBasedCPU")
+  assert(string.find(files[1], "client/tests/StateBasedCPUMissions/", 1, true), files[1])
   assert(missions[1].name == game[1].name, missions[1].name)
   assert(missions[#game + 1] and missions[#game + 1].name == "bridge#1", tostring(missions[#game + 1] and missions[#game + 1].name))
+end
+
+local function testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
+  assert(#cpuRun.missionFiles("DummyCpu") == 0)
+  assert(#cpuRun.allMissions(fakeBot({cpu = "DummyCpu"})) == #HeadlessMission.all())
+end
+
+-- A set named for a level is played at it, the rest at the level the missions were recorded at.
+local function testASetNamedForALevelIsPlayedAtIt()
+  for _, mission in ipairs(cpuRun.allMissions(fakeBot({cpu = "StateBasedCPU"}))) do
+    local asked = string.match(mission.set, " at level (%d+)$")
+    assert(mission.level == tonumber(asked), mission.name .. " " .. tostring(mission.level))
+  end
+end
+
+---A player that presses `input` from its frame `from` on, and nothing before.
+---@param from integer
+---@param input string
+local function pressingFrom(from, input)
+  local asked = 0
+  return {run = function(_, playing)
+    asked = asked + 1
+    playing:receiveConfirmedInput(asked >= from and input or KeyDataEncoding.idle)
+  end, statistics = function() end, inputBudget = InputBudget.standard()}
+end
+
+---The checks of a CPU played on the first built mission, which waits for its first input.
+---@param player table
+---@return MissionChecks
+local function checksOn(player)
+  local mission = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS}))[1]
+  local checks = cpuRun.noChecks()
+  HeadlessMission.attempt(mission.puzzle, function(match, stack)
+    return cpuRun.checked(player, match, stack, checks)
+  end, 200)
+
+  return checks
+end
+
+-- A mission that waits for the CPU's first input holds it to pressing within the allowance.
+local function testAFirstInputPastTheAllowanceIsLate()
+  local checks = checksOn(pressingFrom(1000, KeyDataEncoding.idle))
+  assert(checks.late and checks.thought > cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
+end
+
+local function testAFirstInputOnTheAllowancesLastFrameIsNotLate()
+  local checks = checksOn(pressingFrom(cpuRun.THINK_ALLOWANCE_FRAMES + 2, "C"))
+  assert(not checks.late and checks.thought == cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
+end
+
+-- A CPU that reads the colours its blocks will turn into while it thinks is caught at it.
+local function testAReadOfTheUnseenWhileThinkingIsCounted()
+  local player = pressingFrom(1, KeyDataEncoding.idle)
+  local stack
+  player.implementation = {getInput = function()
+    return string.sub(stack.panelSource.garbagePanelBuffer, 1, 0) .. KeyDataEncoding.idle
+  end}
+  local run = player.run
+  player.run = function(self, playing)
+    stack = playing
+    self.implementation:getInput()
+    run(self, playing)
+  end
+  local checks = checksOn(player)
+  assert(checks.unseenReads.count > 0, tostring(checks.unseenReads.count))
+end
+
+local function testNothingUnseenIsCountedForACpuThatDoesNotLook()
+  local player = pressingFrom(1, KeyDataEncoding.idle)
+  player.implementation = {getInput = function()
+    return KeyDataEncoding.idle
+  end}
+  local run = player.run
+  player.run = function(self, playing)
+    self.implementation:getInput()
+    run(self, playing)
+  end
+  assert(checksOn(player).unseenReads.count == 0)
 end
 
 local function testAFileGivenIsPlayedOnItsOwn()
@@ -71,7 +153,13 @@ testANumberNotGivenIsTheDefault()
 testANumberGivenIsRead()
 testSomethingOtherThanANumberFailsTheCommand()
 testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
-testEveryMissionIsTheGamesFollowedByTheBuiltOnes()
+testACpuWithItsOwnMissionsIsScoredOnTheGamesFollowedByThem()
+testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
+testASetNamedForALevelIsPlayedAtIt()
+testAFirstInputPastTheAllowanceIsLate()
+testAFirstInputOnTheAllowancesLastFrameIsNotLate()
+testAReadOfTheUnseenWhileThinkingIsCounted()
+testNothingUnseenIsCountedForACpuThatDoesNotLook()
 testAFileGivenIsPlayedOnItsOwn()
 testAFileWithNoPuzzlesFailsTheCommand()
 testThinkingIsReadFromEitherShapeOfThinkBudget()

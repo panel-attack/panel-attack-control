@@ -1,0 +1,347 @@
+-- Watches the state-based CPU decide, through the one observer it takes (StateBasedCpu:setObserver), for the harness: what
+-- it decided and why, written out as a trace prints it; what each finder offered; how long its plans took to start; and,
+-- where asked for, its claims held to the game (Claims) and its finders to the engine (Audit). Nothing here runs in a game
+-- nobody watches.
+local CPU_MODULES = "common.engine.computerPlayers.StateBasedCPU."
+local Priority = require(CPU_MODULES .. "Priority")
+local Health = require(CPU_MODULES .. "Health")
+local Runway = require(CPU_MODULES .. "Runway")
+local Shadow = require(CPU_MODULES .. "Shadow")
+local Survival = require(CPU_MODULES .. "Survival")
+local Claims = require("tools.panelAttackControlRuntime.scripts.cpu.stateBased.Claims")
+local Audit = require("tools.panelAttackControlRuntime.scripts.cpu.stateBased.Audit")
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
+
+-- How long what was read off the stack each frame is kept: longer than any decision takes.
+local KEPT_FRAMES = 600
+
+---What a board read off the stack on a frame knew: the colours a block had not shown, the blocks on the stack or on their
+---way to it, and the rows the stack had risen.
+---@class SbReadFacts
+---@field hidden table<integer, boolean> the engine ids of the block panels whose colours were not shown
+---@field blocks integer the id of the last block on the stack or on its way to it (Shadow.sent)
+---@field rows integer the rows the stack had risen since the watch began
+
+---@class StateBasedCPUWatchOptions
+---@field claims boolean? hold every plan to the board and the chain it claims, and every swap to its route
+---@field strict boolean? with claims, raise a refused swap as an error rather than keep it
+---@field audit boolean? play every plan ranked on the engine; the harness has to lift the thinking limit
+---@field tracing boolean? write every decision out as lastDecision
+
+---@class StateBasedCPUWatch : SbObserver
+---@field cpu StateBasedCpu
+---@field claims StateBasedCPUClaims?
+---@field audit StateBasedCPUAudit?
+---@field tracing boolean whether every decision is written out
+---@field lastDecision string? the last decision, as a trace prints it
+---@field lastSwapPlan string? the description of the plan the last swap went out for
+---@field decisions integer decisions that ended, nothing found among them
+---@field rankings integer decisions that ranked plans
+---@field commits integer plans put on the queue
+---@field raises integer raises put on the queue
+---@field nothingFound integer decisions that ended with nothing on offer
+---@field found table<string, integer> plans offered, by where they came from
+---@field inputLatency {started: integer, totalFrames: integer, worstFrames: integer, fewestFrames: integer?} the frames from a
+---plan's board being read to its first press
+---@field asks {skipped: integer, repeated: integer} frames the arena did not ask on, and frames it asked on twice
+---@field refusals integer swaps the engine refused
+---@field rowsRaised integer rows the stack has risen since the watch began, off the engine's own signal
+---@field facts table<integer, SbReadFacts> by frame, what the stack showed
+---@field planned SbReadFacts? what the board the queue leads to knew
+---@field askedAt integer? the frame the arena last asked on
+---@field started table<table, boolean> the queued plans that have pressed; weak
+local Watch = {}
+Watch.__index = Watch
+
+---Watches a player, as the only thing that does.
+---@param cpu StateBasedCpu
+---@param options StateBasedCPUWatchOptions?
+---@return StateBasedCPUWatch
+function Watch.on(cpu, options)
+  options = options or {}
+  local watch = setmetatable({cpu = cpu, tracing = options.tracing == true, decisions = 0, rankings = 0, commits = 0, raises = 0,
+                              nothingFound = 0, found = setmetatable({}, {__index = function() return 0 end}),
+                              inputLatency = {started = 0, totalFrames = 0, worstFrames = 0}, asks = {skipped = 0, repeated = 0},
+                              refusals = 0, rowsRaised = 0, facts = {}, started = setmetatable({}, {__mode = "k"})}, Watch)
+  if options.claims then
+    watch.claims = Claims.new(watch, options.strict)
+  end
+  if options.audit then
+    watch.audit = Audit.new(watch)
+  end
+  if cpu.stack.connectSignal then
+    cpu.stack:connectSignal("newRow", watch, function(self)
+      self.rowsRaised = self.rowsRaised + 1
+    end)
+  end
+  cpu:setObserver(watch)
+
+  return watch
+end
+
+---What the stack shows on a frame, read now where it is this frame's and not yet read.
+---@param cpu StateBasedCpu
+---@param clock integer
+---@return SbReadFacts
+function Watch:factsAt(cpu, clock)
+  local facts = self.facts[clock]
+  if facts then
+    return facts
+  end
+  local stack = cpu.stack
+  local hidden = {}
+  Claims.noteHiddenColors(stack, hidden)
+  facts = {hidden = hidden, blocks = stack.garbageCreatedCount + #Shadow.sent(stack, cpu.match), rows = self.rowsRaised}
+  if clock == stack.clock then
+    self.facts[clock] = facts
+  end
+
+  return facts
+end
+
+---What the board a decision was made on knew: the live stack as it was read, or what the board the queue leads to was
+---worked out from.
+---@param cpu StateBasedCpu
+---@param reading SbDecisionReading
+---@return SbReadFacts
+function Watch:factsOf(cpu, reading)
+  if not reading.live and self.planned then
+    return self.planned
+  end
+
+  return self:factsAt(cpu, cpu.readAt)
+end
+
+---@param cpu StateBasedCpu
+---@param source string
+function Watch:offered(cpu, source)
+  self.found[source] = self.found[source] + 1
+end
+
+---@param cpu StateBasedCpu
+---@param decision SbDecision
+function Watch:ranked(cpu, decision)
+  self.rankings = self.rankings + 1
+  if self.audit then
+    self.audit:ranked(cpu, decision)
+  end
+end
+
+---Moves written out the way a trace prints them, one entry each.
+---@param into string[]
+---@param moves SbMove[]
+---@return string[] into
+local function writtenMoves(into, moves)
+  for _, move in ipairs(moves) do
+    into[#into + 1] = string.format("(r%d c%d->%d)", move.row, move.fromCol, move.toCol)
+  end
+
+  return into
+end
+
+---The ranking a decision ended on as text.
+---@param cpu StateBasedCpu
+---@param decision SbDecision
+---@return string
+local function written(cpu, decision)
+  local reading, ordered, pick, time = decision.reading, decision.ranked, decision.pick, decision.time
+  ---@cast ordered -nil
+  local runway = reading.runway
+  local passedOver = decision.passedOver or {}
+  local lines = {}
+  -- What each plan would spend of the tier, where there is a block to keep it for, and what it would do with the blocks the
+  -- stack holds, where it holds any.
+  local guarded = runway.blockRows > 0 or runway.waveRows > 0 or runway.heldCells > 0
+  for index = 1, math.min(#ordered, 6) do
+    local answer = ordered[index]
+    local moves = writtenMoves({}, answer.moves)
+    if answer.afterLanding then
+      moves[#moves + 1] = "landed:"
+      writtenMoves(moves, answer.afterLanding)
+    end
+    local worth = answer.worth or {}
+    lines[index] = string.format("  %s%s %s garbage=%s chain=%s combo=%s touching=%s", pick and pick.answer == answer and "*" or " ",
+                                 tostring(answer.name), table.concat(moves, " "), tostring(worth.garbage), tostring(worth.chain),
+                                 tostring(worth.combo), tostring(worth.touchingChain))
+    if guarded then
+      lines[index] = lines[index] .. " spendable=" .. tostring(Runway.spendable(runway, nil, answer))
+    end
+    if runway.heldCells > 0 then
+      lines[index] = lines[index] .. string.format(" untops=%s dumpTopsOut=%s", tostring(Runway.untops(runway, answer)),
+                                                   tostring(Runway.dumpTopsOut(runway, answer)))
+    end
+    if passedOver[answer] then
+      lines[index] = lines[index] .. " passedOver=\"" .. passedOver[answer] .. "\""
+    end
+  end
+  -- The frame the pick dies on under the walk the shortlist judged it by, its match marked, and each of its moves as
+  -- pressed: the frame, the settle, the shake and the pop its swap sets off.
+  local pressedAt = pick and pick.pressedAt or {}
+  local dies = pick and pick.inputs and pick.pressedAt and time
+               and Survival.diesAt(Priority.withItsMatch(pick.answer.moves, pressedAt, time, pick.answer), pick.inputs, pressedAt, time)
+  local timings = {}
+  for index, move in ipairs(pick and pick.answer.moves or {}) do
+    timings[index] = string.format("%s@%s/%s/%s", tostring(pressedAt[index]), tostring(move.settle), tostring(move.shakesFor),
+                                   tostring(move.popsFor))
+  end
+  local coming = cpu.coming
+
+  return string.format("DECISION read %d ended %d %s order %s, %d ranked, coming %s, in hand %s, pick %s frames dies %s moves %s\n%s",
+                       cpu.readAt, cpu.stack.clock, reading.live and "live" or "projected", reading.rankMode, #ordered,
+                       coming and (coming.height .. " rows in " .. coming.frames) or "none",
+                       tostring(time and Health.framesOf(time)), tostring(pick and pick.inputs and #pick.inputs), tostring(dies),
+                       table.concat(timings, " "), Runway.described(runway) .. "\n" .. table.concat(lines, "\n"))
+end
+
+---A decision that found nothing to plan as text: a stretch of them is then read as the board offering nothing, not as a
+---gap in the trace.
+---@param cpu StateBasedCpu
+---@param reading SbDecisionReading
+---@return string
+local function writtenEmpty(cpu, reading)
+  local coming = cpu.coming
+
+  return string.format("DECISION read %d ended %d %s order %s, 0 ranked, nothing found, coming %s\n%s", cpu.readAt, cpu.stack.clock,
+                       reading.live and "live" or "projected", tostring(reading.rankMode),
+                       coming and (coming.height .. " rows in " .. coming.frames) or "none",
+                       reading.runway and Runway.described(reading.runway) or "RUNWAY unread")
+end
+
+---@param cpu StateBasedCpu
+---@param decision SbDecision
+function Watch:decided(cpu, decision)
+  self.decisions = self.decisions + 1
+  if not decision.ranked then
+    self.nothingFound = self.nothingFound + 1
+  end
+  if not self.tracing then
+    return
+  end
+  if not decision.ranked then
+    self.lastDecision = writtenEmpty(cpu, decision.reading)
+  elseif #decision.ranked > 0 then
+    self.lastDecision = written(cpu, decision)
+  end
+end
+
+---@param cpu StateBasedCpu
+---@param commit SbCommit
+function Watch:committed(cpu, commit)
+  self:factsAt(cpu, cpu.stack.clock)
+  -- The claims are held to what the board the plan was made on knew, which the board the queue now leads to replaces.
+  if self.claims then
+    self.claims:committed(cpu, commit)
+  end
+  if commit.plan then
+    self.commits = self.commits + 1
+    self.planned = self:factsOf(cpu, commit.reading)
+    self.planned = {hidden = self.planned.hidden, blocks = self.planned.blocks, rows = self.rowsRaised}
+  else
+    self.raises = self.raises + 1
+    if self.planned then
+      self.planned = {hidden = self.planned.hidden, blocks = self.planned.blocks, rows = self.rowsRaised}
+    end
+  end
+end
+
+---@param cpu StateBasedCpu
+---@param from integer
+---@param risen integer
+function Watch:projected(cpu, from, risen)
+  local facts = self:factsAt(cpu, from)
+  self.planned = {hidden = facts.hidden, blocks = facts.blocks, rows = facts.rows + risen}
+end
+
+---@param cpu StateBasedCpu
+function Watch:letGo(cpu)
+  if self.claims then
+    self.claims:letGo(cpu)
+  end
+end
+
+---@param cpu StateBasedCpu
+---@param refusal string
+function Watch:refused(cpu, refusal)
+  self.refusals = self.refusals + 1
+  if self.claims then
+    self.claims:refused(cpu, refusal)
+  end
+end
+
+---Counts the cadence of the arena's asks, how long each plan took to start, and keeps what the stack shows this frame.
+---@param cpu StateBasedCpu
+---@param input string
+---@param plan table?
+function Watch:pressed(cpu, input, plan)
+  local clock = cpu.stack.clock
+  if self.askedAt then
+    local gap = clock - self.askedAt
+    if gap < 1 then
+      self.asks.repeated = self.asks.repeated + 1
+    else
+      self.asks.skipped = self.asks.skipped + gap - 1
+    end
+  end
+  self.askedAt = clock
+  if input == KeyDataEncoding.swap then
+    self.lastSwapPlan = plan and plan.description
+  end
+  if plan and input ~= KeyDataEncoding.idle and not self.started[plan] then
+    self.started[plan] = true
+    local frames = clock - (plan.readAt or plan.from)
+    local latency = self.inputLatency
+    latency.started = latency.started + 1
+    latency.totalFrames = latency.totalFrames + frames
+    latency.worstFrames = math.max(latency.worstFrames, frames)
+    latency.fewestFrames = math.min(latency.fewestFrames or frames, frames)
+  end
+  if self.claims or self.audit then
+    self:factsAt(cpu, clock)
+    self.facts[clock - KEPT_FRAMES] = nil
+  end
+  if self.claims then
+    self.claims:pressed(cpu, input, plan)
+  end
+end
+
+---The board claim checked against the game: see StateBasedCPUClaims.verify. Nil without claims.
+---@return SbDifference[]? differences
+---@return string? claimed
+---@return string? actual
+---@return string? plan
+---@return SbShadowReading? shadow
+---@return SbDifference[]? later
+function Watch:verify()
+  if not self.claims then
+    return nil
+  end
+
+  return self.claims:verify(self.cpu)
+end
+
+---The chain claim checked against the game: see StateBasedCPUClaims.verifyChain. Nil without claims.
+---@return integer? claimed
+---@return integer? peak
+---@return string? plan
+---@return boolean? dropped
+---@return integer? replayed
+---@return boolean? unseen
+function Watch:verifyChain()
+  if not self.claims then
+    return nil
+  end
+
+  return self.claims:verifyChain(self.cpu)
+end
+
+---What the player did over the game, in the shape ComputerPlayer:statistics hands a harness.
+---@return table
+function Watch:statistics()
+  local audit = self.audit
+  return {decisions = self.decisions, rankings = self.rankings, commits = self.commits, raises = self.raises, found = self.found,
+          nothingFound = self.nothingFound, inputLatency = self.inputLatency, asks = self.asks, refusals = self.refusals,
+          mode = self.cpu.stance and self.cpu.stance.mode, audit = audit and audit.tallies or {}, auditExamples = audit and audit.examples or {},
+          auditOutranked = audit and audit.outranked or 0}
+end
+
+return Watch

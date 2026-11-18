@@ -82,8 +82,16 @@ function DebugShot.capture(name)
 
   -- Drawing can replace the canvas, for example after a resize or a change to portrait mode.
   local canvas = GAME.globalCanvas
+  -- a game opened with --window=none draws nothing, so its stand-in canvas has no pixels to read
+  local pixels = love.graphics.readbackTexture(canvas)
+  if not pixels then
+    logger.warn("DebugShot has no pixels to read: the game has no window")
+
+    return nil
+  end
+
   local path = pathFor(name)
-  if not write(path, love.graphics.readbackTexture(canvas):encode("png"):getString()) then
+  if not write(path, pixels:encode("png"):getString()) then
     logger.warn("DebugShot could not write " .. path)
 
     return nil
