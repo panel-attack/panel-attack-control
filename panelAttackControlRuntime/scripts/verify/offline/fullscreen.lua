@@ -1,12 +1,26 @@
 --- Toggle fullscreen from the main menu on and back off
+--- The nested main menu switches it with Alt+Enter only; the old flat main menu also has a fullscreen entry, which it uses.
+--- Run it with a window: a windowless game is never fullscreen.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
--- Activates the fullscreen entry and fails unless the window ends up in the wanted mode
+-- Switches fullscreen with Alt+Enter, as a player does on the nested main menu
+---@param bot ScriptBot
+local function pressAltEnter(bot)
+  bot:keyDown("lalt")
+  bot:wait(2)
+  bot:press("return", 2)
+  bot:keyUp("lalt")
+end
+
+-- Switches fullscreen and fails unless the window ends up in the wanted mode
 ---@param bot ScriptBot
 ---@param wanted boolean
 local function toggleTo(bot, wanted)
-  -- the nested main menu keeps fullscreen among its settings
-  menus.chooseEntry(bot, menus.onMenuScreen() and "menu_fullscreen" or "mm_fullscreen", true)
+  if menus.onMenuScreen() then
+    pressAltEnter(bot)
+  else
+    menus.chooseEntry(bot, "mm_fullscreen", true)
+  end
   local reached = bot:waitForState(function(state)
     return state.fullscreen == wanted
   end, 120)
@@ -20,9 +34,6 @@ return function(bot)
   menus.toMainMenu(bot)
   if bot:state().fullscreen then
     bot:fail("the game starts in fullscreen, which the tool's window size should prevent")
-  end
-  if menus.onMenuScreen() then
-    menus.openMenuScreenPath(bot, {"menu_settings"})
   end
   toggleTo(bot, true)
   bot:shot("fullscreen")

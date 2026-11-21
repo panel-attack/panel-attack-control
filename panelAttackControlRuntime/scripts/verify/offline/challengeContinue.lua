@@ -1,20 +1,54 @@
---- Continue the Challenge Mode run a quit game left
---- Checks the menu offers to continue the easiest difficulty's run with the expected continues spent,
---- continues it, checks leaving its stage warns that it counts as a loss, and leaves to count it.
---- @arg continues  How many continues the run should have spent, 1 by default
+--- Leave a Challenge Mode stage, then continue the run it left
+--- Starts a new run of the difficulty the menu picks and leaves its first stage, which costs a continue. Back on the Challenge Mode
+--- menu, checks it offers to continue that run with the continue spent, continues it, checks leaving its stage warns that it
+--- counts as a loss, and leaves to count it.
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
-local DIFFICULTY = 1
+-- Leaves the running stage through its pause menu, checking the warning that leaving counts as a loss, and fails unless it
+-- cost a continue
+---@param bot ScriptBot
+---@param continues integer the continues spent before leaving
+---@param difficulty integer the run's difficulty
+local function leaveStage(bot, continues, difficulty)
+  bot:tap("escape", 20)
+  menus.chooseEntry(bot, "leave", true)
+  if bot:scene() ~= "Game1pChallenge" or not bot:selectEntry("leave", {exact = true}) then
+    bot:fail("leaving the stage did not warn first: " .. bot:stateSummary())
+  end
+  bot:shot("leave-warning-" .. continues)
+  bot:tap("z", 20)
+  bot:waitForScene("CharacterSelectChallenge", menus.SCENE_FRAMES)
+  if bot:state().continues ~= continues + 1 then
+    bot:fail("leaving the stage should cost a continue: " .. bot:stateSummary())
+  end
+  bot:log(challengeRuns.describe(difficulty))
+end
+
+-- Starts the stage character select offers and checks its clock runs
+---@param bot ScriptBot
+local function playStage(bot)
+  menus.claimDevices(bot, {"z"})
+  menus.startMatch(bot, "CharacterSelectChallenge", "Game1pChallenge")
+  menus.checkClockRuns(bot)
+end
 
 return function(bot)
-  local continues = tonumber(bot:arg("continues")) or 1
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
-  bot:log(challengeRuns.describe(DIFFICULTY))
-  local run = challengeRuns.savedRun(DIFFICULTY)
-  if not run or run.stageIndex ~= 1 or run:getContinues() ~= continues then
-    bot:fail("the menu should offer stage 1 with " .. continues .. " continues: " .. challengeRuns.describe(DIFFICULTY))
+  challengeRuns.startNewRun(bot)
+  bot:waitForScene("CharacterSelectChallenge", 60)
+  playStage(bot)
+  -- starting the stage saved the run as the difficulty played last
+  local difficulty = GAME.challengeModeSave:getLastDifficulty()
+  leaveStage(bot, 0, difficulty)
+  menus.leaveSetup(bot, "CharacterSelectChallenge")
+
+  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
+  bot:log(challengeRuns.describe(difficulty))
+  local run = challengeRuns.savedRun(difficulty)
+  if not run or run.stageIndex ~= 1 or run:getContinues() ~= 1 then
+    bot:fail("the menu should offer stage 1 with 1 continue: " .. challengeRuns.describe(difficulty))
   end
   if not bot:selectEntry("challenge_continue", {exact = true}) then
     bot:fail("the menu does not offer to continue, highlighted: " .. tostring(bot:selectedText()))
@@ -23,25 +57,11 @@ return function(bot)
 
   bot:tap("z", 20)
   bot:waitForScene("CharacterSelectChallenge", 60)
-  menus.claimDevices(bot, {"z"})
-  if bot:state().continues ~= continues then
-    bot:fail("the continued run should carry " .. continues .. " continues: " .. bot:stateSummary())
+  if bot:state().continues ~= 1 then
+    bot:fail("the continued run should carry 1 continue: " .. bot:stateSummary())
   end
-
-  menus.startMatch(bot, "CharacterSelectChallenge", "Game1pChallenge")
-  menus.checkClockRuns(bot)
-  bot:tap("escape", 20)
-  menus.chooseEntry(bot, "leave", true)
-  if bot:scene() ~= "Game1pChallenge" or not bot:selectEntry("leave", {exact = true}) then
-    bot:fail("leaving the stage did not warn first: " .. bot:stateSummary())
-  end
-  bot:shot("leave-warning")
-  bot:tap("z", 20)
-  bot:waitForScene("CharacterSelectChallenge", menus.SCENE_FRAMES)
-  if bot:state().continues ~= continues + 1 then
-    bot:fail("leaving the stage should cost a continue: " .. bot:stateSummary())
-  end
-  bot:log(challengeRuns.describe(DIFFICULTY))
+  playStage(bot)
+  leaveStage(bot, 1, difficulty)
 
   menus.leaveSetup(bot, "CharacterSelectChallenge")
   bot:quit()
