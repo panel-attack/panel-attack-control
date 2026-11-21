@@ -1,10 +1,9 @@
-"""Every puzzle in one line, which is what you read to decide what the guide should say.
+"""Every puzzle in the study in one line.
 
     python3 ../panel-attack-control/puzzleGuide/inventory.py <studyJson> [name fragment]
 
 For each puzzle: its number, what winning means, how many swaps the recorded solution spent, what it
-scored, and the board it starts from. Reading a whole set at once is how you see which puzzles are a
-repetition of the one before - those want no note at all - and which introduce something.
+scored, and the board it starts from.
 
 Scores are in the game's shorthand: +n is a match of n panels, xn is the nth link of a chain, gn is
 garbage panels cleared.

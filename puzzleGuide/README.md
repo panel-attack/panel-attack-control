@@ -56,20 +56,14 @@ video it scales up for a high density screen, so the video carries the screen's 
 Writes `guideOut/index.html`, a page per set beside it, and copies the videos and stills of the
 puzzles the pages show into `guideOut/anim/`, emptied first. That is the whole site: no build step,
 no server side anything, upload the directory. It goes in the website's `puzzles/` folder, since a
-set page plays its solutions with the website's `clips.js`. The writing lives in `guide.py`
-- an intro for every set saying what it teaches, and a note only on the puzzles that introduce
-something the one before them did not - and the design in `template.html`, `guide.css` and `puzzles.js`.
+set page plays its solutions with the website's `clips.js`. `guide.py` lists the sets in the
+order the game gives them. The words on a page are the game's own, read from the checkout's
+`client/assets/default_data/puzzles/Puzzles.json` in English: a set's description, and a puzzle's
+help text under its board. The design is in `template.html`, `guide.css` and `puzzles.js`.
 
-## Writing more of it
-
-`reference.md` holds what the writing is built on: the game's own glossary, so a set intro calls a
-thing what the game calls it, who Esme is, so it stays her voice, and the four rules the notes
-follow.
+## Reading the study
 
 `inventory.py` prints every puzzle in one line - what winning means on it, how many swaps the
 solution spent, what it scored, and the board it starts from:
 
     python3 ../panel-attack-control/puzzleGuide/inventory.py puzzleStudy.json "Novice / Earthquake"
-
-Reading a set that way is how you tell which puzzles are the one before it with the panels moved -
-those want no note - from the ones that introduce something.

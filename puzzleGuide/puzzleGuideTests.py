@@ -70,10 +70,45 @@ class VideoTests(unittest.TestCase):
         self.assertEqual(animate.clip_path("classic/set-1/01"), os.path.join(animate.OUT, "classic/set-1/01.mp4"))
 
 
+class GameTextTests(unittest.TestCase):
+    ENGLISH = {"name_mission": "Missions", "name_novice": "Novice", "name_quake": "Earthquake Chains",
+               "name_deeper": "Earthquake Chains", "about_quake": "Learn earthquakes", "about_deeper": "Go deeper"}
+
+    def puzzles(self):
+        quake = {"Set Name": "name_quake", "Description": "about_quake",
+                 "Puzzles": [{"Help Description": "First"}, {}]}
+        deeper = {"Set Name": "name_deeper", "Description": "about_deeper",
+                  "Puzzles": [{}, {"Help Description": "Fourth"}]}
+        novice = {"Set Name": "name_novice", "Puzzle Sets": [quake, deeper]}
+        return {"Puzzle Sets": [{"Set Name": "name_mission", "Puzzle Sets": [novice]}]}
+
+    def test_a_set_path_drops_its_parents_name_off_its_own(self):
+        self.assertEqual(buildGuide.setPath(["Classic", "Classic Set 1"]), "classic/set-1")
+        self.assertEqual(buildGuide.setPath(["Missions", "Intermediate", "Intermediate Inserts"]),
+                         "missions/intermediate/inserts")
+
+    def test_a_set_is_described_in_the_games_english(self):
+        text = buildGuide.gameText(self.puzzles(), self.ENGLISH)
+        self.assertEqual(text["missions/novice/earthquake-chains"]["descriptions"][0], "Learn earthquakes")
+
+    # the study numbers puzzles through every set that lands on the same path, and so does this
+    def test_sets_sharing_a_path_are_numbered_through(self):
+        text = buildGuide.gameText(self.puzzles(), self.ENGLISH)["missions/novice/earthquake-chains"]
+        self.assertEqual(text["help"], {1: "First", 4: "Fourth"})
+        self.assertEqual(text["descriptions"], ["Learn earthquakes", "Go deeper"])
+
+
 class PageTests(unittest.TestCase):
-    def card(self):
+    def card(self, helpText=None):
         report = {"type": "chain", "events": [{"kind": "swap"}], "matches": []}
-        return buildGuide.puzzleCard(report, None, True, 288, 150, "classic/set-1", 1, "../")
+        return buildGuide.puzzleCard(report, helpText, True, 288, 150, "classic/set-1", 1, "../")
+
+    def test_a_card_shows_the_games_help_text_as_written(self):
+        self.assertIn('<p class="note">Match 4 &amp; more<br>It gives stop time</p>',
+                      self.card("Match 4 & more\nIt gives stop time"))
+
+    def test_a_card_without_help_text_has_no_note(self):
+        self.assertNotIn('class="note"', self.card())
 
     def test_a_card_plays_the_video(self):
         self.assertIn('data-anim="../anim/classic/set-1/01.mp4"', self.card())
@@ -108,6 +143,38 @@ class PageTests(unittest.TestCase):
         page = buildGuide.render(TEMPLATE, "t", "", "", "")
         self.assertNotIn("clips.js", page)
         self.assertNotIn("puzzles.js", page)
+
+
+class SetPageTests(unittest.TestCase):
+    def setUp(self):
+        category = {"name": "Missions"}
+        self.pages = [(f"missions/intermediate/{path}", category,
+                       {"name": name, "path": f"missions/intermediate/{path}", "count": 0})
+                      for path, name in (("removes", "Intermediate · Removes"),
+                                         ("inserts", "Intermediate · Intermediate Inserts"))]
+        self.gameSets = {"missions/intermediate/removes": {"descriptions": ["Take out the panel"], "help": {}},
+                         "missions/intermediate/inserts": {"descriptions": [], "help": {}}}
+
+    def page(self, position):
+        return buildGuide.setPage(self.pages, position, [], tempfile.mkdtemp(), self.gameSets)
+
+    def test_a_set_page_shows_the_games_description_of_the_set(self):
+        self.assertIn('<div class="set-description"><p>Take out the panel</p></div>', self.page(0)[2])
+
+    def test_a_set_the_game_does_not_describe_has_no_description(self):
+        self.assertNotIn("set-description", self.page(1)[2])
+
+    def test_the_back_link_has_an_arrow_like_the_next_link(self):
+        self.assertIn(">&larr; Back to Removes</a>", self.page(1)[2])
+
+    def test_the_first_page_points_back_to_the_start_with_an_arrow(self):
+        self.assertIn(">&larr; Back to the start</a>", self.page(0)[2])
+
+    def test_a_set_whose_name_starts_with_its_tier_is_headed_by_its_name_alone(self):
+        self.assertEqual(self.page(1)[1], "Intermediate Inserts")
+
+    def test_a_set_is_headed_by_its_tier_and_name(self):
+        self.assertEqual(self.page(0)[1], "Intermediate - Removes")
 
 
 class BuildTests(unittest.TestCase):
