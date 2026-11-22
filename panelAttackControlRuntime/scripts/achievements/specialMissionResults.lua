@@ -6,6 +6,7 @@
 --- @arg mode timeattack (the default), endless, vsSelf, factory (training's Factory pattern), training6x3 (a custom 6 by 3
 --- pattern) or largeGarbage (training's Large Garbage pattern, played at level 8)
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local training = require("tools.panelAttackControlRuntime.scripts.lib.training")
 
 local DEFAULT_LEVEL = 10
 
@@ -47,20 +48,6 @@ local function setSlider(bot, entry, value)
   bot:fail(entry .. " never reached " .. value)
 end
 
--- The preset id of the pattern the training menu's Garbage Pattern entry shows: the earlier menus' entry holds the pattern
--- itself, the one UI system's choice row the index of the picked choice, whose text names the pattern
----@param bot ScriptBot
----@return string?
-local function shownPatternPresetId(bot)
-  local value = bot:entryValue()
-  if type(value) == "table" then
-    return value.presetId
-  end
-  local patternRow = GAME.navigationStack:getActiveScene().menuScreen:getCurrentLevel().rows[1]
-  local choice = patternRow.setting.choices[value]
-  return choice and choice.text
-end
-
 -- Picks the training pattern and opens character select
 ---@param bot ScriptBot
 ---@param setup table
@@ -69,15 +56,7 @@ local function chooseTraining(bot, setup)
     setSlider(bot, "width", setup.width)
     setSlider(bot, "height", setup.height)
   else
-    if not bot:selectEntry("Garbage Pattern", {exact = true}) then
-      bot:fail("no Garbage Pattern entry")
-    end
-    for _ = 1, 10 do
-      if shownPatternPresetId(bot) == setup.preset then
-        break
-      end
-      bot:tap("right", 15)
-    end
+    training.choosePattern(bot, setup.preset)
   end
   menus.chooseEntry(bot, "go_", true)
   bot:waitForScene("CharacterSelectVsSelf", 60)

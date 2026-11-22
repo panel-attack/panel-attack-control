@@ -1,10 +1,11 @@
 --- Check that Training's Special Missions start Invisible Area: Training Bronze with the leftmost column covered
---- Opens Training, then Special Missions, picks Invisible Area, sets level 8 in character select and plays until the stack
+--- Opens Training, then its Special Missions menu, picks Invisible Area, sets level 8 in character select and plays until the stack
 --- tops out. Checks the stack covers one column, shoots the match, and checks the match end was evaluated as training on
 --- the Bronze preset at level 8 with one hidden column, the context the Invisible Area rule needs. Then plays Endless and
 --- Vs Yourself straight after, while the player still holds Invisible Area's training settings, and a plain Factory
 --- training, and checks each covers nothing.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local training = require("tools.panelAttackControlRuntime.scripts.lib.training")
 
 local LEVEL = 8
 
@@ -65,13 +66,16 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
   menus.chooseEntry(bot, "achievement_category_special_missions", true)
-  bot:waitForScene("SpecialMissionsMenu", 60)
+  local level = GAME.navigationStack:getActiveScene().menuScreen:getCurrentLevel()
+  if level.title ~= "achievement_category_special_missions" then
+    bot:fail("Special Missions did not open its menu, the menu is " .. tostring(level.title))
+  end
   bot:shot("special-missions")
   menus.chooseEntry(bot, "special_mission_invisible_area", true)
   bot:waitForScene("CharacterSelectVsSelf", 60)
   menus.claimDevices(bot, {"z"})
   chooseLevel(bot, LEVEL)
-  menus.startMatch(bot, "CharacterSelectVsSelf", "GameBase")
+  menus.startMatch(bot, "CharacterSelectVsSelf", "TrainingGame")
   menus.checkClockRuns(bot)
   local stack = localStack(bot)
   bot:log("hidden columns " .. tostring(stack.hiddenColumns))
@@ -96,10 +100,10 @@ return function(bot)
     bot:fail("the match was not evaluated as Invisible Area's setup")
   end
 
-  menus.leaveSetup(bot, "CharacterSelectVsSelf", "SpecialMissionsMenu")
-  menus.chooseEntry(bot, "back", true)
-  bot:waitForScene("TrainingMenu", 60)
-  menus.chooseEntry(bot, "back", true)
+  menus.leaveSetup(bot, "CharacterSelectVsSelf", "TrainingMenu")
+  -- out of Special Missions, then out of Training
+  bot:tap("escape", 20)
+  bot:tap("escape", 20)
   menus.toMainMenu(bot)
 
   -- straight after Invisible Area, while the player still holds its training settings
@@ -120,19 +124,10 @@ return function(bot)
   end
 
   openSinglePlayerMode(bot, {row = "menu_training", setup = "TrainingMenu"})
-  if not bot:selectEntry("Garbage Pattern", {exact = true}) then
-    bot:fail("no Garbage Pattern entry")
-  end
-  for _ = 1, 10 do
-    local pattern = bot:entryValue()
-    if pattern and pattern.presetId == "factory" then
-      break
-    end
-    bot:tap("right", 15)
-  end
+  training.choosePattern(bot, "factory")
   menus.chooseEntry(bot, "go_", true)
   bot:waitForScene("CharacterSelectVsSelf", 60)
-  menus.startMatch(bot, "CharacterSelectVsSelf", "GameBase")
+  menus.startMatch(bot, "CharacterSelectVsSelf", "TrainingGame")
   menus.checkClockRuns(bot)
   local factoryStack = localStack(bot)
   bot:log("factory hidden columns " .. tostring(factoryStack.hiddenColumns))
