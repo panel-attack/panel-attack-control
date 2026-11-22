@@ -54,37 +54,31 @@ local function roomWins()
   return table.concat(wins, ", ")
 end
 
-local function isPlayerEntry(entry)
-  return entry ~= nil and (entry.lobbyType == "player" or (entry.textButton and entry.textButton.lobbyType == "player"))
-end
-
-local function lobbyEntries()
-  local menu = gameState.currentScene().lobbyMenu
-  return menu.menuItems or menu.children or {}, menu
-end
-
 local function lobbyHasAPlayer(bot)
   return bot:waitForState(function()
-    for _, entry in ipairs(lobbyEntries()) do
-      if isPlayerEntry(entry) then
+    -- the Players menu's rows, each player not in a room and each room
+    for _, row in ipairs(gameState.currentScene().playersLevel.rows) do
+      if row.player then
         return true
       end
     end
   end, PARTNER_FRAMES)
 end
 
--- Walks to the first player in the lobby and answers vs, which challenges them or accepts their challenge
+-- Opens the lobby's Players menu, walks to its first player, enters their challenges and opens vs, which challenges them
+-- or accepts their challenge
 local function chooseVsOnTheFirstPlayer(bot)
+  expect(bot, bot:selectEntry(loc("lb_players"), {exact = true}), "the lobby has a Players row")
+  bot:tap("return", 30)
   for _ = 1, 12 do
-    local entries, menu = lobbyEntries()
-    if isPlayerEntry(entries[menu.selectedIndex]) then
+    local row = gameState.currentScene():selectedRow()
+    if row and row.player then
       break
     end
     bot:tap("down", 8)
   end
   bot:tap("return", 30)
-  expect(bot, gameState.currentScene().playerSubMenu ~= nil, "select on a player opened the submenu")
-  bot:selectEntry("vs", {exact = true})
+  expect(bot, bot:selectEntry(loc("vs"), {exact = true}), "select on a player showed their vs challenge")
   bot:tap("return", 30)
 end
 
