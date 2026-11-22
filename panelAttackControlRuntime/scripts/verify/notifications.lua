@@ -3,6 +3,7 @@
 --- and photographs three notifications shown with two waiting their turn. In a Vs Self match presses ctrl+c and does the same.
 --- Checks a screenshot file was written and the clipboard holds the stacks.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local notifications = require("tools.panelAttackControlRuntime.scripts.lib.notifications")
 
 -- the notification has slid in after 0.45 seconds
 local RISEN_FRAMES = 30
@@ -14,7 +15,7 @@ local GONE_FRAMES = 60 * 12
 local function describeNotifications()
   local parts = {}
   for _, notification in ipairs(GAME.notificationCenter.notifications) do
-    parts[#parts + 1] = string.format("%q+%.0fpx", notification.label.text, notification.slideOffset)
+    parts[#parts + 1] = string.format("%q+%.0fpx", notification.label.text, notifications.slideOffsetOf(notification))
   end
   return "{" .. table.concat(parts, ", ") .. "} with " .. #GAME.notificationCenter.waiting .. " waiting"
 end
@@ -25,8 +26,8 @@ end
 local function expectOneNotification(bot, expectedText, shotName)
   bot:wait(RISEN_FRAMES)
   bot:log(shotName .. " notifications: " .. describeNotifications())
-  local notifications = GAME.notificationCenter.notifications
-  if #notifications ~= 1 or notifications[1].label.text ~= expectedText or notifications[1].slideOffset ~= 0 then
+  local shown = GAME.notificationCenter.notifications
+  if #shown ~= 1 or shown[1].label.text ~= expectedText or notifications.slideOffsetOf(shown[1]) ~= 0 then
     bot:fail("expected one " .. expectedText .. " notification in its place, found " .. describeNotifications())
   end
   bot:shot(shotName)

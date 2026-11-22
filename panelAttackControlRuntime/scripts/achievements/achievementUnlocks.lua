@@ -10,6 +10,7 @@ local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingU
 local AchievementChainDetector = require("client.src.achievements.detectors.AchievementChainDetector")
 local AchievementComboDetector = require("client.src.achievements.detectors.AchievementComboDetector")
 local json = require("common.lib.dkjson")
+local notifications = require("tools.panelAttackControlRuntime.scripts.lib.notifications")
 
 -- the trial match is a moves puzzle that settles well inside this
 local TRIAL_FRAMES = 400
@@ -182,7 +183,7 @@ return function(bot)
   local shown
   bot:waitForState(function()
     for _, notification in ipairs(GAME.notificationCenter.notifications) do
-      if notification.label.text == expectedText and notification.slideOffset == 0 then
+      if notification.label.text == expectedText and notifications.slideOffsetOf(notification) == 0 then
         shown = notification
         return true
       end
