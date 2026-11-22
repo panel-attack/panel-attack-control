@@ -9,6 +9,9 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DEFAULT_LEVEL = 10
 
+-- the one UI system plays training in a scene of its own, the earlier menus in the plain game scene
+local TRAINING_GAME = love.filesystem.getInfo("client/src/scenes/TrainingGame.lua") and "TrainingGame" or "GameBase"
+
 local MEASUREMENTS = {
   "combosOfFourOrMore", "combosOfEightOrMore", "sevenOrElevenPlusCombos", "chainSteps", "exactThreeChainsInTenMinutes",
   "linesSentWhileHoldingRaise", "marathonCheckpointsMet", "sentLines", "aliveFrames", "apm", "sixCombosBeforeTallGarbageCleared",
@@ -18,11 +21,11 @@ local MODES = {
   timeattack = {entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame", mode = "timeattack"},
   endless = {entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame", mode = "endless"},
   vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", mode = "vsSelf"},
-  factory = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = "GameBase", mode = "training",
+  factory = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = TRAINING_GAME, mode = "training",
              preset = "factory"},
-  training6x3 = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = "GameBase", mode = "training",
+  training6x3 = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = TRAINING_GAME, mode = "training",
                  preset = "6x3", width = 6, height = 3},
-  largeGarbage = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = "GameBase", mode = "training",
+  largeGarbage = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = TRAINING_GAME, mode = "training",
                   preset = "large_garbage", level = 8},
 }
 
@@ -44,6 +47,20 @@ local function setSlider(bot, entry, value)
   bot:fail(entry .. " never reached " .. value)
 end
 
+-- The preset id of the pattern the training menu's Garbage Pattern entry shows: the earlier menus' entry holds the pattern
+-- itself, the one UI system's choice row the index of the picked choice, whose text names the pattern
+---@param bot ScriptBot
+---@return string?
+local function shownPatternPresetId(bot)
+  local value = bot:entryValue()
+  if type(value) == "table" then
+    return value.presetId
+  end
+  local patternRow = GAME.navigationStack:getActiveScene().menuScreen:getCurrentLevel().rows[1]
+  local choice = patternRow.setting.choices[value]
+  return choice and choice.text
+end
+
 -- Picks the training pattern and opens character select
 ---@param bot ScriptBot
 ---@param setup table
@@ -56,8 +73,7 @@ local function chooseTraining(bot, setup)
       bot:fail("no Garbage Pattern entry")
     end
     for _ = 1, 10 do
-      local pattern = bot:entryValue()
-      if pattern and pattern.presetId == setup.preset then
+      if shownPatternPresetId(bot) == setup.preset then
         break
       end
       bot:tap("right", 15)
