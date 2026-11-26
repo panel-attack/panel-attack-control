@@ -27,7 +27,9 @@ return function(bot)
   local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
   local container = scene.scrollText or scene.scrollContainer
   local label = container.label or container.children[1]
-  bot:log("scrolled to " .. container.scrollOffset .. ", the text is " .. label.height .. " high in " .. container.height)
+  -- scrollY from the commit that gave every clipping element its scroll, scrollOffset before it
+  local scrolledTo = container.scrollY or container.scrollOffset
+  bot:log("scrolled to " .. scrolledTo .. ", the text is " .. label.layoutRect.height .. " high in " .. container.layoutRect.height)
   bot:shot("mod-warning-scrolled")
   bot:tap("escape", 10)
   bot:waitForScene("MainMenu", 120)
