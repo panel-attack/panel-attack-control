@@ -2,6 +2,8 @@
 --- Open the game first with `launch user-id=<id> username=<name>` so it logs in to that account.
 --- The rooms are unranked. After each set the host leaves the room and takes the next challenger,
 --- someone other than the last one whenever anyone else is waiting. Controllers plugged in are ignored.
+--- While nobody else is waiting, the host plays its rivals ranked, a few games a room so people waiting
+--- for it are not kept out long, and at most a number of ranked games against each rival a UTC day.
 --- @arg cpu  A folder under common/engine/computerPlayers, the host's CPU
 --- @arg entry  What the host is called in the tally, its league entry and difficulty
 --- @arg firstTo  Wins that decide a set, 10 by default
@@ -12,6 +14,9 @@
 --- @arg loginFile  The file the server's answer to the login is written to
 --- @arg server  The address to play on, such as localhost, instead of the public server
 --- @arg port  The server's port, 49569 by default
+--- @arg rankedRivals  The public ids of the players the host plays ranked while nobody else is waiting, separated by commas
+--- @arg rankedGamesPerDay  The most ranked games the host plays against one rival a UTC day, 20 by default
+--- @arg rankedLog  The file each ranked game's line is appended to, and the day's games are counted from
 
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
@@ -34,6 +39,13 @@ local LOBBY_RETURN_FRAMES = 60 * 15
 -- how long logging in again may take, and how many times in a row it is tried before giving up
 local RELOGIN_FRAMES = 60 * 60
 local RELOGINS = 3
+-- ranked games against a rival before the host goes back to the lobby, where anyone else waiting goes first
+local RIVAL_GAMES_PER_ROOM = 3
+-- after playing a rival, how long the host takes only others in the lobby, so a person has time to challenge it
+local OTHERS_FIRST_SECONDS = 30
+-- how long a rival that did not answer a challenge is left alone, and one the server would not rank
+local UNANSWERED_RIVAL_SECONDS = 120
+local UNRANKED_RIVAL_SECONDS = 60 * 60
 
 ---@class ChallengeSetInProgress
 ---@field challenger string
@@ -41,6 +53,8 @@ local RELOGINS = 3
 ---@field challengerWins integer
 ---@field championLevels string[] every level the champion played the set at
 ---@field challengerLevels string[] every level the challenger played the set at
+---@field rivalId string? the rival's public id, for a ranked room against a rival, which leaves no tally line
+---@field rankedGamesLeft integer? ranked games to play before leaving a rival's room
 
 ---@param path string?
 ---@return boolean
@@ -54,15 +68,61 @@ local function fileExists(path)
   return false
 end
 
+---Who the host plays ranked while nobody else is waiting, and what it has played them.
+---@class Rivals
+---@field ids table<string, true>
+---@field gamesPerDay integer
+---@field logPath string?
+---@field setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
+---@field othersFirstUntil number until when, in os.time seconds, only others are taken from the lobby
+
+---@param bot ScriptBot
+---@return Rivals
+local function readRivals(bot)
+  return {ids = Challengers.rivalIds(bot:arg("rankedRivals")),
+          gamesPerDay = assert(tonumber(bot:arg("rankedGamesPerDay", "20")), "--rankedGamesPerDay must be a number"),
+          logPath = bot:arg("rankedLog"), setAsideUntil = {}, othersFirstUntil = 0}
+end
+
+---The ranked games played against each rival today, a UTC day.
+---@param rivals Rivals
+---@return table<string, integer>
+local function rankedGamesToday(rivals)
+  local lines = {}
+  local file = rivals.logPath and io.open(rivals.logPath, "r")
+  if file then
+    for line in file:lines() do
+      lines[#lines + 1] = line
+    end
+    file:close()
+  end
+
+  return Challengers.rankedGamesOn(lines, os.date("!%Y-%m-%d"))
+end
+
+---@param rivals Rivals
+---@param publicId string
+local function logRankedGame(rivals, publicId)
+  local file = assert(io.open(assert(rivals.logPath, "playing rivals ranked needs --rankedLog=<path>"), "a"))
+  file:write(Challengers.rankedLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), publicId) .. "\n")
+  file:close()
+end
+
 ---Appends the set to the league's tally. A challenger who walked away before a single game ended
----played nothing worth keeping, so that set leaves no line.
+---played nothing worth keeping, so that set leaves no line, and neither does a room of ranked games
+---against a rival, which the ranked log keeps.
 ---@param bot ScriptBot
 ---@param set ChallengeSetInProgress
 ---@param finished boolean
-local function recordSet(bot, set, finished)
+---@param rivals Rivals
+local function recordSet(bot, set, finished, rivals)
   bot:log(string.format("set against %s %s at %d-%d, levels %s and %s", set.challenger,
                         finished and "finished" or "left", set.championWins, set.challengerWins,
                         Challengers.levelsText(set.championLevels), Challengers.levelsText(set.challengerLevels)))
+  if set.rivalId then
+    rivals.othersFirstUntil = os.time() + OTHERS_FIRST_SECONDS
+    return
+  end
   if not finished and set.championWins + set.challengerWins == 0 then
     return
   end
@@ -76,31 +136,77 @@ local function recordSet(bot, set, finished)
   file:close()
 end
 
----Accepts the next challenger's challenge, which opens the room, or reports that nobody is waiting.
+---Challenges a player, which accepts a challenge they already sent, and waits for the room to open.
 ---@param bot ScriptBot
----@param lastChallenger string?
----@return string? challenger the name of the one accepted, once the room is open
-local function acceptNextChallenger(bot, lastChallenger)
+---@param publicId any as the lobby keys the player
+---@param name string
+---@return boolean opened
+local function openRoomWith(bot, publicId, name)
   local netClient = GAME.netClient
-  local waiting = Challengers.waiting(netClient.lobbyDataV2, GAME.localPlayer.publicId, GameModes.IDs.TWO_PLAYER_VS)
-  local challenger = Challengers.pick(waiting, lastChallenger)
-  if not challenger then
-    return nil
-  end
-
-  bot:log(string.format("accepting %s, %d waiting", challenger.name, #waiting))
-  -- challenging a player who has already challenged this client is what accepts
-  netClient:challengePlayerById(challenger.publicId, GameModes.IDs.TWO_PLAYER_VS)
+  netClient:challengePlayerById(publicId, GameModes.IDs.TWO_PLAYER_VS)
   local opened = bot:waitForState(function(state)
     return state.scene ~= "Lobby"
   end, ROOM_OPEN_FRAMES)
   if not opened then
-    netClient:withdrawChallengeForId(challenger.publicId, GameModes.IDs.TWO_PLAYER_VS)
-    bot:log(challenger.name .. " did not come into the room")
+    netClient:withdrawChallengeForId(publicId, GameModes.IDs.TWO_PLAYER_VS)
+    bot:log(name .. " did not come into the room")
+  end
+
+  return opened
+end
+
+---@param name string
+---@param rivalId string?
+---@param rankedGamesLeft integer?
+---@return ChallengeSetInProgress
+local function newSet(name, rivalId, rankedGamesLeft)
+  return {challenger = name, championWins = 0, challengerWins = 0, championLevels = {}, challengerLevels = {},
+          rivalId = rivalId, rankedGamesLeft = rankedGamesLeft}
+end
+
+---Opens a room with the next challenger: anyone waiting who is not a rival, then a playable rival waiting, then a
+---playable rival in the lobby the host challenges itself. Nil when there is nobody to play or they did not come.
+---@param bot ScriptBot
+---@param lastChallenger string?
+---@param rivals Rivals
+---@return ChallengeSetInProgress?
+local function openNextRoom(bot, lastChallenger, rivals)
+  local lobby = GAME.netClient.lobbyDataV2
+  local localId = GAME.localPlayer.publicId
+  local waiting = Challengers.waiting(lobby, localId, GameModes.IDs.TWO_PLAYER_VS)
+  local now = os.time()
+  local gamesToday = rankedGamesToday(rivals)
+  local playable = now < rivals.othersFirstUntil and {}
+                   or Challengers.playableRivals(rivals.ids, gamesToday, rivals.gamesPerDay, rivals.setAsideUntil, now)
+  local challenger, ranked = Challengers.next(waiting, lastChallenger, rivals.ids, playable)
+  if challenger then
+    bot:log(string.format("accepting %s%s, %d waiting", challenger.name, ranked and " ranked" or "", #waiting))
+    if not openRoomWith(bot, challenger.publicId, challenger.name) then
+      return nil
+    end
+    if not ranked then
+      return newSet(challenger.name)
+    end
+    local rivalId = tostring(challenger.publicId)
+    return newSet(challenger.name, rivalId, math.min(RIVAL_GAMES_PER_ROOM, rivals.gamesPerDay - (gamesToday[rivalId] or 0)))
+  end
+  if #waiting > 0 then
     return nil
   end
 
-  return challenger.name
+  local rivalKey = Challengers.rivalToChallenge(lobby.players or {}, localId, playable, gamesToday)
+  if not rivalKey then
+    return nil
+  end
+  local rivalId = tostring(rivalKey)
+  local name = tostring(lobby.players[rivalKey].name)
+  bot:log(string.format("challenging %s ranked, %d ranked games played today", name, gamesToday[rivalId] or 0))
+  if not openRoomWith(bot, rivalKey, name) then
+    rivals.setAsideUntil[rivalId] = now + UNANSWERED_RIVAL_SECONDS
+    return nil
+  end
+
+  return newSet(name, rivalId, math.min(RIVAL_GAMES_PER_ROOM, rivals.gamesPerDay - (gamesToday[rivalId] or 0)))
 end
 
 ---Puts the champion on the modern preset of the level it plays at. The room carries each player's
@@ -121,10 +227,29 @@ local function noteLevels(set)
   end
 end
 
+---Counts a game just played against a rival toward the day's ranked games. A game the server did not rank
+---ends the room and sets the rival aside for a while: ratings too far apart, or a rival not asking for ranked.
+---@param bot ScriptBot
+---@param set ChallengeSetInProgress
+---@param rivals Rivals
+---@param ranked boolean
+local function countRivalGame(bot, set, rivals, ranked)
+  if ranked then
+    logRankedGame(rivals, set.rivalId)
+    set.rankedGamesLeft = set.rankedGamesLeft - 1
+    return
+  end
+  bot:log(string.format("the server did not rank the game against %s: %s", set.challenger,
+                        tostring(GAME.battleRoom and GAME.battleRoom.rankedComments)))
+  rivals.setAsideUntil[set.rivalId] = os.time() + UNRANKED_RIVAL_SECONDS
+  set.rankedGamesLeft = 0
+end
+
 ---Plays one match of the set with the seated CPU and scores it.
 ---@param bot ScriptBot
 ---@param set ChallengeSetInProgress
-local function playGame(bot, set)
+---@param rivals Rivals
+local function playGame(bot, set, rivals)
   local act = function()
     local stack = OnlineRoom.localClientStack()
     if stack then
@@ -134,6 +259,7 @@ local function playGame(bot, set)
     return 0
   end
   noteLevels(set)
+  local ranked = GAME.battleRoom ~= nil and GAME.battleRoom.ranked == true
   local before = OnlineRoom.roomWinCounts()
   local _, stalled, outcome = OnlineRoom.playUntilTheMatchEnds(bot, act, CHAMPION)
   if stalled then
@@ -148,8 +274,12 @@ local function playGame(bot, set)
   elseif outcome ~= "draw" then
     set.challengerWins = set.challengerWins + 1
   end
-  bot:log(string.format("against %s: %d-%d, levels %s and %s", set.challenger, set.championWins, set.challengerWins,
-                        Challengers.levelsText(set.championLevels), Challengers.levelsText(set.challengerLevels)))
+  bot:log(string.format("against %s: %d-%d, levels %s and %s%s", set.challenger, set.championWins, set.challengerWins,
+                        Challengers.levelsText(set.championLevels), Challengers.levelsText(set.challengerLevels),
+                        ranked and ", ranked" or ""))
+  if set.rivalId then
+    countRivalGame(bot, set, rivals, ranked)
+  end
 end
 
 ---Logs in again to the server that dropped the client, as the lobby scene does for a drop it sees,
@@ -182,8 +312,7 @@ local function host(bot)
           .. ", first to " .. firstTo)
 
   OnlineRoom.enterLobby(bot)
-  -- the identity is prepared unranked; set here as well so a profile change can never rank these games
-  GAME.localPlayer:setWantsRanked(false)
+  local rivals = readRivals(bot)
 
   ---@type ChallengeSetInProgress?
   local set = nil
@@ -194,7 +323,7 @@ local function host(bot)
     if scene == "Lobby" then
       if set then
         -- back in the lobby with the set undecided: the challenger left the room
-        recordSet(bot, set, false)
+        recordSet(bot, set, false, rivals)
         set = nil
       end
       local inLobby = bot:waitForState(function()
@@ -217,17 +346,17 @@ local function host(bot)
         return
       else
         OnlineRoom.closePlayerSubmenu(bot)
-        local challenger = acceptNextChallenger(bot, lastChallenger)
-        if challenger then
-          set = {challenger = challenger, championWins = 0, challengerWins = 0, championLevels = {},
-                 challengerLevels = {}}
-          lastChallenger = challenger
+        set = openNextRoom(bot, lastChallenger, rivals)
+        if set then
+          lastChallenger = set.challenger
         else
           bot:waitSeconds(2)
         end
       end
     elseif OnlineRoom.inCharacterSelect(bot) then
       holdLevel(level)
+      -- the identity is prepared unranked, and only a room against a rival asks for ranked
+      GAME.localPlayer:setWantsRanked(set ~= nil and set.rivalId ~= nil)
       OnlineRoom.readyUp(bot, driver)
       local started = bot:waitForState(function(state)
         return string.find(tostring(state.scene), "CharacterSelect") == nil
@@ -241,12 +370,13 @@ local function host(bot)
       bot:waitSeconds(3)
     elseif OnlineRoom.inOnlineMatch(bot) then
       ---@cast set ChallengeSetInProgress
-      playGame(bot, set)
-      if Challengers.setOver(firstTo, set.championWins, set.challengerWins) then
-        recordSet(bot, set, true)
+      playGame(bot, set, rivals)
+      local rivalRoomOver = set.rivalId ~= nil and set.rankedGamesLeft <= 0
+      if rivalRoomOver or Challengers.setOver(firstTo, set.championWins, set.challengerWins) then
+        recordSet(bot, set, true, rivals)
         set = nil
         OnlineRoom.leaveResultScreen(bot, driver)
-        OnlineRoom.abandonRoom(bot, "the set is over")
+        OnlineRoom.abandonRoom(bot, rivalRoomOver and "the ranked games against the rival are played" or "the set is over")
         bot:waitSeconds(3)
       else
         OnlineRoom.leaveResultScreen(bot, driver)

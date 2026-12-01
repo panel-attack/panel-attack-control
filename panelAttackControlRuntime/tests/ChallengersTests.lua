@@ -78,3 +78,63 @@ assert(Challengers.lobbyStep(false, false, true) == "reconnect", "a host the ser
 assert(Challengers.lobbyStep(false, false, false) == "outOfLobby", "a host that cannot log in again gives up")
 assert(Challengers.lobbyStep(false, true, true) == "stop", "a stop request wins over logging in again")
 assert(Challengers.lobbyStep(false, true, false) == "stop", "a stop request wins over being out of the lobby")
+
+-- The hosts play each other and a few other CPUs ranked while nobody else wants them. Rivals are named
+-- by public id, which the lobby keys its players by and which a player cannot change the way a name can.
+local rivals = Challengers.rivalIds("11961, 11962,12090")
+assert(rivals["11961"] and rivals["11962"] and rivals["12090"], "every id listed is a rival")
+assert(not rivals["11984"], "an id not listed is not")
+assert(next(Challengers.rivalIds(nil)) == nil and next(Challengers.rivalIds("")) == nil, "no list is no rivals")
+
+-- The ranked log keeps a line per ranked game, and only the games of the day asked about count.
+assert(Challengers.rankedLine("2026-11-30T23:59:00Z", 11962) == "2026-11-30T23:59:00Z\t11962", "a ranked game's line")
+local rankedLines = {
+  "2026-11-29T23:59:00Z\t11962",
+  "2026-11-30T00:01:00Z\t11962",
+  "2026-11-30T05:00:00Z\t11962",
+  "2026-11-30T06:00:00Z\t12090",
+  "",
+}
+local today = Challengers.rankedGamesOn(rankedLines, "2026-11-30")
+assert(today["11962"] == 2, "games of other days do not count: " .. tostring(today["11962"]))
+assert(today["12090"] == 1, "each rival is counted on its own")
+assert(today["11961"] == nil, "a rival not played has no games")
+
+-- A rival is played ranked while it has games left today and has not been set aside for a while.
+local playable = Challengers.playableRivals(rivals, {["11962"] = 20, ["12090"] = 19}, 20, {["11961"] = 1000}, 900)
+assert(not playable["11962"], "a rival with all its ranked games played today waits for tomorrow")
+assert(playable["12090"], "a rival with one game left is still played")
+assert(not playable["11961"], "a rival set aside until later is not played before then")
+playable = Challengers.playableRivals(rivals, {}, 20, {["11961"] = 1000}, 1000)
+assert(playable["11961"], "a rival set aside is played again once its time is up")
+
+-- Somebody else waiting always goes ahead of a rival; a rival waiting is taken ranked only while it is playable.
+local mixed = {
+  {publicId = "12090", name = "Panel_silver_CPU"},
+  {publicId = "a", name = "Zed"},
+}
+local challenger, ranked = Challengers.next(mixed, nil, rivals, {["12090"] = true})
+assert(challenger.name == "Zed" and not ranked, "a person waiting goes ahead of a rival, unranked")
+challenger, ranked = Challengers.next({mixed[1]}, nil, rivals, {["12090"] = true})
+assert(challenger.name == "Panel_silver_CPU" and ranked, "a playable rival waiting alone is played ranked")
+challenger = Challengers.next({mixed[1]}, nil, rivals, {})
+assert(challenger == nil, "a rival that is not playable is left waiting")
+assert(Challengers.next({}, nil, rivals, {["12090"] = true}) == nil, "nobody waiting is nobody to play")
+
+-- With nobody waiting, the host challenges a playable rival in the lobby and out of a room, the one it
+-- has played least today first, never itself.
+local lobbyPlayers = {
+  ["11961"] = {name = "EASY_CPU"},
+  ["11962"] = {name = "HARD_CPU"},
+  ["12090"] = {name = "Panel_silver_CPU"},
+  ["11984"] = {name = "MEDIUM_CPU", roomNumber = 7},
+  b = {name = "Bob"},
+}
+local everyone = {["11961"] = true, ["11962"] = true, ["12090"] = true, ["11984"] = true}
+assert(Challengers.rivalToChallenge(lobbyPlayers, "11961", everyone, {["11962"] = 3, ["12090"] = 1}) == "12090",
+       "the rival played least today is challenged first")
+assert(Challengers.rivalToChallenge(lobbyPlayers, "11961", everyone, {}) == "11962",
+       "rivals played alike go in public id order")
+assert(Challengers.rivalToChallenge(lobbyPlayers, "11962", {["11984"] = true, ["11962"] = true}, {}) == nil,
+       "a rival in a room cannot be challenged, and the host never challenges itself")
+assert(Challengers.rivalToChallenge({}, "11961", everyone, {}) == nil, "a rival not in the lobby cannot be")

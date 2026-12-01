@@ -42,6 +42,113 @@ function Challengers.pick(waiting, lastName)
   return waiting[1]
 end
 
+---The public ids of the rivals a host plays ranked while nobody else is waiting, from a list separated by commas.
+---@param text string?
+---@return table<string, true>
+function Challengers.rivalIds(text)
+  local rivals = {}
+  for publicId in string.gmatch(text or "", "[^,%s]+") do
+    rivals[publicId] = true
+  end
+
+  return rivals
+end
+
+---The line a ranked game leaves in the host's ranked log.
+---@param endedAt string
+---@param publicId any the rival's
+---@return string
+function Challengers.rankedLine(endedAt, publicId)
+  return endedAt .. "\t" .. tostring(publicId)
+end
+
+---The ranked games played against each rival on a UTC day, read from the ranked log's lines.
+---@param lines string[]
+---@param day string such as 2026-11-30
+---@return table<string, integer> games by public id
+function Challengers.rankedGamesOn(lines, day)
+  local games = {}
+  for _, line in ipairs(lines) do
+    local endedOn, publicId = string.match(line, "^(%d+%-%d+%-%d+)T[^\t]*\t(.+)$")
+    if endedOn == day then
+      games[publicId] = (games[publicId] or 0) + 1
+    end
+  end
+
+  return games
+end
+
+---The rivals that may be played ranked now: those with ranked games left today and not set aside until later.
+---@param rivals table<string, true>
+---@param gamesToday table<string, integer>
+---@param gamesPerDay integer
+---@param setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
+---@param now number
+---@return table<string, true>
+function Challengers.playableRivals(rivals, gamesToday, gamesPerDay, setAsideUntil, now)
+  local playable = {}
+  for publicId in pairs(rivals) do
+    if (gamesToday[publicId] or 0) < gamesPerDay and (setAsideUntil[publicId] or now) <= now then
+      playable[publicId] = true
+    end
+  end
+
+  return playable
+end
+
+---Who the host plays next from those waiting, and whether ranked: anyone who is not a rival goes ahead,
+---unranked, then a playable rival, ranked. A rival that is not playable is left waiting.
+---@param waiting WaitingChallenger[]
+---@param lastName string?
+---@param rivals table<string, true>
+---@param playable table<string, true>
+---@return WaitingChallenger? challenger
+---@return boolean ranked
+function Challengers.next(waiting, lastName, rivals, playable)
+  local others = {}
+  for _, challenger in ipairs(waiting) do
+    if not rivals[tostring(challenger.publicId)] then
+      others[#others + 1] = challenger
+    end
+  end
+  if #others > 0 then
+    return Challengers.pick(others, lastName), false
+  end
+  for _, challenger in ipairs(waiting) do
+    if playable[tostring(challenger.publicId)] then
+      return challenger, true
+    end
+  end
+
+  return nil, false
+end
+
+---The playable rival the host challenges when nobody is waiting: one in the lobby and out of a room, the one
+---played least today first, then in public id order. Never the host itself.
+---@param lobbyPlayers table the lobby's players by public id
+---@param localId any the host's public id
+---@param playable table<string, true>
+---@param gamesToday table<string, integer>
+---@return any? publicId as the lobby keys it
+function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesToday)
+  local candidates = {}
+  for publicId, player in pairs(lobbyPlayers) do
+    local id = tostring(publicId)
+    if playable[id] and id ~= tostring(localId) and not player.roomNumber then
+      candidates[#candidates + 1] = publicId
+    end
+  end
+  table.sort(candidates, function(left, right)
+    local leftGames, rightGames = gamesToday[tostring(left)] or 0, gamesToday[tostring(right)] or 0
+    if leftGames ~= rightGames then
+      return leftGames < rightGames
+    end
+    return tostring(left) < tostring(right)
+  end)
+
+  return candidates[1]
+end
+
 ---What the host does in the lobby between sets: take challengers, leave because it was asked to, or
 ---give up because the server does not have it in the lobby. That is a host the server dropped, which
 ---the game reconnects only when the drop finds the lobby on top, or one still in a room the server
