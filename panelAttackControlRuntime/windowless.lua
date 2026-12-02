@@ -54,6 +54,30 @@ local function standIn(kind, width, height, scale)
   end})
 end
 
+---Breaks text into lines no wider than the limit at its spaces and newlines, as LÖVE wraps text; a word wider than
+---the limit keeps a line of its own
+---@param textFont table
+---@param text string
+---@param limit number
+---@return string[]
+local function wrapLines(textFont, text, limit)
+  local lines = {}
+  for paragraph in (text .. "\n"):gmatch("(.-)\n") do
+    local line = ""
+    for word in paragraph:gmatch("%S+") do
+      local joined = line == "" and word or line .. " " .. word
+      if line ~= "" and textFont:getWidth(joined) > limit then
+        lines[#lines + 1] = line
+        line = word
+      else
+        line = joined
+      end
+    end
+    lines[#lines + 1] = line
+  end
+  return lines
+end
+
 ---A font whose text is CHARACTER_WIDTH a character on LINE_HEIGHT lines
 ---@return table
 local function font()
@@ -66,10 +90,62 @@ local function font()
     getBaseline = function() return LINE_HEIGHT * 3 / 4 end,
     getAscent = function() return LINE_HEIGHT * 3 / 4 end,
     getDescent = function() return -LINE_HEIGHT / 4 end,
-    getWrap = function(_, text, limit)
-      text = tostring(text or "")
-      return math.min(limit or math.huge, CHARACTER_WIDTH * #text), {text}
+    getWrap = function(self, text, limit)
+      local lines = wrapLines(self, tostring(text or ""), limit)
+      local width = 0
+      for _, line in ipairs(lines) do
+        width = math.max(width, self:getWidth(line))
+      end
+      return width, lines
     end,
+  }
+  getmetatable(object).__index = function(self, name)
+    return answers[name] or index(self, name)
+  end
+
+  return object
+end
+
+---A Text or TextBatch that knows the font it was made with, which the game measures wrapped text in
+---@param kind "Text"|"TextBatch"
+---@param textFont table
+---@return table
+local function text(kind, textFont, contents)
+  local object = standIn(kind, 0, LINE_HEIGHT)
+  local index = getmetatable(object).__index
+  local width, lineCount = 0, 0
+
+  -- Measures the string, or the strings of coloured text, wrapped at the limit when there is one
+  local function hold(held, limit)
+    if type(held) == "table" then
+      local strings = {}
+      for _, part in ipairs(held) do
+        if type(part) == "string" then
+          strings[#strings + 1] = part
+        end
+      end
+      held = table.concat(strings)
+    end
+    held = tostring(held or "")
+    if held == "" then
+      width, lineCount = 0, 0
+    elseif limit then
+      local lines
+      width, lines = textFont:getWrap(held, limit)
+      lineCount = #lines
+    else
+      width, lineCount = textFont:getWidth(held), 1
+    end
+  end
+  hold(contents)
+
+  local answers = {
+    getFont = function() return textFont end,
+    getWidth = function() return width end,
+    getHeight = function() return lineCount * textFont:getHeight() end,
+    getDimensions = function() return width, lineCount * textFont:getHeight() end,
+    set = function(_, held) hold(held) end,
+    setf = function(_, held, limit) hold(held, limit) end,
   }
   getmetatable(object).__index = function(self, name)
     return answers[name] or index(self, name)
@@ -119,8 +195,8 @@ function windowless.graphics(images)
     newCanvas = function(width, height) return standIn("Canvas", width or WIDTH, height or HEIGHT) end,
     newFont = function() return font() end,
     newQuad = function(_, _, width, height) return standIn("Quad", width or 0, height or 0) end,
-    newText = function() return standIn("Text", 0, LINE_HEIGHT) end,
-    newTextBatch = function() return standIn("TextBatch", 0, LINE_HEIGHT) end,
+    newText = function(textFont, contents) return text("Text", textFont or defaultFont, contents) end,
+    newTextBatch = function(textFont, contents) return text("TextBatch", textFont or defaultFont, contents) end,
     newSpriteBatch = function() return standIn("SpriteBatch", 0, 0) end,
     newShader = function() return standIn("Shader", 0, 0) end,
     newMesh = function() return standIn("Mesh", 0, 0) end,
