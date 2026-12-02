@@ -63,6 +63,17 @@ local function testAFontMeasuresText()
   assert(type(width) == "number" and lines[1] == "abc")
 end
 
+local function testTextKeepsTheFontItIsMadeWith()
+  local graphics = windowless.graphics(fakeImageApi(1, 1))
+  local font = graphics.newFont(12)
+  for _, text in ipairs({graphics.newText(font, "abc"), graphics.newTextBatch(font, "abc")}) do
+    assert(text:getFont() == font)
+    local width = text:getFont():getWrap("abc", 100)
+    assert(type(width) == "number")
+  end
+  assert(graphics.newText():getFont() == graphics.getFont())
+end
+
 local function testAnythingElseAnObjectIsAskedDoesNothing()
   local image = windowless.graphics(fakeImageApi(2, 2)).newImage("a.png")
   assert(image:setMipmapFilter("nearest") == image)
@@ -98,6 +109,7 @@ testAnImageFileIsFreedOnceMeasured()
 testAnImageFromDecodedPixelsIsNotFreed()
 testACanvasHasTheSizeAskedFor()
 testAFontMeasuresText()
+testTextKeepsTheFontItIsMadeWith()
 testAnythingElseAnObjectIsAskedDoesNothing()
 testAnImageRemembersTheFilterItWasGiven()
 testACanvasRunsWhatIsRenderedToIt()

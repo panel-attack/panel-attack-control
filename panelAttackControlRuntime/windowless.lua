@@ -78,6 +78,24 @@ local function font()
   return object
 end
 
+---Text drawn in a font, which it answers when asked for its font
+---@param kind "Text"|"TextBatch"
+---@param textFont table
+---@return table
+local function text(kind, textFont)
+  local object = standIn(kind, 0, LINE_HEIGHT)
+  local index = getmetatable(object).__index
+  local answers = {
+    getFont = function() return textFont end,
+    setFont = function(_, newFont) textFont = newFont end,
+  }
+  getmetatable(object).__index = function(self, name)
+    return answers[name] or index(self, name)
+  end
+
+  return object
+end
+
 ---An image the size of the file or pixels it is made from. A file is decoded only to be measured.
 ---@param images table love.image or a stand in
 ---@param source string|table a path, or decoded pixels
@@ -119,8 +137,8 @@ function windowless.graphics(images)
     newCanvas = function(width, height) return standIn("Canvas", width or WIDTH, height or HEIGHT) end,
     newFont = function() return font() end,
     newQuad = function(_, _, width, height) return standIn("Quad", width or 0, height or 0) end,
-    newText = function() return standIn("Text", 0, LINE_HEIGHT) end,
-    newTextBatch = function() return standIn("TextBatch", 0, LINE_HEIGHT) end,
+    newText = function(textFont) return text("Text", textFont or defaultFont) end,
+    newTextBatch = function(textFont) return text("TextBatch", textFont or defaultFont) end,
     newSpriteBatch = function() return standIn("SpriteBatch", 0, 0) end,
     newShader = function() return standIn("Shader", 0, 0) end,
     newMesh = function() return standIn("Mesh", 0, 0) end,
