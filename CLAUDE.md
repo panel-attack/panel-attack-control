@@ -19,6 +19,8 @@ helpers they share. A script written to answer one question once goes in `scratc
 - `scripts/cpu/` - measuring computer players: missions, challenge runs, tournaments, traces and films, and the
   headless match and mission they play in. `cpu/stateBased/` is for the state-based CPU alone.
 - `scripts/league/` - the CPU league's offline and online series.
+- `scripts/perf/` - measuring the game's own update time, memory and hottest functions, for the nightly comparison
+  `nightly/perfNightly.py` runs.
 - `scripts/glossary/` - films and stills for the glossary.
 - `scripts/puzzles/` - puzzle sets: capturing, studying and checking solutions.
 - `scripts/session/`, `scripts/account/`, `scripts/replays/` - playing a session, signing in, watching replays.
