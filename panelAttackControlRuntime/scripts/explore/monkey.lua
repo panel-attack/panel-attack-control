@@ -1,0 +1,378 @@
+--- Explore the game on its own from a seed: pick among the menu entries on screen, mash keys in matches, back out when stuck
+--- Every choice comes from the seed and what is on screen, and the seed also seeds the game's own random numbers, so the same
+--- seed on the same checkout and a fresh profile plays the same run. Each input is written to inputs.log in the results folder,
+--- one line per press with its frame and scene. Fails when the game logs an ERROR or WARN line, or when a screen takes no input
+--- for stuckSeconds: after a third of that it backs out with escape, x, backspace and return, and a screen that still does not
+--- change is stuck. Once a scene has had 90 seconds in all, every step in it tries to leave, so no screen takes the run.
+--- A crash or the memory limit fails the run through the tool itself. Online play, quitting and opening URLs are kept out.
+--- @arg seed  the seed every choice comes from, 1 if left out
+--- @arg minutes  how long to explore, in minutes of 60hz frames, 10 if left out
+--- @arg stuckSeconds  how long a screen may take no input before the run fails, 30 if left out
+local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
+local logger = require("common.lib.logger")
+local TcpClient = require("client.src.network.TcpClient")
+
+local FRAMES_PER_SECOND = 60
+-- entries the bot never picks: playing online reaches the public server, and quitting closes the game under the run
+local AVOIDED_ENTRIES = {"mm_2_vs_online", "mm_quit"}
+-- in a match: the first player's moves, swaps and raises, raise weighted up so a mashed stack tops out and the match ends
+local MATCH_KEYS = {
+  {key = "up", weight = 4}, {key = "down", weight = 4}, {key = "left", weight = 4}, {key = "right", weight = 4},
+  {key = "z", weight = 5}, {key = "x", weight = 5}, {key = "c", weight = 6}, {key = "v", weight = 2},
+  {key = "y", weight = 1}, {key = "u", weight = 1}, {key = "escape", weight = 0.15},
+}
+-- on a screen without a menu the bot can read: the keys every screen takes, confirm weighted up to move forward
+local SCREEN_KEYS = {
+  {key = "up", weight = 3}, {key = "down", weight = 3}, {key = "left", weight = 3}, {key = "right", weight = 3},
+  {key = "return", weight = 4}, {key = "z", weight = 4}, {key = "x", weight = 1}, {key = "escape", weight = 1},
+  {key = "c", weight = 0.5}, {key = "space", weight = 0.5}, {key = "j", weight = 0.5}, {key = "backspace", weight = 0.3},
+}
+-- a match's result screen ignores presses for its first second
+local RESULT_KEYS = {
+  {key = "return", weight = 3}, {key = "z", weight = 3}, {key = "x", weight = 1}, {key = "escape", weight = 1},
+}
+-- the input device overlay claims a keyboard for a key held a quarter of a second
+local CLAIM_FRAMES = 24
+-- the keys that back out of a screen, tried in turn once a screen stops taking input
+local BACK_KEYS = {"escape", "x", "backspace", "return"}
+-- frames between back out presses, long enough for a scene transition to start
+local BACK_OUT_INTERVAL = 30
+-- a scene the run has spent this long in, over all its visits, has had its turn: from then on every step in it tries to
+-- leave, so one puzzle set or one menu does not take the whole run
+local SCENE_BUDGET_FRAMES = 90 * FRAMES_PER_SECOND
+
+-- The scene on top of the navigation stack
+---@return table?
+local function topScene()
+  local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes
+
+  return scenes and scenes[#scenes]
+end
+
+-- The entries of the menu that takes input, and that menu
+---@return table[]? entries
+---@return table? menu
+local function menuEntries()
+  local menu = ScriptRunner.activeMenu(topScene())
+  if not menu or not menu.selectedIndex then
+    return nil, menu
+  end
+  local entries = menu.menuItems or menu.children
+  if not entries or #entries == 0 then
+    return nil, menu
+  end
+
+  return entries, menu
+end
+
+---@param label string?
+---@return boolean
+local function isAvoided(label)
+  if type(label) ~= "string" then
+    return false
+  end
+  for _, avoided in ipairs(AVOIDED_ENTRIES) do
+    if label == avoided then
+      return true
+    end
+  end
+
+  return string.find(string.lower(label), "online", 1, true) ~= nil
+end
+
+-- Picks a key from a weighted list with the run's own generator
+---@param rng love.RandomGenerator
+---@param keys {key: string, weight: number}[]
+---@return string
+local function pickKey(rng, keys)
+  local total = 0
+  for _, choice in ipairs(keys) do
+    total = total + choice.weight
+  end
+  local roll = rng:random() * total
+  for _, choice in ipairs(keys) do
+    roll = roll - choice.weight
+    if roll <= 0 then
+      return choice.key
+    end
+  end
+
+  return keys[#keys].key
+end
+
+-- Everything the bot can see change when an input takes effect: the scene stack, the menu and its highlighted entry and
+-- value, and the whole state summary, which carries the match clock, the cursors and the overlay
+---@param bot ScriptBot
+---@return string
+local function screenFingerprint(bot)
+  local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes or {}
+  local _, menu = menuEntries()
+
+  return table.concat({tostring(#scenes), tostring(menu), tostring(menu and menu.selectedIndex),
+                       tostring(bot:selectedText()), tostring(bot:entryValue()), bot:stateSummary()}, "|")
+end
+
+-- Replaces what would reach outside the game while the bot explores, and returns how to put each back. A blocked call is
+-- written to the input log so a run that reached one shows where.
+---@param note fun(message: string)
+---@return fun() restore
+local function blockOutsideEffects(note)
+  local originals = {
+    openURL = love.system.openURL,
+    showMessageBox = love.window.showMessageBox,
+    quit = love.event.quit,
+    connectToServer = TcpClient.connectToServer,
+  }
+  love.system.openURL = function(url)
+    note("blocked openURL " .. tostring(url))
+    return false
+  end
+  love.window.showMessageBox = function(title)
+    note("blocked showMessageBox " .. tostring(title))
+    return true
+  end
+  love.event.quit = function()
+    note("blocked quit")
+  end
+  TcpClient.connectToServer = function(_, ip, port)
+    note("blocked connectToServer " .. tostring(ip) .. ":" .. tostring(port))
+    return false
+  end
+
+  return function()
+    love.system.openURL = originals.openURL
+    love.window.showMessageBox = originals.showMessageBox
+    love.event.quit = originals.quit
+    TcpClient.connectToServer = originals.connectToServer
+  end
+end
+
+-- Catches the first ERROR or WARN line the game logs while the bot explores, and returns how to stop catching
+---@param caught {message: string?, frame: integer?}
+---@param frame fun(): integer
+---@return fun() restore
+local function catchLoggedProblems(caught, frame)
+  local warn, error = logger.warn, logger.error
+  local function catching(level, original)
+    return function(message)
+      if caught.message == nil then
+        caught.message = level .. ": " .. tostring(message)
+        caught.frame = frame()
+      end
+      return original(message)
+    end
+  end
+  logger.warn = catching("WARN", warn)
+  logger.error = catching("ERROR", error)
+
+  return function()
+    logger.warn, logger.error = warn, error
+  end
+end
+
+return function(bot)
+  local seed = tonumber(bot:arg("seed", "1"))
+  local minutes = tonumber(bot:arg("minutes", "10"))
+  local stuckSeconds = tonumber(bot:arg("stuckSeconds", "30"))
+  if not seed or not minutes or not stuckSeconds then
+    bot:fail("seed, minutes and stuckSeconds must be numbers")
+    return
+  end
+  local endFrame = math.floor(minutes * 60 * FRAMES_PER_SECOND)
+  local stuckFrames = math.floor(stuckSeconds * FRAMES_PER_SECOND)
+  local backOutFrames = math.floor(stuckFrames / 3)
+
+  local rng = love.math.newRandomGenerator(seed)
+  -- the game draws its match seeds from these, so matches repeat with the run
+  math.randomseed(seed)
+  love.math.setRandomSeed(seed)
+
+  local inputsPath = bot:resultsPath("inputs.log")
+  local inputs = inputsPath and io.open(inputsPath, "w")
+  if inputs then
+    inputs:setvbuf("line")
+    inputs:write(string.format("# explore/monkey seed=%d minutes=%s stuckSeconds=%s\n", seed, tostring(minutes),
+                               tostring(stuckSeconds)))
+  end
+  local function note(message)
+    if inputs then
+      inputs:write(string.format("%d\t%s\t%s\n", bot:frame(), tostring(bot:scene()), message))
+    end
+  end
+
+  local caught = {}
+  local restoreLogger = catchLoggedProblems(caught, function()
+    return bot:frame()
+  end)
+  local restoreOutside = blockOutsideEffects(note)
+  local function restore()
+    restoreLogger()
+    restoreOutside()
+    if inputs then
+      inputs:close()
+      inputs = nil
+    end
+  end
+
+  local framesInScene, scenesInOrder = {}, {}
+  local lastFingerprint, lastChangeFrame, lastCountedFrame = nil, bot:frame(), bot:frame()
+  local backOutPresses = 0
+
+  -- Counts the frames since the last look against the scene now on top
+  local function countSceneFrames()
+    local scene = tostring(bot:scene())
+    if not framesInScene[scene] then
+      framesInScene[scene] = 0
+      scenesInOrder[#scenesInOrder + 1] = scene
+    end
+    framesInScene[scene] = framesInScene[scene] + bot:frame() - lastCountedFrame
+    lastCountedFrame = bot:frame()
+  end
+
+  local function press(key, holdFrames, waitFrames)
+    note(key .. " " .. holdFrames .. " " .. waitFrames)
+    bot:press(key, holdFrames)
+    bot:wait(waitFrames)
+  end
+
+  local function sceneSummary()
+    local parts = {}
+    for _, scene in ipairs(scenesInOrder) do
+      parts[#parts + 1] = string.format("%s %.0fs", scene, framesInScene[scene] / FRAMES_PER_SECOND)
+    end
+
+    return table.concat(parts, ", ")
+  end
+
+  local function failWith(reason)
+    countSceneFrames()
+    note("FAILED " .. reason)
+    bot:shot("failure")
+    bot:log("seed " .. seed .. " visited: " .. sceneSummary())
+    restore()
+    bot:fail(reason)
+  end
+
+  -- Moves the highlight of the menu that takes input onto an entry and opens or changes it
+  -- Walks the highlight to the target entry, and says whether the menu is still up with that entry highlighted
+  local function highlight(entries, menu, target)
+    local direction = target < menu.selectedIndex and "up" or "down"
+    local turned = false
+    for _ = 1, #entries do
+      if menu.selectedIndex == target or ScriptRunner.activeMenu(topScene()) ~= menu then
+        break
+      end
+      local before = menu.selectedIndex
+      press(direction, 2, 6)
+      -- a key the run rebound no longer moves the highlight, so the other way round the menu is the way to the entry
+      if menu.selectedIndex == before and not turned then
+        direction, turned = direction == "up" and "down" or "up", true
+      end
+    end
+    return ScriptRunner.activeMenu(topScene()) == menu and not isAvoided(bot:selectedText())
+  end
+
+  local function useMenu(entries, menu, target)
+    if isAvoided(ScriptRunner.entryLabel(entries[target])) then
+      press("x", 2, 20)
+      return
+    end
+    if not highlight(entries, menu, target) then
+      return
+    end
+    local roll = rng:random()
+    if bot:entryValue() ~= nil and roll < 0.5 then
+      local key = rng:random() < 0.5 and "left" or "right"
+      for _ = 1, rng:random(1, 4) do
+        press(key, 2, 8)
+      end
+    elseif roll < 0.9 then
+      press(rng:random() < 0.7 and "return" or "z", 2, 20)
+    else
+      press(rng:random() < 0.5 and "escape" or "x", 2, 20)
+    end
+  end
+
+  -- Takes one step of exploring the screen as it stands
+  local function explore(state)
+    if state.overlayActive then
+      press(rng:random() < 0.8 and "z" or "j", CLAIM_FRAMES, 10)
+    elseif state.matchEnded then
+      press(pickKey(rng, RESULT_KEYS), 2, rng:random(20, 60))
+    elseif state.matchClock ~= nil and not state.matchPaused then
+      press(pickKey(rng, MATCH_KEYS), rng:random(1, 6), rng:random(0, 6))
+    else
+      local entries, menu = menuEntries()
+      if entries and menu and rng:random() < 0.85 then
+        useMenu(entries, menu, rng:random(1, #entries))
+      else
+        local holdFrames = rng:random() < 0.1 and rng:random(10, 40) or 2
+        press(pickKey(rng, SCREEN_KEYS), holdFrames, rng:random(4, 20))
+      end
+    end
+  end
+
+  -- Tries to leave the scene: a menu's last entry is its back, leave or abort, and escape leaves or pauses everything else.
+  -- A menu whose last entry is one the run avoids, such as the main menu's quit, is explored instead.
+  local function leave(state)
+    local entries, menu = menuEntries()
+    if not (entries and menu) then
+      press("escape", 2, 20)
+    elseif isAvoided(ScriptRunner.entryLabel(entries[#entries])) then
+      explore(state)
+    elseif highlight(entries, menu, #entries) then
+      press("return", 2, 20)
+    else
+      press("escape", 2, 20)
+    end
+  end
+
+  bot:log(string.format("exploring with seed %d for %s minutes, stuck after %ss", seed, tostring(minutes),
+                        tostring(stuckSeconds)))
+  local function exploreUntilTheEnd()
+    while bot:frame() < endFrame do
+      if caught.message then
+        failWith(string.format("the game logged %s (frame %d)", caught.message, caught.frame))
+        return
+      end
+      local stepStartFrame = bot:frame()
+      local fingerprint = screenFingerprint(bot)
+      if fingerprint ~= lastFingerprint then
+        lastFingerprint, lastChangeFrame, backOutPresses = fingerprint, bot:frame(), 0
+      end
+      countSceneFrames()
+      local overstayed = framesInScene[tostring(bot:scene())] > SCENE_BUDGET_FRAMES
+      local unchanged = bot:frame() - lastChangeFrame
+      if unchanged > stuckFrames then
+        failWith(string.format("%s took no input for %ds: %s", tostring(bot:scene()), stuckSeconds, bot:stateSummary()))
+        return
+      end
+      if unchanged > backOutFrames then
+        backOutPresses = backOutPresses + 1
+        press(BACK_KEYS[(backOutPresses - 1) % #BACK_KEYS + 1], 2, BACK_OUT_INTERVAL)
+      elseif bot:scene() == nil then
+        bot:wait(10)
+      elseif overstayed then
+        leave(bot:state())
+      else
+        explore(bot:state())
+      end
+      -- the script runs inside the game's frame, so a step that pressed nothing would spin forever and freeze the game
+      if bot:frame() == stepStartFrame then
+        bot:wait(1)
+      end
+    end
+  end
+
+  -- the logger and the blocked calls belong to the game again even when the script itself fails
+  local ok, problem = pcall(exploreUntilTheEnd)
+  if not ok then
+    restore()
+    error(problem, 0)
+  end
+
+  countSceneFrames()
+  bot:log("seed " .. seed .. " visited: " .. sceneSummary())
+  restore()
+  bot:quit()
+end
