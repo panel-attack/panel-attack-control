@@ -298,15 +298,15 @@ function menus.checkClockRuns(bot)
   end
 end
 
--- Pauses with escape, checks the clock holds still, then resumes from the pause menu
+-- Pauses with player 1's start, checks the clock holds still, then resumes from the pause menu
 ---@param bot ScriptBot
 function menus.pauseAndResume(bot)
-  bot:tap("escape", 20)
+  bot:tap(menus.PLAYER_KEYS[1].start, 20)
   local paused = bot:waitForState(function(state)
     return state.matchPaused == true
   end, 60)
   if not paused then
-    bot:fail("escape did not pause the match: " .. bot:stateSummary())
+    bot:fail("start did not pause the match: " .. bot:stateSummary())
   end
   local clock = bot:state().matchClock
   bot:wait(30)
@@ -328,11 +328,11 @@ end
 ---@param bot ScriptBot
 ---@param setupScene string the scene the match returns to
 function menus.abortMatch(bot, setupScene)
-  bot:tap("escape", 20)
+  bot:tap(menus.PLAYER_KEYS[1].start, 20)
   if not bot:waitForState(function(state)
     return state.matchPaused == true
   end, 60) then
-    bot:fail("escape did not pause the match: " .. bot:stateSummary())
+    bot:fail("start did not pause the match: " .. bot:stateSummary())
   end
   -- a mode that counts leaving as a loss offers "leave" in place of "back" and warns before it leaves
   if bot:selectEntry("leave", {exact = true}) then
