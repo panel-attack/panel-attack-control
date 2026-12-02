@@ -21,12 +21,7 @@ return function(bot)
 
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
   bot:shot("replay-browser")
-  -- the browser opens on the folder of the last replay with its cursor on the parent entry
-  bot:tap("down", 10)
-  bot:tap("return", 20)
-  bot:shot("replay-info")
-  bot:tap("return", 20)
-  bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
+  menus.openSelectedReplay(bot)
   menus.checkClockRuns(bot)
 
   local speed = bot:state().playbackSpeed
@@ -61,13 +56,9 @@ return function(bot)
   bot:log("z advanced a frame, return resumed and paused again")
   bot:tap("escape", 15)
   bot:waitForScene("ReplayBrowser", 120)
-  -- the browser comes back on the replay's info screen, one escape away from its file list
-  bot:tap("escape", 15)
   bot:shot("replay-browser-back")
-  -- backspace goes up to the folder above the replay's
-  bot:tap("backspace", 15)
+  menus.replayFolderUp(bot)
   bot:shot("replay-browser-parent")
-  bot:tap("escape", 15)
-  bot:waitForScene("MainMenu", 60)
+  menus.leaveReplayBrowser(bot)
   bot:quit()
 end

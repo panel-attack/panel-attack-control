@@ -148,11 +148,15 @@ function ScriptRunner.entryLabel(entry)
   return labelTextOf(entry)
 end
 
--- The value of the stepper, slider, toggle or button group on a menu entry, nil for a plain button.
--- Most entries put their control before the label, the input configuration's slider puts it after.
+-- The value of the setting a menu row changes, or of the stepper, slider, toggle or button group on an older menu entry, nil for a
+-- plain button. A setting row reads its setting with get; older entries put their control before the label, the input
+-- configuration's slider after it.
 ---@param entry table?
 ---@return any
 function ScriptRunner.entryValue(entry)
+  if type(entry) == "table" and type(entry.get) == "function" then
+    return entry.get()
+  end
   local children = type(entry) == "table" and entry.children or {}
   if #children < 2 then
     return nil
@@ -207,6 +211,47 @@ function ScriptRunner.matchState(scene)
   return snapshot
 end
 
+-- What the old Mod Management hands its inputs to: its receiveMode field, or, where focus decides it, whichever of the
+-- menu, the row cursor and the back button an input source has focused
+---@param scene table
+---@return ("Menu" | "Grid" | "Back")?
+function ScriptRunner.modReceiveMode(scene)
+  if scene.receiveMode or scene.name ~= "ModManagement" or not scene.menu then
+    return scene.receiveMode
+  end
+  local parts = {{"Menu", scene.menu}, {"Grid", scene.cursor}, {"Back", scene.backButton}}
+  local InputSource = package.loaded["client.src.input.InputSource"]
+  for _, part in ipairs(parts) do
+    -- on the focus chain: a menu or cursor with a selection has focused it
+    if part[2] and part[2].focusedFrom[InputSource.anyPlayer] then
+      return part[1]
+    end
+  end
+end
+
+-- Whether the scene waits for a key to bind: the old input configuration menu's flag, or the key binder of the menu screen's
+-- open level, as Settings > Controls has
+---@param scene table
+---@return boolean?
+function ScriptRunner.waitingForKey(scene)
+  if scene.settingKey ~= nil then
+    return scene.settingKey
+  end
+  local level = scene.menuScreen and scene.menuScreen:getActiveLevel()
+  return level and level.binder and level.binder:isWaiting()
+end
+
+-- How many puzzle sets deep the puzzle menu is, 0 on its list of sets: its menu screen's open level, or the old menu's indices
+---@param scene table
+---@return integer?
+function ScriptRunner.puzzleDepth(scene)
+  if scene.currentPuzzleSetIndices then
+    return #scene.currentPuzzleSetIndices
+  end
+  local level = scene.menuScreen and scene.menuScreen:getActiveLevel()
+  return level and level.puzzleSetIndices and #level.puzzleSetIndices
+end
+
 -- What a script can see of the battle room's own progress, which for a challenge is its stage
 ---@param room table?
 ---@return table
@@ -237,6 +282,7 @@ end
 ---@field actionButton fun(keyName: string): table?, integer? the controller and raw button a saved binding gives an action
 ---@field state fun(): table what a script can observe about the game, see Bot:state
 ---@field selectedMenuText fun(): string? the highlighted menu entry's label or localization key
+---@field selectedMenuIndex (fun(): integer?)? which entry of the menu that has focus is highlighted
 ---@field selectedEntryValue fun(): any the value of the highlighted entry's control
 ---@field config fun(key: string): any a value of the game's live config
 local defaultHost
@@ -322,9 +368,9 @@ defaultHost = {
     snapshot.fullscreen = love.window.getFullscreen()
     if scene then
       snapshot.optionsPage = scene.activeMenuName
-      snapshot.modReceiveMode = scene.receiveMode
-      snapshot.settingKey = scene.settingKey
-      snapshot.puzzleDepth = scene.currentPuzzleSetIndices and #scene.currentPuzzleSetIndices
+      snapshot.modReceiveMode = ScriptRunner.modReceiveMode(scene)
+      snapshot.settingKey = ScriptRunner.waitingForKey(scene)
+      snapshot.puzzleDepth = ScriptRunner.puzzleDepth(scene)
     end
 
     -- Online rooms can use a different player object from GAME.localPlayer.
@@ -420,6 +466,11 @@ defaultHost = {
     end
 
     return snapshot
+  end,
+  selectedMenuIndex = function()
+    local menu = ScriptRunner.activeMenu(topScene())
+
+    return menu and menu.selectedIndex
   end,
   selectedMenuText = function()
     return ScriptRunner.entryLabel(selectedEntry())
@@ -761,12 +812,14 @@ end
 ---@field maxSteps integer? checks up to maxSteps + 1 entries, pressing down after each miss; 30 by default
 
 -- Presses down through the menu that has focus until the highlighted entry's raw label or localization
--- key matches the text. Returns false if no entry matches within the search limit.
+-- key matches the text. Returns false if no entry matches within the search limit, or once the menu
+-- wrapped around to the entry the search started on.
 ---@param text string
 ---@param options SelectEntryOptions?
 ---@return boolean found
 function Bot:selectEntry(text, options)
   options = options or {}
+  local startIndex = host.selectedMenuIndex and host.selectedMenuIndex()
   for _ = 0, options.maxSteps or 30 do
     local selected = host.selectedMenuText()
     if selected and (selected == text or (not options.exact and string.find(selected, text, 1, true))) then
@@ -774,6 +827,9 @@ function Bot:selectEntry(text, options)
     end
     self:press("down", 2)
     self:wait(8)
+    if startIndex and host.selectedMenuIndex() == startIndex then
+      return false
+    end
   end
 
   return false

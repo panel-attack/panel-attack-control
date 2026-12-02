@@ -4,13 +4,14 @@
 --- the main menu uses it.
 local inputManager = require("client.src.inputManager")
 local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
 
 ---@param bot ScriptBot
 return function(bot)
   bot:waitForScene("MainMenu", 600)
   local scenes = GAME.navigationStack.scenes
   local root = scenes[#scenes].uiRoot
-  local cover = ui.UiElement({layoutRules = {width = 1280, height = 720, attach = {point = "topLeft"}}})
+  local cover = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1280, 720), floating = {attachTo = "parent"}}})
   root:addChild(cover)
 
   local setting = {fps = false, info = true, analytics = true, replays = "name"}

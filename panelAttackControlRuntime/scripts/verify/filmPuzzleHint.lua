@@ -301,7 +301,7 @@ local function claimTouch(bot, film)
   local slot = gameState.currentScene().inputDeviceOverlay.playerSlots[1]
   local x, y = slot:getScreenPos()
   film.caption = "Claiming the player with a touch: holding a finger on the player's slot"
-  fingerTo(bot, x + slot.width / 2, y + slot.height / 2)
+  fingerTo(bot, x + slot.layoutRect.width / 2, y + slot.layoutRect.height / 2)
   fingerDown(bot)
   bot:wait(TOUCH_CLAIM_FRAMES)
   fingerUp(bot)

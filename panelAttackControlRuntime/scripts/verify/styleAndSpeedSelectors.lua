@@ -1,11 +1,11 @@
---- Open Endless's style selector and speed slider and check each changes its setting and lets the cursor go
---- Switches the style through the style selector, and again if that left it modern so the speed slider
---- shows, raises the speed with it, and after each checks the setting changed and the cursor moves off the element again.
+--- Flip Endless's style toggle and adjust its speed slider, checking each changes its setting and frees the cursor
+--- Flips the style with one select, and again if that left it modern so the speed slider shows, raises the speed
+--- with it, and after each checks the setting changed and a direction moves the cursor off the element.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local KEYS = menus.PLAYER_KEYS[1]
 
--- after confirming a selector the cursor must answer a direction again, not the selector
+-- a direction has to move the cursor, not reach the element
 local function checkCursorFree(bot, element)
   bot:tap("left", 8)
   if bot:state().cursorElement == element then
@@ -14,22 +14,15 @@ local function checkCursorFree(bot, element)
   bot:log("the cursor left " .. element .. " for " .. tostring(bot:state().cursorElement))
 end
 
--- enters the style selector, wiggles, ends on the side toward the other style and confirms
+-- one select flips the style
 local function switchStyle(bot)
   local styleBefore = bot:state().style
-  -- the selector's right is modern (2), its left classic (1)
-  local away = styleBefore == 1 and "right" or "left"
-  local back = away == "right" and "left" or "right"
   menus.moveCursorTo(bot, "styleSelection", "left")
-  bot:tap(KEYS.swap, 10)
-  bot:tap(away, 8)
-  bot:tap(back, 8)
-  bot:tap(away, 8)
-  bot:shot("style-selector-open-" .. styleBefore)
+  bot:shot("style-toggle-" .. styleBefore)
   bot:tap(KEYS.swap, 10)
   bot:log("style " .. tostring(styleBefore) .. " -> " .. tostring(bot:state().style))
   if bot:state().style == styleBefore then
-    bot:fail("the style selector did not change the style: " .. bot:stateSummary())
+    bot:fail("the style toggle did not change the style: " .. bot:stateSummary())
   end
   checkCursorFree(bot, "styleSelection")
 end

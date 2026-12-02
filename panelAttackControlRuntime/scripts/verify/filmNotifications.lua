@@ -67,12 +67,22 @@ end
 
 function clips.sceneChange(bot, film)
   menus.toMainMenu(bot)
+  -- the replays entry is highlighted before filming, as the main menu does not move along its rows on the film's clock
+  local entry = "mm_replay_browser"
+  if menus.onMenuScreen() then
+    menus.toMenuScreenHome(bot)
+    entry = "menu_replays"
+  end
+  if not bot:selectEntry(entry, {exact = true}) then
+    bot:fail("no " .. entry .. " entry, highlighted: " .. tostring(bot:selectedText()))
+  end
   film:start("Main menu")
   bot:wait(LEAD_FRAMES)
-  film.caption = "F2 on the main menu, then straight into Options: the notification stays up across the scene change"
+  film.caption = "F2 on the main menu, then straight into Replays: the notification stays up across the scene change"
   bot:tap("f2", 20)
-  menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
-  film.caption = "Options menu: the notification from the main menu finishes its hold here and leaves"
+  bot:tap("z", 10)
+  bot:waitForScene("ReplayBrowser", menus.SCENE_FRAMES)
+  film.caption = "Replays: the notification from the main menu finishes its hold here and leaves"
   waitForNotificationsToLeave(bot)
 end
 

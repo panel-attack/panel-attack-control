@@ -4,20 +4,30 @@
 --- a screen uses them.
 local inputManager = require("client.src.inputManager")
 local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
+
+-- Pins the element at a point of the cover, out of its flow, at a fixed width and a fixed height or the height it fits
+---@param element table
+---@param x number
+---@param y number
+---@param width number
+---@param height number?
+local function place(element, x, y, width, height)
+  element:setLayoutRule("floating", {attachTo = "parent", offset = {x = x, y = y}})
+  element:setLayoutRule("sizing", {width = Layout.fixed(width), height = height and Layout.fixed(height) or nil})
+end
 
 ---@param bot ScriptBot
 return function(bot)
   bot:waitForScene("MainMenu", 600)
   local scenes = GAME.navigationStack.scenes
   local root = scenes[#scenes].uiRoot
-  local cover = ui.UiElement({layoutRules = {width = 1280, height = 720, attach = {point = "topLeft"}}})
+  local cover = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1280, 720), floating = {attachTo = "parent"}}})
   root:addChild(cover)
 
   local bar = ui.TopBar({})
   bar:setPath({"mm_options", "op_general"})
-  bar:setLayoutRule("width", 1200)
-  bar:setLayoutRule("height", 52)
-  bar:setLayoutRule("attach", {point = "topLeft", x = 40, y = 18})
+  place(bar, 40, 18, 1200, 52)
   cover:addChild(bar)
 
   local setting = {fps = false, volume = 40, replays = "name"}
@@ -35,30 +45,23 @@ return function(bot)
     ui.MenuRow({title = "A row whose title is far too long to fit in the row it sits in", translate = false}),
   }
   for i, row in ipairs(rows) do
-    row:setLayoutRule("width", 470)
-    row:setLayoutRule("attach", {point = "topLeft", x = 40, y = 86 + (i - 1) * 78})
+    place(row, 40, 86 + (i - 1) * 78, 470)
     cover:addChild(row)
   end
   rows[1]:setSelected(true)
   rows[2]:setOpened(true)
 
   local chevron = ui.ScrollChevron({menu = {hasHiddenItems = function(_, _) return true end}, direction = "down"})
-  chevron:setLayoutRule("width", 48)
-  chevron:setLayoutRule("height", 16)
-  chevron:setLayoutRule("attach", {point = "topLeft", x = 251, y = 634})
+  place(chevron, 251, 634, 48, 16)
   cover:addChild(chevron)
   local upChevron = ui.ScrollChevron({menu = {hasHiddenItems = function(_, _) return true end}, direction = "up"})
-  upChevron:setLayoutRule("width", 48)
-  upChevron:setLayoutRule("height", 16)
-  upChevron:setLayoutRule("attach", {point = "topLeft", x = 251, y = 66})
+  place(upChevron, 251, 66, 48, 16)
   cover:addChild(upChevron)
 
   local pane = ui.PreviewPane({})
   pane:setContent({eyebrow = "NEW", title = "Single Player", body = "Play on your own, against the clock, the CPU or a puzzle. This line runs on to show the body wrapping inside the pane.", translate = false})
   pane:setFocused(true)
-  pane:setLayoutRule("width", 704)
-  pane:setLayoutRule("height", 470)
-  pane:setLayoutRule("attach", {point = "topLeft", x = 536, y = 86})
+  place(pane, 536, 86, 704, 470)
   cover:addChild(pane)
 
   local styles = {"keyboard", "xbox", "playstation", "switch", "unknown"}
@@ -67,11 +70,7 @@ return function(bot)
     hints:setActions({"back", "open"})
     hints.updateSelf = function(_, _) end
     hints:showStyle(style)
-    hints:setLayoutRule("width", 704)
-    hints:setLayoutRule("attach", {point = "topLeft", x = 536, y = 720 - i * 52})
-    if i > 1 then
-      hints:setLayoutRule("height", 48)
-    end
+    place(hints, 536, 720 - i * 52, 704, i > 1 and 48 or nil)
     cover:addChild(hints)
   end
   inputManager.lastDeviceKind = "keyboard"

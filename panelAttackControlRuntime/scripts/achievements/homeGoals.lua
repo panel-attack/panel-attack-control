@@ -63,7 +63,7 @@ return function(bot)
   GAME.achievements.progress:unlock(slot.id, os.time(), "endless")
   GAME.navigationStack.scenes[#GAME.navigationStack.scenes]:refresh()
   goalsRow = selectGoals(bot)
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   if not list.paneFocused or #menuScreen().levels ~= 1 then
     bot:fail("open on Goals did not enter its pane")
   end
@@ -115,7 +115,7 @@ return function(bot)
   end
   GAME.navigationStack.scenes[#GAME.navigationStack.scenes]:refresh()
   goalsRow = selectGoals(bot)
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   for _ = 2, partialIndex do
     bot:tap("down", 10)
   end
@@ -125,7 +125,7 @@ return function(bot)
     bot:fail("the goal with a best is not marked partly done with a badge")
   end
   bot:shot("goals-partial")
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   if menuScreen():getCurrentLevel().title ~= "menu_single_player" then
     bot:fail("opening a goal any mode can do did not open Single Player, at " .. tostring(menuScreen():getCurrentLevel().title))
   end
@@ -153,12 +153,12 @@ return function(bot)
   end
   bot:tap("escape", 20)
   goalsRow = selectGoals(bot)
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   for _ = 2, modeIndex do
     bot:tap("down", 10)
   end
   local modeRow = goalsRow.pane.rows[modeIndex]
-  bot:tap("return", 10)
+  bot:tap("z", 10)
   bot:waitForState(function(state)
     return state.scene ~= "MainMenu"
   end, 300)

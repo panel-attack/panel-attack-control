@@ -24,10 +24,12 @@ end
 function LayoutDump.writeBeside(shotPath)
   local stack = GAME and GAME.navigationStack
   local scene = stack and stack.scenes and stack.scenes[#stack.scenes]
-  if not shotPath or not scene or not scene.uiRoot or not scene.uiRoot.updateLayout then
+  if not shotPath or not scene or not scene.uiRoot or not scene.uiRoot.layOut then
     return
   end
-  scene.uiRoot:updateLayout()
+  -- a scene's root is a child of the game's root where the game has one, and only a tree's root is laid out
+  local root = scene.uiRoot.getRoot and scene.uiRoot:getRoot() or scene.uiRoot
+  root:layOut()
   local lines = {}
   addLines(lines, scene.uiRoot, 0, 0, 0)
   local file = io.open((shotPath:gsub("%.png$", ".layout.txt")), "w")

@@ -19,8 +19,7 @@ local function openEditor(bot)
   for _, index in ipairs(indices) do
     set = set.puzzleSets[index]
   end
-  menu.currentPuzzleSetIndices = indices
-  menu:openPuzzleEditor(set, 1)
+  menu:openPuzzleEditor(set, 1, indices)
   bot:waitForScene("PuzzleEditorScene", SCENE_FRAMES)
 end
 

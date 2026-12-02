@@ -59,13 +59,13 @@ return function(bot)
   local slot = overlay.playerSlots[1]
   local x, y = slot:getScreenPos()
   useFinger()
-  holdFinger(bot, x + slot.width / 2, y + slot.height / 2, 6)
+  holdFinger(bot, x + slot.layoutRect.width / 2, y + slot.layoutRect.height / 2, 6)
   bot:log("finger held 6 frames: overlay open " .. tostring(overlay:isActive()))
   if not overlay:isActive() then
     releaseFinger()
     bot:fail("a finger held for 6 frames should not claim touch")
   end
-  holdFinger(bot, x + slot.width / 2, y + slot.height / 2, 30)
+  holdFinger(bot, x + slot.layoutRect.width / 2, y + slot.layoutRect.height / 2, 30)
   releaseFinger()
   bot:waitForState(function(state) return state.overlayActive ~= true end, 60)
   local method = GAME.battleRoom.players[1].settings.inputMethod

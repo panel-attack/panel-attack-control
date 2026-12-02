@@ -14,6 +14,7 @@ helpers they share. A script written to answer one question once goes in `scratc
 - `scripts/verify/` - checks that drive the game through a feature and fail when it misbehaves, run again whenever
   that feature changes.
 - `scripts/verify/offline/` - the same, for every screen reachable without a server.
+- `scripts/films/` - frame by frame films of a feature being played, for showing it rather than checking it.
 - `scripts/achievements/` - checks and films of the achievements and the goals that unlock them.
 - `scripts/menuScreen/` - walks and photographs of the main menu's levels, leaves and Settings panes.
 - `scripts/cpu/` - measuring computer players: missions, challenge runs, tournaments, traces and films, and the

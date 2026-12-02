@@ -133,23 +133,24 @@ local function challengeOver(bot)
   return nil
 end
 
--- Local two player versus: the mode menu opens character select, each player claims a keyboard, and
--- every match after the first starts from character select.
+-- Local two player versus opens on character select, where each player claims a keyboard
 ---@param bot ScriptBot
----@param sceneName string
-local function startLocalVersus(bot, sceneName)
-  if sceneName == "LocalGameModeSelectionScene" then
-    menus.chooseEntry(bot, "vs", true)
-    bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
-    menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
-  end
+local function openLocalVersus(bot)
+  menus.openLocalMode(bot, "vs")
+  bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+  menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
+end
+
+-- Every local versus match starts from character select with both players at the level
+---@param bot ScriptBot
+local function startLocalVersus(bot)
   for _, player in ipairs(GAME.battleRoom.players) do
     levelPreset.hold(player, cpuRun.number(bot, "level", STANDARD_LEVEL))
   end
   menus.readyPlayers(bot, 2, "GameBase")
 end
 
--- What each mode needs: the main menu entry that opens it, the setup screen it lands on, the scene
+-- What each mode needs: the main menu entry that opens it or the function that does, the setup screen it lands on, the scene
 -- its matches run in, how a match is started from that setup screen, and, where a finished match
 -- returns somewhere other than the setup screen, the screen it returns to. holdsLevel marks the
 -- modes played at --level, whose stacks are checked against that level's preset.
@@ -157,12 +158,11 @@ local MODES = {
   timeattack = {holdsLevel = true, entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame", start = readyUp},
   endless = {holdsLevel = true, entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame", start = readyUp},
   vs = {holdsLevel = true, entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", start = readyUp},
-  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenu", rematch = "CharacterSelectVsSelf", game = "GameBase",
-              start = startTraining},
+  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenu", rematch = "CharacterSelectVsSelf",
+              game = menus.trainingGameScene(), start = startTraining},
   challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenu", rematch = "CharacterSelectChallenge",
                game = "Game1pChallenge", start = startChallenge, over = challengeOver},
-  ["local"] = {holdsLevel = true, entry = "mm_2_vs_local", setup = "LocalGameModeSelectionScene", rematch = "CharacterSelect2p",
-               game = "GameBase", start = startLocalVersus},
+  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2p", game = "GameBase", start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",
     setup = "PuzzleMenu",
@@ -201,7 +201,11 @@ return function(bot)
   end
   bot:log("watching " .. CpuProvider.selection() .. " at " .. CpuProvider.difficulty() .. " play " .. mode.setup)
 
-  menus.openMainMenuEntry(bot, mode.entry, mode.setup)
+  if mode.open then
+    mode.open(bot)
+  else
+    menus.openMainMenuEntry(bot, mode.entry, mode.setup)
+  end
 
   local matchNumber = 0
   while true do
@@ -246,7 +250,7 @@ return function(bot)
     -- a puzzle moves on to the next puzzle and everything else returns to its setup screen, so press
     -- until the game itself has left rather than assume which
     while bot:scene() == mode.game and bot:matchEnded() do
-      bot:tap("return", 30)
+      bot:tap("z", 30)
     end
     -- Watched again from the start: the next puzzle is set up by now, so it is left through its pause menu
     -- for the setup screen, where the start puzzle is chosen again.

@@ -28,8 +28,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
-  menus.chooseEntry(bot, "vs", true)
+  menus.openLocalMode(bot, "vs")
   bot:waitForScene("CharacterSelect2p", 60)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})
 

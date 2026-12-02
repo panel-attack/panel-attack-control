@@ -24,10 +24,17 @@ local function elementUnder(cursor)
   return cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).description
 end
 
--- the element the cursor handed its player's inputs to: focusedChild per input source, or the older single `focused`
+-- the element the cursor's player has entered: focusedChild per input source, or the older single `focused`
+-- A cursor that focuses the cell it is on, or its content, has entered what that focuses.
 local function focusedOf(cursor)
-  if cursor.focusedChild and cursor.player.inputSource then
-    return cursor.focusedChild[cursor.player.inputSource]
+  local inputSource = cursor.player.inputSource
+  if cursor.focusedChild and inputSource then
+    local focused = cursor.focusedChild[inputSource]
+    local content = cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).content
+    if focused and (focused.TYPE == "GridElement" or focused == content) then
+      return focused.focusedChild[inputSource]
+    end
+    return focused
   end
   return cursor.focused
 end
@@ -99,8 +106,7 @@ end
 return function(bot)
   local selector = bot:arg("selector") or "stageSelection"
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
-  menus.chooseEntry(bot, "vs", true)
+  menus.openLocalMode(bot, "vs")
   bot:waitForScene("CharacterSelect2p", 60)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})
 

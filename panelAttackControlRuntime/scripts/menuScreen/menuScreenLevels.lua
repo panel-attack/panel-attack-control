@@ -22,7 +22,7 @@ local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
     bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
   end
-  bot:tap("return", 20)
+  bot:tap("z", 20)
 end
 
 return function(bot)

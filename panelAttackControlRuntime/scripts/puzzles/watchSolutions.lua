@@ -127,7 +127,7 @@ return function(bot)
     bot:waitSeconds(hold)
     -- a played solution offers the same puzzle again, which is a running match the pause menu can leave
     while bot:scene() == "PuzzleGame" and bot:matchEnded() do
-      bot:tap("return", 30)
+      bot:tap("z", 30)
     end
     menus.abortMatch(bot, "PuzzleMenu")
   end

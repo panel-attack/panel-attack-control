@@ -43,9 +43,9 @@ return function(bot)
   for _ = 1, index do
     bot:tap("down", 8)
   end
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   bot:shot("replay-info")
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
   if bot:arg("shot") then
