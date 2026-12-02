@@ -69,7 +69,7 @@ function menus.openMenuScreenPath(bot, path)
     if not bot:selectEntry(entry, {exact = true}) then
       bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
     end
-    bot:tap("return", 30)
+    bot:tap("z", 30)
   end
 end
 
@@ -109,7 +109,7 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
     if not bot:selectEntry(entryText) then
       bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
     end
-    bot:tap("return", 30)
+    bot:tap("z", 30)
   end
   bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
   -- the entry has opened its scene by now, so a wrong name fails in a second rather than after the long wait
@@ -189,7 +189,7 @@ function menus.changeAndRestore(bot, entry, configKey, keys)
   end
 end
 
--- Repeatedly presses Return to claim a keyboard and activate the selected ready button.
+-- Repeatedly presses player 1's swap to claim a keyboard and activate the selected ready button.
 -- Returns whether the script left the scene within 20 attempts.
 ---@param bot ScriptBot
 ---@param sceneName string the scene being left
@@ -198,7 +198,7 @@ function menus.readyUp(bot, sceneName)
   local attempts = 0
   while bot:scene() == sceneName and attempts < 20 do
     attempts = attempts + 1
-    bot:press("return", 40)
+    bot:press("z", 40)
     bot:wait(60)
   end
 
