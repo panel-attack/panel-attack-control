@@ -323,7 +323,7 @@ function OnlineRoom.closePlayerSubmenu(bot)
   while SUBMENU_ENTRIES[tostring(bot:selectedText())] and guard < 12 do
     guard = guard + 1
     if bot:selectedText() == "back" then
-      bot:tap("return", 30)
+      bot:tap("z", 30)
       bot:wait(30)
     else
       bot:tap("down")

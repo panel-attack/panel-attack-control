@@ -34,7 +34,7 @@ local function logRect(bot, name, element)
     bot:fail("no " .. name .. " on screen")
   end
   local x, y = element:getScreenPos()
-  bot:log(string.format("rect %s %d %d %d %d", name, x, y, element.width, element.height))
+  bot:log(string.format("rect %s %d %d %d %d", name, x, y, element.layoutRect.width, element.layoutRect.height))
 end
 
 local function pickStage(bot, stageId)

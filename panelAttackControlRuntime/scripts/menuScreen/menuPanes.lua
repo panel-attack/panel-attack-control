@@ -45,7 +45,7 @@ end
 local function clickListRow(bot, title)
   local item = listRow(title)
   local x, y = item:getScreenPos()
-  local windowX, windowY = toWindow(x + item.width / 2, y + item.height / 2)
+  local windowX, windowY = toWindow(x + item.layoutRect.width / 2, y + item.layoutRect.height / 2)
   love.event.push("mousepressed", windowX, windowY, 1, false, 1)
   bot:wait(2)
   love.event.push("mousereleased", windowX, windowY, 1, false, 1)
@@ -74,10 +74,10 @@ end
 return function(bot)
   menus.toMainMenu(bot)
   selectRow(bot, "menu_settings")
-  bot:tap("return", 20)
+  bot:tap("z", 20)
 
   selectRow(bot, "op_general")
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   local pane = describe(bot, "entered General")
   if pane ~= "op_general" then
     bot:fail("open didn't enter General's pane")
@@ -102,12 +102,19 @@ return function(bot)
   bot:shot("list-after-escape")
 
   selectRow(bot, "op_graphics")
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   selectRow(bot, "op_scale")
   local scaleType = config.gameScaleType
   local fixedValue = config.gameScaleFixedValue
-  while config.gameScaleType ~= "fixed" do
+  for _ = 1, 3 do
+    if config.gameScaleType == "fixed" then
+      break
+    end
     bot:tap("right", 20)
+  end
+  if config.gameScaleType ~= "fixed" then
+    bot:fail("right on op_scale never picked fixed, highlighted: " .. tostring(bot:selectedText()) .. ", scale "
+             .. tostring(config.gameScaleType))
   end
   selectRow(bot, "op_scale_fixed_value")
   bot:tap("right", 20)
@@ -125,12 +132,15 @@ return function(bot)
   end
   bot:shot("graphics-left")
 
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   selectRow(bot, "op_scale_fixed_value")
   bot:tap("left", 20)
   bot:log("fixed scale put back to " .. tostring(config.gameScaleFixedValue) .. ", was " .. tostring(fixedValue))
   selectRow(bot, "op_scale")
-  while config.gameScaleType ~= scaleType do
+  for _ = 1, 3 do
+    if config.gameScaleType == scaleType then
+      break
+    end
     bot:tap("left", 10)
   end
   bot:tap("escape", 20)

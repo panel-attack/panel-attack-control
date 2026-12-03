@@ -1,5 +1,6 @@
 --- Check the design helper leaves with Escape and a message transition is skipped by Return only after a fifth of it
---- Opens the design helper over the main menu, shoots it and presses Escape, then leaves the options menu through a 5 second
+--- Opens the design helper over the main menu, shoots it and presses Escape, then leaves a menu the main menu opens (the
+--- options, or the name entry on a nested main menu, whose options are panes of it) through a 5 second
 --- message transition: Return at a third of a second must not skip it, Return after a second and a half must. A render
 --- and behaviour check: the design helper is only on the main menu with a debug setting, and messages come from network errors.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -21,17 +22,21 @@ return function(bot)
   end
   bot:waitForScene("MainMenu", 60)
 
-  menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+  if menus.onMenuScreen() then
+    menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenu")
+  else
+    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+  end
   GAME.navigationStack:pop(MessageTransition(love.timer.getTime(), 5, "a message to skip", false))
   bot:wait(10)
-  bot:tap("return", 5)
+  bot:tap("z", 5)
   bot:wait(5)
   if not GAME.navigationStack.transition then
     bot:fail("Return skipped the message before a fifth of it had shown")
   end
   bot:wait(75)
   bot:shot("message")
-  bot:tap("return", 5)
+  bot:tap("z", 5)
   bot:wait(10)
   if GAME.navigationStack.transition then
     bot:fail("Return did not skip the message")

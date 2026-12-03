@@ -1,4 +1,6 @@
 -- Shares menu navigation, character select and match flows between verification scripts.
+local Localization = require("client.src.localization")
+
 ---@class VerifyMenus
 local menus = {}
 
@@ -24,7 +26,8 @@ menus.PLAYER_KEYS = {
    tauntUp = "i", tauntDown = "l"},
 }
 
--- the rows of the nested main menu that lead to what each entry of the old flat main menu opened
+-- the rows of the nested main menu that lead to the scene each entry of the old flat main menu opened. The old options and input
+-- configuration screens are panes of Settings now, opened with openSettingsPane, so mm_options and mm_configure have no path.
 local NEW_MENU_PATHS = {
   mm_1_endless = {"menu_single_player", "menu_endless"},
   mm_1_puzzle = {"menu_single_player", "menu_missions"},
@@ -34,18 +37,16 @@ local NEW_MENU_PATHS = {
   mm_1_challenge_mode = {"menu_single_player", "menu_challenge"},
   mm_2_vs_online = {"menu_online"},
   mm_replay_browser = {"menu_replays"},
-  mm_configure = {"menu_settings", "menu_controls"},
-  mm_set_name = {"menu_settings", "menu_profile"},
-  -- About opens the old options menu, on its about page
-  mm_options = {"menu_settings", "op_about"},
-  mod_manage_title = {"menu_settings", "menu_mods"},
+  mm_set_name = {"menu_settings", "menu_profile", "menu_name"},
+  -- Mods lists a row per tab of mod management, which opens it on that tab
+  mod_manage_title = {"menu_settings", "menu_mods", "mod_manage_characters"},
 }
--- the Settings rows of the nested main menu that open a page of the old options menu straight, by the entry of the options'
--- base page that opens it, which the nested menu has no way to
-local OPTIONS_PAGE_PATHS = {
-  op_debug = {"menu_settings", "menu_developer"},
-  op_about = {"menu_settings", "op_about"},
-  ["Modify User ID"] = {"menu_settings", "menu_user_id"},
+-- what each page of the old options menu became, by the entry of the options' base page that opened it: a pane of Settings, or a
+-- row of a pane that opens the page's scene
+local OPTIONS_PAGES = {
+  op_debug = {pane = "menu_developer"},
+  op_about = {pane = "op_about"},
+  ["Modify User ID"] = {path = {"menu_settings", "menu_profile", "menu_edit_online_id"}, scene = "SetUserIdMenu"},
 }
 -- the rows of the nested main menu that start what each entry of the old local mode menu started
 local NEW_LOCAL_MODE_PATHS = {
@@ -61,6 +62,15 @@ function menus.onMenuScreen()
   return top ~= nil and top.menuScreen ~= nil
 end
 
+-- Returns the scene a training match plays in: its own scene where the checkout has one, the plain game scene before that
+---@return string
+function menus.trainingGameScene()
+  if love.filesystem.getInfo("client/src/scenes/TrainingGame.lua") then
+    return "TrainingGame"
+  end
+  return "GameBase"
+end
+
 -- Opens the rows of the nested main menu one after another
 ---@param bot ScriptBot
 ---@param path string[] the rows' title keys
@@ -69,7 +79,7 @@ function menus.openMenuScreenPath(bot, path)
     if not bot:selectEntry(entry, {exact = true}) then
       bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
     end
-    bot:tap("return", 30)
+    bot:tap("z", 30)
   end
 end
 
@@ -109,7 +119,7 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
     if not bot:selectEntry(entryText) then
       bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
     end
-    bot:tap("return", 30)
+    bot:tap("z", 30)
   end
   bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
   -- the entry has opened its scene by now, so a wrong name fails in a second rather than after the long wait
@@ -118,23 +128,157 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
   end
 end
 
--- Opens a page of the options: from its Settings row on the nested main menu, through the options' base page on the old one
+-- Opens what a page of the old options menu became: the Developer or About pane under Settings, entered, or the user id scene
+-- from Settings > Profile. The old flat main menu still opens the options menu on the page.
 ---@param bot ScriptBot
 ---@param entry string the base page's entry for the page: op_debug, op_about or Modify User ID
 function menus.openOptionsPage(bot, entry)
-  local path = menus.onMenuScreen() and OPTIONS_PAGE_PATHS[entry]
-  if path then
+  local page = menus.onMenuScreen() and OPTIONS_PAGES[entry]
+  if page and page.pane then
+    menus.openSettingsPane(bot, page.pane)
+  elseif page then
     menus.toMenuScreenHome(bot)
-    menus.openMenuScreenPath(bot, path)
+    menus.openMenuScreenPath(bot, page.path)
     bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
-    bot:waitForScene("OptionsMenu", 60)
+    bot:waitForScene(page.scene, 60)
   else
     menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
     menus.chooseEntry(bot, entry, true)
   end
 end
 
--- Opens mod management: from Settings on the nested main menu, through the options' base page on the old one
+-- The title of the menu the player is in on the nested main menu: the entered pane's, or the current level's
+---@return string?
+function menus.activeLevelTitle()
+  local scenes = GAME.navigationStack.scenes
+  local menuScreen = scenes[#scenes].menuScreen
+  return menuScreen and menuScreen:getActiveLevel().title
+end
+
+-- Opens a row of Settings on the nested main menu from Home and checks the player is in its pane of rows after, as General, Graphics,
+-- Audio, Language, Controls, Profile, Mods, About and Developer all are
+---@param bot ScriptBot
+---@param title string the Settings row's title key, such as op_general or menu_controls
+function menus.openSettingsPane(bot, title)
+  menus.toMenuScreenHome(bot)
+  menus.openMenuScreenPath(bot, {"menu_settings", title})
+  if menus.activeLevelTitle() ~= title then
+    bot:fail("opening " .. title .. " in Settings didn't enter its pane, the player is in " .. tostring(menus.activeLevelTitle()))
+  end
+end
+
+-- Returns a language's name in itself, which is how its row in Settings > Language reads
+---@param code string
+---@return string
+local function languageName(code)
+  return Localization.data[code]["LANG"]
+end
+
+-- Picks the language's row in the Language pane the player is in, checking the language changed with the menu staying open
+---@param bot ScriptBot
+---@param code string
+local function pickLanguage(bot, code)
+  local name = languageName(code)
+  if not bot:selectEntry(name, {exact = true}) then
+    bot:fail("no " .. name .. " row in Language, highlighted: " .. tostring(bot:selectedText()))
+  end
+  bot:tap("z", 30)
+  if config.language_code ~= code or bot:scene() ~= "MainMenu" then
+    bot:fail("choosing " .. name .. " did not change the language in place: " .. bot:stateSummary())
+  end
+end
+
+-- Enters Settings > Language, picks the first other language, photographs it if named, and picks the starting one back
+---@param bot ScriptBot
+---@param shotName string?
+function menus.switchLanguageAndBack(bot, shotName)
+  menus.openSettingsPane(bot, "op_language")
+  local start = config.language_code
+  local other
+  for _, code in ipairs(Localization:get_list_codes()) do
+    if other == nil and code ~= start then
+      other = code
+    end
+  end
+  if other == nil then
+    bot:fail("only one language to pick from")
+  end
+  pickLanguage(bot, other)
+  bot:log("Language " .. tostring(start) .. " -> " .. tostring(other))
+  if shotName then
+    bot:shot(shotName)
+  end
+  pickLanguage(bot, start)
+end
+
+-- Plays the replay the browser has selected, which on opening is the newest in the last replay's folder: on the menu screen
+-- browser the row plays it straight away, on the old one its info screen comes first, below the folder's parent entry
+---@param bot ScriptBot
+function menus.openSelectedReplay(bot)
+  if not menus.onMenuScreen() then
+    bot:tap("down", 10)
+    bot:tap("z", 20)
+    bot:shot("replay-info")
+  end
+  bot:tap("z", 20)
+  bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
+end
+
+-- Goes up a folder in the replay browser with Backspace, failing if it stayed in the same one
+---@param bot ScriptBot
+function menus.replayFolderUp(bot)
+  if not menus.onMenuScreen() then
+    -- the old browser comes back on the replay's info screen, one escape away from its file list
+    bot:tap("escape", 15)
+    bot:tap("backspace", 15)
+    return
+  end
+  local before = menus.activeLevelTitle()
+  bot:tap("backspace", 15)
+  if menus.activeLevelTitle() == before then
+    bot:fail("backspace did not go up from the folder " .. tostring(before))
+  end
+  bot:log("backspace went up from " .. tostring(before) .. " to " .. tostring(menus.activeLevelTitle()))
+end
+
+-- Leaves the replay browser for the main menu, with escape from each folder it is in
+---@param bot ScriptBot
+function menus.leaveReplayBrowser(bot)
+  for _ = 1, 8 do
+    if bot:scene() == "MainMenu" then
+      return
+    end
+    bot:tap("escape", 15)
+  end
+  bot:waitForScene("MainMenu", 60)
+end
+
+-- Opens the input configuration: the Controls pane of Settings on the nested main menu, its own scene on the old one
+---@param bot ScriptBot
+function menus.openInputConfiguration(bot)
+  if menus.onMenuScreen() then
+    menus.openSettingsPane(bot, "menu_controls")
+  else
+    menus.openMainMenuEntry(bot, "mm_configure", "InputConfigMenu")
+  end
+end
+
+-- Leaves the input configuration for the main menu, which saves its bindings
+---@param bot ScriptBot
+function menus.leaveInputConfiguration(bot)
+  if bot:scene() == "MainMenu" then
+    bot:tap("escape", 20)
+    if menus.activeLevelTitle() == "menu_controls" then
+      bot:fail("escape did not leave Controls: " .. bot:stateSummary())
+    end
+  else
+    menus.chooseEntry(bot, "back", true)
+    bot:waitForScene("MainMenu", 60)
+  end
+end
+
+-- Opens mod management on its characters tab: from Settings > Mods on the nested main menu, through the options' base page on the
+-- old one
 ---@param bot ScriptBot
 function menus.openModManagement(bot)
   if menus.onMenuScreen() then
@@ -143,6 +287,17 @@ function menus.openModManagement(bot)
     menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
     menus.chooseEntry(bot, "mod_manage_title", true)
     bot:waitForScene("ModManagement", 120)
+  end
+end
+
+-- Goes back one menu: escape on a menu screen, whose menus have no back entry, the back entry on an older menu
+---@param bot ScriptBot
+function menus.backOutOfMenu(bot)
+  local scenes = GAME.navigationStack.scenes
+  if scenes[#scenes].menuScreen then
+    bot:tap("escape", 20)
+  else
+    menus.chooseEntry(bot, "back", true)
   end
 end
 
@@ -198,7 +353,7 @@ function menus.readyUp(bot, sceneName)
   local attempts = 0
   while bot:scene() == sceneName and attempts < 20 do
     attempts = attempts + 1
-    bot:press("return", 40)
+    bot:press("z", 40)
     bot:wait(60)
   end
 
@@ -298,15 +453,15 @@ function menus.checkClockRuns(bot)
   end
 end
 
--- Pauses with escape, checks the clock holds still, then resumes from the pause menu
+-- Pauses with player 1's start key, checks the clock holds still, then resumes from the pause menu
 ---@param bot ScriptBot
 function menus.pauseAndResume(bot)
-  bot:tap("escape", 20)
+  bot:tap(menus.PLAYER_KEYS[1].start, 20)
   local paused = bot:waitForState(function(state)
     return state.matchPaused == true
   end, 60)
   if not paused then
-    bot:fail("escape did not pause the match: " .. bot:stateSummary())
+    bot:fail("start did not pause the match: " .. bot:stateSummary())
   end
   local clock = bot:state().matchClock
   bot:wait(30)
@@ -328,11 +483,11 @@ end
 ---@param bot ScriptBot
 ---@param setupScene string the scene the match returns to
 function menus.abortMatch(bot, setupScene)
-  bot:tap("escape", 20)
+  bot:tap(menus.PLAYER_KEYS[1].start, 20)
   if not bot:waitForState(function(state)
     return state.matchPaused == true
   end, 60) then
-    bot:fail("escape did not pause the match: " .. bot:stateSummary())
+    bot:fail("start did not pause the match: " .. bot:stateSummary())
   end
   -- a mode that counts leaving as a loss offers "leave" in place of "back" and warns before it leaves
   if bot:selectEntry("leave", {exact = true}) then

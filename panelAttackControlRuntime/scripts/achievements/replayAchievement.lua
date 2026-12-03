@@ -33,8 +33,8 @@ local function watchToTheEnd(bot, shotName)
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
   -- the browser opens on the folder of the last replay with its cursor on the parent entry
   bot:tap("down", 10)
-  bot:tap("return", 20)
-  bot:tap("return", 20)
+  bot:tap("z", 20)
+  bot:tap("z", 20)
   bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
   for _ = 1, 6 do

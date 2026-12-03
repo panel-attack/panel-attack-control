@@ -33,12 +33,12 @@ local LATER_MODES = {
 ---@param mode table
 local function openSinglePlayerMode(bot, mode)
   if bot:selectEntry("menu_single_player", {exact = true}) then
-    bot:tap("return", 30)
+    bot:tap("z", 30)
   end
   if not bot:selectEntry(mode.row, {exact = true}) then
     bot:fail("no row " .. mode.row .. ", highlighted: " .. tostring(bot:selectedText()))
   end
-  bot:tap("return", 30)
+  bot:tap("z", 30)
   bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
   bot:waitForScene(mode.setup, 60)
 end

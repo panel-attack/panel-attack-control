@@ -95,11 +95,11 @@ return function(bot)
   bot:log("the right swap solved the puzzle")
 
   menus.abortMatch(bot, "PuzzleMenu")
-  menus.chooseEntry(bot, "back", true)
+  menus.backOutOfMenu(bot)
   if bot:state().puzzleDepth ~= 0 then
     bot:fail("back inside the set did not return to the puzzle sets: " .. bot:stateSummary())
   end
-  menus.chooseEntry(bot, "back", true)
+  menus.backOutOfMenu(bot)
   bot:waitForScene("MainMenu", 60)
   bot:quit()
 end

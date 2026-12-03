@@ -666,6 +666,18 @@ local function testWaitForChangeTreatsAMissingValueAsStalled()
   assert(moved == false)
 end
 
+-- a menu row that changes a setting reads it with get, and has no control child holding the value
+local function testEntryValueReadsASettingRowsSetting()
+  local row = {children = {{}, {}}, get = function() return "fixed" end}
+  assert(ScriptRunner.entryValue(row) == "fixed")
+end
+
+-- an older entry keeps its value on the control beside its label
+local function testEntryValueReadsAnOlderEntrysControl()
+  local entry = {children = {{value = 3}, {text = "op_vol"}}}
+  assert(ScriptRunner.entryValue(entry) == 3)
+end
+
 -- a name field only sees typed text, never key presses
 local function testTypeSendsOneTextInputPerCharacter()
   local host = fakeHost("SetNameMenu")
@@ -729,6 +741,32 @@ local function testSelectEntryMatchesPartOfTheLabelByDefault()
 
   runFrames(200)
   assert(found == true and host.selected == 2)
+end
+
+-- a pause menu without the entry would otherwise be walked round and round until the step limit
+local function testSelectEntryGivesUpAfterOneLapOfTheMenu()
+  local host = menuHost({"continue", "restart", "back"})
+  host.selectedMenuIndex = function()
+    return host.selected
+  end
+  local downPresses = 0
+  local pushEvent = host.pushEvent
+  host.pushEvent = function(...)
+    local event = {...}
+    if event[1] == "keypressed" and event[2] == "down" then
+      downPresses = downPresses + 1
+    end
+    pushEvent(...)
+  end
+  local found
+  ScriptRunner.start(function(bot)
+    found = bot:selectEntry("leave", {exact = true})
+  end, host)
+
+  runFrames(400)
+  assert(found == false)
+  assert(downPresses == 3, "one lap of 3 entries is 3 presses, got " .. downPresses)
+  assert(host.selected == 1, "the walk ends on the entry it started on")
 end
 
 local function testEntryValueReadsTheHighlightedControl()
@@ -885,6 +923,7 @@ testTypeSendsOneTextInputPerCharacter()
 testHoldKeepsTheKeyDownForTheSeconds()
 testSelectEntryCanInsistOnTheWholeLabel()
 testSelectEntryMatchesPartOfTheLabelByDefault()
+testSelectEntryGivesUpAfterOneLapOfTheMenu()
 testEntryValueReadsTheHighlightedControl()
 testConfigReadsTheLiveSetting()
 testAnEntryIsNamedByItsLabelNotItsControl()
@@ -993,5 +1032,7 @@ testWatchersAreClearedWhenANewScriptStarts()
 testWaitForChangeReturnsOnceTheValueMoves()
 testWaitForChangeReportsAStalledValue()
 testWaitForChangeTreatsAMissingValueAsStalled()
+testEntryValueReadsASettingRowsSetting()
+testEntryValueReadsAnOlderEntrysControl()
 
 ScriptRunner.stop()

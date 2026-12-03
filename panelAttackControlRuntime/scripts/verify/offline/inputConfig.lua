@@ -49,7 +49,7 @@ return function(bot)
   ---@cast index integer
   ---@cast original string
 
-  menus.openMainMenuEntry(bot, "mm_configure", "InputConfigMenu")
+  menus.openInputConfiguration(bot)
   if not bot:selectEntry("configuration", {exact = true}) then
     bot:fail("no configuration slider, highlighted: " .. tostring(bot:selectedText()))
   end
@@ -67,7 +67,6 @@ return function(bot)
   bot:shot("rebound")
   bind(bot, index, original)
 
-  menus.chooseEntry(bot, "back", true)
-  bot:waitForScene("MainMenu", 60)
+  menus.leaveInputConfiguration(bot)
   bot:quit()
 end

@@ -81,7 +81,7 @@ end
 -- Pauses the match and presses the pause menu's back
 ---@param bot ScriptBot
 local function pauseAndPressLeave(bot)
-  bot:tap("escape", 20)
+  bot:tap(menus.PLAYER_KEYS[1].start, 20)
   menus.chooseEntry(bot, "leave", true)
 end
 
@@ -247,7 +247,7 @@ function clips.finish(bot, film)
   film.caption = "Breezy beaten"
   menus.dismissResult(bot, nil, "ChallengeModeRecapScene")
   bot:wait(LOOK_FRAMES)
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
   film.caption = "The Challenge Mode menu shows Breezy's best time and best continues"

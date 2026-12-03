@@ -69,7 +69,7 @@ end
 -- or accepts their challenge
 local function chooseVsOnTheFirstPlayer(bot)
   expect(bot, bot:selectEntry(loc("lb_players"), {exact = true}), "the lobby has a Players row")
-  bot:tap("return", 30)
+  bot:tap("z", 30)
   for _ = 1, 12 do
     local row = gameState.currentScene():selectedRow()
     if row and row.player then
@@ -77,9 +77,9 @@ local function chooseVsOnTheFirstPlayer(bot)
     end
     bot:tap("down", 8)
   end
-  bot:tap("return", 30)
+  bot:tap("z", 30)
   expect(bot, bot:selectEntry(loc("vs"), {exact = true}), "select on a player showed their vs challenge")
-  bot:tap("return", 30)
+  bot:tap("z", 30)
 end
 
 local function openRoom(bot, role)

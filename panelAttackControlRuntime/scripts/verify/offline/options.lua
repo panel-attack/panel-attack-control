@@ -1,8 +1,8 @@
 --- Walk every options page, change a setting of each kind and put it back
 --- Language, general toggles and replay sharing, theme, scale, sliders and toggles in graphics, volume,
 --- the sound test, a debug toggle, system info, and the character and stage grids in Manage Mods.
---- Leaves out the about page links, which open a browser. On a nested main menu, whose Settings change most settings in place,
---- it steps Language in the Settings list and opens the debug, about, user id and mod pages from their Settings rows.
+--- Leaves out the about page links, which open a browser. On a nested main menu, whose Settings change settings in place, it
+--- walks each Settings pane and opens system info, the user id and each mod management tab from their Settings rows.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Opens an options page from the base page and checks it is the one showing
@@ -77,66 +77,77 @@ local function manageMods(bot, returnScene)
   bot:waitForScene(returnScene, 60)
 end
 
--- Steps the Language row of the nested Settings list right and back, checking the language changed and the menu stayed
+-- Leaves a scene a Settings row opened with escape, back to the main menu
 ---@param bot ScriptBot
-local function stepLanguageInPlace(bot)
-  menus.toMenuScreenHome(bot)
-  menus.openMenuScreenPath(bot, {"menu_settings"})
-  if not bot:selectEntry("op_language", {exact = true}) then
-    bot:fail("no op_language row, highlighted: " .. tostring(bot:selectedText()))
-  end
-  local before = config.language_code
-  bot:tap(menus.PLAYER_KEYS[1].right, 15)
-  if config.language_code == before or bot:scene() ~= "MainMenu" then
-    bot:fail("right on Language did not change it in place: " .. bot:stateSummary())
-  end
-  bot:log("Language " .. tostring(before) .. " -> " .. tostring(config.language_code))
-  bot:shot("settings-language")
-  bot:tap(menus.PLAYER_KEYS[1].left, 15)
-  if config.language_code ~= before then
-    bot:fail("left on Language did not go back to " .. tostring(before) .. ", it is " .. tostring(config.language_code))
-  end
-end
-
--- Leaves an options page opened straight from a Settings row, which back takes back to the main menu
----@param bot ScriptBot
-local function backToMainMenu(bot)
-  menus.chooseEntry(bot, "back", true)
+local function escapeToMainMenu(bot)
+  bot:tap("escape", 20)
   bot:waitForScene("MainMenu", 60)
 end
 
--- Walks what the nested main menu still opens of the options, each page from its own Settings row
+-- Opens a row of a Settings pane that opens a scene and waits for it
+---@param bot ScriptBot
+---@param pane string
+---@param row string
+---@param scene string
+local function openFromPane(bot, pane, row, scene)
+  menus.toMenuScreenHome(bot)
+  menus.openMenuScreenPath(bot, {"menu_settings", pane, row})
+  bot:waitForScene(scene, 120)
+end
+
+-- Walks the nested main menu's Settings: each pane's settings changed in place and put back, the sound test, a debug toggle,
+-- system info, the user id and each tab of mod management from its own Settings row
 ---@param bot ScriptBot
 local function walkNestedOptions(bot)
-  stepLanguageInPlace(bot)
+  menus.switchLanguageAndBack(bot, "settings-language")
 
-  menus.openOptionsPage(bot, "op_debug")
+  menus.openSettingsPane(bot, "op_general")
+  changeAndRestore(bot, "op_fps", "show_fps")
+  changeAndRestore(bot, "menu_ingame_info", "show_ingame_infos")
+  changeAndRestore(bot, "op_replay_public", "save_replays_publicly")
+  bot:shot("options-general")
+
+  menus.openSettingsPane(bot, "op_graphics")
+  changeAndRestore(bot, "op_portrait_darkness", "portrait_darkness")
+  changeAndRestore(bot, "op_popfx", "popfx")
+  changeAndRestore(bot, "op_renderTelegraph", "renderTelegraph")
+  changeAndRestore(bot, "op_renderAttacks", "renderAttacks")
+  changeAndRestore(bot, "op_shakeIntensity", "shakeIntensity")
+  bot:shot("options-graphics")
+
+  menus.openSettingsPane(bot, "op_audio")
+  changeAndRestore(bot, "op_vol", "master_volume")
+  changeAndRestore(bot, "op_menu_music", "enableMenuMusic")
+  changeAndRestore(bot, "op_use_music_from", "use_music_from")
+  menus.chooseEntry(bot, "mm_music_test", true)
+  bot:waitForScene("SoundTest", 120)
+  changeAndRestore(bot, "character")
+  menus.chooseEntry(bot, "op_music_play", true)
+  bot:shot("sound-test")
+  escapeToMainMenu(bot)
+  if menus.activeLevelTitle() ~= "op_audio" then
+    bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.activeLevelTitle()))
+  end
+
+  menus.openSettingsPane(bot, "menu_developer")
   flipTwice(bot, "Show Stack Debug Info")
   bot:shot("options-debug")
-  backToMainMenu(bot)
 
-  menus.openOptionsPage(bot, "op_about")
-  menus.chooseEntry(bot, "op_system_info", true)
-  if bot:state().optionsPage ~= "systemInfo" then
-    bot:fail("op_system_info did not open system info: " .. bot:stateSummary())
-  end
+  openFromPane(bot, "op_about", "menu_system_info", "SystemInfo")
   bot:tap("down", 10)
   bot:shot("system-info")
-  bot:tap("escape", 15)
-  if bot:state().optionsPage ~= "aboutMenu" then
-    bot:fail("escape did not leave system info: " .. bot:stateSummary())
-  end
-  backToMainMenu(bot)
+  escapeToMainMenu(bot)
 
   menus.openOptionsPage(bot, "Modify User ID")
-  if bot:state().optionsPage ~= "modifyUserIdMenu" then
-    bot:fail("User ID did not open the user id page: " .. bot:stateSummary())
-  end
   bot:shot("options-user-id")
-  backToMainMenu(bot)
+  escapeToMainMenu(bot)
 
-  menus.openModManagement(bot)
-  manageMods(bot, "MainMenu")
+  for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
+    openFromPane(bot, "menu_mods", tab, "ModManagement")
+    bot:tap("down", 10)
+    bot:shot("mods-" .. tab)
+    escapeToMainMenu(bot)
+  end
   bot:quit()
 end
 

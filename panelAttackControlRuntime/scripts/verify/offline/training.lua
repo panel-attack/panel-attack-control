@@ -5,13 +5,21 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local PATTERN = "Garbage Pattern"
 
+-- Whether the garbage pattern entry's value is Custom: the menu screen's choice holds Custom's index, the first, and older
+-- menus held no value on it
+---@param value any
+---@return boolean
+local function isCustom(value)
+  return value == nil or value == 1
+end
+
 -- Plays one training match from the training menu's go entry back to character select's leave
 ---@param bot ScriptBot
 local function playMatch(bot)
   menus.chooseEntry(bot, "go_", true)
   bot:waitForScene("CharacterSelectVsSelf", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelf", "GameBase")
+  menus.startMatch(bot, "CharacterSelectVsSelf", menus.trainingGameScene())
   menus.checkClockRuns(bot)
   bot:shot("training-match")
   menus.topOut(bot, {"c"})
@@ -27,12 +35,12 @@ return function(bot)
   if not bot:selectEntry(PATTERN, {exact = true}) then
     bot:fail("no " .. PATTERN .. " entry: " .. tostring(bot:selectedText()))
   end
-  if bot:entryValue() ~= nil then
+  if not isCustom(bot:entryValue()) then
     bot:fail("the garbage pattern does not start on Custom")
   end
   bot:tap("right", 15)
   bot:tap("right", 15)
-  if bot:entryValue() == nil then
+  if isCustom(bot:entryValue()) then
     bot:fail("stepping the garbage pattern right stayed on Custom")
   end
 
@@ -45,14 +53,14 @@ return function(bot)
     bot:fail("the width slider did not move from " .. tostring(width) .. " to " .. tostring(width + 1))
   end
   bot:selectEntry(PATTERN, {exact = true})
-  if bot:entryValue() ~= nil then
+  if not isCustom(bot:entryValue()) then
     bot:fail("moving the width slider did not switch the garbage pattern back to Custom")
   end
   bot:tap("right", 15)
   bot:shot("training-menu")
 
   playMatch(bot)
-  menus.chooseEntry(bot, "back", true)
+  menus.backOutOfMenu(bot)
   bot:waitForScene("MainMenu", 60)
   bot:quit()
 end

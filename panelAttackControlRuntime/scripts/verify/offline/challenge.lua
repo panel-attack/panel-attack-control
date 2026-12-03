@@ -1,6 +1,7 @@
 --- Play Challenge mode: lose a stage, then abort the retry
 --- Steps the difficulty, loses stage one by topping out and checks it costs a continue, aborts the retry
 --- from the pause menu and checks that costs another, then leaves to the main menu.
+local ChallengeMode = require("client.src.ChallengeMode")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
@@ -22,10 +23,12 @@ return function(bot)
   if not bot:selectEntry("difficulty", {exact = true}) then
     bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
   end
+  -- the save keeps the last difficulty played, which may already be the top one
   local difficulty = bot:entryValue()
-  bot:tap("right", 15)
-  if bot:entryValue() ~= difficulty + 1 then
-    bot:fail("the difficulty did not step from " .. tostring(difficulty) .. " to " .. tostring(difficulty + 1))
+  local step = difficulty < ChallengeMode.numDifficulties and 1 or -1
+  bot:tap(step > 0 and "right" or "left", 15)
+  if bot:entryValue() ~= difficulty + step then
+    bot:fail("the difficulty did not step from " .. tostring(difficulty) .. " to " .. tostring(difficulty + step))
   end
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)

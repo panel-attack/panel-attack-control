@@ -166,27 +166,47 @@ local function findReplay(text)
   end
 end
 
+-- How many rows below the one the replay browser opens on the replay's row is: the menu screen browser opens on the folder's
+-- first replay and lists the rest after it in its file order, the old one opened on the parent entry above the folder's items
+---@param directory string
+---@param filename string
+---@return integer?
+local function replayRowOffset(directory, filename)
+  local scene = gameState.currentScene()
+  if not scene.menuScreen then
+    for i, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
+      if item == filename then
+        -- the old browser's info screen comes after this, which openSelectedReplay steps through from the row above
+        return i - 1
+      end
+    end
+    return nil
+  end
+  local level = scene.menuScreen:getCurrentLevel()
+  for i = 1, level.listed do
+    if level.files[i]:sub(-#filename) == filename then
+      return i - 1
+    end
+  end
+end
+
 local function startReplay(bot)
   local directory, filename = findReplay(bot:arg("file"))
   if not directory then
     bot:fail("no replay with '" .. bot:arg("file") .. "' in its name")
   end
   bot:log("replay " .. directory .. "/" .. filename)
-  local index = 0
-  for i, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
-    if item == filename then
-      index = i
-    end
-  end
-  -- The browser opens on the folder of the last replay saved, with its cursor on the parent entry.
+  -- The browser opens on the folder of the last replay saved
   GAME.lastReplayPath = directory
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
-  for _ = 1, index do
+  local downs = replayRowOffset(directory, filename)
+  if not downs then
+    bot:fail("the browser does not list " .. filename .. " in " .. directory)
+  end
+  for _ = 1, downs do
     bot:tap("down", 8)
   end
-  bot:tap("return", 20)
-  bot:tap("return", 20)
-  bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
+  menus.openSelectedReplay(bot)
 end
 
 local function choosePlayerMods(bot, player)
@@ -219,7 +239,7 @@ local function startTraining(bot)
   choosePlayerMods(bot, GAME.localPlayer)
   bot:wait(30)
   menus.readyUp(bot, "CharacterSelectVsSelf")
-  bot:waitForScene("GameBase", menus.SCENE_FRAMES)
+  bot:waitForScene(menus.trainingGameScene(), menus.SCENE_FRAMES)
 end
 
 local function startPuzzle(bot)

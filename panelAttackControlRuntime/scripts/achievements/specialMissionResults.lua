@@ -62,16 +62,16 @@ local function chooseTraining(bot, setup)
   bot:waitForScene("CharacterSelectVsSelf", 60)
 end
 
--- Switches a classic setup to modern through the style selector, whose right is modern, so the level selection shows
+-- Switches a classic setup to modern with the style toggle, so the level selection shows
 ---@param bot ScriptBot
 local function chooseModernStyle(bot)
   if bot:state().style ~= 1 then
     return
   end
   menus.moveCursorTo(bot, "styleSelection", "left")
-  menus.adjustSelection(bot, "right", 1)
+  bot:tap(menus.PLAYER_KEYS[1].swap, 10)
   if bot:state().style ~= 2 then
-    bot:fail("the style selector did not switch to modern: " .. bot:stateSummary())
+    bot:fail("the style toggle did not switch to modern: " .. bot:stateSummary())
   end
 end
 

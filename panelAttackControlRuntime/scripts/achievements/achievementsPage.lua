@@ -11,7 +11,7 @@ local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
     bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
   end
-  bot:tap("return", 20)
+  bot:tap("z", 20)
 end
 
 ---@param bot ScriptBot
@@ -45,7 +45,7 @@ return function(bot)
   end
   bot:wait(10)
   bot:shot("home-achievements")
-  bot:tap("return", 20)
+  bot:tap("z", 20)
   local level = currentLevel(bot)
   bot:log("opened " .. level.title .. " with " .. #level.rows .. " rows")
   if level.title ~= "menu_achievements" then

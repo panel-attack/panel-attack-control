@@ -24,8 +24,14 @@ end
 -- what a cursor has handed its player's inputs to, on either API
 local function cursorFocus(cursor)
   local child
-  if cursor.focusedChild and cursor.player.inputSource then
-    child = cursor.focusedChild[cursor.player.inputSource]
+  local inputSource = cursor.player.inputSource
+  if cursor.focusedChild and inputSource then
+    child = cursor.focusedChild[inputSource]
+    -- a cursor that focuses the cell it is on, or its content, has handed them to what that focuses
+    local content = cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).content
+    if child and (child.TYPE == "GridElement" or child == content) then
+      child = child.focusedChild[inputSource]
+    end
   else
     child = cursor.focused
   end
@@ -41,7 +47,7 @@ end
 
 local function clickElement(bot, element)
   local x, y = element:getScreenPos()
-  clickAt(bot, x + element.width / 2, y + element.height / 2)
+  clickAt(bot, x + element.layoutRect.width / 2, y + element.layoutRect.height / 2)
 end
 
 local function findDescendant(element, predicate)
@@ -99,12 +105,12 @@ local function characterSelect(bot)
   local function tickX(level)
     local x = slider:getScreenPos()
     local count = slider.max - slider.min + 1
-    return x + slider.width * (level - slider.min + 0.5) / count
+    return x + slider.layoutRect.width * (level - slider.min + 0.5) / count
   end
 
   local function clickLevel(level)
     local _, y = slider:getScreenPos()
-    clickAt(bot, tickX(level), y + slider.height / 2)
+    clickAt(bot, tickX(level), y + slider.layoutRect.height / 2)
   end
 
   menus.moveCursorTo(bot, "levelSelection", "left")
@@ -157,14 +163,14 @@ local function pause(bot)
   end
 
   observe("running")
-  bot:tap("escape", 20)
+  bot:tap(KEYS.start, 20)
   observe("keyboard pauses")
   bot:tap("down", 10)
   observe("keyboard moves down")
   clickElement(bot, resumeEntry())
   bot:wait(20)
   observe("mouse clicks resume")
-  bot:tap("escape", 20)
+  bot:tap(KEYS.start, 20)
   observe("keyboard pauses again")
   bot:shot("paused-again")
   menus.chooseEntry(bot, "pause_resume", true)
@@ -185,8 +191,7 @@ local function editor(bot)
     indices[#indices + 1] = 1
     set = set.puzzleSets[1]
   end
-  menu.currentPuzzleSetIndices = indices
-  menu:openPuzzleEditor(set, 1)
+  menu:openPuzzleEditor(set, 1, indices)
   bot:waitForScene("PuzzleEditorScene", menus.SCENE_FRAMES)
   local scene = sceneWith(bot, "palettePanel")
 
@@ -270,7 +275,7 @@ local function lobby(bot)
       end
       bot:tap("down", 8)
     end
-    bot:tap("return", 30)
+    bot:tap("z", 30)
   end
 
   bot:waitForState(function()
@@ -292,7 +297,7 @@ local function lobby(bot)
   observe("keyboard escape")
 
   bot:selectEntry("lb_show_board")
-  bot:tap("return", 30)
+  bot:tap("z", 30)
   observe("keyboard opens the leaderboard")
   clickElement(bot, entryWithText(scene.lobbyMenu, "lb_hide_board"))
   observe("mouse clicks hide leaderboard")

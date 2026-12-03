@@ -119,6 +119,20 @@ local function testTheWindowIsClosed()
   assert(window.setTitle("a title") == nil)
 end
 
+-- the game's fullscreen toggle reads the mode back to flip it, so the mode it set has to stick
+local function testTheWindowKeepsTheFullscreenItWasGiven()
+  local window = windowless.window()
+  assert(window.setFullscreen(true, "desktop") == true)
+  local _, _, flags = window.getMode()
+  assert(window.getFullscreen() == true and flags.fullscreen == true)
+  window.updateMode(1280, 720, {fullscreen = false})
+  assert(window.getFullscreen() == false)
+  window.setMode(1280, 720, {fullscreen = true})
+  assert(window.getFullscreen() == true)
+  window.updateMode(1280, 720, {})
+  assert(window.getFullscreen() == true, "a mode that leaves fullscreen out keeps it")
+end
+
 testNothingIsDrawn()
 testTheScreenIsTheGameCanvas()
 testAnImageFileKeepsItsSizeAtItsScale()
@@ -133,3 +147,4 @@ testAnythingElseAnObjectIsAskedDoesNothing()
 testAnImageRemembersTheFilterItWasGiven()
 testACanvasRunsWhatIsRenderedToIt()
 testTheWindowIsClosed()
+testTheWindowKeepsTheFullscreenItWasGiven()

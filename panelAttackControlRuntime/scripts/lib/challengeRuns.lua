@@ -13,7 +13,9 @@ function challengeRuns.startNewRun(bot)
     return
   end
   local menu = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  local hasRun = challengeRuns.savedRun(menu.difficultyStepper.value) ~= nil
+  -- the menu keeps the picked difficulty itself, older menus on their difficulty stepper
+  local difficulty = menu.difficulty or menu.difficultyStepper.value
+  local hasRun = challengeRuns.savedRun(difficulty) ~= nil
   menus.chooseEntry(bot, "challenge_new_game", true)
   if hasRun then
     menus.chooseEntry(bot, "challenge_discard_run_confirm", true)

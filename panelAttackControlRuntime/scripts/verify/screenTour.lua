@@ -5,7 +5,8 @@
 --- @arg settle  frames to wait after a screen opens before photographing it, 45 if left out
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
--- the main menu entries photographed, with the scene each opens
+-- the main menu entries photographed, with the scene each opens. On the nested main menu the input configuration and the options
+-- are panes of Settings, photographed entered: Controls, and General as the first page of the options.
 local SCREENS = {
   {"mm_1_endless", "EndlessMenu"},
   {"mm_1_puzzle", "PuzzleMenu"},
@@ -15,18 +16,21 @@ local SCREENS = {
   {"mm_1_challenge_mode", "ChallengeModeMenu"},
   {"mm_2_vs_local", nil},
   {"mm_replay_browser", "ReplayBrowser"},
-  {"mm_configure", "InputConfigMenu"},
+  {"mm_configure", "InputConfigMenu", "menu_controls"},
   {"mm_set_name", "SetNameMenu"},
-  {"mm_options", "OptionsMenu"},
+  {"mm_options", "OptionsMenu", "op_general"},
 }
 -- long enough for the countdown to finish and panels to be on screen
 local MATCH_SETTLE_FRAMES = 240
 local MATCH_SEED = 1
 
--- Leaves the screen with player 1's back key, or escape where that does nothing, until the main menu is back
+-- Leaves the screen with player 1's back key, or escape where that does nothing, until the main menu is back on Home
 local function backToMainMenu(bot)
   for attempt = 1, 6 do
     if bot:scene() == "MainMenu" then
+      if menus.onMenuScreen() then
+        menus.toMenuScreenHome(bot)
+      end
       return
     end
     bot:tap(attempt % 2 == 1 and menus.PLAYER_KEYS[1].back or "escape", 30)
@@ -65,11 +69,14 @@ return function(bot)
   bot:shot("00-MainMenu")
 
   for index, screen in ipairs(SCREENS) do
-    local entry, scene = screen[1], screen[2]
+    local entry, scene, pane = screen[1], screen[2], screen[3]
     -- the nested main menu has no local mode menu, its Multiplayer level starts the modes itself
     local nestedLocalVs = entry == "mm_2_vs_local" and menus.onMenuScreen()
+    local nestedPane = pane and menus.onMenuScreen()
     if nestedLocalVs then
       menus.openLocalMode(bot, "vs")
+    elseif nestedPane then
+      menus.openSettingsPane(bot, pane)
     else
       menus.openMainMenuEntry(bot, entry, scene)
     end
@@ -79,7 +86,7 @@ return function(bot)
       menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
     end
     bot:wait(settle)
-    bot:shot(string.format("%02d-%s", index, bot:scene()))
+    bot:shot(string.format("%02d-%s", index, nestedPane and pane or bot:scene()))
     if nestedLocalVs then
       menus.leaveSetup(bot, "CharacterSelect2p")
     end

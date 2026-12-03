@@ -19,7 +19,7 @@ return function(bot)
     -- the game over screen shows for a second before it will take a key to leave
     bot:waitSeconds(1.5)
     while bot:scene() == "VsSelfGame" do
-      bot:tap("return", 30)
+      bot:tap("z", 30)
     end
 
     bot:waitForScene("CharacterSelectVsSelf", 600)

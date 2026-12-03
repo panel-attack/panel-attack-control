@@ -1,6 +1,6 @@
 --- Toggle fullscreen from the main menu on and back off
 --- The nested main menu switches it with Alt+Enter only; the old flat main menu also has a fullscreen entry, which it uses.
---- Run it with a window: a windowless game is never fullscreen.
+--- A game with no window keeps the mode it was last asked for, so this runs windowless too.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Switches fullscreen with Alt+Enter, as a player does on the nested main menu

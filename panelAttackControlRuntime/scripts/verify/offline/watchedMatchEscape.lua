@@ -26,7 +26,7 @@ return function(bot)
   local update = game.update
   game.update = function(scene, dt)
     update(scene, dt)
-    if inputManager.isDown.MenuEsc and not left then
+    if inputManager.allKeys.isDown.escape and not left then
       local scenes = GAME.navigationStack.scenes
       left = {aborted = scene.match.engine.aborted, top = scenes[#scenes].name}
     end

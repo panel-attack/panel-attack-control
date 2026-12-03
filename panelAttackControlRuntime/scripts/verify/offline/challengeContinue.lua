@@ -11,7 +11,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---@param continues integer the continues spent before leaving
 ---@param difficulty integer the run's difficulty
 local function leaveStage(bot, continues, difficulty)
-  bot:tap("escape", 20)
+  bot:tap(menus.PLAYER_KEYS[1].start, 20)
   menus.chooseEntry(bot, "leave", true)
   if bot:scene() ~= "Game1pChallenge" or not bot:selectEntry("leave", {exact = true}) then
     bot:fail("leaving the stage did not warn first: " .. bot:stateSummary())

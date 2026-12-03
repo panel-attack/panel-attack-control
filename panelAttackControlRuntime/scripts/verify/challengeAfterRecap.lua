@@ -185,12 +185,14 @@ return function(bot)
     controls.left()
   end
 
-  if not bot:selectEntry("go_", {exact = true}) then
-    bot:fail("no go_ entry: " .. tostring(bot:selectedText()))
+  -- a game with saved runs starts a run from its new game entry, one without from its one start entry
+  local startEntry = GAME.challengeModeSave and "challenge_new_game" or "go_"
+  if not bot:selectEntry(startEntry, {exact = true}) then
+    bot:fail("no " .. startEntry .. " entry: " .. tostring(bot:selectedText()))
   end
   controls.swap(60)
   local opened = bot:scene() == "CharacterSelectChallenge"
-  bot:log(name .. " on go_ opens a new challenge: " .. tostring(opened) .. ", now in " .. tostring(bot:scene()))
+  bot:log(name .. " on " .. startEntry .. " opens a new challenge: " .. tostring(opened) .. ", now in " .. tostring(bot:scene()))
 
   local readied = false
   if opened then

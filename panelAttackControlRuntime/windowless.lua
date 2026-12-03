@@ -210,19 +210,31 @@ end
 ---love.window for a game with no window
 ---@return table
 function windowless.window()
+  -- the mode the game last asked for, which its fullscreen toggle reads back to flip
+  local fullscreen = false
+  local function takeMode(_, _, flags)
+    if flags and flags.fullscreen ~= nil then
+      fullscreen = flags.fullscreen
+    end
+    return false
+  end
   local window = {
     isOpen = function() return false end,
-    getMode = function() return WIDTH, HEIGHT, {fullscreen = false, x = 0, y = 0, display = 1} end,
+    getMode = function() return WIDTH, HEIGHT, {fullscreen = fullscreen, x = 0, y = 0, display = 1} end,
     getPosition = function() return 0, 0, 1 end,
     getDesktopDimensions = function() return WIDTH, HEIGHT end,
-    getFullscreen = function() return false end,
+    getFullscreen = function() return fullscreen end,
+    setFullscreen = function(wanted)
+      fullscreen = wanted
+      return true
+    end,
     isMaximized = function() return false end,
     isMinimized = function() return false end,
     hasFocus = function() return false end,
     getDPIScale = function() return 1 end,
     getTitle = function() return "" end,
-    setMode = function() return false end,
-    updateMode = function() return false end,
+    setMode = takeMode,
+    updateMode = takeMode,
   }
 
   return setmetatable(window, {__index = function()
