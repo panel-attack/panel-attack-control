@@ -1,39 +1,20 @@
---- Play a combo goal puzzle and a repeated chain goal puzzle and photograph the goal box
---- Writes a puzzle set named "Goal Check" into the profile's puzzles folder: a ["+5"] puzzle on the five
---- combo board with a leftover, then a ["x2", "x2"] puzzle on two stacked two chain boards. Loses the
---- first by spending the combo's panels on a match of three, wins it, then makes the second's chains one
---- at a time, with a shot of the goal box at the start, half completed, won and lost, and once the winning card's
---- stamp has played out.
+--- Play two of the missions' goal puzzles and photograph the goal box
+--- Plays the +5 of the novice combos (#5): loses it with a match of three that leaves too few panels for the five, then wins
+--- it with its recorded solution's swaps. Then plays the x2 and +5 of the intermediate pre-setup combo chains: loses it with
+--- the x2 made and the +5 out of reach, which leaves half the goal box completed, then wins it with its solution, whose
+--- second swap lands while the first match is still clearing. Plays at level 10, the level the solutions were recorded at.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-local json = require("common.lib.dkjson")
+local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
+local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
+local Stack = require("common.engine.Stack")
 
-local SET_NAME = "Goal Check"
-local SET_PATH = "puzzles/goalCheck.json"
--- Rows top to bottom. The swap at row 1 column 3 makes an L of five 1s and leaves a 2, 3 and 4; the 1 at the top of the
--- column moved aside first turns it into a match of three that leaves two 1s, too few for a +5.
-local COMBO_STACK = "001000" .. "001000" .. "112134"
--- Rows top to bottom. The swap at row 1 column 3 matches three 1s, the 2 above them drops between two 2s for a two chain,
--- and what falls after it lays the same board in 4s and 5s for a second swap at row 1 column 3.
-local CHAINS_STACK = "005000" .. "005000" .. "442456" .. "112123"
-
--- Writes the goal puzzles into the profile's puzzles folder, where the puzzle menu reads them when it opens
-local function writeGoalPuzzles()
-  local set = {
-    ["Version"] = 4,
-    ["Puzzle Sets"] = {
-      {
-        ["Set Name"] = SET_NAME,
-        ["Puzzles"] = {
-          {["Puzzle Type"] = {"+5"}, ["StartTiming"] = "First Swap", ["Moves"] = 0, ["Stack"] = COMBO_STACK},
-          {["Puzzle Type"] = {"x2", "x2"}, ["StartTiming"] = "First Swap", ["Moves"] = 0, ["Stack"] = CHAINS_STACK},
-        },
-      },
-    },
-  }
-  love.filesystem.createDirectory("puzzles")
-  assert(love.filesystem.write(SET_PATH, json.encode(set)))
-end
+local COMBO_SET = "puzzle_set_name_novice_combos"
+local COMBO_PUZZLE = 5
+local CHAIN_COMBO_SET = "puzzle_set_name_intermediate_pre_setup_combo_chains"
+local SOLUTION_LEVEL = 10
+-- frames from the pre-setup puzzle's first swap to its second in the recorded solution, at the solution's level
+local CHAIN_COMBO_SECOND_SWAP_FRAMES = 70
 
 -- The engine stack of the puzzle being played
 ---@return table?
@@ -94,59 +75,109 @@ local function toOfferedPuzzle(bot, keys)
   bot:wait(40)
 end
 
+-- Starts the puzzle of the named mission set from the puzzle menu, offering the set's later puzzles after it
+---@param bot ScriptBot
+---@param setName string
+---@param puzzleIndex integer
+local function startPuzzle(bot, setName, puzzleIndex)
+  local menu = gameState.currentScene()
+  local indices = puzzleSetPath.indicesOf(menu.rootPuzzleSet, setName)
+  if not indices then
+    bot:fail("no mission set named " .. setName)
+  end
+  menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
+  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:wait(60)
+end
+
+-- Swaps at the row and column, then waits for the board to settle
+---@param bot ScriptBot
+---@param keys table the player's keys
+---@param row integer
+---@param column integer
+local function swapAndSettle(bot, keys, row, column)
+  cursorTo(bot, keys, row, column)
+  bot:tap(keys.swap, 10)
+  bot:waitForState(function()
+    local stack = engineStack()
+    return stack == nil or not stack:hasActivePanels()
+  end, 600)
+end
+
 return function(bot)
-  writeGoalPuzzles()
+  local puzzleLevel = config.puzzle_level
+  config.puzzle_level = SOLUTION_LEVEL
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local keys = menus.PLAYER_KEYS[claimedKeyboard(bot)]
 
-  menus.chooseEntry(bot, SET_NAME)
-  menus.chooseEntry(bot, loc("start"), true)
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
-  bot:wait(60)
+  startPuzzle(bot, COMBO_SET, COMBO_PUZZLE)
   bot:shot("combo-start")
-
-  -- the top panel of the column goes aside, so the swap below matches three and leaves two
-  cursorTo(bot, keys, 3, 3)
-  bot:tap(keys.swap, 40)
-  cursorTo(bot, keys, 1, 3)
+  -- the 4 in the middle row moved under the 4 above and over the 4 below matches three, leaving two 4s
+  swapAndSettle(bot, keys, 2, 3)
+  cursorTo(bot, keys, 2, 4)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_lose"), "combo-lost")
   bot:log("a match of three left the +5 out of reach and the puzzle was lost with no swap limit")
   toOfferedPuzzle(bot, keys)
 
-  cursorTo(bot, keys, 1, 3)
+  for _, swap in ipairs({{3, 1}, {3, 2}, {2, 3}, {1, 4}}) do
+    swapAndSettle(bot, keys, swap[1], swap[2])
+  end
+  cursorTo(bot, keys, 3, 3)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_win"), "combo-won")
-  bot:log("the +5 won the puzzle with a panel left on the board")
+  bot:log("the solution's five swaps made the +5 and won the puzzle")
   toOfferedPuzzle(bot, keys)
+  menus.abortMatch(bot, "PuzzleMenu")
 
-  bot:shot("chains-start")
-  cursorTo(bot, keys, 1, 3)
+  startPuzzle(bot, CHAIN_COMBO_SET, 1)
+  bot:shot("chain-combo-start")
+  -- the 3 moved into the column of 3s clears them, and the 4 above drops between two 4s for an x2 of three, leaving two 4s
+  cursorTo(bot, keys, 3, 3)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function()
     local stack = engineStack()
-    return stack ~= nil and stack.tally.chains[2] == 1 and not stack:hasActivePanels()
+    return stack ~= nil and stack.tally.chains[2] == 1
   end, 900) then
-    bot:fail("the first x2 chain was never counted: " .. bot:stateSummary())
+    bot:fail("the x2 was never counted: " .. bot:stateSummary())
   end
-  if bot:state().resultText ~= nil then
-    bot:fail("one x2 of the two asked for ended the puzzle: " .. bot:stateSummary())
-  end
-  -- mid pop, then once the pop has settled
   bot:wait(6)
-  bot:shot("chains-half-pop")
-  bot:wait(60)
-  bot:shot("chains-half")
+  bot:shot("chain-combo-half-pop")
+  menus.expectResult(bot, loc("pl_you_lose"), "chain-combo-half-lost")
+  bot:log("the x2 alone completed half the goal box and left the +5 out of reach")
+  toOfferedPuzzle(bot, keys)
 
-  cursorTo(bot, keys, 1, 3)
+  -- the engine clock of each swap the stack makes, to time the second swap from the first as the solution does
+  local swapClocks = {}
+  local swap = Stack.swap
+  Stack.swap = function(stack, row, column)
+    swapClocks[#swapClocks + 1] = stack.clock
+    return swap(stack, row, column)
+  end
+  cursorTo(bot, keys, 3, 3)
+  local pressClock = engineStack().clock
+  bot:tap(keys.swap, 0)
+  bot:waitForState(function()
+    return #swapClocks == 1
+  end, 60)
+  local pressToSwapFrames = swapClocks[1] - pressClock
+  cursorTo(bot, keys, 3, 2)
+  local secondPressClock = swapClocks[1] + CHAIN_COMBO_SECOND_SWAP_FRAMES - pressToSwapFrames
+  if not bot:waitForState(function()
+    return engineStack().clock >= secondPressClock
+  end, 300) then
+    bot:fail("the clock never reached the second swap: " .. bot:stateSummary())
+  end
   bot:tap(keys.swap, 10)
-  menus.expectResult(bot, loc("pl_you_win"), "chains-won")
-  bot:log("the second x2 won the puzzle")
+  Stack.swap = swap
+  bot:log("the swaps landed on clocks " .. table.concat(swapClocks, " and ") .. ", the solution's are 70 apart")
+  menus.expectResult(bot, loc("pl_you_win"), "chain-combo-won")
+  bot:log("the solution's second swap during the clear made the x2 a +5 and won the puzzle")
   -- the chain that wins also completes the last card, so its 0.4 second stamp plays out on the result screen
   bot:wait(30)
-  bot:shot("chains-won-settled")
-  love.filesystem.remove(SET_PATH)
+  bot:shot("chain-combo-won-settled")
+  config.puzzle_level = puzzleLevel
   bot:quit()
 end
