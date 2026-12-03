@@ -2,13 +2,11 @@
 --- Each case clicks through the game's touch handler while the keyboard has, or has not, entered an
 --- element, and logs an "obs" line after every step: values, focus and scene. Run it on two checkouts
 --- and diff the obs lines; it fails only when it cannot reach the next step.
---- The lobby case needs a second game in the local lobby, such as verify/lobbyFocus --role=guest.
---- @required case  characterSelect, pause, editor or lobby
---- @arg name  the name to log in with, for the lobby case
---- @arg server  localhost for the lobby case on a local server
+--- The twoPlayer case does it in local 2p Vs with both keyboards claimed, clicking one player's selectors
+--- while the other player's keyboard is inside theirs.
+--- @required case  characterSelect, twoPlayer, pause or editor
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 local touchHandler = require("client.src.ui.touchHandler")
 
 local KEYS = menus.PLAYER_KEYS[1]
@@ -48,6 +46,18 @@ end
 local function clickElement(bot, element)
   local x, y = element:getScreenPos()
   clickAt(bot, x + element.layoutRect.width / 2, y + element.layoutRect.height / 2)
+end
+
+-- the screen x of a level's tick on a level slider
+local function levelTickX(slider, level)
+  local x = slider:getScreenPos()
+  local count = slider.max - slider.min + 1
+  return x + slider.layoutRect.width * (level - slider.min + 0.5) / count
+end
+
+local function clickLevel(bot, slider, level)
+  local _, y = slider:getScreenPos()
+  clickAt(bot, levelTickX(slider, level), y + slider.layoutRect.height / 2)
 end
 
 local function findDescendant(element, predicate)
@@ -102,24 +112,13 @@ local function characterSelect(bot)
       tostring(bot:state().cursorElement), cursorFocus(cursor)))
   end
 
-  local function tickX(level)
-    local x = slider:getScreenPos()
-    local count = slider.max - slider.min + 1
-    return x + slider.layoutRect.width * (level - slider.min + 0.5) / count
-  end
-
-  local function clickLevel(level)
-    local _, y = slider:getScreenPos()
-    clickAt(bot, tickX(level), y + slider.layoutRect.height / 2)
-  end
-
   menus.moveCursorTo(bot, "levelSelection", "left")
   observe("start")
-  clickLevel(8)
+  clickLevel(bot, slider, 8)
   observe("mouse sets level 8 without entering")
   bot:tap(KEYS.swap, 10)
   observe("keyboard enters the level slider")
-  clickLevel(3)
+  clickLevel(bot, slider, 3)
   observe("mouse sets level 3 while inside")
   bot:tap("right", 10)
   observe("keyboard right while inside")
@@ -221,110 +220,82 @@ local function editor(bot)
   observe("escape")
 end
 
-local function lobby(bot)
-  config.name = bot:arg("name")
-  OnlineRoom.enterLobby(bot)
-  local scene = gameState.currentScene()
-  local InputSource = package.loaded["client.src.input.InputSource"]
-  local anyPlayer = InputSource and InputSource.anyPlayer
+local function twoPlayer(bot)
+  menus.openLocalMode(bot, "vs")
+  bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+  local keys = menus.PLAYER_KEYS
+  menus.claimDevices(bot, {keys[1].swap, keys[2].swap})
+  local scene = sceneWith(bot, "ui")
+  -- each player's cursor, level slider and panel carousel, by player number
+  local cursors, sliders, carousels = {}, {}, {}
+  for _, cursor in ipairs(scene.ui.cursors) do
+    local number = cursor.player.playerNumber
+    cursors[number] = cursor
+    sliders[number] = scene.ui.levelSelection.selectors[cursor.player]
+    carousels[number] = scene.ui.panelSelection.selectors[cursor.player]
+  end
+  if not (cursors[1] and cursors[2] and sliders[1] and sliders[2] and carousels[1] and carousels[2]) then
+    bot:fail("two players with a level slider and panel carousel each were not found: " .. bot:stateSummary())
+  end
 
-  local function listFocus()
-    local child
-    if scene.lobbyMenu.focusedChild then
-      child = scene.lobbyMenu.focusedChild[anyPlayer]
-    else
-      child = scene.lobbyMenu.focused
-    end
-    if not child then
-      return "nothing"
-    end
-    return child == scene.leaderboard and "leaderboard" or (child == scene.playerSubMenu and "submenu" or tostring(child.TYPE))
+  local function elementUnder(cursor)
+    return cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).description
   end
 
   local function observe(step)
-    bot:log(string.format("obs %s: submenu=%s board=%s boardFocused=%s toggle=%s listFocus=%s selected=%s scene=%s",
-      step, tostring(scene.playerSubMenu ~= nil), tostring(scene.leaderboard.isVisible),
-      tostring(focused(scene.leaderboard, anyPlayer)), tostring(scene.leaderboardToggleLabel.text), listFocus(),
-      tostring(bot:selectedText()), tostring(bot:scene())))
-  end
-
-  local function entryWithText(root, text)
-    local label = findDescendant(root, function(element)
-      return element.text == text
-    end)
-    if not label then
-      bot:fail("nothing reads " .. text .. ": " .. bot:stateSummary())
+    local parts = {}
+    for number = 1, 2 do
+      local settings = cursors[number].player.settings
+      parts[number] = string.format("p%d slider=%s level=%s panels=%s on=%s focus=%s", number, tostring(sliders[number].value),
+        tostring(settings.level), tostring(settings.panelId), tostring(elementUnder(cursors[number])), cursorFocus(cursors[number]))
     end
-    return label
+    bot:log("obs " .. step .. ": " .. table.concat(parts, " | "))
   end
 
-  local function playerEntry()
-    for _, child in ipairs(scene.lobbyMenu.children) do
-      if child.lobbyType == "player" then
-        return child
-      end
-    end
-    bot:fail("no player in the lobby: " .. bot:stateSummary())
-  end
-
-  local function keyboardOpenSubmenu()
-    local entry = playerEntry()
+  local function moveOnto(number, description)
     for _ = 1, 12 do
-      if scene.lobbyMenu.children[scene.lobbyMenu.selectedIndex] == entry then
-        break
+      if elementUnder(cursors[number]) == description then
+        return
       end
-      bot:tap("down", 8)
+      bot:tap(keys[number].left, 8)
     end
-    bot:tap("z", 30)
+    bot:fail("player " .. number .. " never reached " .. description .. ", on " .. elementUnder(cursors[number]))
   end
 
-  bot:waitForState(function()
-    for _, child in ipairs(scene.lobbyMenu.children) do
-      if child.lobbyType == "player" then
-        return true
-      end
-    end
-  end, 60 * 120)
+  moveOnto(1, "levelSelection")
+  moveOnto(2, "levelSelection")
   observe("start")
-  keyboardOpenSubmenu()
-  observe("keyboard opens the submenu")
-  clickElement(bot, entryWithText(scene.lobbyMenu, "lb_show_board"))
-  observe("mouse clicks show leaderboard while the submenu is open")
-  bot:shot("lobby-mouse-board")
-  bot:tap("down", 8)
-  observe("keyboard down")
-  bot:tap("escape", 20)
-  observe("keyboard escape")
-
-  bot:selectEntry("lb_show_board")
-  bot:tap("z", 30)
-  observe("keyboard opens the leaderboard")
-  clickElement(bot, entryWithText(scene.lobbyMenu, "lb_hide_board"))
-  observe("mouse clicks hide leaderboard")
-  bot:tap("down", 8)
-  observe("keyboard down")
-
-  keyboardOpenSubmenu()
-  observe("keyboard opens the submenu")
-  clickElement(bot, entryWithText(scene.playerSubMenu, "back"))
-  observe("mouse clicks the submenu's back")
-
-  keyboardOpenSubmenu()
-  observe("keyboard opens the submenu")
-  clickElement(bot, playerEntry())
-  observe("mouse clicks the same player")
-  bot:tap("down", 8)
-  observe("keyboard down")
-  bot:tap("escape", 20)
-  observe("keyboard escape")
+  bot:tap(keys[1].swap, 10)
+  observe("p1 keyboard enters its level slider")
+  clickLevel(bot, sliders[2], 3)
+  observe("mouse sets p2's level to 3 while p1 is inside its slider")
+  bot:tap(keys[1].right, 10)
+  observe("p1 keyboard right")
+  bot:tap(keys[2].right, 10)
+  observe("p2 keyboard right")
+  moveOnto(2, "levelSelection")
+  bot:tap(keys[2].swap, 10)
+  observe("p2 keyboard enters its level slider")
+  clickElement(bot, carousels[1])
+  observe("mouse clicks p1's panels while both are inside their sliders")
+  bot:shot("two-player-mixed")
+  bot:tap(keys[1].left, 10)
+  bot:tap(keys[2].left, 10)
+  observe("both keyboards left")
+  bot:tap(keys[1].back, 10)
+  bot:tap(keys[2].back, 10)
+  observe("both keyboards back out")
+  bot:tap(keys[1].left, 10)
+  bot:tap(keys[2].left, 10)
+  observe("both keyboards left once free")
 end
 
-local CASES = {characterSelect = characterSelect, pause = pause, editor = editor, lobby = lobby}
+local CASES = {characterSelect = characterSelect, twoPlayer = twoPlayer, pause = pause, editor = editor}
 
 return function(bot)
   local case = CASES[bot:arg("case") or ""]
   if not case then
-    bot:fail("--case must be characterSelect, pause, editor or lobby")
+    bot:fail("--case must be characterSelect, twoPlayer, pause or editor")
   end
   menus.toMainMenu(bot)
   case(bot)
