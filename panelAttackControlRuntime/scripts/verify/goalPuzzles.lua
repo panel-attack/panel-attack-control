@@ -1,13 +1,39 @@
 --- Play a combo goal puzzle and a repeated chain goal puzzle and photograph the goal box
---- Needs a puzzle set named "Goal Check" in the profile's puzzles folder: a ["+5"] puzzle on the five
+--- Writes a puzzle set named "Goal Check" into the profile's puzzles folder: a ["+5"] puzzle on the five
 --- combo board with a leftover, then a ["x2", "x2"] puzzle on two stacked two chain boards. Loses the
 --- first by spending the combo's panels on a match of three, wins it, then makes the second's chains one
 --- at a time, with a shot of the goal box at the start, half completed, won and lost, and once the winning card's
 --- stamp has played out.
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local json = require("common.lib.dkjson")
 
 local SET_NAME = "Goal Check"
+local SET_PATH = "puzzles/goalCheck.json"
+-- Rows top to bottom. The swap at row 1 column 3 makes an L of five 1s and leaves a 2, 3 and 4; the 1 at the top of the
+-- column moved aside first turns it into a match of three that leaves two 1s, too few for a +5.
+local COMBO_STACK = "001000" .. "001000" .. "112134"
+-- Rows top to bottom. The swap at row 1 column 3 matches three 1s, the 2 above them drops between two 2s for a two chain,
+-- and what falls after it lays the same board in 4s and 5s for a second swap at row 1 column 3.
+local CHAINS_STACK = "005000" .. "005000" .. "442456" .. "112123"
+
+-- Writes the goal puzzles into the profile's puzzles folder, where the puzzle menu reads them when it opens
+local function writeGoalPuzzles()
+  local set = {
+    ["Version"] = 4,
+    ["Puzzle Sets"] = {
+      {
+        ["Set Name"] = SET_NAME,
+        ["Puzzles"] = {
+          {["Puzzle Type"] = {"+5"}, ["StartTiming"] = "First Swap", ["Moves"] = 0, ["Stack"] = COMBO_STACK},
+          {["Puzzle Type"] = {"x2", "x2"}, ["StartTiming"] = "First Swap", ["Moves"] = 0, ["Stack"] = CHAINS_STACK},
+        },
+      },
+    },
+  }
+  love.filesystem.createDirectory("puzzles")
+  assert(love.filesystem.write(SET_PATH, json.encode(set)))
+end
 
 -- The engine stack of the puzzle being played
 ---@return table?
@@ -69,6 +95,7 @@ local function toOfferedPuzzle(bot, keys)
 end
 
 return function(bot)
+  writeGoalPuzzles()
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
@@ -120,5 +147,6 @@ return function(bot)
   -- the chain that wins also completes the last card, so its 0.4 second stamp plays out on the result screen
   bot:wait(30)
   bot:shot("chains-won-settled")
+  love.filesystem.remove(SET_PATH)
   bot:quit()
 end

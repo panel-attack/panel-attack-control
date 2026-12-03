@@ -38,6 +38,9 @@ return function(bot)
   bot:wait(30)
 
   local editor = gameState.currentScene()
+  if not editor.garbageGrid then
+    bot:fail("this checkout's puzzle editor has no garbage queue; it comes with the improved clear puzzles work")
+  end
   local queue = editor.garbageQueue
   local before = editor.garbageGrid:toString()
   bot:log("buffer before: " .. before .. " rows=" .. editor.garbageGrid:rowCount())
