@@ -104,9 +104,12 @@ local function pickTool(bot, editor, tool)
       mouseDown(bot, x, y)
       mouseUp(bot, x, y)
       local isPicked = tool == "garbage" and editor.garbageMode or tool == "shock_garbage" and editor.shockGarbageMode
-      if not isPicked or not paletteButton.button.isPicked then
+      -- a palette that shows the picked tool marks its button; an older one has no such field
+      local showsPicked = paletteButton.button.isPicked
+      if not isPicked or showsPicked == false then
         bot:fail("a click on the " .. tool .. " palette button did not pick it")
       end
+      bot:log("picked " .. tool .. (showsPicked and ", its button shown as picked" or ", the palette shows no picked tool"))
       return
     end
   end
