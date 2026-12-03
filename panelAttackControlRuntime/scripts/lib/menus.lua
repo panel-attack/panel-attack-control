@@ -272,8 +272,14 @@ function menus.leaveInputConfiguration(bot)
       bot:fail("escape did not leave Controls: " .. bot:stateSummary())
     end
   else
-    menus.chooseEntry(bot, "back", true)
-    bot:waitForScene("MainMenu", 60)
+    -- back leaves at once from the screen whose Back is in a row of buttons, and goes to the back entry first on the older one
+    for _ = 1, 2 do
+      bot:tap("escape", 20)
+      if bot:scene() == "MainMenu" then
+        return
+      end
+    end
+    bot:fail("back did not leave the input configuration: " .. bot:stateSummary())
   end
 end
 
