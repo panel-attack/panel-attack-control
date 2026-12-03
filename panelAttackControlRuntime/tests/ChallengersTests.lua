@@ -138,3 +138,18 @@ assert(Challengers.rivalToChallenge(lobbyPlayers, "11961", everyone, {}) == "119
 assert(Challengers.rivalToChallenge(lobbyPlayers, "11962", {["11984"] = true, ["11962"] = true}, {}) == nil,
        "a rival in a room cannot be challenged, and the host never challenges itself")
 assert(Challengers.rivalToChallenge({}, "11961", everyone, {}) == nil, "a rival not in the lobby cannot be")
+
+-- A rival whose lobby rating is further from the host's than the server ranks is not played, as the server
+-- would refuse the ranked game. A rating either side lacks, as an unplaced player does, leaves the rival playable.
+local rated = {
+  ["11961"] = {ratings = {TWO_PLAYER_VS = 1500}},
+  ["11962"] = {ratings = {TWO_PLAYER_VS = 1860}},
+  ["11984"] = {ratings = {TWO_PLAYER_VS = 1861}},
+  ["12090"] = {ratings = {}},
+}
+local rankable = Challengers.rivalsInRatingRange(everyone, rated, "11961")
+assert(rankable["11962"], "a rival exactly at the server's rating spread is ranked")
+assert(not rankable["11984"], "a rival past the server's rating spread is not played")
+assert(rankable["12090"], "a rival with no rating is still tried")
+rankable = Challengers.rivalsInRatingRange(everyone, {["11984"] = {ratings = {TWO_PLAYER_VS = 2400}}}, "11961")
+assert(rankable["11984"], "a host with no rating of its own tries every rival")

@@ -176,8 +176,9 @@ local function openNextRoom(bot, lastChallenger, rivals)
   local waiting = Challengers.waiting(lobby, localId, GameModes.IDs.TWO_PLAYER_VS)
   local now = os.time()
   local gamesToday = rankedGamesToday(rivals)
+  local rankable = Challengers.rivalsInRatingRange(rivals.ids, lobby.players or {}, localId)
   local playable = now < rivals.othersFirstUntil and {}
-                   or Challengers.playableRivals(rivals.ids, gamesToday, rivals.gamesPerDay, rivals.setAsideUntil, now)
+                   or Challengers.playableRivals(rankable, gamesToday, rivals.gamesPerDay, rivals.setAsideUntil, now)
   local challenger, ranked = Challengers.next(waiting, lastChallenger, rivals.ids, playable)
   if challenger then
     bot:log(string.format("accepting %s%s, %d waiting", challenger.name, ranked and " ranked" or "", #waiting))

@@ -96,6 +96,38 @@ function Challengers.playableRivals(rivals, gamesToday, gamesPerDay, setAsideUnt
   return playable
 end
 
+-- the widest rating gap the server ranks, its RATING_SPREAD_MODIFIER times ALLOWABLE_RATING_SPREAD_MULTIPLIER
+local RANKED_RATING_SPREAD = 400 * 0.9
+
+---@param lobbyPlayer table?
+---@return number? rating the player's versus rating, which the lobby carries only for a placed player
+local function versusRating(lobbyPlayer)
+  return lobbyPlayer and lobbyPlayer.ratings and lobbyPlayer.ratings.TWO_PLAYER_VS
+end
+
+---The rivals the server would rank against the host by the ratings in the lobby: all but those rated further
+---from the host than the server allows. A rival is kept when either side has no rating there.
+---@param rivals table<string, true>
+---@param lobbyPlayers table the lobby's players by public id
+---@param localId any the host's public id
+---@return table<string, true>
+function Challengers.rivalsInRatingRange(rivals, lobbyPlayers, localId)
+  local ratingsById = {}
+  for publicId, player in pairs(lobbyPlayers) do
+    ratingsById[tostring(publicId)] = versusRating(player)
+  end
+  local hostRating = ratingsById[tostring(localId)]
+  local inRange = {}
+  for publicId in pairs(rivals) do
+    local rivalRating = ratingsById[publicId]
+    if not hostRating or not rivalRating or math.abs(hostRating - rivalRating) <= RANKED_RATING_SPREAD then
+      inRange[publicId] = true
+    end
+  end
+
+  return inRange
+end
+
 ---Who the host plays next from those waiting, and whether ranked: anyone who is not a rival goes ahead,
 ---unranked, then a playable rival, ranked. A rival that is not playable is left waiting.
 ---@param waiting WaitingChallenger[]
