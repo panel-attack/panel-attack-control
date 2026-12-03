@@ -350,7 +350,7 @@ function menus.changeAndRestore(bot, entry, configKey, keys)
   end
 end
 
--- Repeatedly presses Return to claim a keyboard and activate the selected ready button.
+-- Repeatedly presses player 1's swap to claim a keyboard and activate the selected ready button.
 -- Returns whether the script left the scene within 20 attempts.
 ---@param bot ScriptBot
 ---@param sceneName string the scene being left

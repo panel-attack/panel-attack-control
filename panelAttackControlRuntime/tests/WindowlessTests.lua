@@ -75,6 +75,11 @@ local function testTextKnowsTheFontItWasMadeWith()
   local font = graphics.newFont(12)
   assert(graphics.newText(font, "abc"):getFont() == font)
   assert(graphics.newTextBatch(font, "abc"):getFont() == font)
+  assert(graphics.newText():getFont() == graphics.getFont(), "text made without a font has the current one")
+  local other = graphics.newFont(14)
+  local text = graphics.newText(font, "abc")
+  text:setFont(other)
+  assert(text:getFont() == other, "a font set later replaces the one it was made with")
 end
 
 local function testTextMeasuresWhatItHolds()

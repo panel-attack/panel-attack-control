@@ -141,6 +141,7 @@ local function text(kind, textFont, contents)
 
   local answers = {
     getFont = function() return textFont end,
+    setFont = function(_, newFont) textFont = newFont end,
     getWidth = function() return width end,
     getHeight = function() return lineCount * textFont:getHeight() end,
     getDimensions = function() return width, lineCount * textFont:getHeight() end,

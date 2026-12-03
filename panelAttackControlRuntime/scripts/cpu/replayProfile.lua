@@ -8,6 +8,7 @@
 --- @arg names  An absolute file of replay names, one a line, to play instead of every match in the folder
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")
+local quantile = require("tools.panelAttackControlRuntime.scripts.perf.FrameTimeRecorder").quantile
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
 local json = require("common.lib.dkjson")
 local Match = require("common.engine.Match")
@@ -16,18 +17,6 @@ local ReplayV3 = require("common.data.ReplayV3")
 local MOUNT = "replayProfile"
 -- the frames a game may run before it is given up on: an hour, longer than any ranked game
 local MAX_FRAMES = 60 * 60 * 60
-
----The share of values at or below a quantile of a sorted list.
----@param sorted number[]
----@param q number
----@return number
-local function quantile(sorted, q)
-  if #sorted == 0 then
-    return 0
-  end
-
-  return sorted[math.max(1, math.ceil(q * #sorted))]
-end
 
 ---Plays one replay through and returns a tally per stack, or nil when it is not a two player game that can be played.
 ---A game whose winner on replay is not the one its file name records was not replayed as it was played, and is

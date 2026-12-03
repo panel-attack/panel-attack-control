@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs nightly/perfNightly.py at 3:00 every night, after the exploration run is done. CHECKOUT is a game checkout kept
+     for this, since it is moved to upstream/beta each night. Copy to ~/Library/LaunchAgents/, replace HARNESS and
+     CHECKOUT with absolute paths, then: launchctl bootstrap gui/$UID ~/Library/LaunchAgents/local.panelattack.perfNightly.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.panelattack.perfNightly</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>HARNESS/nightly/perfNightly.py</string>
+    <string>run</string>
+    <string>--checkout=CHECKOUT</string>
+    <string>--update=upstream/beta</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>LOVE</key>
+    <string>/Applications/love.app/Contents/MacOS/love</string>
+    <key>PATH</key>
+    <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/tmp/panel-attack-perfNightly.out</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/panel-attack-perfNightly.err</string>
+</dict>
+</plist>
