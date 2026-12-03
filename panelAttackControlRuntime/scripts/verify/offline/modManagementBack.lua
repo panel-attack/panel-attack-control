@@ -2,9 +2,11 @@
 --- On a nested main menu: opens the tab from Settings > Mods, checks up from the first row wraps to the last and down wraps
 --- back, enters the first row's pane with z and checks x leaves the pane but stays on the tab, then leaves the tab for
 --- Settings with x and, reopened, with Escape.
---- On the old flat main menu: opens the tab from the options, moves down past the last row onto the back button and shoots
---- it, checks up returns to the last row and down from the button wraps to the first, then leaves the tab from the button
---- with x (back) and, reopened, with z (select), and finally with Escape.
+--- On the old flat main menu, where Mod Management has tabs above its rows: opens it from the options, checks up from the first row reaches the tabs and down
+--- comes back, moves down to the Back row and shoots it, checks down stops there and up returns to the row above, then leaves
+--- for the options from the Back row with x (back), z (select) and Escape. Where Mod Management is a menu of tabs, each a grid
+--- of rows with a back button below: moves down onto the back button and shoots it, checks up returns to the last row and down
+--- from the button wraps to the first, then leaves the tab from the button with x, z and Escape.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local function scene()
@@ -94,11 +96,10 @@ local function toBackButton(bot)
   bot:fail("down never reached the back button")
 end
 
--- The tab on the old flat main menu: a grid of rows with a back button below them, left for Mod Management's menu
+-- Mod Management on the old flat main menu before it had tabs: a menu of tabs, each opening a grid of rows with a back button
+-- below them that leaves for the menu
 ---@param bot ScriptBot
 local function checkBackButtonTab(bot)
-  menus.openModManagement(bot)
-
   toBackButton(bot)
   bot:wait(10)
   bot:shot("back-button")
@@ -123,12 +124,91 @@ local function checkBackButtonTab(bot)
   end
 end
 
+-- Fails unless the rows have the presses with the row at the index selected, or the tabs have them
+---@param bot ScriptBot
+---@param what string what was just pressed
+---@param row integer? the row expected selected, nil when the tabs are expected to have the presses
+local function expectRowOrTabs(bot, what, row)
+  local modManagement = scene()
+  if bot:scene() ~= "ModManagement" then
+    bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:scene()))
+  end
+  if row == nil then
+    if not modManagement.isTabsFocused then
+      bot:fail(what .. ": expected the tabs, on row " .. modManagement.rowsMenu.selectedIndex)
+    end
+    bot:log(what .. ": the tabs")
+    return
+  end
+  if modManagement.isTabsFocused or modManagement.rowsMenu.selectedIndex ~= row then
+    bot:fail(string.format("%s: expected row %d, on %s", what, row,
+                           modManagement.isTabsFocused and "the tabs" or "row " .. modManagement.rowsMenu.selectedIndex))
+  end
+  bot:log(what .. ": row " .. row)
+end
+
+-- Moves down until the Back row, the last, is selected
+---@param bot ScriptBot
+---@return integer # the Back row's index
+local function toBackRow(bot)
+  local menu = scene().rowsMenu
+  for _ = 1, 200 do
+    if menu.selectedIndex == #menu.menuItems then
+      return menu.selectedIndex
+    end
+    bot:tap("down", 4)
+  end
+  bot:fail("down never reached the back row")
+end
+
+-- Leaves Mod Management with the key and fails unless that returned to the options
+---@param bot ScriptBot
+---@param key string
+local function leaveFromOld(bot, key)
+  bot:tap(key, 20)
+  bot:waitForScene("OptionsMenu", menus.SCENE_FRAMES)
+  bot:log(key .. " left Mod Management for the options")
+end
+
+-- Mod Management on the old flat main menu: tabs above a list of rows that ends in a Back row; up from the first row reaches
+-- the tabs and down from them the first row, the list stops at its ends, and Back leaves for the options
+---@param bot ScriptBot
+local function checkBackRow(bot)
+  expectRowOrTabs(bot, "opened", 1)
+  bot:tap("up", 6)
+  expectRowOrTabs(bot, "up from the first row", nil)
+  bot:tap("down", 6)
+  expectRowOrTabs(bot, "down from the tabs", 1)
+
+  local backRow = toBackRow(bot)
+  bot:wait(10)
+  bot:shot("back-row")
+  bot:tap("down", 6)
+  expectRowOrTabs(bot, "down from the back row", backRow)
+  bot:tap("up", 6)
+  expectRowOrTabs(bot, "up from the back row", backRow - 1)
+
+  for _, key in ipairs({"x", "z", "escape"}) do
+    if bot:scene() ~= "ModManagement" then
+      menus.chooseEntry(bot, "mod_manage_title", true)
+      bot:waitForScene("ModManagement", 120)
+    end
+    toBackRow(bot)
+    leaveFromOld(bot, key)
+  end
+end
+
 return function(bot)
   menus.toMainMenu(bot)
   if menus.onMenuScreen() then
     checkMenuScreenTab(bot)
   else
-    checkBackButtonTab(bot)
+    menus.openModManagement(bot)
+    if scene().rowsMenu then
+      checkBackRow(bot)
+    else
+      checkBackButtonTab(bot)
+    end
   end
   bot:quit()
 end

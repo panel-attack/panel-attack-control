@@ -57,10 +57,11 @@ local function soundTest(bot)
   bot:waitForScene("OptionsMenu", 60)
 end
 
--- Opens each grid of mod management and leaves it, then leaves mod management for the scene it was opened from
+-- Opens each grid of Mod Management from its menu of tabs and leaves it, then leaves Mod Management for the scene it was opened
+-- from, where it is a menu of tabs with a grid of rows each
 ---@param bot ScriptBot
 ---@param returnScene string
-local function manageMods(bot, returnScene)
+local function manageModGrids(bot, returnScene)
   for _, grid in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
     menus.chooseEntry(bot, grid, true)
     if bot:state().modReceiveMode ~= "Grid" then
@@ -74,6 +75,37 @@ local function manageMods(bot, returnScene)
     end
   end
   menus.chooseEntry(bot, "back", true)
+  bot:waitForScene(returnScene, 60)
+end
+
+-- Shows the first two tabs of mod management, moving to each from the tabs above the first row, then leaves mod management
+-- for the scene it was opened from
+---@param bot ScriptBot
+---@param returnScene string
+local function manageMods(bot, returnScene)
+  local modManagement = GAME.navigationStack:getActiveScene()
+  if not modManagement.rowsMenu then
+    manageModGrids(bot, returnScene)
+    return
+  end
+  for i, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
+    for _ = 1, 3 do
+      if modManagement.isTabsFocused then
+        break
+      end
+      bot:tap("up", 10)
+    end
+    if i > 1 then
+      bot:tap("right", 10)
+    end
+    bot:tap("down", 10)
+    if modManagement.tab.title ~= tab or modManagement.isTabsFocused then
+      bot:fail("the keys did not open " .. tab .. " with its rows selected: " .. bot:stateSummary())
+    end
+    bot:tap("down", 10)
+    bot:shot("mods-" .. tab)
+  end
+  bot:tap("x", 20)
   bot:waitForScene(returnScene, 60)
 end
 

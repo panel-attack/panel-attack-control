@@ -1,7 +1,7 @@
 --- Check what a click does on a menu button, a slider, a scrolling menu, a text field and a carousel
 --- Clicks through the main menu and the options with the mouse: a button acts when the click is released inside it and
---- not when it lands or is released outside, a slider follows a drag, a drag along mod management's list scrolls it and
---- presses no button when the list is longer than its frame, the system info text opens with select, scrolls with a drag when it is longer than its frame and closes with back, a text field starts editing on the release, and a carousel spins with a drag and stays as it is
+--- not when it lands or is released outside, a slider follows a drag, a drag along mod management's list scrolls it,
+--- leaving the row or button it started on as it was, when the list is longer than its frame, the system info text opens with select, scrolls with a drag when it is longer than its frame and closes with back, a text field starts editing on the release, and a carousel spins with a drag and stays as it is
 --- on a tap.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
@@ -102,9 +102,31 @@ local function buttonCenter(bot, text)
   return centerOf(item.textButton or item)
 end
 
+-- The center of a menu entry's button once it holds still, as a menu scrolling its selection into view moves it for a while
+---@param bot ScriptBot
+---@param text string
+---@return number x
+---@return number y
+local function settledButtonCenter(bot, text)
+  local x, y = buttonCenter(bot, text)
+  for _ = 1, 30 do
+    bot:wait(4)
+    local nextX, nextY = buttonCenter(bot, text)
+    if nextX == x and nextY == y then
+      return x, y
+    end
+    x, y = nextX, nextY
+  end
+  bot:fail(text .. " never stopped moving, last at " .. x .. ", " .. y)
+end
+
 ---@param bot ScriptBot
 local function checkButton(bot)
-  local x, y = buttonCenter(bot, "mm_options")
+  -- the main menu has more rows than fit, so the selection brings the options row into view first
+  if not bot:selectEntry("mm_options") then
+    bot:fail("no options entry in the main menu, highlighted: " .. tostring(bot:selectedText()))
+  end
+  local x, y = settledButtonCenter(bot, "mm_options")
   mouseDown(bot, x, y)
   bot:wait(20)
   if bot:scene() ~= "MainMenu" then
@@ -118,6 +140,7 @@ local function checkButton(bot)
   end
   bot:log("a click held on the button and released outside it did nothing")
 
+  x, y = settledButtonCenter(bot, "mm_options")
   mouseDown(bot, x, y)
   mouseUp(bot, x, y)
   bot:waitForScene("OptionsMenu", 120)
@@ -156,13 +179,11 @@ local function checkSlider(bot)
   bot:wait(20)
 end
 
--- Drags mod management's list from one of its buttons, when it holds more rows than fit
+-- Drags the list of a grid of mod management's rows from one of its buttons, when it holds more rows than fit, where mod
+-- management is a menu of tabs each opening a grid: the list scrolls and the button presses nothing
 ---@param bot ScriptBot
-local function checkScroll(bot)
-  menus.chooseEntry(bot, "mod_manage_title", true)
-  bot:waitForScene("ModManagement", 120)
-  bot:wait(30)
-  local scene = topScene()
+---@param scene table
+local function checkGridScroll(bot, scene)
   local container = scene.scrollContainer
   local maxY = 0
   for index = 1, 3 do
@@ -210,6 +231,67 @@ local function checkScroll(bot)
   end
   if activations > 0 or bot:scene() ~= "ModManagement" then
     bot:fail("the drag pressed the button it started on: " .. bot:stateSummary())
+  end
+end
+
+-- Drags mod management's list from a row's name, when a tab holds more rows than fit: the list scrolls and the row keeps
+-- its status, stays where it is and opens nothing
+---@param bot ScriptBot
+local function checkScroll(bot)
+  menus.chooseEntry(bot, "mod_manage_title", true)
+  bot:waitForScene("ModManagement", 120)
+  bot:wait(30)
+  local scene = topScene()
+  if not scene.rowsMenu then
+    checkGridScroll(bot, scene)
+    return
+  end
+  local list = scene.rowsMenu
+  local maxY = 0
+  for tabIndex = 1, #scene.tabGroup.buttons do
+    maxY = select(2, list:getMaxScroll())
+    bot:log("mod management's tab " .. tabIndex .. " list reaches " .. maxY .. " canvas pixels past its frame")
+    if maxY > 0 or tabIndex == #scene.tabGroup.buttons then
+      break
+    end
+    -- up from the first row reaches the tabs, right opens the next tab and down returns to its rows
+    bot:tap("up", 10)
+    bot:tap("right", 20)
+    bot:tap("down", 10)
+  end
+  if maxY == 0 then
+    bot:log("NOT CHECKED: none of mod management's lists has more rows than fit, so none scrolls")
+    return
+  end
+  local _, top = list:getScreenPos()
+  local rowIndex
+  for index, item in ipairs(scene.rowItems) do
+    local _, y = item:getScreenPos()
+    if item.isVisible and y > top + 120 then
+      rowIndex = index
+      break
+    end
+  end
+  if not rowIndex then
+    bot:fail("no row of mod management's list starts 120 canvas pixels below its top")
+  end
+  local row = scene.rowItems[rowIndex]
+  local statusBefore = row.statusGroup and row.statusGroup.selectedIndex
+  local rowCount = #scene.rowItems
+  local x, y = row.title:getScreenPos()
+  x, y = x + 4, y + 4
+  local scrolledTo = list.scrollY
+  mouseDown(bot, x, y)
+  mouseMove(bot, x, y, x, y - 100)
+  mouseUp(bot, x, y - 100)
+  bot:wait(20)
+  bot:log("the list scrolled from " .. scrolledTo .. " to " .. list.scrollY .. " canvas pixels with the drag, of " .. maxY)
+  if list.scrollY == scrolledTo then
+    bot:fail("the drag did not scroll the list")
+  end
+  if bot:scene() ~= "ModManagement" or scene.movingNode ~= nil or #scene.rowItems ~= rowCount
+    or (row.statusGroup and row.statusGroup.selectedIndex) ~= statusBefore then
+    bot:fail("the drag changed the row it started on: " .. bot:stateSummary())
   end
 end
 
