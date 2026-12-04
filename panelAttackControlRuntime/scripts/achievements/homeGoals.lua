@@ -64,7 +64,7 @@ return function(bot)
   GAME.navigationStack.scenes[#GAME.navigationStack.scenes]:refresh()
   goalsRow = selectGoals(bot)
   bot:tap("z", 20)
-  if not list.paneFocused or #menuScreen().levels ~= 1 then
+  if not menus.isPaneEntered(list) or #menuScreen().levels ~= 1 then
     bot:fail("open on Goals did not enter its pane")
   end
   logRows(bot, goalsRow.pane.rows)
@@ -91,7 +91,7 @@ return function(bot)
   if last.tag ~= loc("achievements_new") then
     bot:fail("the replacement goal is not tagged NEW")
   end
-  if list.paneFocused or #list.paneMenu.menuItems ~= #goalsRow.pane.rows then
+  if menus.isPaneEntered(list) or #list.paneMenu.menuItems ~= #goalsRow.pane.rows then
     bot:fail("the pane does not show the goals after leaving it")
   end
   bot:shot("goals-replaced")
@@ -131,7 +131,7 @@ return function(bot)
   end
   bot:log("opening " .. partialRow.title .. " opened Single Player")
   bot:shot("goal-opened-single-player")
-  if menuScreen().listWithPreview.paneFocused then
+  if menus.isPaneEntered(menuScreen().listWithPreview) then
     bot:fail("opening Single Player from a goal did not leave the goals pane")
   end
   for _, slot in ipairs(GAME.achievements.progress.homeSlots) do
@@ -141,7 +141,7 @@ return function(bot)
   end
   bot:tap("escape", 20)
   local backList = menuScreen().listWithPreview
-  if not backList.paneFocused or backList.paneMenu.selectedIndex ~= partialIndex then
+  if not menus.isPaneEntered(backList) or backList.paneMenu.selectedIndex ~= partialIndex then
     bot:fail("back from Single Player did not return into the goals pane on the goal opened")
   end
   bot:log("back from Single Player returned into the goals pane on goal " .. partialIndex)

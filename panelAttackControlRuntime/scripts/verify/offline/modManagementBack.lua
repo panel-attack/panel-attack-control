@@ -27,9 +27,9 @@ local function expectRow(bot, what, row, inPane)
     bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:scene()))
   end
   local selected = list().menu.selectedIndex
-  if selected ~= row or list().paneFocused ~= inPane then
+  if selected ~= row or menus.isPaneEntered(list()) ~= inPane then
     bot:fail(string.format("%s: expected row %d %s, on row %d %s", what, row, inPane and "in its pane" or "",
-                           selected, list().paneFocused and "in its pane" or ""))
+                           selected, menus.isPaneEntered(list()) and "in its pane" or ""))
   end
   bot:log(what .. ": row " .. selected .. (inPane and " in its pane" or ""))
 end

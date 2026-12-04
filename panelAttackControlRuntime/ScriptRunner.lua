@@ -1,6 +1,7 @@
 local logger = require("common.lib.logger")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
 local LayoutDump = require("tools.panelAttackControlRuntime.LayoutDump")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Splits a saved controller binding, "<guid>:<name>:<input>", into the pad's guid and its input
 ---@param binding any
@@ -114,7 +115,7 @@ function ScriptRunner.activeMenu(scene)
 
   -- a menu screen takes input in its list, or in the pane beside it once the player entered the pane
   local list = scene.menuScreen and scene.menuScreen.listWithPreview
-  local menuScreenList = list and (list.paneFocused and list.paneMenu or list.menu)
+  local menuScreenList = list and (menus.isPaneEntered(list) and list.paneMenu or list.menu)
 
   return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menuScreenList or scene.menu
       or (scene.ui and scene.ui.menu)

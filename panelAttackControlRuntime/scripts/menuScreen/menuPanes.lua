@@ -59,10 +59,10 @@ end
 local function describe(bot, step)
   local screen = menuScreen()
   local list = screen.listWithPreview
-  local paneTitle = list.paneFocused and list.paneRow and list.paneRow.pane.title or nil
+  local paneTitle = menus.isPaneEntered(list) and list.paneRow and list.paneRow.pane.title or nil
   local opened = {}
   for index, row in ipairs(screen:getCurrentLevel().rows) do
-    if list.menu.menuItems[index].opened then
+    if menus.isRowOpened(list.menu.menuItems[index]) then
       opened[#opened + 1] = row.title
     end
   end

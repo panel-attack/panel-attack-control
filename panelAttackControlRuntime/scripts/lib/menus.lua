@@ -83,13 +83,35 @@ function menus.openMenuScreenPath(bot, path)
   end
 end
 
+-- Returns whether a menu screen's list has handed the player's presses to the pane beside it. Branches from before the
+-- field's rename to isPaneEntered still call it paneFocused.
+---@param list table a MenuScreen's ListWithPreview
+---@return boolean
+function menus.isPaneEntered(list)
+  if list.isPaneEntered ~= nil then
+    return list.isPaneEntered
+  end
+  return list.paneFocused == true
+end
+
+-- Returns whether a menu screen's list row is marked as the one whose pane the player went into. Branches from before the
+-- field's rename to isOpened still call it opened.
+---@param item table a MenuScreen list row's menu item
+---@return boolean
+function menus.isRowOpened(item)
+  if item.isOpened ~= nil then
+    return item.isOpened
+  end
+  return item.opened == true
+end
+
 -- Backs the nested main menu out to Home, as it stays on the menu a scene was opened from
 ---@param bot ScriptBot
 function menus.toMenuScreenHome(bot)
   local scenes = GAME.navigationStack.scenes
   local menuScreen = scenes[#scenes].menuScreen
   for _ = 1, 10 do
-    if #menuScreen.levels == 1 and not menuScreen.listWithPreview.paneFocused then
+    if #menuScreen.levels == 1 and not menus.isPaneEntered(menuScreen.listWithPreview) then
       return
     end
     bot:tap("escape", 15)
