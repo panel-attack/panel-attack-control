@@ -222,6 +222,27 @@ local function testNavigateToGivesUpAfterTheStepLimit()
   assert(found == false)
 end
 
+local function testNavigateToLeavesTheLastCheckedEntryHighlightedWhenItGivesUp()
+  local host = fakeHost("Lobby")
+  host.menu = {"alice", "bob", "carol", "dave"}
+  host.selected = 1
+  host.pushEvent = function(...)
+    local event = {...}
+    if event[1] == "keypressed" and event[2] == "down" then
+      host.selected = math.min(#host.menu, host.selected + 1)
+    end
+  end
+
+  local found
+  ScriptRunner.start(function(bot)
+    found = bot:selectEntry("dave", {maxSteps = 2})
+  end, host)
+
+  runFrames(200)
+  assert(found == false)
+  assert(host.selected == 3, "the highlight moved past the last entry checked to " .. host.menu[host.selected])
+end
+
 local function testPadPressSendsJoystickEventsWithTheResolvedButtonIndex()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
@@ -1025,6 +1046,7 @@ testWaitForMatchEndFailsWhenTheMatchNeverEnds()
 testTheScriptCanAskWhetherTheMatchEnded()
 testNavigateToStopsOnTheNamedEntry()
 testNavigateToGivesUpAfterTheStepLimit()
+testNavigateToLeavesTheLastCheckedEntryHighlightedWhenItGivesUp()
 testPadPressSendsJoystickEventsWithTheResolvedButtonIndex()
 testPadPressFailsLoudlyWhenNoPadMapsTheButton()
 testTheScriptCanReadTheGameState()

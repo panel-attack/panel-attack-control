@@ -840,15 +840,18 @@ end
 function Bot:selectEntry(text, options)
   options = options or {}
   local startIndex = host.selectedMenuIndex and host.selectedMenuIndex()
-  for _ = 0, options.maxSteps or 30 do
+  local maxSteps = options.maxSteps or 30
+  for step = 0, maxSteps do
     local selected = host.selectedMenuText()
     if selected and (selected == text or (not options.exact and string.find(selected, text, 1, true))) then
       return true
     end
-    self:press("down", 2)
-    self:wait(8)
-    if startIndex and host.selectedMenuIndex() == startIndex then
-      return false
+    if step < maxSteps then
+      self:press("down", 2)
+      self:wait(8)
+      if startIndex and host.selectedMenuIndex() == startIndex then
+        return false
+      end
     end
   end
 
