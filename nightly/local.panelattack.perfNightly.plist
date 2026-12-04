@@ -17,6 +17,10 @@
     <string>--checkout=CHECKOUT</string>
     <string>--update=upstream/alpha</string>
   </array>
+  <!-- A job of the default type is scheduled as a background daemon: on a busy machine it ran the game's updates about
+       three times slower than a shell did, slow enough to fail its menus. Interactive gives it an app's scheduling. -->
+  <key>ProcessType</key>
+  <string>Interactive</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>LOVE</key>
