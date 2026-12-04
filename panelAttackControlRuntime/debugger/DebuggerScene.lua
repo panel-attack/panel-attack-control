@@ -1,14 +1,15 @@
 local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
+local utf8 = require("common.lib.utf8Additions")
 local input = require("client.src.inputManager")
-local ui = require("client.src.ui")
 local Scene = require("client.src.scenes.Scene")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Telegraph = require("client.src.graphics.Telegraph")
 local ModController = require("client.src.mods.ModController")
 local TreeView = require("tools.panelAttackControlRuntime.debugger.TreeView")
 local Transport = require("tools.panelAttackControlRuntime.debugger.Transport")
+local DebuggerSurface = require("tools.panelAttackControlRuntime.debugger.DebuggerSurface")
 local Catalog = require("tools.panelAttackControlRuntime.debugger.catalog.Catalog")
 local Timeline = require("tools.panelAttackControlRuntime.debugger.Timeline")
 local Track = require("tools.panelAttackControlRuntime.debugger.Track")
@@ -43,7 +44,7 @@ local WHEEL_ROWS = 3
 local TREE_STATE_FILE = "debuggerTree.txt"
 
 -- keys that repeat while held, the rest fire once per press
-local REPEATING_KEYS = {"up", "down", "left", "right", "pageup", "pagedown", "[", "]"}
+local REPEATING_KEYS = {"up", "down", "left", "right", "pageup", "pagedown", "[", "]", "backspace"}
 
 local CPU_PARTICIPANTS = {champion = true, working = true, entry = true}
 local PARTICIPANT_LETTERS = {player = "Y", champion = "C", working = "W", recorded = "R", entry = "E"}
@@ -53,6 +54,9 @@ local TEXT_COLOR = {1, 1, 1, 1}
 local DIM_COLOR = {0.7, 0.7, 0.7, 1}
 local FAIL_COLOR = {1, 0.5, 0.5, 1}
 local LIVE_COLOR = {0.5, 1, 0.6, 1}
+local NOTE_FIELD_COLOR = {0.3, 0.3, 0.3, 0.7}
+local NOTE_PLACEHOLDER = "Note for the cut: return saves it, escape cancels"
+local NOTE_CURSOR_PERIOD = 0.5
 
 ---@class DebuggerSlotRect
 ---@field seat integer
@@ -76,7 +80,9 @@ local LIVE_COLOR = {0.5, 1, 0.6, 1}
 ---@field rects DebuggerSlotRect[] where each seat's stack is drawn
 
 -- The CPU debugger's one screen: the catalog tree on the left, up to three tracks of the open item side
--- by side, the plan of a paused CPU track, and the transport bar underneath
+-- by side, the plan of a paused CPU track, and the transport bar underneath.
+-- The scene lays out and draws all of it itself and takes the keys, the wheel and typed text straight from the input
+-- manager and LÖVE; its only ui element is the surface that hands it the touches (see DebuggerSurface).
 ---@class DebuggerScene : Scene
 ---@field tree TreeView
 ---@field transport Transport
@@ -87,12 +93,14 @@ local LIVE_COLOR = {0.5, 1, 0.6, 1}
 ---@field selectedSlot integer?
 ---@field selectedSeat integer
 ---@field keyboardFocus "tree"|"transport" which one gets the keys first
----@field noteInput InputField the one-line note a cut is saved with
+---@field note string the one-line note a cut is saved with, as typed so far
 ---@field noteOpen boolean
 ---@field badge string? the open item's badge as last set
 ---@field timelineError string? set when the timeline raised; it is not updated again until another item opens
 ---@field pendingOpen string? a tree id to open once the scene is shown
----@field previousWheel function|false|nil love.wheelmoved before the scene took it, false when there was none
+---@field previousLoveCallbacks table<string, function|false>? love.wheelmoved and love.textinput before the scene took
+--- them, false for one there was none of; nil while the scene has not taken them
+---@field touchedPane ("tree"|"transport"|"stage")? the pane the touch in progress landed in
 ---@field hasLeft boolean set once leave popped the scene
 ---@field championName string? the champion's entry, read once per opened item
 ---@field workingCpu string the folder under common/engine/computerPlayers the working copy plays
@@ -112,9 +120,10 @@ local DebuggerScene = class(
     self.selectedSlot = nil
     self.selectedSeat = 1
     self.keyboardFocus = "tree"
+    self.note = ""
     self.noteOpen = false
     self.pendingOpen = options.open
-    self.previousWheel = nil
+    self.previousLoveCallbacks = nil
     self.hasLeft = false
     self.modUsers = {}
 
@@ -128,14 +137,6 @@ local DebuggerScene = class(
         end
       end,
     })
-    self.uiRoot:addChild(self.tree)
-
-    -- full height: the plan panel runs down beside the transport, which only spans the stacks
-    local stage = ui.UiElement({x = TREE_WIDTH, y = 0, width = consts.CANVAS_WIDTH - TREE_WIDTH, height = consts.CANVAS_HEIGHT})
-    stage.onTouch = function(_, x, y)
-      self:clickStage(x, y)
-    end
-    self.uiRoot:addChild(stage)
 
     self.transport = Transport({
       x = TREE_WIDTH, y = consts.CANVAS_HEIGHT - TRANSPORT_HEIGHT,
@@ -144,15 +145,12 @@ local DebuggerScene = class(
       onCut = function() self:beginCut() end,
       onSaveSolution = function() self:savePlayerSolution() end,
     })
-    self.uiRoot:addChild(self.transport)
 
-    self.noteInput = ui.InputField({
-      x = TREE_WIDTH + PAD, y = consts.CANVAS_HEIGHT - TRANSPORT_HEIGHT - NOTE_HEIGHT - PAD,
-      width = consts.CANVAS_WIDTH - TREE_WIDTH - PLAN_WIDTH - PAD * 2, height = NOTE_HEIGHT,
-      placeholder = "Note for the cut: return saves it, escape cancels",
-      filterAlphanumeric = false, charLimit = NOTE_LIMIT, isVisible = false, hAlign = "left", vAlign = "top",
-    })
-    self.uiRoot:addChild(self.noteInput)
+    self.uiRoot:addChild(DebuggerSurface.create({
+      onTouch = function(x, y) self:onTouch(x, y) end,
+      onDrag = function(x, y) self:onDrag(x, y) end,
+      onRelease = function(x, y) self:onRelease(x, y) end,
+    }))
     self:setKeyboardFocus("tree")
   end,
   Scene
@@ -405,17 +403,24 @@ function DebuggerScene:beginCut()
   end
   self.timeline:pause()
   self.noteOpen = true
-  self.noteInput.value = ""
-  self.noteInput.text:set("")
-  self.noteInput:setVisibility(true)
-  self.noteInput:setFocus()
+  self.note = ""
+  love.keyboard.setTextInput(true)
 end
 
 -- Hides the cut note and gives the keys back
 function DebuggerScene:closeNote()
-  self.noteOpen = false
-  self.noteInput:unfocus()
-  self.noteInput:setVisibility(false)
+  if self.noteOpen then
+    self.noteOpen = false
+    love.keyboard.setTextInput(false)
+  end
+end
+
+-- Adds typed text to the open note, up to its limit
+---@param text string
+function DebuggerScene:onTextInput(text)
+  if self.noteOpen and not self.hasLeft and utf8.len(self.note) + utf8.len(text) <= NOTE_LIMIT then
+    self.note = self.note .. text
+  end
 end
 
 -- Writes a draft of the paused board of the selected track and seat to the agent's puzzle queue
@@ -485,11 +490,12 @@ function DebuggerScene:savePlayerSolution()
   return true
 end
 
--- Gives love.wheelmoved back to whoever had it before the scene took it
-function DebuggerScene:restoreWheel()
-  if self.previousWheel ~= nil then
-    love.wheelmoved = self.previousWheel or nil
-    self.previousWheel = nil
+-- Gives love.wheelmoved and love.textinput back to whoever had them before the scene took them
+function DebuggerScene:restoreLoveCallbacks()
+  if self.previousLoveCallbacks then
+    love.wheelmoved = self.previousLoveCallbacks.wheelmoved or nil
+    love.textinput = self.previousLoveCallbacks.textinput or nil
+    self.previousLoveCallbacks = nil
   end
 end
 
@@ -497,24 +503,36 @@ end
 function DebuggerScene:leave()
   self:closeNote()
   self:closeItem()
-  self:restoreWheel()
+  self:restoreLoveCallbacks()
   self.hasLeft = true
   GAME.navigationStack:pop()
 end
 
--- Takes love.wheelmoved while the scene is up: the tree scrolls, the stage steps frames
-function DebuggerScene:takeWheel()
-  if self.previousWheel ~= nil then
-    return
-  end
-  local previous = love.wheelmoved
-  self.previousWheel = previous or false
-  love.wheelmoved = function(x, y)
-    self:onWheel(y)
+-- Sets love[name] to run the handler and then whatever love[name] was
+---@param name string
+---@param handler function
+---@return function|false previous what love[name] was, false for nothing
+local function wrapLoveCallback(name, handler)
+  local previous = love[name]
+  love[name] = function(...)
+    handler(...)
     if previous then
-      previous(x, y)
+      previous(...)
     end
   end
+  return previous or false
+end
+
+-- Takes love.wheelmoved and love.textinput while the scene is up: the wheel scrolls the tree or steps frames, and
+-- typed text goes into the cut's note
+function DebuggerScene:takeLoveCallbacks()
+  if self.previousLoveCallbacks then
+    return
+  end
+  self.previousLoveCallbacks = {
+    wheelmoved = wrapLoveCallback("wheelmoved", function(_, y) self:onWheel(y) end),
+    textinput = wrapLoveCallback("textinput", function(text) self:onTextInput(text) end),
+  }
 end
 
 ---@param amount number positive when the wheel turns up
@@ -570,9 +588,14 @@ end
 ---@return boolean used
 function DebuggerScene:handleNoteKey(key)
   if key == "return" or key == "kpenter" then
-    local note = self.noteInput.value
+    local note = self.note
     self:closeNote()
     self:cutPuzzle(note)
+  elseif key == "backspace" then
+    local lastCharacter = utf8.offset(self.note, -1)
+    if lastCharacter then
+      self.note = string.sub(self.note, 1, lastCharacter - 1)
+    end
   elseif key == "escape" then
     self:closeNote()
     self.transport:setStatus("Cut cancelled")
@@ -624,6 +647,54 @@ function DebuggerScene:handleKeys()
       return
     end
   end
+end
+
+-- The pane a canvas point is in: the tree, the transport, or the stage around them, which holds the plan panel
+---@param x number
+---@param y number
+---@return "tree"|"transport"|"stage"
+function DebuggerScene:paneAt(x, y)
+  if x < TREE_WIDTH then
+    return "tree"
+  end
+  local transport = self.transport
+  if x >= transport.x and x < transport.x + transport.width and y >= transport.y and y < transport.y + transport.height then
+    return "transport"
+  end
+  return "stage"
+end
+
+-- Hands a touch to the pane it lands in, which also gets its drags and its release
+---@param x number
+---@param y number
+function DebuggerScene:onTouch(x, y)
+  self.touchedPane = self:paneAt(x, y)
+  if self.touchedPane == "tree" then
+    self.tree:onTouch(x, y)
+  elseif self.touchedPane == "transport" then
+    self.transport:onTouch(x, y)
+  else
+    self:clickStage(x, y)
+  end
+end
+
+---@param x number
+---@param y number
+function DebuggerScene:onDrag(x, y)
+  if self.touchedPane == "transport" then
+    self.transport:onDrag(x, y)
+  end
+end
+
+---@param x number
+---@param y number
+function DebuggerScene:onRelease(x, y)
+  if self.touchedPane == "tree" then
+    self.tree:onRelease(x, y)
+  elseif self.touchedPane == "transport" then
+    self.transport:onRelease(x, y)
+  end
+  self.touchedPane = nil
 end
 
 -- A click gives the keys to the pane it lands in
@@ -875,10 +946,10 @@ function DebuggerScene:updateTimeline(dt)
   end
 end
 
--- Opens a pending item, routes the mouse and keys, then advances the timeline and the ui
+-- Opens a pending item, routes the mouse and keys, then advances the timeline and lays out the panes
 ---@param dt number
 function DebuggerScene:update(dt)
-  self:takeWheel()
+  self:takeLoveCallbacks()
   if self.pendingOpen then
     local id = self.pendingOpen
     self.pendingOpen = nil
@@ -892,7 +963,7 @@ function DebuggerScene:update(dt)
   self:updateTimeline(dt)
   self:updateBadge()
   self:layout()
-  self.uiRoot:update(dt)
+  self.transport:update()
 end
 
 ---@param slot DebuggerSlot
@@ -1156,23 +1227,44 @@ function DebuggerScene:drawPlanPanel()
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
+-- The note field over the stage, above the transport, with the text typed so far and a blinking cursor
+function DebuggerScene:drawNote()
+  local x, y = TREE_WIDTH + PAD, consts.CANVAS_HEIGHT - TRANSPORT_HEIGHT - NOTE_HEIGHT - PAD
+  local width = consts.CANVAS_WIDTH - TREE_WIDTH - PLAN_WIDTH - PAD * 2
+  GraphicsUtil.drawRectangle("fill", x - PAD, y - PAD, width + PAD * 2, NOTE_HEIGHT + PAD * 2, 0, 0, 0, 0.8)
+  local field = NOTE_FIELD_COLOR
+  GraphicsUtil.drawRectangle("fill", x, y, width, NOTE_HEIGHT, field[1], field[2], field[3], field[4])
+  local font = love.graphics.getFont()
+  local textY = y + (NOTE_HEIGHT - font:getHeight()) / 2
+  if self.note == "" then
+    GraphicsUtil.print(NOTE_PLACEHOLDER, x + PAD, textY, DIM_COLOR)
+  else
+    GraphicsUtil.print(self.note, x + PAD, textY, TEXT_COLOR)
+  end
+  if math.floor(love.timer.getTime() / NOTE_CURSOR_PERIOD) % 2 == 0 then
+    local cursorX = x + PAD + font:getWidth(self.note)
+    GraphicsUtil.drawRectangle("fill", cursorX, textY, 1, font:getHeight(), 1, 1, 1, 1)
+  end
+end
+
 function DebuggerScene:drawSelf()
   GraphicsUtil.drawRectangle("fill", 0, 0, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, 0.08, 0.08, 0.1, 1)
-  if not self.item then
+  if self.item then
+    local stageX, _, stageWidth = self:stageArea()
+    GraphicsUtil.printf(tostring(self.item.title), stageX + PAD, 2, stageWidth - PAD * 2, "left", DIM_COLOR)
+    for slotIndex, slot in ipairs(self.slots) do
+      self:drawSlot(slot, slotIndex)
+    end
+    if self:showsPlanPanel() then
+      self:drawPlanPanel()
+    end
+  else
     GraphicsUtil.print("Choose something from the tree", TREE_WIDTH + 20, 20)
-    return
   end
-  local stageX, _, stageWidth = self:stageArea()
-  GraphicsUtil.printf(tostring(self.item.title), stageX + PAD, 2, stageWidth - PAD * 2, "left", DIM_COLOR)
-  for slotIndex, slot in ipairs(self.slots) do
-    self:drawSlot(slot, slotIndex)
-  end
-  if self:showsPlanPanel() then
-    self:drawPlanPanel()
-  end
+  self.tree:draw()
+  self.transport:draw()
   if self.noteOpen then
-    GraphicsUtil.drawRectangle("fill", self.noteInput.x - PAD, self.noteInput.y - PAD, self.noteInput.width + PAD * 2,
-                               NOTE_HEIGHT + PAD * 2, 0, 0, 0, 0.8)
+    self:drawNote()
   end
   GraphicsUtil.setColor(1, 1, 1, 1)
 end

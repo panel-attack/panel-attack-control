@@ -1,5 +1,4 @@
 local class = require("common.lib.class")
-local ui = require("client.src.ui")
 local logger = require("common.lib.logger")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
@@ -21,7 +20,12 @@ local OPEN_COLOR = {1, 0.85, 0.4, 1}
 -- The catalog as an expandable tree on the left of the debugger; choosing a leaf opens its item.
 -- Children are read the first time a node is expanded and kept; which nodes are expanded survives
 -- reopening the debugger in the same game, and across games when a state file is given.
----@class TreeView : UiElement
+-- The debugger scene draws it and hands it the clicks inside its rect.
+---@class TreeView
+---@field x number the left of the tree, in canvas pixels
+---@field y number the top of the tree, in canvas pixels
+---@field width number
+---@field height number
 ---@field roots TreeNode[]
 ---@field onOpen fun(node: TreeNode)
 ---@field selectedId string?
@@ -38,6 +42,7 @@ local TreeView = class(
   ---@param self TreeView
   ---@param options TreeViewOptions
   function(self, options)
+    self.x, self.y, self.width, self.height = options.x, options.y, options.width, options.height
     self.onOpen = options.onOpen
     self.selectedId = nil
     self.openId = nil
@@ -49,13 +54,16 @@ local TreeView = class(
     self.stateFile = options.stateFile
     self:loadState()
     self:setRoots(options.roots or {})
-  end,
-  ui.UiElement
+  end
 )
 TreeView.TYPE = "TreeView"
 TreeView.ROW_HEIGHT = ROW_HEIGHT
 
----@class TreeViewOptions : UiElementOptions
+---@class TreeViewOptions
+---@field x number
+---@field y number
+---@field width number
+---@field height number
 ---@field roots TreeNode[]
 ---@field onOpen fun(node: TreeNode)
 ---@field stateFile string? love.filesystem path to remember expansion and selection in
@@ -381,11 +389,10 @@ end
 ---@param y number
 ---@return TreeRow?
 function TreeView:rowAt(x, y)
-  local screenX, screenY = self:getScreenPos()
-  if x < screenX or x > screenX + self.width then
+  if x < self.x or x > self.x + self.width or y < self.y then
     return nil
   end
-  local index = math.floor((y - screenY) / ROW_HEIGHT) + 1 + self.scrollRow
+  local index = math.floor((y - self.y) / ROW_HEIGHT) + 1 + self.scrollRow
   return self.rows[index]
 end
 
@@ -450,15 +457,16 @@ function TreeView:drawScrollbar()
   GraphicsUtil.drawRectangle("fill", self.x + self.width - SCROLLBAR_WIDTH, barY, SCROLLBAR_WIDTH, barHeight, 1, 1, 1, 0.35)
 end
 
-function TreeView:drawSelf()
+function TreeView:draw()
   GraphicsUtil.drawRectangle("fill", self.x, self.y, self.width, self.height, 0, 0, 0, 0.6)
-  local screenX, screenY = self:getScreenPos()
-  love.graphics.setScissor(screenX, screenY, self.width, self.height)
+  -- the scissor rather than the game's clip stack, which checkouts from before the layout solver lack
+  local scissorX, scissorY, scissorWidth, scissorHeight = love.graphics.getScissor()
+  love.graphics.intersectScissor(self.x, self.y, self.width, self.height)
   local visible = self:visibleRowCount()
   for index = self.scrollRow + 1, math.min(#self.rows, self.scrollRow + visible + 1) do
     self:drawRow(self.rows[index], self.x, self.y + (index - 1 - self.scrollRow) * ROW_HEIGHT)
   end
-  love.graphics.setScissor()
+  love.graphics.setScissor(scissorX, scissorY, scissorWidth, scissorHeight)
   self:drawScrollbar()
   if self.hasKeyboard then
     GraphicsUtil.drawRectangle("line", self.x + 1, self.y + 1, self.width - 2, self.height - 2, 0.4, 0.6, 1, 0.8)

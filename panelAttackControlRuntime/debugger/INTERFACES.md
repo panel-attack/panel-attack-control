@@ -161,12 +161,21 @@ function DebuggerScene:savePlayerSolution() end      -- PuzzleQueue.saveSolution
 function DebuggerScene:leave() end                   -- pops the scene; scripts/debugger.lua ends when it is gone
 ```
 
+The scene lays out and draws the tree, the stacks, the plan panel, the transport and the cut's note itself. Its one ui
+element is `DebuggerSurface`, a canvas-sized element that hands it every touch; placing that element is the only code
+that differs between checkouts with the layout solver (alpha) and the beta-based CPU branches. Keys come from the input
+manager, the wheel and typed text from `love.wheelmoved` and `love.textinput`, which the scene takes while it is shown.
+
 ### TreeView (lane 1)
 
 ```lua
----@class TreeView : UiElement
+---@class TreeView
 ---@overload fun(options: TreeViewOptions): TreeView
----@class TreeViewOptions : UiElementOptions
+---@class TreeViewOptions
+---@field x number its rect, in canvas pixels
+---@field y number
+---@field width number
+---@field height number
 ---@field roots TreeNode[]
 ---@field onOpen fun(node: TreeNode) called when a leaf is chosen
 
@@ -175,14 +184,20 @@ function TreeView:expand(id) end                     -- expands every ancestor a
 function TreeView:select(id) end
 function TreeView:refresh() end                      -- re-reads labels and badges
 function TreeView:handleKey(key) end                 -- up/down/left/right/return; returns true if used
+function TreeView:onTouch(x, y) end                  -- a touch inside its rect, in canvas pixels; onRelease on the same row activates it
+function TreeView:draw() end
 ```
 
 ### Transport (lane 1)
 
 ```lua
----@class Transport : UiElement
+---@class Transport
 ---@overload fun(options: TransportOptions): Transport
----@class TransportOptions : UiElementOptions
+---@class TransportOptions
+---@field x number its rect, in canvas pixels
+---@field y number
+---@field width number
+---@field height number
 ---@field timeline Timeline?
 ---@field onRerun fun()
 ---@field onCut fun()
@@ -190,6 +205,9 @@ function TreeView:handleKey(key) end                 -- up/down/left/right/retur
 
 function Transport:setTimeline(timeline) end
 function Transport:handleKey(key) end                -- space play/pause, left/right step, shift = 10 frames, [ ] speed, home/end; returns true if used
+function Transport:onTouch(x, y) end                 -- the scrubber takes the touch and its drags; a button runs when the touch ends on it
+function Transport:update() end                      -- names the play button for what it does now
+function Transport:draw() end
 ```
 
 ### Catalog (lane 2)

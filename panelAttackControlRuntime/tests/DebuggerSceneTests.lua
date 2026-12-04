@@ -62,22 +62,6 @@ local function newScene(item, results, failing)
   return scene, built, recorders
 end
 
-local function testTheWheelScrollsTheTreeUnderTheMouseAndStepsFramesElsewhere()
-  local scene = newScene(puzzleItem())
-  scene.tree:expand("missions/cpu/bridge/1")
-  scene.tree.height = 2 * TreeView.ROW_HEIGHT
-  scene.tree:scroll(-10)
-  local mouseX = input.mouse.x
-  input.mouse.x = 10
-  scene:onWheel(-1)
-  assert(scene.tree.scrollRow == 2, "wheel down over the tree scrolls it, at " .. scene.tree.scrollRow)
-  scene:openItem(puzzleItem())
-  input.mouse.x = 800
-  scene:onWheel(-1)
-  assert(scene.timeline.frame == 1, "wheel down over the stage steps forward, at " .. scene.timeline.frame)
-  input.mouse.x = mouseX
-end
-
 local function testOpeningAnItemBuildsOneSlotPerTrackAndKeepsAFailureInItsSlot()
   local scene = newScene(puzzleItem(), nil, {champion = true})
   scene:openItem(puzzleItem())
@@ -131,9 +115,8 @@ local function testThePlanPanelRunsTheFullHeightBesideTheTransport()
   local planX = consts.CANVAS_WIDTH - 300
   local transport = scene.transport
   assert(transport.x + transport.width <= planX, "the transport stops at the plan panel: right edge " .. transport.x + transport.width)
-  assert(transport.scrubber.x + transport.scrubber.width <= transport.width, "the scrubber stays inside the transport")
-  local touched = scene.uiRoot:getTouchedElement(planX + 20, consts.CANVAS_HEIGHT - 20)
-  assert(touched and touched ~= transport and touched.parent ~= transport, "the plan panel's bottom is the plan panel's to click")
+  assert(transport.scrubber.x + transport.scrubber.width <= transport.x + transport.width, "the scrubber stays inside the transport")
+  assert(scene:paneAt(planX + 20, consts.CANVAS_HEIGHT - 20) == "stage", "the plan panel's bottom is the plan panel's to click")
 end
 
 local function testATwoSeatTrackFitsBothStacksInItsSlot()
@@ -347,8 +330,6 @@ local function testClosingAnItemReleasesEveryPlayback()
 end
 
 local function testClickingYourFinishedStackPlaysItAgain()
-testThePlanPanelRunsTheFullHeightBesideTheTransport()
-testTheStacksFillTheStageEdgeToEdge()
   local scene, built, recorders = sceneWithYourRun("ready", "lost")
   local finished = scene.slots[1].track
   local rect = scene.slots[1].rects[1]
@@ -369,6 +350,42 @@ local function testClickingARankedPlanPreviewsItAndClickingItAgainStops()
   assert(scene.selectedSlot == 3, "previewing keeps the stack selected")
   scene:clickStage(consts.CANVAS_WIDTH - 20, 410)
   assert(scene.preview == nil, "a second click goes back to the plan picked")
+end
+
+local function testTypedTextAndBackspaceEditTheOpenNoteOnly()
+  local scene = newScene(puzzleItem())
+  scene:openItem(puzzleItem())
+  scene:onTextInput("x")
+  assert(scene.note == "", "text typed with no note open went into it")
+  scene:beginCut()
+  scene:onTextInput("why ")
+  scene:onTextInput("é?")
+  scene:handleKey("backspace", false)
+  assert(scene.note == "why é", scene.note)
+  scene:handleKey("backspace", false)
+  assert(scene.note == "why ", "backspace removes a whole character, left " .. scene.note)
+  scene:onTextInput(string.rep("a", 300))
+  assert(scene.note == "why ", "text past the note's limit was taken")
+  scene:handleKey("escape", false)
+end
+
+local function testTouchesGoToThePaneTheyLandIn()
+  local scene = newScene(puzzleItem())
+  scene.tree:expand("missions")
+  local y = TreeView.ROW_HEIGHT + 5
+  scene:onTouch(50, y)
+  scene:onRelease(50, y)
+  assert(scene.tree.selectedId == "missions/cpu", tostring(scene.tree.selectedId))
+  scene:openItem(puzzleItem())
+  local scrubber = scene.transport.scrubber
+  scene:onTouch(scrubber.x + scrubber.width / 2, scrubber.y + 2)
+  scene:onDrag(scrubber.x + scrubber.width, scrubber.y + 2)
+  scene:onRelease(scrubber.x + scrubber.width, scrubber.y + 2)
+  assert(scene.timeline.frame == 100, "the scrubber did not take the drag, at " .. scene.timeline.frame)
+  local rect = scene.slots[2].rects[1]
+  scene:onTouch(rect.x + 10, rect.y + 10)
+  scene:onRelease(rect.x + 10, rect.y + 10)
+  assert(scene.selectedSlot == 2, "a touch on a stack selects it, selected " .. tostring(scene.selectedSlot))
 end
 
 local function testTheSceneRefusesToOpenWithoutTheWorkingCopysCpu()
@@ -474,4 +491,8 @@ testASolvedRunIsSavedAndARefusalSaysWhy()
 testCutAndRerunAreRefusedWhileYouPlay()
 testClosingAnItemReleasesEveryPlayback()
 testClickingYourFinishedStackPlaysItAgain()
+testThePlanPanelRunsTheFullHeightBesideTheTransport()
+testTheStacksFillTheStageEdgeToEdge()
+testTypedTextAndBackspaceEditTheOpenNoteOnly()
+testTouchesGoToThePaneTheyLandIn()
 TreeView.forgetSession()

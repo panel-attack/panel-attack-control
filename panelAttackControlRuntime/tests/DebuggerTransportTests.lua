@@ -100,7 +100,7 @@ local function testClickingTheScrubberSeeksAndDraggingFollows()
   local transport = newTransport(timeline)
   timeline:play()
   local scrubber = transport.scrubber
-  local left = scrubber:getScreenPos()
+  local left = scrubber.x
   scrubber:onTouch(left + scrubber.width / 2, 0)
   assert(timeline.paused, "scrubbing pauses")
   assert(timeline.frame == 500, timeline.frame)
@@ -111,20 +111,61 @@ local function testClickingTheScrubberSeeksAndDraggingFollows()
   assert(not timeline.paused, "playback resumes after a scrub that started while playing")
 end
 
+---@param transport Transport
+---@return table<string, TransportButton>
+local function buttonsByText(transport)
+  local buttons = {}
+  for _, button in ipairs(transport.buttons) do
+    buttons[button.text] = button
+  end
+  return buttons
+end
+
 local function testTheActionButtonsCallTheirCallbacks()
   local transport, calls = newTransport(fakeTimeline(10))
-  local labels = {}
-  for _, child in ipairs(transport.children) do
-    if child.label then
-      labels[child.label.text] = child
-    end
-  end
-  labels["Re-run working copy"]:onClick()
-  labels["Cut puzzle"]:onClick()
-  labels["Save my run as solution"]:onClick()
+  local buttons = buttonsByText(transport)
+  buttons["Re-run working copy"].onClick()
+  buttons["Cut puzzle"].onClick()
+  buttons["Save my run as solution"].onClick()
   assert(table.concat(calls, ",") == "rerun,cut,save", table.concat(calls, ","))
-  labels[">|"]:onClick()
+  buttons[">|"].onClick()
   assert(transport.timeline.frame == 10)
+end
+
+local function testAButtonRunsOnlyWhenTheTouchEndsOnIt()
+  local transport, calls = newTransport(fakeTimeline(10))
+  local cut = buttonsByText(transport)["Cut puzzle"]
+  local x, y = cut.x + cut.width / 2, cut.y + cut.height / 2
+  assert(x > transport.x and y > transport.scrubber.y, "the button is placed in canvas pixels, under the scrubber")
+  transport:onTouch(x, y)
+  transport:onRelease(x, y)
+  assert(table.concat(calls, ",") == "cut", table.concat(calls, ","))
+  transport:onTouch(x, y)
+  transport:onRelease(x, transport.y - 50)
+  assert(#calls == 1, "a touch that slid off the button ran it")
+end
+
+local function testThePlayButtonIsNamedForWhatItDoes()
+  local timeline = fakeTimeline(10)
+  local transport = newTransport(timeline)
+  transport:update()
+  assert(transport.playButton.text == "play", transport.playButton.text)
+  timeline:play()
+  transport:update()
+  assert(transport.playButton.text == "pause", transport.playButton.text)
+end
+
+local function testATouchOnTheScrubberDragsItUntilReleased()
+  local timeline = fakeTimeline(1000, 1000)
+  local transport = newTransport(timeline)
+  local scrubber = transport.scrubber
+  local y = scrubber.y + scrubber.height / 2
+  transport:onTouch(scrubber.x + scrubber.width / 2, y)
+  transport:onDrag(scrubber.x + scrubber.width / 4, y + 200)
+  assert(timeline.frame == 250, "the drag leaves the bar and still scrubs, at " .. timeline.frame)
+  transport:onRelease(scrubber.x, y)
+  transport:onDrag(scrubber.x + scrubber.width, y)
+  assert(timeline.frame == 0, "a drag after the release scrubbed, at " .. timeline.frame)
 end
 
 testSpacePlaysAndPauses()
@@ -136,3 +177,6 @@ testKeysTheTransportDoesNotUseAreLeftForOthers()
 testTheScrubberSpansTheLongestFinishedTrack()
 testClickingTheScrubberSeeksAndDraggingFollows()
 testTheActionButtonsCallTheirCallbacks()
+testAButtonRunsOnlyWhenTheTouchEndsOnIt()
+testThePlayButtonIsNamedForWhatItDoes()
+testATouchOnTheScrubberDragsItUntilReleased()

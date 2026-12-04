@@ -1,5 +1,4 @@
 local class = require("common.lib.class")
-local ui = require("client.src.ui")
 local input = require("client.src.inputManager")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
@@ -8,35 +7,68 @@ local BUTTON_HEIGHT = 24
 local BUTTON_GAP = 6
 local SCRUBBER_HEIGHT = 16
 local SHIFT_STEP = 10
+-- a button's room each side of its text
+local BUTTON_TEXT_PADDING = 8
 
 -- the speeds [ and ] move through; the timeline accepts anything from -8 to 16
 local SPEEDS = {-8, -4, -2, -1, -0.5, -0.25, 0.25, 0.5, 1, 2, 4, 8, 16}
 
 local STATUS_COLOR = {0.85, 0.85, 0.85, 1}
+local BUTTON_COLOR = {0.3, 0.3, 0.3, 0.7}
+local BUTTON_OUTLINE_COLOR = {0.5, 0.5, 0.5, 0.7}
+
+---@param rect {x: number, y: number, width: number, height: number}
+---@param x number
+---@param y number
+---@return boolean
+local function contains(rect, x, y)
+  return x >= rect.x and x < rect.x + rect.width and y >= rect.y and y < rect.y + rect.height
+end
+
+-- A button of the transport: its text in a box, which a click runs
+---@class TransportButton
+---@field text string
+---@field x number the left of the button, in canvas pixels
+---@field y number the top of the button, in canvas pixels
+---@field width number
+---@field height number
+---@field onClick fun()
+
+---@param button TransportButton
+local function drawButton(button)
+  local color, outline = BUTTON_COLOR, BUTTON_OUTLINE_COLOR
+  GraphicsUtil.drawRectangle("fill", button.x, button.y, button.width, button.height, color[1], color[2], color[3], color[4])
+  GraphicsUtil.drawRectangle("line", button.x, button.y, button.width, button.height, outline[1], outline[2], outline[3], outline[4])
+  local font = love.graphics.getFont()
+  GraphicsUtil.print(button.text, button.x + (button.width - font:getWidth(button.text)) / 2,
+                     button.y + (button.height - font:getHeight()) / 2)
+end
 
 -- A click-and-drag bar under the transport buttons: the whole length is the longest track, the lighter
 -- part is what has been recorded so far, and the marker is the frame every track shows
----@class Scrubber : UiElement
+---@class Scrubber
 ---@field transport Transport
+---@field x number the left of the bar, in canvas pixels
+---@field y number the top of the bar, in canvas pixels
+---@field width number
+---@field height number
 ---@field dragging boolean
 ---@field wasPlaying boolean? whether the timeline played before the drag paused it
 local Scrubber = class(
   ---@param self Scrubber
   function(self, options)
     self.transport = options.transport
+    self.x, self.y, self.width, self.height = options.x, options.y, options.width, options.height
     self.dragging = false
-  end,
-  ui.UiElement
+  end
 )
-Scrubber.TYPE = "Scrubber"
 
 -- The frame under a canvas x coordinate
 ---@param x number
 ---@return integer
 function Scrubber:frameAt(x)
-  local screenX = self:getScreenPos()
   local total = self.transport:totalFrames()
-  local fraction = math.max(0, math.min(1, (x - screenX) / self.width))
+  local fraction = math.max(0, math.min(1, (x - self.x) / self.width))
   return math.floor(fraction * total + 0.5)
 end
 
@@ -78,7 +110,7 @@ function Scrubber:onRelease(x, y)
   self.wasPlaying = nil
 end
 
-function Scrubber:drawSelf()
+function Scrubber:draw()
   GraphicsUtil.drawRectangle("fill", self.x, self.y, self.width, self.height, 0.2, 0.2, 0.25, 1)
   local timeline = self.transport.timeline
   local total = self.transport:totalFrames()
@@ -99,56 +131,67 @@ function Scrubber:drawSelf()
 end
 
 -- The control bar under the tracks: play, pause, step, speed and scrub, plus the re-run, cut and
--- save-solution buttons, and the keyboard shortcuts for all of them
----@class Transport : UiElement
+-- save-solution buttons, and the keyboard shortcuts for all of them. The debugger scene draws it and
+-- hands it the touches inside its rect.
+---@class Transport
+---@field x number the left of the bar, in canvas pixels
+---@field y number the top of the bar, in canvas pixels
+---@field width number
+---@field height number
 ---@field timeline Timeline?
 ---@field onRerun fun()
 ---@field onCut fun()
 ---@field onSaveSolution fun()
 ---@field status string? a message about the last action, shown beside the buttons
 ---@field hasKeyboard boolean drawn with a focus outline when true
----@field playButton TextButton
+---@field buttons TransportButton[]
+---@field playButton TransportButton
 ---@field scrubber Scrubber
----@field readoutX number where the frame readout starts, right of the buttons
----@field statusX number where the status message starts, right of the action buttons
----@field statusY number
+---@field touchedButton TransportButton? the button a touch landed on, run when the touch ends on it
+---@field isScrubbing boolean true while a touch that landed on the scrubber drags it
+---@field readoutX number where the frame readout starts, right of the buttons, from the transport's left
+---@field statusX number where the status message starts, right of the action buttons, from the transport's left
+---@field statusY number from the transport's top
 ---@overload fun(options: TransportOptions): Transport
 local Transport = class(
   ---@param self Transport
   ---@param options TransportOptions
   function(self, options)
+    self.x, self.y, self.width, self.height = options.x, options.y, options.width, options.height
     self.timeline = options.timeline
     self.onRerun = options.onRerun
     self.onCut = options.onCut
     self.onSaveSolution = options.onSaveSolution
     self.status = nil
     self.hasKeyboard = false
+    self.buttons = {}
+    self.isScrubbing = false
     self:addControls()
-  end,
-  ui.UiElement
+  end
 )
-Transport.TYPE = "Transport"
 Transport.SPEEDS = SPEEDS
 
----@class TransportOptions : UiElementOptions
+---@class TransportOptions
+---@field x number
+---@field y number
+---@field width number
+---@field height number
 ---@field timeline Timeline?
 ---@field onRerun fun()
 ---@field onCut fun()
 ---@field onSaveSolution fun()
 
+-- Adds a button as wide as its text, or minWidth when that is wider
 ---@param text string
----@param x number
----@param y number
+---@param x number from the transport's left
+---@param y number from the transport's top
 ---@param onClick fun()
 ---@param minWidth number?
----@return TextButton
+---@return TransportButton
 function Transport:addButton(text, x, y, onClick, minWidth)
-  local button = ui.TextButton({
-    x = x, y = y, width = minWidth or 0, height = BUTTON_HEIGHT,
-    label = ui.Label({text = text, translate = false}),
-    onClick = function() onClick() end,
-  })
-  self:addChild(button)
+  local width = math.max(minWidth or 0, love.graphics.getFont():getWidth(text) + BUTTON_TEXT_PADDING * 2)
+  local button = {text = text, x = self.x + x, y = self.y + y, width = width, height = BUTTON_HEIGHT, onClick = onClick}
+  self.buttons[#self.buttons + 1] = button
   return button
 end
 
@@ -174,15 +217,15 @@ function Transport:addControls()
   end
   self.readoutX = x + PADDING
 
+  local scrubberY = y + BUTTON_HEIGHT + PADDING
   self.scrubber = Scrubber({
     transport = self,
-    x = PADDING, y = y + BUTTON_HEIGHT + PADDING,
+    x = self.x + PADDING, y = self.y + scrubberY,
     width = self.width - PADDING * 2, height = SCRUBBER_HEIGHT,
   })
-  self:addChild(self.scrubber)
 
   x = PADDING
-  y = self.scrubber.y + SCRUBBER_HEIGHT + PADDING
+  y = scrubberY + SCRUBBER_HEIGHT + PADDING
   local actions = {
     {"Re-run working copy", function() self.onRerun() end},
     {"Cut puzzle", function() self.onCut() end},
@@ -315,14 +358,54 @@ function Transport:readout()
   return text
 end
 
----@param dt number
-function Transport:updateSelf(dt)
-  local text = (self.timeline and not self.timeline.paused) and "pause" or "play"
-  self.playButton.label:setText(text, nil, false)
+-- Names the play button for what a click on it does now
+function Transport:update()
+  self.playButton.text = (self.timeline and not self.timeline.paused) and "pause" or "play"
 end
 
-function Transport:drawSelf()
+-- A touch on the scrubber seeks and drags it; one on a button runs the button when it ends there
+---@param x number
+---@param y number
+function Transport:onTouch(x, y)
+  if contains(self.scrubber, x, y) then
+    self.isScrubbing = true
+    self.scrubber:onTouch(x, y)
+    return
+  end
+  for _, button in ipairs(self.buttons) do
+    if contains(button, x, y) then
+      self.touchedButton = button
+      return
+    end
+  end
+end
+
+---@param x number
+---@param y number
+function Transport:onDrag(x, y)
+  if self.isScrubbing then
+    self.scrubber:onDrag(x, y)
+  end
+end
+
+---@param x number
+---@param y number
+function Transport:onRelease(x, y)
+  if self.isScrubbing then
+    self.isScrubbing = false
+    self.scrubber:onRelease(x, y)
+  elseif self.touchedButton and contains(self.touchedButton, x, y) then
+    self.touchedButton.onClick()
+  end
+  self.touchedButton = nil
+end
+
+function Transport:draw()
   GraphicsUtil.drawRectangle("fill", self.x, self.y, self.width, self.height, 0, 0, 0, 0.6)
+  for _, button in ipairs(self.buttons) do
+    drawButton(button)
+  end
+  self.scrubber:draw()
   GraphicsUtil.print(self:readout(), self.x + self.readoutX, self.y + PADDING + 4)
   if self.status then
     local limit = self.width - self.statusX - PADDING
