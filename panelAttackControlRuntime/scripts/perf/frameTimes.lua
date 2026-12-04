@@ -178,12 +178,21 @@ local function cpuMatchPlayer(cpu)
   end
 end
 
----Times every GAME:update while `during` runs, through the recorder.
+---Times every GAME:update while `during` runs, through the recorder, with a match advancing one frame per update.
 ---@param recorder FrameTimeRecorder
 ---@param during fun()
 local function measureGameUpdates(recorder, during)
   local update = GAME.update
   GAME.update = function(game, dt)
+    -- A match scene runs as many frames as the time since the match started calls for, so on a busy machine one update
+    -- would run several and a match nobody plays would top out before it is measured. Its start is kept a second
+    -- after the frames it has run, so each update runs one.
+    -- there is no active scene during a transition
+    local scene = game.navigationStack:getActiveScene()
+    local frameInfo = scene and scene.frameInfo
+    if frameInfo and frameInfo.startTime then
+      frameInfo.startTime = love.timer.getTime() - frameInfo.frameCount / 60 + 1
+    end
     recorder:measure(function()
       update(game, dt)
     end)
