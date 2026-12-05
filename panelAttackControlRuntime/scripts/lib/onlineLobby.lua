@@ -1,0 +1,140 @@
+-- Drives Online's lobby with the keys, as a player does: the lobby of tabs (Players, Single Player and Leaderboard) and the
+-- older lobby of buttons, which opens a submenu for each player.
+local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+
+local onlineLobby = {}
+
+-- the lobby of tabs' tabs, by their order
+onlineLobby.TABS = {players = 1, singlePlayer = 2, leaderboard = 3}
+
+local KEYS = menus.PLAYER_KEYS[1]
+-- the most presses it takes to walk the lobby list to a player
+local MOST_STEPS = 12
+
+-- Returns the lobby scene, the current scene while a script is in the lobby
+---@return table
+function onlineLobby.scene()
+  return gameState.currentScene()
+end
+
+-- Whether the lobby is the lobby of tabs
+---@return boolean
+function onlineLobby.hasTabs()
+  return onlineLobby.scene().playersTab ~= nil
+end
+
+-- Whether the older lobby's entry is a player's
+---@param entry table?
+---@return boolean
+local function isPlayerEntry(entry)
+  return entry ~= nil and (entry.lobbyType == "player" or (entry.textButton and entry.textButton.lobbyType == "player"))
+end
+
+-- Returns the older lobby's highlighted entry
+---@return table?
+local function selectedLobbyEntry()
+  local menu = onlineLobby.scene().lobbyMenu
+  local entries = menu.menuItems or menu.children
+  return entries and entries[menu.selectedIndex]
+end
+
+-- Returns the lobby of tabs' selected row
+---@return table?
+function onlineLobby.selectedRow()
+  local menuScreen = onlineLobby.scene().menuScreen
+  return menuScreen.shownRows[menuScreen.menu.selectedIndex]
+end
+
+-- Whether the row is a player's row on the lobby of tabs' Players tab
+---@param row table?
+---@return boolean
+function onlineLobby.isPlayerRow(row)
+  for _, playerRow in pairs(onlineLobby.scene().playerRows) do
+    if playerRow == row then
+      return true
+    end
+  end
+  return false
+end
+
+-- Whether the lobby lists another player
+---@return boolean
+function onlineLobby.listsPlayer()
+  local scene = onlineLobby.scene()
+  if onlineLobby.hasTabs() then
+    return next(scene.playerRows) ~= nil
+  end
+  for _, entry in ipairs(scene.lobbyMenu.menuItems or scene.lobbyMenu.children or {}) do
+    if isPlayerEntry(entry) then
+      return true
+    end
+  end
+  return false
+end
+
+-- Returns the index in TABS of the lobby of tabs' picked tab
+---@return integer
+function onlineLobby.pickedTab()
+  local scene = onlineLobby.scene()
+  return scene.menuScreen:getPickedTabIndex(scene.onlineLevel)
+end
+
+-- Picks the lobby of tabs' tab with the next tab key, failing the run if it never comes up
+---@param bot ScriptBot
+---@param index integer one of TABS
+function onlineLobby.pickTab(bot, index)
+  for _ = 1, #onlineLobby.scene().onlineLevel.tabs do
+    if onlineLobby.pickedTab() == index then
+      return
+    end
+    bot:tap(KEYS.raise2, 20)
+  end
+  if onlineLobby.pickedTab() ~= index then
+    bot:fail("the next tab key never picked tab " .. index .. ": " .. bot:stateSummary())
+  end
+end
+
+-- Highlights the first player the lobby lists, on the Players tab of the lobby of tabs
+---@param bot ScriptBot
+function onlineLobby.selectPlayer(bot)
+  local hasTabs = onlineLobby.hasTabs()
+  if hasTabs then
+    onlineLobby.pickTab(bot, onlineLobby.TABS.players)
+  end
+  for _ = 1, MOST_STEPS do
+    if hasTabs and onlineLobby.isPlayerRow(onlineLobby.selectedRow()) or not hasTabs and isPlayerEntry(selectedLobbyEntry()) then
+      return
+    end
+    bot:tap(KEYS.down, 8)
+  end
+  bot:fail("no player in the lobby list: " .. bot:stateSummary())
+end
+
+-- Opens the first player's challenges: a menu of them on the lobby of tabs, a submenu on the older lobby
+---@param bot ScriptBot
+function onlineLobby.openPlayer(bot)
+  onlineLobby.selectPlayer(bot)
+  bot:tap(KEYS.swap, 30)
+  local scene = onlineLobby.scene()
+  local opened = scene.playerSubMenu ~= nil
+  if onlineLobby.hasTabs() then
+    opened = scene.playerLevel ~= nil
+  end
+  if not opened then
+    bot:fail("select on a player opened none of their challenges: " .. bot:stateSummary())
+  end
+end
+
+-- Opens the first player's versus challenge, which challenges them, or accepts their challenge when they sent one
+---@param bot ScriptBot
+function onlineLobby.chooseVersus(bot)
+  onlineLobby.openPlayer(bot)
+  local versus = onlineLobby.hasTabs() and loc("menu_versus") or "vs"
+  if not bot:selectEntry(versus, {exact = true}) then
+    bot:fail("the player's challenges have no " .. versus .. ": " .. bot:stateSummary())
+  end
+  bot:tap(KEYS.swap, 30)
+end
+
+return onlineLobby

@@ -15,8 +15,8 @@
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")
 
 -- how long either side waits for the other to arrive or answer
@@ -90,31 +90,6 @@ local function playMatch(bot, driver)
   end, PARTNER_FRAMES), "the match started")
 end
 
-local function lobby()
-  return gameState.currentScene()
-end
-
-local function isPlayerEntry(entry)
-  return entry ~= nil and (entry.lobbyType == "player" or (entry.textButton and entry.textButton.lobbyType == "player"))
-end
-
-local function selectedLobbyEntry()
-  local menu = lobby().lobbyMenu
-  local entries = menu.menuItems or menu.children
-  return entries and entries[menu.selectedIndex]
-end
-
-local function openSubmenu(bot)
-  for _ = 1, 12 do
-    if isPlayerEntry(selectedLobbyEntry()) then
-      break
-    end
-    bot:tap("down", 8)
-  end
-  bot:tap("z", 30)
-  expect(bot, lobby().playerSubMenu ~= nil, "select on a player opened the submenu")
-end
-
 local function notificationTexts()
   local texts = {}
   for _, notification in ipairs(GAME.notificationCenter.notifications) do
@@ -124,16 +99,8 @@ local function notificationTexts()
 end
 
 local function host(bot, driver)
-  bot:waitForState(function()
-    for _, entry in ipairs(lobby().lobbyMenu.menuItems or lobby().lobbyMenu.children or {}) do
-      if isPlayerEntry(entry) then
-        return true
-      end
-    end
-  end, PARTNER_FRAMES)
-  openSubmenu(bot)
-  bot:selectEntry("vs", {exact = true})
-  bot:tap("z", 30)
+  bot:waitForState(onlineLobby.listsPlayer, PARTNER_FRAMES)
+  onlineLobby.chooseVersus(bot)
   expect(bot, bot:waitForState(function()
     return OnlineRoom.inCharacterSelect(bot)
   end, PARTNER_FRAMES), "the guest accepted and the room opened")
@@ -185,9 +152,7 @@ local function guest(bot, driver)
     return (state.incomingChallenges or 0) > 0
   end, PARTNER_FRAMES * 2), "a challenge arrived")
   bot:waitSeconds(1)
-  openSubmenu(bot)
-  bot:selectEntry("vs", {exact = true})
-  bot:tap("z", 30)
+  onlineLobby.chooseVersus(bot)
   expect(bot, bot:waitForState(function()
     return OnlineRoom.inCharacterSelect(bot)
   end, 600), "accepting opened the room")

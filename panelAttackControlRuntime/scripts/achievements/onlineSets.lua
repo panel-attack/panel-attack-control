@@ -15,7 +15,7 @@ local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.in
 local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local LevelPresets = require("common.data.LevelPresets")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 
 local PARTNER_FRAMES = 60 * 120
 local GAMES = 14
@@ -54,44 +54,16 @@ local function roomWins()
   return table.concat(wins, ", ")
 end
 
-local function lobbyHasAPlayer(bot)
-  return bot:waitForState(function()
-    -- the Players menu's rows, each player not in a room and each room
-    for _, row in ipairs(gameState.currentScene().playersLevel.rows) do
-      if row.player then
-        return true
-      end
-    end
-  end, PARTNER_FRAMES)
-end
-
--- Opens the lobby's Players menu, walks to its first player, enters their challenges and opens vs, which challenges them
--- or accepts their challenge
-local function chooseVsOnTheFirstPlayer(bot)
-  expect(bot, bot:selectEntry(loc("lb_players"), {exact = true}), "the lobby has a Players row")
-  bot:tap("z", 30)
-  for _ = 1, 12 do
-    local row = gameState.currentScene():selectedRow()
-    if row and row.player then
-      break
-    end
-    bot:tap("down", 8)
-  end
-  bot:tap("z", 30)
-  expect(bot, bot:selectEntry(loc("vs"), {exact = true}), "select on a player showed their vs challenge")
-  bot:tap("z", 30)
-end
-
 local function openRoom(bot, role)
   if role == "host" then
-    expect(bot, lobbyHasAPlayer(bot), "the guest is in the lobby")
+    expect(bot, bot:waitForState(onlineLobby.listsPlayer, PARTNER_FRAMES), "the guest is in the lobby")
   else
     expect(bot, bot:waitForState(function(state)
       return (state.incomingChallenges or 0) > 0
     end, PARTNER_FRAMES * 2), "a challenge arrived")
     bot:waitSeconds(1)
   end
-  chooseVsOnTheFirstPlayer(bot)
+  onlineLobby.chooseVersus(bot)
   expect(bot, bot:waitForState(function()
     return OnlineRoom.inCharacterSelect(bot)
   end, PARTNER_FRAMES), "the room opened")

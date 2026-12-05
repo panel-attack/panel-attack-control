@@ -18,9 +18,9 @@ local RESULT_HOLD_SECONDS = 0.7
 local CLAIM_SECONDS = 0.4
 
 -- The keys of the two keyboard configurations a fresh profile gets. Raise for player 2 is o because
--- its second raise key, u, is also player 1's taunt.
+-- its second raise key, u, is also player 1's taunt; player 1's second raise key, raise2, picks a menu's next tab.
 menus.PLAYER_KEYS = {
-  {up = "up", down = "down", left = "left", right = "right", swap = "z", back = "x", raise = "c", start = "return",
+  {up = "up", down = "down", left = "left", right = "right", swap = "z", back = "x", raise = "c", raise2 = "v", start = "return",
    tauntUp = "y", tauntDown = "u"},
   {up = "w", down = "s", left = "a", right = "d", swap = "j", back = "k", raise = "o", start = "space",
    tauntUp = "i", tauntDown = "l"},

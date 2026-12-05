@@ -1,6 +1,8 @@
---- Open the lobby's leaderboard, scroll it with the keys and a drag, and leave it
---- Logs in to the server, opens the leaderboard from the lobby menu with select, checks down, right and a drag of the
---- mouse each scroll it, then checks back closes it and the lobby menu takes the directions again.
+--- Open the lobby's leaderboard, move through it with the keys and a drag, and leave it
+--- Logs in to the server and opens the leaderboard: on the lobby of tabs its tab, picked with the next tab key, on the older lobby
+--- the board over the lobby menu, opened with select. Checks the keys and a drag of the mouse each move through it, then leaves:
+--- the previous tab key picks the tab before, and back closes the older board for the lobby menu to take the directions again.
+--- On the lobby of tabs the leaderboard opens on this player's own line when they are ranked.
 --- The server needs more ranked players than the leaderboard shows at once.
 --- @required server  the address to log in to, such as localhost
 --- @arg port  the server's port
@@ -9,6 +11,9 @@ local Lobby = require("client.src.scenes.Lobby")
 local NetClient = require("client.src.network.NetClient")
 local InputSource = require("client.src.input.InputSource")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
+
+local KEYS = menus.PLAYER_KEYS[1]
 
 local originalIsDown = love.mouse.isDown
 local isMouseDown = false
@@ -38,19 +43,10 @@ local function dragVertically(bot, x, y, pixels)
   bot:wait(5)
 end
 
-return function(bot)
-  menus.toMainMenu(bot)
-  config.name = bot:arg("name") or "BoardReader"
-  GAME.navigationStack:push(Lobby({serverIp = bot:arg("server"), serverPort = tonumber(bot:arg("port"))}))
-  bot:waitForScene("Lobby", 120)
-  local loggedIn = bot:waitForState(function()
-    return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
-  end, 60 * 15)
-  if not loggedIn then
-    bot:fail("not logged in: " .. tostring(GAME.netClient.loginState))
-  end
-  bot:waitSeconds(2)
-  local lobby = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+-- Opens the older lobby's board over its menu, scrolls it with the keys and a drag, and closes it with back
+---@param bot ScriptBot
+---@param lobby table
+local function checkBoardOverLobby(bot, lobby)
   local leaderboard = lobby.leaderboard
 
   menus.chooseEntry(bot, "lb_show_board")
@@ -114,5 +110,99 @@ return function(bot)
     bot:fail("the lobby menu did not take down after the leaderboard closed")
   end
   bot:log("back closed the leaderboard and the lobby menu took the directions again")
+end
+
+-- Returns the rank of the leaderboard tab's selected line
+---@param lobby table
+---@return integer
+local function selectedRank(lobby)
+  return lobby.leaderboardFirstRank + lobby.menuScreen.menu.selectedIndex - 1
+end
+
+-- Picks the lobby of tabs' leaderboard, moves through its lines with the keys and a drag, and picks the tab before it
+---@param bot ScriptBot
+---@param lobby table
+local function checkLeaderboardTab(bot, lobby)
+  local menu = lobby.menuScreen.menu
+  onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
+  if not bot:waitForState(function() return lobby.leaderboard ~= nil end, 300) then
+    bot:fail("the leaderboard tab never got the ranked players")
+  end
+  bot:wait(10)
+  local ownRank
+  for rank, line in ipairs(lobby.leaderboard) do
+    if line.is_you then
+      ownRank = rank
+      break
+    end
+  end
+  local rank = selectedRank(lobby)
+  bot:log("the leaderboard tab has " .. #lobby.leaderboard .. " ranked players, line " .. rank .. " selected")
+  if ownRank and rank ~= ownRank then
+    bot:fail("the leaderboard opened on line " .. rank .. ", not on the player's own line " .. ownRank)
+  end
+  local _, maxScroll = menu:getMaxScroll()
+  if maxScroll == 0 then
+    bot:fail("the server has too few ranked players to scroll the leaderboard")
+  end
+  bot:shot("leaderboard")
+
+  local scroll = menu.scrollY
+  for _ = 1, 12 do
+    bot:tap(KEYS.down, 6)
+  end
+  if selectedRank(lobby) ~= rank + 12 then
+    bot:fail("twelve downs moved from line " .. rank .. " to line " .. selectedRank(lobby))
+  end
+  if menu.scrollY >= scroll then
+    bot:fail("twelve downs to line " .. selectedRank(lobby) .. " did not scroll the lines from " .. scroll)
+  end
+  bot:log("twelve downs moved to line " .. selectedRank(lobby) .. ", scrolling the lines from " .. scroll .. " to " .. menu.scrollY)
+  bot:shot("leaderboard-scrolled")
+
+  love.mouse.isDown = function(button, ...)
+    if button == 1 then
+      return isMouseDown
+    end
+    return originalIsDown(button, ...)
+  end
+  local x, y = menu:getScreenPos()
+  x, y = x + menu.layoutRect.width / 2, y + menu.layoutRect.height / 2
+  scroll = menu.scrollY
+  dragVertically(bot, x, y, 90)
+  love.mouse.isDown = originalIsDown
+  if menu.scrollY == scroll then
+    bot:fail("a drag of 90 canvas pixels down did not scroll the leaderboard from " .. scroll)
+  end
+  bot:log("a drag of 90 canvas pixels down scrolled the lines from " .. scroll .. " to " .. menu.scrollY)
+  if onlineLobby.pickedTab() ~= onlineLobby.TABS.leaderboard then
+    bot:fail("the drag left the leaderboard tab")
+  end
+
+  bot:tap(KEYS.raise, 20)
+  if onlineLobby.pickedTab() ~= onlineLobby.TABS.singlePlayer then
+    bot:fail("the previous tab key did not pick Single Player from the leaderboard")
+  end
+  bot:log("the previous tab key picked Single Player")
+end
+
+return function(bot)
+  menus.toMainMenu(bot)
+  config.name = bot:arg("name") or "BoardReader"
+  GAME.navigationStack:push(Lobby({serverIp = bot:arg("server"), serverPort = tonumber(bot:arg("port"))}))
+  bot:waitForScene("Lobby", 120)
+  local loggedIn = bot:waitForState(function()
+    return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
+  end, 60 * 15)
+  if not loggedIn then
+    bot:fail("not logged in: " .. tostring(GAME.netClient.loginState))
+  end
+  bot:waitSeconds(2)
+  local lobby = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  if onlineLobby.hasTabs() then
+    checkLeaderboardTab(bot, lobby)
+  else
+    checkBoardOverLobby(bot, lobby)
+  end
   bot:quit()
 end
