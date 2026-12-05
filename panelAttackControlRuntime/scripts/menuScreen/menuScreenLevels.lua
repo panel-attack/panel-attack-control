@@ -4,8 +4,14 @@
 --- and photographs the menu it opens. Needs a checkout whose main menu is a menu screen of levels.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
--- where Home's second row sits on the 1280x720 canvas: the list starts at 40,86 and rows are about 60 tall
-local MULTIPLAYER_ROW = {x = 200, y = 86 + 60 + 6 + 30}
+-- Returns the middle of the second row of the menu the menu screen shows, Home's Multiplayer, on the canvas
+---@param menuScreen table a MenuScreen
+---@return {x: number, y: number}
+local function secondRowMiddle(menuScreen)
+  local row = menus.menuScreenRows(menuScreen).menuItems[2]
+  local x, y = row:getScreenPos()
+  return {x = x + row.layoutRect.width / 2, y = y + row.layoutRect.height / 2}
+end
 
 -- the window position of a canvas point, the inverse of Game:transform_coordinates
 ---@param point {x: number, y: number}
@@ -27,7 +33,8 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  if not GAME.navigationStack.scenes[#GAME.navigationStack.scenes].menuScreen then
+  local menuScreen = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].menuScreen
+  if not menuScreen then
     bot:fail("this checkout's main menu has no menu screen")
   end
   bot:tap("down", 10)
@@ -51,7 +58,7 @@ return function(bot)
   end
 
   bot:tap("up", 10)
-  local rowX, rowY = toWindow(MULTIPLAYER_ROW)
+  local rowX, rowY = toWindow(secondRowMiddle(menuScreen))
   love.event.push("mousemoved", rowX, rowY, 1, 1, false)
   bot:wait(10)
   bot:log("after moving the mouse onto Multiplayer, highlighted: " .. tostring(bot:selectedText()))

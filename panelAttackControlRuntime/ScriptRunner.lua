@@ -113,9 +113,7 @@ function ScriptRunner.activeMenu(scene)
     return scene.pauseMenu.isVisible and scene.pauseMenu or nil
   end
 
-  -- a menu screen takes input in its list, or in the pane beside it once the player entered the pane
-  local list = scene.menuScreen and scene.menuScreen.listWithPreview
-  local menuScreenList = list and (menus.isPaneEntered(list) and list.paneMenu or list.menu)
+  local menuScreenList = scene.menuScreen and menus.menuScreenRows(scene.menuScreen)
 
   return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menuScreenList or scene.menu
       or (scene.ui and scene.ui.menu)

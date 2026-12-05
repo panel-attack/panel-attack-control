@@ -105,13 +105,26 @@ function menus.isRowOpened(item)
   return item.opened == true
 end
 
+-- Returns the menu of rows a menu screen takes input in: its one column's rows, or on a checkout whose menu screen has a list
+-- with a preview pane, the list's rows or the pane's once the player entered the pane
+---@param menuScreen table a MenuScreen
+---@return table
+function menus.menuScreenRows(menuScreen)
+  local list = menuScreen.listWithPreview
+  if not list then
+    return menuScreen.menu
+  end
+  return menus.isPaneEntered(list) and list.paneMenu or list.menu
+end
+
 -- Backs the nested main menu out to Home, as it stays on the menu a scene was opened from
 ---@param bot ScriptBot
 function menus.toMenuScreenHome(bot)
   local scenes = GAME.navigationStack.scenes
   local menuScreen = scenes[#scenes].menuScreen
   for _ = 1, 10 do
-    if #menuScreen.levels == 1 and not menus.isPaneEntered(menuScreen.listWithPreview) then
+    local list = menuScreen.listWithPreview
+    if #menuScreen.levels == 1 and not (list and menus.isPaneEntered(list)) then
       return
     end
     bot:tap("escape", 15)

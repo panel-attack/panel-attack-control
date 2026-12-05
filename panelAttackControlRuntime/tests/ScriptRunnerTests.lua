@@ -851,6 +851,12 @@ local function testAMenuScreensListIsTheActiveMenu()
   assert(ScriptRunner.activeMenu({menuScreen = {listWithPreview = {menu = list}}}) == list)
 end
 
+-- a menu screen of one column holds its rows itself
+local function testAOneColumnMenuScreensRowsAreTheActiveMenu()
+  local rows = {selectedIndex = 1}
+  assert(ScriptRunner.activeMenu({menuScreen = {menu = rows}}) == rows)
+end
+
 -- a menu row draws its texts with a layout, which keeps the localization key of each
 local function testAMenuRowIsNamedByItsTitle()
   local layout = {keys = {title = "menu_settings", subtitle = "menu_settings_sub"}}
@@ -936,6 +942,7 @@ testTheSoundTestMenuIsTheActiveMenu()
 testASubMenuWinsOverTheMenuBelowIt()
 testAShownPauseMenuIsTheActiveMenu()
 testAMenuScreensListIsTheActiveMenu()
+testAOneColumnMenuScreensRowsAreTheActiveMenu()
 testAMenuRowIsNamedByItsTitle()
 testTheMatchStateReportsTheResultAndTheStacks()
 testTheMatchStateReportsTheStackCursor()
