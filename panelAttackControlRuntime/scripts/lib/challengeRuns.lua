@@ -4,7 +4,63 @@ local challengeRuns = {}
 
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
--- Starts a new run of the selected difficulty, throwing away the unfinished one an earlier run left
+-- The Challenge Mode menu, the scene on top
+---@return table
+local function challengeMenu()
+  return GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+end
+
+-- The difficulty the Challenge Mode menu has picked: the row of the difficulty opened or selected on a menu of difficulty rows,
+-- else the difficulty the menu keeps itself or its stepper's value
+---@return integer
+function challengeRuns.pickedDifficulty()
+  local menu = challengeMenu()
+  local menuScreen = menu.menuScreen
+  if menuScreen then
+    -- the difficulties are the first menu's rows, in order
+    return menuScreen.selectedIndices[1] or menuScreen.menu.selectedIndex
+  end
+  return menu.difficulty or menu.difficultyStepper.value
+end
+
+-- Picks the difficulty on the Challenge Mode menu the way a player does: selects its row on a menu of difficulty rows, going back to
+-- them first from a difficulty already opened, or steps an older menu's difficulty stepper to it
+---@param bot ScriptBot
+---@param difficulty integer
+function challengeRuns.pickDifficulty(bot, difficulty)
+  local menuScreen = challengeMenu().menuScreen
+  if menuScreen then
+    for _ = 1, #menuScreen.levels - 1 do
+      bot:tap("escape", 20)
+    end
+  elseif not bot:selectEntry("difficulty", {exact = true}) then
+    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
+  end
+  local up, down = "up", "down"
+  if not menuScreen then
+    up, down = "left", "right"
+  end
+  for _ = 1, 20 do
+    local picked = challengeRuns.pickedDifficulty()
+    if picked == difficulty then
+      return
+    end
+    bot:tap(picked > difficulty and up or down, 15)
+  end
+  bot:fail("could not pick difficulty " .. difficulty .. ", the menu is on " .. challengeRuns.pickedDifficulty())
+end
+
+-- Opens the picked difficulty's row on a menu of difficulty rows, where its Continue and New Game are; an older menu shows them
+-- beside its difficulty stepper already
+---@param bot ScriptBot
+function challengeRuns.openPickedDifficulty(bot)
+  local menuScreen = challengeMenu().menuScreen
+  if menuScreen and #menuScreen.levels == 1 then
+    bot:tap("z", 20)
+  end
+end
+
+-- Starts a new run of the picked difficulty, throwing away the unfinished one an earlier run left
 ---@param bot ScriptBot
 function challengeRuns.startNewRun(bot)
   if not GAME.challengeModeSave then
@@ -12,14 +68,20 @@ function challengeRuns.startNewRun(bot)
     menus.chooseEntry(bot, "go_", true)
     return
   end
-  local menu = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  -- the menu keeps the picked difficulty itself, older menus on their difficulty stepper
-  local difficulty = menu.difficulty or menu.difficultyStepper.value
-  local hasRun = challengeRuns.savedRun(difficulty) ~= nil
+  challengeRuns.openPickedDifficulty(bot)
+  local hasRun = challengeRuns.savedRun(challengeRuns.pickedDifficulty()) ~= nil
   menus.chooseEntry(bot, "challenge_new_game", true)
   if hasRun then
     menus.chooseEntry(bot, "challenge_discard_run_confirm", true)
   end
+end
+
+-- Highlights Continue of the picked difficulty's unfinished run, opening the difficulty first on a menu of difficulty rows
+---@param bot ScriptBot
+---@return boolean found
+function challengeRuns.selectContinue(bot)
+  challengeRuns.openPickedDifficulty(bot)
+  return bot:selectEntry("challenge_continue", {exact = true})
 end
 
 -- The unfinished run of the difficulty as the game read it from its save

@@ -50,7 +50,7 @@ return function(bot)
   if not run or run.stageIndex ~= 1 or run:getContinues() ~= 1 then
     bot:fail("the menu should offer stage 1 with 1 continue: " .. challengeRuns.describe(difficulty))
   end
-  if not bot:selectEntry("challenge_continue", {exact = true}) then
+  if not challengeRuns.selectContinue(bot) then
     bot:fail("the menu does not offer to continue, highlighted: " .. tostring(bot:selectedText()))
   end
   bot:shot("continue-offered")

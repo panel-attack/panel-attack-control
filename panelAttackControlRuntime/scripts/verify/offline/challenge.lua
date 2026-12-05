@@ -1,5 +1,5 @@
 --- Play Challenge mode: lose a stage, then abort the retry
---- Steps the difficulty, loses stage one by topping out and checks it costs a continue, aborts the retry
+--- Picks the difficulty next to the one played last, loses stage one by topping out and checks it costs a continue, aborts the retry
 --- from the pause menu and checks that costs another, then leaves to the main menu.
 local ChallengeMode = require("client.src.ChallengeMode")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
@@ -20,18 +20,15 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
 
-  if not bot:selectEntry("difficulty", {exact = true}) then
-    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
-  end
   -- the save keeps the last difficulty played, which may already be the top one
-  local difficulty = bot:entryValue()
+  local difficulty = challengeRuns.pickedDifficulty()
   local step = difficulty < ChallengeMode.numDifficulties and 1 or -1
-  bot:tap(step > 0 and "right" or "left", 15)
-  if bot:entryValue() ~= difficulty + step then
-    bot:fail("the difficulty did not step from " .. tostring(difficulty) .. " to " .. tostring(difficulty + step))
-  end
+  challengeRuns.pickDifficulty(bot, difficulty + step)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)
+  if GAME.battleRoom.difficulty ~= difficulty + step then
+    bot:fail("the challenge started on difficulty " .. tostring(GAME.battleRoom.difficulty) .. ", not " .. difficulty + step)
+  end
   menus.claimDevices(bot, {"z"})
   checkProgress(bot, 0, "starting the challenge")
   bot:shot("challenge-select")

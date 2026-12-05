@@ -17,18 +17,8 @@ end
 
 ---@param bot ScriptBot
 local function chooseWhirlwind(bot)
-  if not bot:selectEntry("difficulty", {exact = true}) then
-    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
-  end
-  -- the menu remembers the difficulty last played, so step toward Whirlwind from wherever it starts
-  local menu = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  for _ = 1, 20 do
-    local difficulty = menu.difficultyStepper.value
-    if difficulty == WHIRLWIND then
-      break
-    end
-    bot:tap(difficulty < WHIRLWIND and "right" or "left", 8)
-  end
+  -- the menu remembers the difficulty last played, so it picks Whirlwind from wherever it starts
+  challengeRuns.pickDifficulty(bot, WHIRLWIND)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)
 end

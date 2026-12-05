@@ -63,7 +63,10 @@ end
 -- Continues the easiest difficulty's unfinished run into character select
 ---@param bot ScriptBot
 local function continueRun(bot)
-  menus.chooseEntry(bot, "challenge_continue", true)
+  if not challengeRuns.selectContinue(bot) then
+    bot:fail("no challenge_continue entry, highlighted: " .. tostring(bot:selectedText()))
+  end
+  bot:tap("z", 20)
   bot:waitForScene("CharacterSelectChallenge", 60)
   menus.claimDevices(bot, {"z"})
 end
@@ -97,21 +100,6 @@ local function emptyOpponentsHealth()
   end
 end
 
--- Steps the Challenge Mode menu's difficulty selector to the difficulty
----@param bot ScriptBot
----@param difficulty integer
-local function selectDifficulty(bot, difficulty)
-  if not bot:selectEntry("difficulty", {exact = true}) then
-    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
-  end
-  while bot:entryValue() > difficulty do
-    bot:tap("left", 15)
-  end
-  while bot:entryValue() < difficulty do
-    bot:tap("right", 15)
-  end
-end
-
 -- Starts a new run of the selected difficulty and its first stage
 ---@param bot ScriptBot
 local function startNewRunsFirstStage(bot)
@@ -129,21 +117,23 @@ function clips.menu(bot, film)
   if not challengeRuns.savedRun(DIFFICULTY) then
     bot:fail("the menu clip needs an unfinished Breezy run: " .. challengeRuns.describe(DIFFICULTY))
   end
-  film.caption = "Breezy has an unfinished run: Continue and New Game, with the run's records beside the menu"
-  bot:selectEntry("challenge_continue", {exact = true})
+  film.caption = "Breezy has an unfinished run: Continue and New Game, with the run's records"
+  challengeRuns.pickDifficulty(bot, DIFFICULTY)
+  challengeRuns.selectContinue(bot)
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "A difficulty without an unfinished run offers New Game, and says no run is in progress"
-  bot:selectEntry("difficulty", {exact = true})
-  bot:tap("right", 15)
+  challengeRuns.pickDifficulty(bot, DIFFICULTY + 1)
+  challengeRuns.openPickedDifficulty(bot)
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "Back on Breezy"
-  bot:tap("left", 15)
+  challengeRuns.pickDifficulty(bot, DIFFICULTY)
+  challengeRuns.openPickedDifficulty(bot)
   bot:wait(LOOK_FRAMES)
   film.caption = "New Game asks before throwing the unfinished run away"
   menus.chooseEntry(bot, "challenge_new_game", true)
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "Back keeps the run"
-  menus.chooseEntry(bot, "back", true)
+  menus.backOutOfMenu(bot)
   bot:wait(LOOK_FRAMES)
 end
 
@@ -185,7 +175,7 @@ end
 function clips.quitAfter(bot, film)
   film.caption = "Relaunched after kill -9 mid-stage: the abandoned stage cost a continue"
   openChallengeMenu(bot)
-  bot:selectEntry("challenge_continue", {exact = true})
+  challengeRuns.selectContinue(bot)
   bot:wait(LOOK_FRAMES * 2)
 end
 
@@ -219,13 +209,13 @@ function clips.nextStage(bot, film)
   film.caption = "The menu now continues from stage " .. (stage + 1)
   menus.leaveSetup(bot, "CharacterSelectChallenge", "MainMenu")
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
-  bot:selectEntry("challenge_continue", {exact = true})
+  challengeRuns.selectContinue(bot)
   bot:wait(LOOK_FRAMES * 2)
 end
 
 function clips.finish(bot, film)
   openChallengeMenu(bot)
-  selectDifficulty(bot, DIFFICULTY)
+  challengeRuns.pickDifficulty(bot, DIFFICULTY)
   film.caption = "Breezy before it is beaten: no best time"
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "Test shortcut: the script wins every stage of a new run by emptying the opponent's health"
@@ -257,7 +247,7 @@ end
 function clips.lastPlayedBefore(bot, film)
   openChallengeMenu(bot)
   film.caption = "Playing difficulty " .. LAST_PLAYED_DIFFICULTY
-  selectDifficulty(bot, LAST_PLAYED_DIFFICULTY)
+  challengeRuns.pickDifficulty(bot, LAST_PLAYED_DIFFICULTY)
   bot:wait(LOOK_FRAMES)
   startNewRunsFirstStage(bot)
   bot:wait(LOOK_FRAMES)
@@ -271,9 +261,8 @@ end
 function clips.lastPlayedAfter(bot, film)
   film.caption = "Relaunched: Challenge Mode opens on difficulty " .. LAST_PLAYED_DIFFICULTY .. ", the one played last"
   openChallengeMenu(bot)
-  bot:selectEntry("difficulty", {exact = true})
-  if bot:entryValue() ~= LAST_PLAYED_DIFFICULTY then
-    bot:fail("the menu opened on difficulty " .. tostring(bot:entryValue()) .. ", not " .. LAST_PLAYED_DIFFICULTY)
+  if challengeRuns.pickedDifficulty() ~= LAST_PLAYED_DIFFICULTY then
+    bot:fail("the menu opened on difficulty " .. tostring(challengeRuns.pickedDifficulty()) .. ", not " .. LAST_PLAYED_DIFFICULTY)
   end
   bot:wait(LOOK_FRAMES * 3)
 end

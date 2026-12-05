@@ -12,21 +12,6 @@ local function savedUnlocks()
   return saved.unlocked or {}
 end
 
--- The menu remembers the difficulty last played, which an earlier command in the same profile may have changed
----@param bot ScriptBot
-local function chooseEasiest(bot)
-  if not bot:selectEntry("difficulty", {exact = true}) then
-    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
-  end
-  local menu = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  for _ = 1, 20 do
-    if menu.difficultyStepper.value == 1 then
-      break
-    end
-    bot:tap("left", 8)
-  end
-end
-
 return function(bot)
   -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
   love.filesystem.remove("achievements.json")
@@ -34,7 +19,8 @@ return function(bot)
 
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
-  chooseEasiest(bot)
+  -- the menu remembers the difficulty last played, which an earlier command in the same profile may have changed
+  challengeRuns.pickDifficulty(bot, 1)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallenge", 60)
   menus.claimDevices(bot, {"z"})

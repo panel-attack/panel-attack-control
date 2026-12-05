@@ -1,6 +1,6 @@
 --- Check Challenge Mode still works after finishing a challenge
 --- Beats every stage of the easiest challenge, leaves the recap, opens Challenge Mode again and fails unless
---- the finished challenge and its scenes were released and the player's own input still moves through the menu, changes the difficulty, starts a new challenge and
+--- the finished challenge and its scenes were released and the player's own input still moves through the menu, picks the difficulty, starts a new challenge and
 --- readies into its first stage. Each stage is won by running the opponent's health out once the countdown
 --- ends, so the game ends the match and records the win itself.
 --- @arg keyboard  Which default keyboard the player claims the challenge with, 1 or 2 (default 1)
@@ -161,6 +161,36 @@ local function beatChallenge(bot, controls)
   return #leaks == 0
 end
 
+-- Picks the beaten difficulty again with the player's input, which has no unfinished run to ask about: opens its row on a menu of
+-- difficulty rows with the swap, or steps an older menu's difficulty stepper away and back. Returns whether the input picked it.
+---@param bot ScriptBot
+---@param controls table
+---@param name string the player's input, for the log
+---@return boolean
+local function pickDifficulty(bot, controls, name)
+  local menuScreen = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].menuScreen
+  if menuScreen then
+    challengeRuns.pickDifficulty(bot, GAME.challengeModeSave:getLastDifficulty())
+    controls.swap()
+    local opened = #menuScreen.levels == 2
+    bot:log(name .. " opens the difficulty: " .. tostring(opened))
+    bot:shot("difficulty-after-recap")
+    return opened
+  end
+  if not bot:selectEntry("difficulty", {exact = true}) then
+    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
+  end
+  local difficulty = bot:entryValue()
+  controls.right()
+  local steps = bot:entryValue() ~= difficulty
+  bot:log(name .. " steps the difficulty: " .. tostring(steps))
+  bot:shot("difficulty-after-recap")
+  if steps then
+    controls.left()
+  end
+  return steps
+end
+
 return function(bot)
   local controls, name = controlsFor(bot)
   menus.toMainMenu(bot)
@@ -173,17 +203,7 @@ return function(bot)
   local moves = bot:selectedText() ~= before
   bot:log(name .. " moves the selection: " .. tostring(moves))
 
-  if not bot:selectEntry("difficulty", {exact = true}) then
-    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
-  end
-  local difficulty = bot:entryValue()
-  controls.right()
-  local steps = bot:entryValue() ~= difficulty
-  bot:log(name .. " steps the difficulty: " .. tostring(steps))
-  bot:shot("difficulty-after-recap")
-  if steps then
-    controls.left()
-  end
+  local picks = pickDifficulty(bot, controls, name)
 
   -- a game with saved runs starts a run from its new game entry, one without from its one start entry
   local startEntry = GAME.challengeModeSave and "challenge_new_game" or "go_"
@@ -204,9 +224,9 @@ return function(bot)
     end
   end
 
-  if not (released and moves and steps and opened and readied) then
+  if not (released and moves and picks and opened and readied) then
     bot:fail("after finishing a challenge " .. name .. ": released " .. tostring(released) .. ", moves "
-             .. tostring(moves) .. ", steps the difficulty " .. tostring(steps) .. ", opens a challenge "
+             .. tostring(moves) .. ", picks the difficulty " .. tostring(picks) .. ", opens a challenge "
              .. tostring(opened) .. ", readies " .. tostring(readied) .. "; " .. leftovers())
   end
   -- escape on the frame the stage scene is pushed does not reach its pause check yet
