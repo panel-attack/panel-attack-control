@@ -205,6 +205,10 @@ end
 function menus.openSettingsPane(bot, title)
   menus.toMenuScreenHome(bot)
   menus.openMenuScreenPath(bot, {"menu_settings", title})
+  -- a row such as Controls opens a scene of its own rather than a level
+  if bot:scene() ~= "MainMenu" then
+    return
+  end
   if menus.activeLevelTitle() ~= title then
     bot:fail("opening " .. title .. " in Settings didn't enter its pane, the player is in " .. tostring(menus.activeLevelTitle()))
   end
