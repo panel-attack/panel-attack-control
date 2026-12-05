@@ -3,7 +3,8 @@
 --- against the preset to game over, then leaves through the training menu to the main menu.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
-local PATTERN = "Garbage Pattern"
+-- the garbage pattern row's title: its localization key, or the title older checkouts write as it is
+local PATTERN_TITLES = {"training_garbage_pattern", "Garbage Pattern"}
 
 -- Whether the garbage pattern entry's value is Custom: the menu screen's choice holds Custom's index, the first, and older
 -- menus held no value on it
@@ -11,6 +12,17 @@ local PATTERN = "Garbage Pattern"
 ---@return boolean
 local function isCustom(value)
   return value == nil or value == 1
+end
+
+-- Selects the garbage pattern row, failing the run when the menu has none
+---@param bot ScriptBot
+local function selectPattern(bot)
+  for _, title in ipairs(PATTERN_TITLES) do
+    if bot:selectEntry(title, {exact = true}) then
+      return
+    end
+  end
+  bot:fail("no garbage pattern entry: " .. tostring(bot:selectedText()))
 end
 
 -- Plays one training match from the training menu's go entry back to character select's leave
@@ -32,9 +44,7 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
 
-  if not bot:selectEntry(PATTERN, {exact = true}) then
-    bot:fail("no " .. PATTERN .. " entry: " .. tostring(bot:selectedText()))
-  end
+  selectPattern(bot)
   if not isCustom(bot:entryValue()) then
     bot:fail("the garbage pattern does not start on Custom")
   end
@@ -52,7 +62,7 @@ return function(bot)
   if bot:entryValue() ~= width + 1 then
     bot:fail("the width slider did not move from " .. tostring(width) .. " to " .. tostring(width + 1))
   end
-  bot:selectEntry(PATTERN, {exact = true})
+  selectPattern(bot)
   if not isCustom(bot:entryValue()) then
     bot:fail("moving the width slider did not switch the garbage pattern back to Custom")
   end

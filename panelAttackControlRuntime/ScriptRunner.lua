@@ -236,7 +236,7 @@ function ScriptRunner.waitingForKey(scene)
   if scene.settingKey ~= nil then
     return scene.settingKey
   end
-  local level = scene.menuScreen and scene.menuScreen:getActiveLevel()
+  local level = scene.menuScreen and menus.activeLevel(scene.menuScreen)
   return level and level.binder and level.binder:isWaiting()
 end
 
@@ -247,7 +247,7 @@ function ScriptRunner.puzzleDepth(scene)
   if scene.currentPuzzleSetIndices then
     return #scene.currentPuzzleSetIndices
   end
-  local level = scene.menuScreen and scene.menuScreen:getActiveLevel()
+  local level = scene.menuScreen and menus.activeLevel(scene.menuScreen)
   return level and level.puzzleSetIndices and #level.puzzleSetIndices
 end
 

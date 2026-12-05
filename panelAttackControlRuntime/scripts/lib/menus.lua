@@ -182,17 +182,20 @@ function menus.openOptionsPage(bot, entry)
   end
 end
 
--- The title of the menu the player is in on the nested main menu: the entered pane's, or the current level's. A menu screen of
--- one column has no panes, so its current level is the one the player is in.
+-- Returns the level of the menu screen the player is in: the entered pane's, or the current level's. A menu screen of one column
+-- has no panes, so its current level is the one the player is in.
+---@param menuScreen table a MenuScreen
+---@return table
+function menus.activeLevel(menuScreen)
+  return menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
+end
+
+-- The title of the menu the player is in on the nested main menu, see activeLevel
 ---@return string?
 function menus.activeLevelTitle()
   local scenes = GAME.navigationStack.scenes
   local menuScreen = scenes[#scenes].menuScreen
-  if not menuScreen then
-    return nil
-  end
-  local level = menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
-  return level.title
+  return menuScreen and menus.activeLevel(menuScreen).title
 end
 
 -- Opens a row of Settings on the nested main menu from Home and checks the player is in its pane of rows after, as General, Graphics,
