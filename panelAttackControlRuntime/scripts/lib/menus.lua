@@ -363,20 +363,26 @@ function menus.chooseEntry(bot, entryText, exact)
 end
 
 -- Moves a menu entry's control with a direction key, checks it and the config value behind it changed,
--- and moves it back. Tries the other direction when the control already sits at its end.
+-- and moves it back. Tries the other direction when the control already sits at its end, and select when neither moves it, as a
+-- switch flips only with select.
 ---@param bot ScriptBot
 ---@param entry string the entry's label or localization key
 ---@param configKey string? the config value the control writes
----@param keys table? the keys whose right and left move the control, the arrows by default
+---@param keys table? the keys whose right, left and swap move the control, the arrows and z by default
 function menus.changeAndRestore(bot, entry, configKey, keys)
   if not bot:selectEntry(entry, {exact = true}) then
     bot:fail("no " .. entry .. " entry in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
   end
   local before, configBefore = bot:entryValue(), configKey and bot:config(configKey)
-  local key, undo = (keys or menus.PLAYER_KEYS[1]).right, (keys or menus.PLAYER_KEYS[1]).left
+  local keySet = keys or menus.PLAYER_KEYS[1]
+  local key, undo = keySet.right, keySet.left
   bot:tap(key, 15)
   if bot:entryValue() == before then
     key, undo = undo, key
+    bot:tap(key, 15)
+  end
+  if bot:entryValue() == before then
+    key, undo = keySet.swap, keySet.swap
     bot:tap(key, 15)
   end
   local after = bot:entryValue()
