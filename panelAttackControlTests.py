@@ -109,6 +109,29 @@ class ScriptArgumentTests(unittest.TestCase):
         self.assertIn("one command", str(caught.exception))
 
 
+
+class TranslationBuildTests(unittest.TestCase):
+    def test_the_index_names_each_shot_as_the_jpeg_the_build_stores(self):
+        index = {"language": "FR", "canvas": {"width": 1280, "height": 720},
+                 "shots": [{"file": "0001-MainMenu.png", "scene": "MainMenu", "uses": [{"key": "back", "how": "label"}]}]}
+        built = tool.translation_build_index(index)
+        self.assertEqual(built["shots"][0]["file"], "0001-MainMenu.jpg")
+        self.assertEqual(built["shots"][0]["uses"], index["shots"][0]["uses"])
+        self.assertEqual(index["shots"][0]["file"], "0001-MainMenu.png")
+
+    def test_the_game_files_leave_out_the_tests(self):
+        with mock.patch.object(tool.subprocess, "check_output",
+                               return_value=b"main.lua\0client/src/Game.lua\0client/tests/GameTests.lua\0common/tests/x.lua\0"):
+            self.assertEqual(tool.game_files(Path("/checkout")), ["main.lua", "client/src/Game.lua"])
+
+    def test_a_missing_capture_is_refused_with_how_to_make_it(self):
+        with tempfile.TemporaryDirectory() as state:
+            (Path(state) / "profile" / "translations" / "EN").mkdir(parents=True)
+            (Path(state) / "profile" / "translations" / "EN" / "index.json").write_text("{}")
+            with mock.patch.object(tool, "STATE_ROOT", Path(state)):
+                with self.assertRaisesRegex(tool.ToolError, "no capture of FR.*translations/capture"):
+                    tool.translation_build(Path("/checkout"), "profile", ["--languages=FR"])
+
 class HelpFlagTests(unittest.TestCase):
     def test_help_after_a_command_asks_for_that_command(self):
         self.assertEqual(tool.requested_help("launch", ["--help"]), "launch")

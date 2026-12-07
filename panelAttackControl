@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 RUNTIME = Path(__file__).resolve().parent / "panelAttackControlRuntime"
@@ -98,6 +99,13 @@ COMMANDS = {
                     "details": "Uses the checkout's .luarc.json, but also ignores every top-level file and folder git does not\n"
                                "track, such as a .claude folder holding other worktrees, which would otherwise be checked too.\n"
                                "Prints one line per problem and the total. Exits 0 when there are none."},
+    "translationBuild": {"group": CORE, "summary": "Build the translation build: the game with its translation table and screenshots",
+                         "usage": "translationBuild [--languages=FR,ES]",
+                         "flags": [("--languages=CODES", "The languages whose screenshots go in, besides English (default: every one captured)")],
+                         "details": "Packs the checkout's game files as build.sh does, with the screenshots and index.json of each\n"
+                                    "language's capture in the profile, made by `%s --window=1280x720 run translations/capture\n"
+                                    "--language=XX`. The game opens its translation table when it finds them. Prints the .love file's path.\n"
+                                    "Exits 0 when it is built." % PROGRAM},
     "close": {"group": MANAGEMENT, "summary": "Close the profile's games and cancel the commands waiting for them",
               "usage": "close", "details": "This includes games other runs opened, and the commands running in them fail."},
     "doctor": {"group": MANAGEMENT, "summary": "Check that the shared game is running and its log has no errors",
@@ -242,6 +250,68 @@ def diagnostics(root):
     print("-- %d problems" % len(lines))
 
     return 1 if lines else 0
+
+
+# what build.sh packs into the game's .love, without the test folders
+GAME_FILES = ["conf.lua", "main.lua", "COPYING", "COPYING-ASSETS", "THANKS.md", "docs", "client", "common"]
+GAME_TEST_FOLDERS = ("client/tests/", "common/tests/")
+# the translation build's screenshots are JPEGs at the canvas's size, which keeps the build small
+TRANSLATION_SHOT_QUALITY = 75
+
+
+def translation_build_shot_name(file):
+    """The name the translation build stores a capture's shot under: a .jpg of the same name."""
+    return re.sub(r"\.png$", ".jpg", file)
+
+
+def translation_build_index(index):
+    """The capture's index with each shot's file named as the translation build stores it."""
+    shots = [dict(shot, file=translation_build_shot_name(shot["file"])) for shot in index["shots"]]
+
+    return dict(index, shots=shots)
+
+
+def game_files(root):
+    """The checkout's tracked files build.sh would pack, relative to the checkout."""
+    listed = subprocess.check_output(["git", "-C", str(root), "ls-files", "-z", "--"] + GAME_FILES).decode()
+
+    return [path for path in listed.split("\0") if path and not path.startswith(GAME_TEST_FOLDERS)]
+
+
+def translation_build(root, identity, args):
+    """Pack the game and the profile's translation captures into a .love; returns the exit status."""
+    # Pillow is needed only here, so the tool's other commands run without it
+    from PIL import Image
+    captures = STATE_ROOT / identity / "translations"
+    wanted = None
+    for arg in args:
+        if not arg.startswith("--languages="):
+            raise ToolError("translationBuild takes only --languages=CODES, not %s" % arg)
+        wanted = [code.strip().upper() for code in arg.split("=", 1)[1].split(",") if code.strip()]
+    captured = sorted(entry.name for entry in captures.iterdir() if (entry / "index.json").exists()) if captures.exists() else []
+    languages = ["EN"] + [code for code in (wanted or captured) if code != "EN"]
+    missing = [code for code in languages if code not in captured]
+    if missing:
+        raise ToolError("no capture of %s in %s; run `%s --window=1280x720 run translations/capture --language=XX` first"
+                        % (", ".join(missing), captures, PROGRAM))
+    out = STATE_ROOT / identity / "translationBuild" / "panel-attack-translation.love"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in game_files(root):
+            if (root / path).is_file():
+                archive.write(root / path, path)
+        for code in languages:
+            index = read_json(captures / code / "index.json")
+            canvas = (index["canvas"]["width"], index["canvas"]["height"])
+            for shot in index["shots"]:
+                image = Image.open(captures / code / shot["file"]).convert("RGB").resize(canvas, Image.LANCZOS)
+                with archive.open("translations/%s/%s" % (code, translation_build_shot_name(shot["file"])), "w") as entry:
+                    image.save(entry, "JPEG", quality=TRANSLATION_SHOT_QUALITY)
+            archive.writestr("translations/%s/index.json" % code, json.dumps(translation_build_index(index)))
+    print("-- languages: %s" % ", ".join(languages))
+    print("-- %s (%.1f MB)" % (out, out.stat().st_size / 1e6))
+
+    return 0
 
 
 def die(message, status=2):
@@ -1069,6 +1139,8 @@ def main():
         root = game_root(Path.cwd())
         if verb == "diagnostics":
             sys.exit(diagnostics(root))
+        if verb == "translationBuild":
+            sys.exit(translation_build(root, identity or default_identity(root), rest))
         instance = Instance(identity or default_identity(root), default_window(window, args), timeout, root, sound)
         verbs = {
             "run": lambda: instance.run(rest),

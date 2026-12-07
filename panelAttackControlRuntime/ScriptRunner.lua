@@ -1,6 +1,7 @@
 local logger = require("common.lib.logger")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
 local LayoutDump = require("tools.panelAttackControlRuntime.LayoutDump")
+local TranslationUses = require("tools.panelAttackControlRuntime.TranslationUses")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Splits a saved controller binding, "<guid>:<name>:<input>", into the pad's guid and its input
@@ -480,9 +481,16 @@ defaultHost = {
   config = function(key)
     return config and config[key]
   end,
-  -- Draws the game as it stands and writes it into the run's evidence folder, see DebugShot, with its layout beside it
+  -- Draws the game as it stands and writes it into the run's evidence folder, see DebugShot, with its layout beside it, and
+  -- records the translations it shows while TranslationUses records
   shot = function(name)
+    if TranslationUses.isRecording then
+      TranslationUses.beginShot()
+    end
     local path = DebugShot.capture(name)
+    if TranslationUses.isRecording then
+      TranslationUses.endShot(path)
+    end
     LayoutDump.writeBeside(path)
     return path
   end,
