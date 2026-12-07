@@ -1,4 +1,5 @@
 local TranslationUses = require("tools.panelAttackControlRuntime.TranslationUses")
+local json = require("common.lib.dkjson")
 
 -- Returns whether the list holds the key
 ---@param keys string[]
@@ -94,9 +95,29 @@ local function testANumberFilledInIsNotTakenForATranslation()
   assert(not holds(keys, "date_clock_hours"), table.concat(keys, ", "))
 end
 
+-- A shot is listed with the capture's step it was taken at, which every language's capture counts the same, so the build can
+-- find another language's shot of the step English shows a key at
+local function testAShotIsListedWithItsStep()
+  local directory = "/tmp/translation-uses-tests"
+  os.execute("mkdir -p '" .. directory .. "'")
+  TranslationUses.start(directory)
+  TranslationUses.shotStep = 7
+  TranslationUses.beginShot()
+  TranslationUses.endShot(directory .. "/0001-MainMenu.png")
+  TranslationUses.writeIndex(directory, "EN")
+  TranslationUses.stop()
+  local file = assert(io.open(directory .. "/index.json", "r"))
+  local index = json.decode(file:read("*a"))
+  file:close()
+  os.remove(directory .. "/index.json")
+
+  assert(index.shots[1].step == 7, tostring(index.shots[1].step))
+end
+
 testTranslationsJoinedInADrawnTextAreAllFound()
 testAJapaneseTranslationIsFoundInsideADrawnText()
 testALoneCharacterIsNotLookedForInsideAText()
 testATranslationPutOnOneLineIsFound()
 testATranslationFilledIntoAnotherIsFoundWithIt()
 testANumberFilledInIsNotTakenForATranslation()
+testAShotIsListedWithItsStep()

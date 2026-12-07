@@ -271,6 +271,57 @@ def translation_build_index(index):
     return dict(index, shots=shots)
 
 
+# a line of a shot's layout dump: its indent, the element's type and its rect, then its text or flags
+LAYOUT_LINE = re.compile(r"^( *)(\S+) (-?\d+),(-?\d+) (\d+)x(\d+)")
+
+
+def layout_elements(text):
+    """The elements of a shot's layout dump, in order, as (indent, type) and [x, y, width, height]."""
+    elements = []
+    for line in (text or "").splitlines():
+        match = LAYOUT_LINE.match(line)
+        if match:
+            elements.append(((len(match.group(1)), match.group(2)), [int(match.group(n)) for n in range(3, 7)]))
+    return elements
+
+
+def element_rect_in(rect, english_layout, layout):
+    """Where the language's layout has the element English's rect is on, when the two layouts are the same elements: that
+    element's rect, else English's rect. None when the layouts differ or one is missing."""
+    english, elements = layout_elements(english_layout), layout_elements(layout)
+    if not english or [shape for shape, _ in english] != [shape for shape, _ in elements]:
+        return None
+    for (_, english_rect), (_, own_rect) in zip(english, elements):
+        if english_rect == rect:
+            return own_rect
+    return rect
+
+
+def add_english_step_uses(index, english, read_layout):
+    """The language's index with, on each shot taken at a step English photographed on the same scene, the keys English shows
+    there that the language's text could not be found in, so a translator sees where they go even when the language's text
+    is too short to find, or the language never shows them. read_layout(code, file) gives a shot's layout dump."""
+    english_by_step = {shot["step"]: shot for shot in english.get("shots", []) if "step" in shot}
+    shots = []
+    for shot in index.get("shots", []):
+        shot = dict(shot, uses=list(shot["uses"]))
+        english_shot = english_by_step.get(shot.get("step"))
+        if english_shot and english_shot["scene"] == shot["scene"]:
+            shown = {use["key"] for use in shot["uses"]}
+            for use in english_shot["uses"]:
+                if use["key"] in shown:
+                    continue
+                shown.add(use["key"])
+                added = {"key": use["key"], "how": "step"}
+                rect = use.get("rect") and element_rect_in(use["rect"], read_layout("EN", english_shot["file"]),
+                                                           read_layout(index.get("language"), shot["file"]))
+                if rect:
+                    added["rect"] = rect
+                shot["uses"].append(added)
+        shots.append(shot)
+    return dict(index, shots=shots)
+
+
 def game_files(root):
     """The checkout's tracked files build.sh would pack, relative to the checkout."""
     listed = subprocess.check_output(["git", "-C", str(root), "ls-files", "-z", "--"] + GAME_FILES).decode()
@@ -300,8 +351,16 @@ def translation_build(root, identity, args):
         for path in game_files(root):
             if (root / path).is_file():
                 archive.write(root / path, path)
+        english = read_json(captures / "EN" / "index.json")
+
+        def read_layout(code, file):
+            path = captures / code / re.sub(r"\.png$", ".layout.txt", file)
+            return path.read_text() if path.exists() else None
+
         for code in languages:
             index = read_json(captures / code / "index.json")
+            if code != "EN":
+                index = add_english_step_uses(index, english, read_layout)
             canvas = (index["canvas"]["width"], index["canvas"]["height"])
             for shot in index["shots"]:
                 image = Image.open(captures / code / shot["file"]).convert("RGB").resize(canvas, Image.LANCZOS)

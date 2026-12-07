@@ -7,6 +7,8 @@ local json = require("common.lib.dkjson")
 -- those whose remembered translation the drawn text holds.
 local TranslationUses = {
   isRecording = false,
+  -- the capture's step the next shot is taken at, recorded with it so the same step's shots can be matched across languages
+  shotStep = nil,
 }
 
 -- the shortest translation matched inside a label's text, in characters; shorter ones, such as a lone letter, match by chance
@@ -31,6 +33,7 @@ end
 ---@field file string the shot's file name in the capture folder
 ---@field scene string the scene on top when it was taken
 ---@field uses TranslationUse[]
+---@field step integer? the capture's step it was taken at, the same step in every language
 
 local originalLoc
 local originalPrint, originalPrintf
@@ -369,7 +372,8 @@ function TranslationUses.endShot(path)
   end
   local stack = GAME.navigationStack
   local scene = stack and stack.scenes and stack.scenes[#stack.scenes]
-  shots[#shots + 1] = {file = path:match("[^/]*$"), scene = scene and scene.name or "?", uses = uses}
+  shots[#shots + 1] = {file = path:match("[^/]*$"), scene = scene and scene.name or "?", uses = uses, step = TranslationUses.shotStep}
+  TranslationUses.shotStep = nil
 end
 
 -- Writes the shots recorded so far into index.json in the folder, with the language and the canvas's size they were taken at

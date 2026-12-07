@@ -132,6 +132,48 @@ class TranslationBuildTests(unittest.TestCase):
                 with self.assertRaisesRegex(tool.ToolError, "no capture of FR.*translations/capture"):
                     tool.translation_build(Path("/checkout"), "profile", ["--languages=FR"])
 
+class EnglishStepUsesTests(unittest.TestCase):
+    """A key English shows at a step that another language's text can't be found in gets that language's shot of the step."""
+
+    english_layout = 'UIElement 0,0 1280x720\n  Label 10,20 80x18 "Thu Jan 2"\n  Label 10,40 60x18 "Back"\n'
+    japanese_layout = 'UIElement 0,0 1280x720\n  Label 10,22 50x18 "1月2日(木)"\n  Label 10,40 40x18 "戻る"\n'
+
+    def indexes(self, japanese_scene="ReplayBrowser", japanese_uses=None):
+        english = {"language": "EN", "shots": [
+            {"file": "0005-ReplayBrowser.png", "scene": "ReplayBrowser", "step": 7,
+             "uses": [{"key": "date_weekday_short_5", "how": "text", "rect": [10, 20, 80, 18]},
+                      {"key": "back", "how": "label", "rect": [10, 40, 60, 18]}]}]}
+        japanese = {"language": "JP", "shots": [
+            {"file": "0004-%s.png" % japanese_scene, "scene": japanese_scene, "step": 7,
+             "uses": japanese_uses if japanese_uses is not None else [{"key": "back", "how": "label", "rect": [10, 40, 40, 18]}]}]}
+        return english, japanese
+
+    def layouts(self, japanese_layout=None):
+        texts = {"EN": self.english_layout, "JP": japanese_layout or self.japanese_layout}
+        return lambda code, file: texts[code]
+
+    def test_a_key_the_language_cant_be_matched_in_gets_its_shot_of_the_step_at_its_own_element(self):
+        english, japanese = self.indexes()
+        built = tool.add_english_step_uses(japanese, english, self.layouts())
+        self.assertIn({"key": "date_weekday_short_5", "how": "step", "rect": [10, 22, 50, 18]}, built["shots"][0]["uses"])
+        self.assertEqual(len(japanese["shots"][0]["uses"]), 1)
+
+    def test_a_layout_of_another_shape_gives_the_key_no_rect(self):
+        english, japanese = self.indexes()
+        built = tool.add_english_step_uses(japanese, english, self.layouts('UIElement 0,0 1280x720\n  Button 0,0 9x9\n'))
+        self.assertIn({"key": "date_weekday_short_5", "how": "step"}, built["shots"][0]["uses"])
+
+    def test_a_key_the_language_shows_at_the_step_is_not_added_again(self):
+        english, japanese = self.indexes()
+        built = tool.add_english_step_uses(japanese, english, self.layouts())
+        self.assertEqual([use["key"] for use in built["shots"][0]["uses"]].count("back"), 1)
+
+    def test_a_step_on_another_scene_is_not_matched(self):
+        english, japanese = self.indexes(japanese_scene="MainMenu")
+        built = tool.add_english_step_uses(japanese, english, self.layouts())
+        self.assertEqual([use["key"] for use in built["shots"][0]["uses"]], ["back"])
+
+
 class HelpFlagTests(unittest.TestCase):
     def test_help_after_a_command_asks_for_that_command(self):
         self.assertEqual(tool.requested_help("launch", ["--help"]), "launch")

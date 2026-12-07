@@ -3,9 +3,10 @@
 --- then the first-run screens, Online, Endless and Time Attack in each classic difficulty with an Endless game, the missions'
 --- puzzle games of each kind of goal, a challenge won to its recap and one left in progress, two local two player matches, the
 --- settings that show more rows, the replays the capture saved and the shortcuts' notifications. A screen is photographed whenever it shows a translation not yet photographed on that scene. The shots and
---- index.json, which lists each shot's translations and where they are, go in the profile's translations/<language> folder,
---- replacing an earlier capture, where `panelAttackControl translationBuild` packs them. An area that fails is logged and the walk
+--- index.json, which lists each shot's translations and where they are and the step of the walk it was taken at, go in the profile's
+--- translations/<language> folder, replacing an earlier capture, where `panelAttackControl translationBuild` packs them. An area that fails is logged and the walk
 --- goes on with the next from the main menu.
+--- Another language also photographs each step English photographed, so capture English first.
 --- Needs a window: run with --window=1280x720. Puts the config, the challenge runs, the clipboard and the language back.
 --- @arg language  the language code to photograph in, EN if left out
 --- @arg server  the server Online logs in to, localhost if left out: start the checkout's server first
@@ -68,6 +69,8 @@ local SOLUTION_SWAPS = {{3, 1}, {3, 2}, {2, 3}, {1, 4}, {3, 3}}
 ---@field directory string
 ---@field language string the language code photographed
 ---@field shotCount integer
+---@field step integer how many times the capture has looked for a translation to photograph, the same in every language
+---@field englishSteps table<integer, boolean> the steps the English capture photographed, which every other language photographs too
 ---@field photographed table<string, table<string, boolean>> the keys photographed on each scene, by the scene's name
 ---@field walkedLevels table<string, boolean> the menus walked, by their scene's name and title, so a menu every set repeats is walked once
 ---@field mainMenu Scene?
@@ -79,9 +82,12 @@ local function topScene()
   return scenes[#scenes]
 end
 
--- Photographs the screen when it shows a key not yet photographed on its scene: on a label, or in text a frame draws without one
+-- Photographs the screen when it shows a key not yet photographed on its scene, on a label or in text a frame draws without one, or
+-- when the English capture photographed this step, so a key the language's text can't be found in still has a shot of where English
+-- shows it
 ---@param capture TranslationCapture
 local function shootIfNew(capture)
+  capture.step = capture.step + 1
   TranslationUses.watchFrame()
   capture.bot:wait(1)
   local drawnKeys = TranslationUses.watchedDrawnKeys()
@@ -101,8 +107,9 @@ local function shootIfNew(capture)
       photographed[key] = true
     end
   end
-  if isNew then
+  if isNew or capture.englishSteps[capture.step] then
     capture.shotCount = capture.shotCount + 1
+    TranslationUses.shotStep = capture.step
     capture.bot:shot(string.format("%s/%04d-%s", capture.directory, capture.shotCount, sceneName))
   end
 end
@@ -1386,6 +1393,25 @@ local function emptyCaptureFolder(language)
   return directory
 end
 
+-- Returns the steps the English capture beside the folder photographed, none for English itself or before English is captured
+---@param directory string the language's capture folder
+---@param language string
+---@return table<integer, boolean>
+local function readEnglishSteps(directory, language)
+  local steps = {}
+  local file = language ~= "EN" and io.open(directory:gsub("/[^/]*$", "/EN/index.json"), "r")
+  if file then
+    local index = json.decode(file:read("*a"))
+    file:close()
+    for _, shot in ipairs(type(index) == "table" and index.shots or {}) do
+      if shot.step then
+        steps[shot.step] = true
+      end
+    end
+  end
+  return steps
+end
+
 -- the scores' save file, as Scores names it
 local SCORES_FILE = "scores.json"
 
@@ -1454,8 +1480,9 @@ return function(bot)
     error(reason, 0)
   end}, {__index = bot})
   ---@type TranslationCapture
-  local capture = {bot = areaBot, directory = emptyCaptureFolder(language), language = language, shotCount = 0, photographed = {},
-                   walkedLevels = {}}
+  local directory = emptyCaptureFolder(language)
+  local capture = {bot = areaBot, directory = directory, language = language, shotCount = 0, photographed = {},
+                   walkedLevels = {}, step = 0, englishSteps = readEnglishSteps(directory, language)}
   TranslationUses.start(capture.directory)
   -- the language list names each language by its LANG, which it reads without loc
   TranslationUses.rememberTranslation("LANG", Localization.data[language]["LANG"])
