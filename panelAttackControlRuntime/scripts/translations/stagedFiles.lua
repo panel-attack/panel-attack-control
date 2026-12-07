@@ -14,8 +14,11 @@ stagedFiles.TOP_FOLDER = "translationCapture"
 local REPLAY_YEAR = 2025
 -- the first days of January, which hold every weekday and the days written as 1st, 2nd and 3rd
 local JANUARY_DAYS = 7
--- the months whose names the replays of the capture's own day don't show, December being the month it ran in
-local MONTHS_SHOWN = 11
+-- every month, so each month's name is shown whichever month the capture runs in
+local MONTHS_SHOWN = 12
+-- the hours of the day the staged replays were saved at: January's days in the morning and the other months' firsts at noon,
+-- so the times show both halves of a 12 hour clock whatever time the capture runs at
+local MORNING_HOUR, NOON_HOUR = 9, 12
 -- a replay version newer than the game's, which the browser lists but can't watch
 local NEWER_ENGINE_VERSION = "999"
 -- the folder of the save directory's puzzles and the files staged in it
@@ -53,26 +56,29 @@ local function writeJson(path, data)
   assert(love.filesystem.write(path, json.encode(data)))
 end
 
--- Returns a copy of the replay saved on the day, at noon in the player's time zone
+-- Returns a copy of the replay saved on the day at the hour, in the player's time zone
 ---@param replay table a replay file's contents
 ---@param year integer
 ---@param month integer
 ---@param day integer
+---@param hour integer
 ---@return table
-local function replayOn(replay, year, month, day)
+local function replayOn(replay, year, month, day, hour)
   local copy = json.decode(json.encode(replay))
-  copy.metadata.timestamp = to_UTC(os.time({year = year, month = month, day = day, hour = 12}))
+  copy.metadata.timestamp = to_UTC(os.time({year = year, month = month, day = day, hour = hour}))
   return copy
 end
 
--- Writes the replay into the day's folder of a versus pair, named as the game names a replay saved at noon that day
+-- Writes a copy of the replay saved on the day at the hour into the day's folder of a versus pair, named as the game names it
 ---@param replay table
 ---@param month integer
 ---@param day integer
-local function writeDayReplay(replay, month, day)
+---@param hour integer
+local function writeDayReplay(replay, month, day, hour)
   local folder = string.format("%s/v%s/%d/%02d/%02d/Rattles-vs-Esme", stagedFiles.REPLAYS_FOLDER, consts.ENGINE_VERSION,
                                REPLAY_YEAR, month, day)
-  writeJson(string.format("%s/v%s-%d-%02d-%02d-12-00-00.json", folder, consts.ENGINE_VERSION, REPLAY_YEAR, month, day), replay)
+  writeJson(string.format("%s/v%s-%d-%02d-%02d-%02d-00-00.json", folder, consts.ENGINE_VERSION, REPLAY_YEAR, month, day, hour),
+            replayOn(replay, REPLAY_YEAR, month, day, hour))
 end
 
 -- Returns the contents of a versus replay of this game version in the folder or a folder in it, nil if there is none
@@ -105,8 +111,8 @@ function stagedFiles.findVersusReplay()
   return assert(versusReplayIn("replays/v" .. consts.ENGINE_VERSION), "the save directory holds no versus replay")
 end
 
--- Writes copies of the replay, a versus replay, saved on the first seven days of January and the first of each month to
--- November: each weekday and month name, and the days written as an ordinal. A folder of its own holds a ranked copy played
+-- Writes copies of the replay, a versus replay, saved on the mornings of the first seven days of January and at noon on the
+-- first of each other month: each weekday and month name, and the days written as an ordinal. A folder of its own holds a ranked copy played
 -- by the player of the name, whom the browser calls You, a copy of a newer version and a file that isn't a replay, as a
 -- versus pair's folder of every day is walked once; another folder holds nothing.
 ---@param replay table a versus replay file's contents
@@ -114,17 +120,17 @@ end
 function stagedFiles.writeDatedReplays(replay, ownName)
   stagedFiles.removeTree(stagedFiles.TOP_FOLDER)
   for day = 1, JANUARY_DAYS do
-    writeDayReplay(replayOn(replay, REPLAY_YEAR, 1, day), 1, day)
+    writeDayReplay(replay, 1, day, MORNING_HOUR)
   end
   for month = 2, MONTHS_SHOWN do
-    writeDayReplay(replayOn(replay, REPLAY_YEAR, month, 1), month, 1)
+    writeDayReplay(replay, month, 1, NOON_HOUR)
   end
   local kept = stagedFiles.REPLAYS_FOLDER .. "/Kept"
-  local ranked = replayOn(replay, REPLAY_YEAR, 1, 1)
+  local ranked = replayOn(replay, REPLAY_YEAR, 1, 1, NOON_HOUR)
   ranked.metadata.ranked = true
   ranked.metadata.stacks[1].name = ownName
   writeJson(kept .. "/ranked.json", ranked)
-  local newer = replayOn(replay, REPLAY_YEAR, 1, 2)
+  local newer = replayOn(replay, REPLAY_YEAR, 1, 2, NOON_HOUR)
   newer.engineVersion = NEWER_ENGINE_VERSION
   writeJson(kept .. "/newer.json", newer)
   assert(love.filesystem.write(kept .. "/broken.json", "{ not a replay"))

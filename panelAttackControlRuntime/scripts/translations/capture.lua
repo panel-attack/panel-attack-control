@@ -450,46 +450,6 @@ local function shootWatchedRoom(capture)
   backTo(capture, lobby)
 end
 
--- Logs in to the server, photographs the welcome, walks Online's tabs and rows without opening them, the leaderboard once it came
--- and the players' note once the welcome is over, then the lobby of a busy server and a room watched, and leaves
----@param capture TranslationCapture
----@param server string
-local function walkOnline(capture, server)
-  local bot = capture.bot
-  local name = config.name
-  -- the server refuses a login without a name
-  config.name = "Translator"
-  GAME.navigationStack:push(Lobby({serverIp = server}))
-  bot:waitForScene("Lobby", menus.SCENE_FRAMES)
-  bot:wait(3)
-  shootIfNew(capture)
-  local loggedIn = bot:waitForState(function()
-    return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
-  end, 60 * 15)
-  if not loggedIn then
-    bot:log("Online: never logged in to " .. server .. ", only the login screen is photographed")
-  else
-    bot:wait(LEVEL_FRAMES)
-    shootIfNew(capture)
-    local menuScreen = topScene().menuScreen
-    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.singlePlayer, LEVEL_FRAMES)
-    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.leaderboard, LEADERBOARD_FRAMES)
-    bot:wait(WELCOME_FRAMES)
-    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.players, LEVEL_FRAMES)
-    local restorePings = serverMessages.keepMadeUpPings(GAME.localPlayer.publicId)
-    local ok, failure = pcall(function()
-      shootCrowdedLobby(capture)
-      shootWatchedRoom(capture)
-    end)
-    restorePings()
-    if not ok then
-      error(failure, 0)
-    end
-  end
-  backTo(capture, capture.mainMenu)
-  config.name = name
-end
-
 -- the length of the made up names' numbers, so a name stays within the 16 characters a name may have
 local NAME_NUMBER_DIGITS = 6
 
@@ -538,6 +498,26 @@ local function closedPort()
   return tonumber(port) --[[@as integer]]
 end
 
+-- Runs the function with the server's user id put aside, so its logins make a new player with a made up name, and puts the user
+-- id back after, so the profile keeps logging in as its own player
+---@param server string
+---@param run fun(number: string) given the number the made up names end in
+local function withMadeUpPlayer(server, run)
+  local userIdPath = "servers/" .. server .. "/user_id.txt"
+  local userId = love.filesystem.read(userIdPath)
+  love.filesystem.remove(userIdPath)
+  local number = string.format("%0" .. NAME_NUMBER_DIGITS .. "d", os.time() % 10 ^ NAME_NUMBER_DIGITS)
+  local ok, failure = pcall(run, number)
+  if userId then
+    love.filesystem.write(userIdPath, userId)
+  else
+    love.filesystem.remove(userIdPath)
+  end
+  if not ok then
+    error(failure, 0)
+  end
+end
+
 -- Photographs each way logging in to Online ends but the welcome back the walk shows: no server at the port, a server that never
 -- answers, a version the server refuses, a name it refuses, a new player and a player changing their name. The new player is
 -- made with a user id of its own, put back by the capture's own afterwards.
@@ -561,19 +541,65 @@ local function shootLoginOutcomes(capture, server)
     error(failure, 0)
   end
   shootLoginOutcome(capture, server, nil, "anonymous")
-  local userIdPath = "servers/" .. server .. "/user_id.txt"
-  local userId = love.filesystem.read(userIdPath)
-  love.filesystem.remove(userIdPath)
-  local number = string.format("%0" .. NAME_NUMBER_DIGITS .. "d", os.time() % 10 ^ NAME_NUMBER_DIGITS)
-  ok, failure = pcall(function()
+  ok, failure = pcall(withMadeUpPlayer, server, function(number)
     shootLoginOutcome(capture, server, nil, "Newcomer" .. number)
     shootLoginOutcome(capture, server, nil, "Renamed" .. number)
   end)
-  if userId then
-    love.filesystem.write(userIdPath, userId)
-  else
-    love.filesystem.remove(userIdPath)
+  config.name = name
+  if not ok then
+    error(failure, 0)
   end
+end
+
+-- Logs in to the server as the player, photographs the welcome, walks Online's tabs and rows without opening them, the
+-- leaderboard once it came and the players' note once the welcome is over, then the lobby of a busy server and a room watched,
+-- and leaves
+---@param capture TranslationCapture
+---@param server string
+---@param playerName string
+local function walkLobby(capture, server, playerName)
+  local bot = capture.bot
+  config.name = playerName
+  GAME.navigationStack:push(Lobby({serverIp = server}))
+  bot:waitForScene("Lobby", menus.SCENE_FRAMES)
+  bot:wait(3)
+  shootIfNew(capture)
+  local loggedIn = bot:waitForState(function()
+    return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
+  end, 60 * 15)
+  if not loggedIn then
+    bot:log("Online: never logged in to " .. server .. ", only the login screen is photographed")
+  else
+    bot:wait(LEVEL_FRAMES)
+    shootIfNew(capture)
+    local menuScreen = topScene().menuScreen
+    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.singlePlayer, LEVEL_FRAMES)
+    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.leaderboard, LEADERBOARD_FRAMES)
+    bot:wait(WELCOME_FRAMES)
+    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.players, LEVEL_FRAMES)
+    local restorePings = serverMessages.keepMadeUpPings(GAME.localPlayer.publicId)
+    local ok, failure = pcall(function()
+      shootCrowdedLobby(capture)
+      shootWatchedRoom(capture)
+    end)
+    restorePings()
+    if not ok then
+      error(failure, 0)
+    end
+  end
+  backTo(capture, capture.mainMenu)
+end
+
+-- Walks Online as a player of the capture's own, made on the server first, so it is welcomed back whichever profile captures:
+-- the server refuses a name another profile's player has
+---@param capture TranslationCapture
+---@param server string
+local function walkOnline(capture, server)
+  local name = config.name
+  local ok, failure = pcall(withMadeUpPlayer, server, function(number)
+    shootLoginOutcome(capture, server, nil, "Translator" .. number)
+    walkLobby(capture, server, "Translator" .. number)
+  end)
   config.name = name
   if not ok then
     error(failure, 0)
@@ -1269,12 +1295,22 @@ local function walkStagedReplays(capture)
   end
 end
 
--- Walks the replay browser again, now holding the replays the capture's games saved, then the staged replays
+-- Walks the replay browser again, now holding the replays the capture's games saved, then the staged replays. The browser opens
+-- at its months, as it does before a game saved a replay, rather than in the folder of the last replay saved, so the walk goes
+-- through each month, day and folder.
 ---@param capture TranslationCapture
 local function walkReplays(capture)
-  menus.openMainMenuEntry(capture.bot, "mm_replay_browser", "ReplayBrowser")
-  walkScene(capture, topScene(), 1)
+  local lastReplayPath = GAME.lastReplayPath
+  GAME.lastReplayPath = nil
+  local ok, failure = pcall(function()
+    menus.openMainMenuEntry(capture.bot, "mm_replay_browser", "ReplayBrowser")
+    walkScene(capture, topScene(), 1)
+  end)
+  GAME.lastReplayPath = lastReplayPath
   backTo(capture, capture.mainMenu)
+  if not ok then
+    error(failure, 0)
+  end
   walkStagedReplays(capture)
 end
 
