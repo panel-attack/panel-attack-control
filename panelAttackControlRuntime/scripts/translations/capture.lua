@@ -369,6 +369,22 @@ local function walkOnline(capture, server)
   config.name = name
 end
 
+-- the most frames a notification takes to slide in, show and slide out
+local NOTIFICATION_GONE_FRAMES = 600
+
+-- Waits until no notification is shown or waiting, so it is not in the shots that follow
+---@param bot table
+local function waitForNotificationsGone(bot)
+  local center = GAME.notificationCenter
+  for _ = 1, NOTIFICATION_GONE_FRAMES do
+    if #center.notifications == 0 and #center.waiting == 0 then
+      return
+    end
+    bot:wait(1)
+  end
+  bot:fail("a notification was still shown after " .. NOTIFICATION_GONE_FRAMES .. " frames")
+end
+
 -- Copies the stacks of the game on screen as Ctrl+C does and photographs the notification it shows, putting the clipboard back
 ---@param capture TranslationCapture
 local function shootStackCopied(capture)
@@ -383,6 +399,7 @@ local function shootStackCopied(capture)
   love.system.setClipboardText(clipboard or "")
   bot:wait(30)
   shootIfNew(capture)
+  waitForNotificationsGone(bot)
 end
 
 -- Takes a screenshot as F2 does and photographs the notification it shows, deleting the screenshot it saved after
@@ -394,6 +411,7 @@ local function shootScreenshotSaved(capture)
   end
   capture.bot:tap("f2", 30)
   shootIfNew(capture)
+  waitForNotificationsGone(capture.bot)
   for _, file in ipairs(love.filesystem.getDirectoryItems("screenshots")) do
     if not before[file] then
       love.filesystem.remove("screenshots/" .. file)
