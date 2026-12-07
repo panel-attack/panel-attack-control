@@ -9,7 +9,6 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
 
-local COUNTDOWN_FRAMES = 190
 local CLAIM_FRAMES = 25
 
 -- The player's input as actions, sent from a keyboard's keys or from the controller's saved bindings
@@ -63,24 +62,6 @@ local function controlsFor(bot)
   }, "keyboard " .. keyboard
 end
 
--- Ends the running challenge stage in the player's favour by emptying the simulated opponent's health
----@param bot ScriptBot
-local function defeatOpponent(bot)
-  if not bot:waitForState(function(state)
-    return (state.matchClock or 0) > COUNTDOWN_FRAMES
-  end, 600) then
-    bot:fail("the challenge stage never got past its countdown: " .. bot:stateSummary())
-  end
-  local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  for _, stack in ipairs(scene.match.stacks) do
-    local health = stack.engine.healthEngine
-    if health then
-      health.framesToppedOutToLose = 0
-      health.currentLines = health.height
-    end
-  end
-end
-
 -- Whether the local player still holds an input configuration and whether a battle room is still open
 ---@return string
 local function leftovers()
@@ -128,7 +109,7 @@ local function beatChallenge(bot, controls)
     if not readyForStage(bot, controls) then
       bot:fail("could not ready into stage " .. tostring(stage) .. ": " .. bot:stateSummary())
     end
-    defeatOpponent(bot)
+    challengeRuns.defeatOpponent(bot)
     if not bot:waitForState(function(state)
       return state.resultText ~= nil
     end, 600) then

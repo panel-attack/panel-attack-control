@@ -1,0 +1,90 @@
+-- Starts the missions' puzzles from the puzzle menu and plays them with a player's keys, for the scripts that play puzzles.
+local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
+local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
+
+local puzzleGames = {}
+
+-- The engine stack of the puzzle being played
+---@return table?
+function puzzleGames.engineStack()
+  local match = gameState.currentMatch()
+  local stack = match and match.stacks and match.stacks[1]
+
+  return stack and stack.engine
+end
+
+-- Moves the puzzle cursor until its left half is on the row and column
+---@param bot ScriptBot
+---@param keys table the player's keys
+---@param row integer
+---@param column integer
+function puzzleGames.cursorTo(bot, keys, row, column)
+  for _ = 1, 24 do
+    local state = bot:state()
+    if state.cursorRow == row and state.cursorColumn == column then
+      return
+    end
+    if state.cursorRow ~= row then
+      bot:tap(state.cursorRow > row and keys.down or keys.up, 6)
+    else
+      bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
+    end
+  end
+  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:stateSummary())
+end
+
+-- Leaves the result screen with the player's own swap key and waits for the puzzle it offers
+---@param bot ScriptBot
+---@param keys table the player's keys
+function puzzleGames.toOfferedPuzzle(bot, keys)
+  -- the result screen ignores presses for its first second and only reads the player's own keys
+  bot:wait(menus.RESULT_LOCK_FRAMES)
+  bot:tap(keys.swap, 10)
+  if not bot:waitForState(function(state)
+    return state.scene == "PuzzleGame" and state.resultText == nil
+  end, menus.SCENE_FRAMES) then
+    bot:fail("no puzzle was offered after the result: " .. bot:stateSummary())
+  end
+  bot:wait(40)
+end
+
+-- Starts the puzzle at the index of the set at the indices from the puzzle menu on top, offering the set's later puzzles after it
+---@param bot ScriptBot
+---@param indices integer[] the path to the set from the menu's root set
+---@param puzzleIndex integer
+function puzzleGames.startPuzzleAt(bot, indices, puzzleIndex)
+  local menu = gameState.currentScene()
+  menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
+  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:wait(60)
+end
+
+-- Starts the puzzle of the named mission set from the puzzle menu on top, offering the set's later puzzles after it
+---@param bot ScriptBot
+---@param setName string the set's setName
+---@param puzzleIndex integer
+function puzzleGames.startPuzzle(bot, setName, puzzleIndex)
+  local indices = puzzleSetPath.indicesOf(gameState.currentScene().rootPuzzleSet, setName)
+  if not indices then
+    bot:fail("no mission set named " .. setName)
+  end
+  puzzleGames.startPuzzleAt(bot, indices, puzzleIndex)
+end
+
+-- Swaps at the row and column, then waits for the board to settle
+---@param bot ScriptBot
+---@param keys table the player's keys
+---@param row integer
+---@param column integer
+function puzzleGames.swapAndSettle(bot, keys, row, column)
+  puzzleGames.cursorTo(bot, keys, row, column)
+  bot:tap(keys.swap, 10)
+  bot:waitForState(function()
+    local stack = puzzleGames.engineStack()
+    return stack == nil or not stack:hasActivePanels()
+  end, 600)
+end
+
+return puzzleGames

@@ -4,6 +4,9 @@ local challengeRuns = {}
 
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
+-- frames from a challenge stage's start to the end of its countdown
+local COUNTDOWN_FRAMES = 190
+
 -- The Challenge Mode menu, the scene on top
 ---@return table
 local function challengeMenu()
@@ -125,6 +128,24 @@ function challengeRuns.winStage(challenge)
   }
   challenge:recordStageStart(match)
   challenge:recordStageResult(match)
+end
+
+-- Ends the running challenge stage in the player's favour by emptying the simulated opponent's health
+---@param bot ScriptBot
+function challengeRuns.defeatOpponent(bot)
+  if not bot:waitForState(function(state)
+    return (state.matchClock or 0) > COUNTDOWN_FRAMES
+  end, 600) then
+    bot:fail("the challenge stage never got past its countdown: " .. bot:stateSummary())
+  end
+  local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  for _, stack in ipairs(scene.match.stacks) do
+    local health = stack.engine.healthEngine
+    if health then
+      health.framesToppedOutToLose = 0
+      health.currentLines = health.height
+    end
+  end
 end
 
 return challengeRuns

@@ -55,6 +55,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.DebuggerPlanCaptureTests",
   "tools.panelAttackControlRuntime.tests.DebuggerPuzzleCutTests",
   "tools.panelAttackControlRuntime.tests.DebuggerPuzzleQueueTests",
+  "tools.panelAttackControlRuntime.tests.TranslationUsesTests",
 }
 
 return function(bot)
