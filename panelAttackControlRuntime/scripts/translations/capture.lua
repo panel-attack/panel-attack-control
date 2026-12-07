@@ -25,6 +25,20 @@ local NetClient = require("client.src.network.NetClient")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local LevelPresets = require("common.data.LevelPresets")
 local GameModes = require("common.data.GameModes")
+local BootScene = require("client.src.scenes.BootScene")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
+local ReplayBrowser = require("client.src.scenes.ReplayBrowser")
+local PortraitGame = require("client.src.scenes.PortraitGame")
+local PanelLoader = require("client.src.mods.PanelLoader")
+local DebugSettings = require("client.src.debug.DebugSettings")
+local Scores = require("client.src.Scores")
+local system = require("client.src.system")
+local consts = require("common.engine.consts")
+local NetworkProtocol = require("common.network.NetworkProtocol")
+local json = require("common.lib.dkjson")
+local socket = require("socket")
+local stagedFiles = require("tools.panelAttackControlRuntime.scripts.translations.stagedFiles")
+local serverMessages = require("tools.panelAttackControlRuntime.scripts.translations.serverMessages")
 
 -- the rows that open a scene without changing a setting, connecting, opening a link or leaving the game, by their title's key
 local SCENE_ROWS = {
@@ -40,6 +54,8 @@ local ROW_FRAMES, LEVEL_FRAMES, SCENE_FRAMES = 4, 12, 45
 local LEADERBOARD_FRAMES = 120
 -- seconds the lobby shows the server's welcome before what to do in the lobby, and a little more
 local WELCOME_FRAMES = 60 * 6
+-- the most frames a login or a request to the server takes to end, past the 5 seconds a request waits for an answer
+local LOGIN_FRAMES = 60 * 15
 -- the classic style's difficulties: easy, normal, hard and EX
 local DIFFICULTY_COUNT = 4
 -- the set and puzzle whose recorded solution goalPuzzles plays, and its swaps at the level the solution was recorded at
@@ -329,6 +345,8 @@ end
 ---@param frames integer how long the tab takes to settle
 local function walkLobbyTab(capture, menuScreen, index, frames)
   menuScreen:pickTab(index)
+  -- before what the tab asked the server for came, as the leaderboard says it is loading
+  shootIfNew(capture)
   capture.bot:wait(frames)
   shootIfNew(capture)
   for row = 1, #menuScreen.shownRows do
@@ -338,8 +356,95 @@ local function walkLobbyTab(capture, menuScreen, index, frames)
   end
 end
 
+-- the most frames a transition takes, as the message a failed login leaves with shows for 5 seconds
+local TRANSITION_GONE_FRAMES = 60 * 8
+
+-- Waits until no transition between scenes runs, so a message it shows is not in the shots that follow
+---@param bot table
+local function waitForTransitionGone(bot)
+  if not bot:waitForState(function()
+    return GAME.navigationStack.transition == nil
+  end, TRANSITION_GONE_FRAMES) then
+    bot:fail("a transition was still running after " .. TRANSITION_GONE_FRAMES .. " frames")
+  end
+end
+
+-- Selects and photographs each row the lobby's open tab or player shows
+---@param capture TranslationCapture
+---@param menuScreen MenuScreen
+local function shootLobbyRows(capture, menuScreen)
+  for row = 1, #menuScreen.shownRows do
+    menuScreen.menu:setSelectedIndex(row)
+    capture.bot:wait(ROW_FRAMES)
+    shootIfNew(capture)
+  end
+end
+
+-- Hands the lobby made up players beside the capture's, one challenging it and one it challenged, rooms in character select,
+-- playing and paused, pings of which one makes rollback likely, and a leaderboard with its own line, as a busy server would,
+-- and photographs the players, the challenging player's modes and the leaderboard
+---@param capture TranslationCapture
+local function shootCrowdedLobby(capture)
+  local bot = capture.bot
+  local menuScreen = topScene().menuScreen
+  local ownId, ownName = GAME.localPlayer.publicId, config.name
+  menuScreen:pickTab(onlineLobby.TABS.players)
+  serverMessages.receive(serverMessages.crowdedLobby(ownId, ownName))
+  serverMessages.receive(serverMessages.incomingChallenge(ownId, ownName))
+  bot:wait(ROW_FRAMES)
+  -- a challenge of the capture's own is kept by the client as challengePlayerById keeps it, without asking the server for a
+  -- player it doesn't have
+  local lobbyData = GAME.netClient.lobbyDataV2
+  lobbyData.outgoingChallenges[serverMessages.PLAYERS[2].publicPlayerID] = {[GameModes.IDs.TWO_PLAYER_VS] = true}
+  GAME.netClient:emitSignal("lobbyStateV2Update", lobbyData)
+  bot:wait(LEVEL_FRAMES)
+  shootIfNew(capture)
+  shootLobbyRows(capture, menuScreen)
+  local scene = topScene()
+  scene:openPlayer(serverMessages.PLAYERS[1].publicPlayerID)
+  bot:wait(LEVEL_FRAMES)
+  shootLobbyRows(capture, menuScreen)
+  menuScreen:back()
+  bot:wait(LEVEL_FRAMES)
+  -- the leaderboard the tab asks the server for comes first, so it doesn't replace the made up one
+  scene.leaderboard = nil
+  menuScreen:pickTab(onlineLobby.TABS.leaderboard)
+  if not bot:waitForState(function()
+    return scene.leaderboard ~= nil
+  end, LEADERBOARD_FRAMES) then
+    bot:fail("the server never sent the leaderboard")
+  end
+  GAME.netClient:emitSignal("leaderboardUpdate", serverMessages.leaderboard(ownName))
+  bot:wait(LEVEL_FRAMES)
+  shootLobbyRows(capture, menuScreen)
+end
+
+-- Watches the first made up room, in character select, as the server grants it, photographs it with its players' pings and
+-- once the server makes it ranked, and goes back to the lobby without telling the server, which never put the capture in it
+---@param capture TranslationCapture
+local function shootWatchedRoom(capture)
+  local bot = capture.bot
+  local lobby = topScene()
+  serverMessages.receive(serverMessages.watchFirstRoom())
+  bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+  bot:wait(SCENE_FRAMES)
+  shootIfNew(capture)
+  serverMessages.receive(serverMessages.firstRoomRanked())
+  bot:wait(LEVEL_FRAMES)
+  shootIfNew(capture)
+  local room = GAME.netClient.room
+  GAME.netClient.room = nil
+  GAME.netClient:setState(NetClient.STATES.ONLINE)
+  GAME.navigationStack:popToName("Lobby")
+  bot:waitForScene("Lobby", menus.SCENE_FRAMES)
+  if room then
+    room:shutdown()
+  end
+  backTo(capture, lobby)
+end
+
 -- Logs in to the server, photographs the welcome, walks Online's tabs and rows without opening them, the leaderboard once it came
--- and the players' note once the welcome is over, and leaves
+-- and the players' note once the welcome is over, then the lobby of a busy server and a room watched, and leaves
 ---@param capture TranslationCapture
 ---@param server string
 local function walkOnline(capture, server)
@@ -364,9 +469,108 @@ local function walkOnline(capture, server)
     walkLobbyTab(capture, menuScreen, onlineLobby.TABS.leaderboard, LEADERBOARD_FRAMES)
     bot:wait(WELCOME_FRAMES)
     walkLobbyTab(capture, menuScreen, onlineLobby.TABS.players, LEVEL_FRAMES)
+    local restorePings = serverMessages.keepMadeUpPings(GAME.localPlayer.publicId)
+    local ok, failure = pcall(function()
+      shootCrowdedLobby(capture)
+      shootWatchedRoom(capture)
+    end)
+    restorePings()
+    if not ok then
+      error(failure, 0)
+    end
   end
   backTo(capture, capture.mainMenu)
   config.name = name
+end
+
+-- the length of the made up names' numbers, so a name stays within the 16 characters a name may have
+local NAME_NUMBER_DIGITS = 6
+
+-- Opens Online for the server's port with the name, waits for the login to end, photographs how it ended, the welcome over the
+-- players or the reason the lobby closed with, and leaves
+---@param capture TranslationCapture
+---@param server string
+---@param port integer?
+---@param name string
+local function shootLoginOutcome(capture, server, port, name)
+  local bot = capture.bot
+  config.name = name
+  local finished = false
+  local waiter = {}
+  GAME.netClient:connectSignal("loginFinished", waiter, function()
+    finished = true
+  end)
+  GAME.navigationStack:push(Lobby({serverIp = server, serverPort = port}))
+  local ended = bot:waitForState(function()
+    return finished
+  end, LOGIN_FRAMES)
+  GAME.netClient:disconnectSignal("loginFinished", waiter)
+  if not ended then
+    bot:fail("the login to " .. server .. ":" .. tostring(port) .. " never ended")
+  end
+  -- a login that failed closes the lobby with a message saying why; one that went through shows its welcome once the lobby
+  -- runs, after the transition it opened with
+  local loggedIn = GAME.netClient.state ~= NetClient.STATES.OFFLINE
+  if loggedIn then
+    waitForTransitionGone(bot)
+  end
+  bot:wait(ROW_FRAMES)
+  shootIfNew(capture)
+  if loggedIn then
+    backTo(capture, capture.mainMenu)
+  end
+  waitForTransitionGone(bot)
+end
+
+-- Returns a port of this machine that nothing listens on
+---@return integer
+local function closedPort()
+  local listener = assert(socket.bind("127.0.0.1", 0))
+  local _, port = listener:getsockname()
+  listener:close()
+  return tonumber(port) --[[@as integer]]
+end
+
+-- Photographs each way logging in to Online ends but the welcome back the walk shows: no server at the port, a server that never
+-- answers, a version the server refuses, a name it refuses, a new player and a player changing their name. The new player is
+-- made with a user id of its own, put back by the capture's own afterwards.
+---@param capture TranslationCapture
+---@param server string
+local function shootLoginOutcomes(capture, server)
+  local name = config.name
+  shootLoginOutcome(capture, "127.0.0.1", closedPort(), "Translator")
+  local silentServer = assert(socket.bind("127.0.0.1", 0))
+  local _, silentPort = silentServer:getsockname()
+  local ok, failure = pcall(shootLoginOutcome, capture, "127.0.0.1", tonumber(silentPort), "Translator")
+  silentServer:close()
+  if not ok then
+    error(failure, 0)
+  end
+  local networkVersion = NetworkProtocol.NETWORK_VERSION
+  NetworkProtocol.NETWORK_VERSION = "000"
+  ok, failure = pcall(shootLoginOutcome, capture, server, nil, "Translator")
+  NetworkProtocol.NETWORK_VERSION = networkVersion
+  if not ok then
+    error(failure, 0)
+  end
+  shootLoginOutcome(capture, server, nil, "anonymous")
+  local userIdPath = "servers/" .. server .. "/user_id.txt"
+  local userId = love.filesystem.read(userIdPath)
+  love.filesystem.remove(userIdPath)
+  local number = string.format("%0" .. NAME_NUMBER_DIGITS .. "d", os.time() % 10 ^ NAME_NUMBER_DIGITS)
+  ok, failure = pcall(function()
+    shootLoginOutcome(capture, server, nil, "Newcomer" .. number)
+    shootLoginOutcome(capture, server, nil, "Renamed" .. number)
+  end)
+  if userId then
+    love.filesystem.write(userIdPath, userId)
+  else
+    love.filesystem.remove(userIdPath)
+  end
+  config.name = name
+  if not ok then
+    error(failure, 0)
+  end
 end
 
 -- the most frames a notification takes to slide in, show and slide out
@@ -448,6 +652,39 @@ local function openSetupInClassicStyle(capture, entry, sceneName, getPreset)
   shootClassicDifficulties(capture, getPreset)
 end
 
+-- Returns where the window's mouse is over the middle of the stack's bottom left panel, as the debug info's panel details need
+---@param stack PlayerStack
+---@return number x
+---@return number y
+local function mouseOverFirstPanel(stack)
+  local panelSize = 16 * stack.gfxScale
+  local canvasX = stack.panelOriginX * stack.gfxScale + panelSize / 2
+  local canvasY = (stack.panelOriginY + 10 * 16 + stack.engine.displacement) * stack.gfxScale + panelSize / 2
+  local width, height = GAME.globalCanvas:getDimensions()
+  return (canvasX - width / 2) * GAME.canvasXScale + GAME.canvasX, (canvasY - height / 2) * GAME.canvasYScale + GAME.canvasY
+end
+
+-- Turns on the stack debug info Settings > Debug offers, with the mouse over a panel for its details, photographs the game and
+-- turns it off
+---@param capture TranslationCapture
+local function shootStackDebugInfo(capture)
+  local stack = GAME.battleRoom.match.stacks[1]
+  local getPosition = love.mouse.getPosition
+  love.mouse.getPosition = function()
+    return mouseOverFirstPanel(stack)
+  end
+  DebugSettings.set("showStackDebugInfo", true)
+  local ok, failure = pcall(function()
+    capture.bot:wait(ROW_FRAMES)
+    shootIfNew(capture)
+  end)
+  DebugSettings.set("showStackDebugInfo", false)
+  love.mouse.getPosition = getPosition
+  if not ok then
+    error(failure, 0)
+  end
+end
+
 -- Plays an Endless game in the classic style to its end, photographing it running, paused, copying its stacks and over, and leaves
 ---@param capture TranslationCapture
 local function shootEndlessGame(capture)
@@ -459,6 +696,7 @@ local function shootEndlessGame(capture)
   menus.startMatch(bot, "EndlessMenu", "EndlessGame")
   bot:wait(240)
   shootIfNew(capture)
+  shootStackDebugInfo(capture)
   shootStackCopied(capture)
   bot:tap(menus.PLAYER_KEYS[1].start, 30)
   shootIfNew(capture)
@@ -472,6 +710,39 @@ local function shootEndlessGame(capture)
   menus.leaveSetup(bot, "EndlessMenu")
 end
 
+-- Starts an Endless game as a touch player in the portrait game a phone plays it in, with a raise button, photographs it and
+-- leaves it, putting the player's input method and the canvas back. The battle room is handed the portrait game for this match
+-- in place of asking the system whether it is a phone, which would also turn the window.
+---@param capture TranslationCapture
+local function shootPortraitGame(capture)
+  local bot = capture.bot
+  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenu")
+  bot:wait(SCENE_FRAMES)
+  claimDevicesIfAsked(capture, topScene())
+  local battleRoom = topScene().battleRoom
+  local player = battleRoom.players[1]
+  local inputMethod = player.settings.inputMethod
+  battleRoom.createScene = function(room, sceneParams)
+    player:setInputMethod("touch")
+    return PortraitGame(sceneParams)
+  end
+  local ok, failure = pcall(function()
+    menus.startMatch(bot, "EndlessMenu", "PortraitGame")
+    bot:wait(240)
+    shootIfNew(capture)
+    menus.abortMatch(bot, "EndlessMenu")
+  end)
+  battleRoom.createScene = nil
+  player:setInputMethod(inputMethod)
+  if GAME.globalCanvas:getWidth() ~= consts.CANVAS_WIDTH then
+    GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  end
+  if not ok then
+    error(failure, 0)
+  end
+  menus.leaveSetup(bot, "EndlessMenu")
+end
+
 -- Shows Time Attack's classic difficulties and leaves
 ---@param capture TranslationCapture
 local function shootTimeAttackSetup(capture)
@@ -479,21 +750,66 @@ local function shootTimeAttackSetup(capture)
   menus.leaveSetup(capture.bot, "TimeAttackMenu")
 end
 
+-- the names the server would list as watching a game
+local SPECTATOR_NAMES = {"Rattles", "Esme"}
+
+-- Lists players watching the game as the server's spectator update does, photographs it and takes them away
+---@param capture TranslationCapture
+local function shootSpectators(capture)
+  local battleRoom = GAME.battleRoom
+  battleRoom:setSpectatorList(SPECTATOR_NAMES)
+  local ok, failure = pcall(function()
+    capture.bot:wait(ROW_FRAMES)
+    shootIfNew(capture)
+  end)
+  battleRoom:setSpectatorList({})
+  if not ok then
+    error(failure, 0)
+  end
+end
+
 -- Plays a local two player match on two keyboards to its result with the players raising, and photographs the result
 ---@param capture TranslationCapture
 ---@param raiseKeys string[] the raise keys held until the match ends
-local function playLocalVersusMatch(capture, raiseKeys)
+---@param showsSpectators boolean? whether the match is photographed with players watching it too
+local function playLocalVersusMatch(capture, raiseKeys, showsSpectators)
   menus.readyPlayers(capture.bot, 2, "GameBase")
   capture.bot:wait(240)
   shootIfNew(capture)
+  if showsSpectators then
+    shootSpectators(capture)
+  end
   menus.topOut(capture.bot, raiseKeys)
   capture.bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
   menus.dismissResult(capture.bot, nil, "CharacterSelect2p")
 end
 
+-- Starts a local two player match and has the net client take it for an online one the server aborts for the other player's
+-- unstable connection, photographs the message it goes back to character select with, and puts the net client back offline
+---@param capture TranslationCapture
+local function shootUnstableAbort(capture)
+  local bot = capture.bot
+  menus.readyPlayers(bot, 2, "GameBase")
+  bot:wait(240)
+  local netClient = GAME.netClient
+  netClient.room = GAME.battleRoom
+  netClient:setState(NetClient.STATES.INGAME)
+  local ok, failure = pcall(serverMessages.handleIn, NetClient.STATES.INGAME, "gameAbort", serverMessages.unstableAbort())
+  netClient.room = nil
+  netClient:setState(NetClient.STATES.OFFLINE)
+  if not ok then
+    error(failure, 0)
+  end
+  bot:wait(ROW_FRAMES)
+  shootIfNew(capture)
+  waitForTransitionGone(bot)
+  bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+end
+
 -- Plays two local two player matches on two keyboards, photographing the setup, a match and the results that ask both to hold a
--- button: both raising, which the identical stacks end in a draw, then only player 1, which player 2 wins. Leaves after.
+-- button: both raising, which the identical stacks end in a draw, then only player 1, which player 2 wins. Then a third the
+-- server aborts. Leaves after.
 ---@param capture TranslationCapture
 local function shootLocalVersus(capture)
   local bot = capture.bot
@@ -502,8 +818,9 @@ local function shootLocalVersus(capture)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
-  playLocalVersusMatch(capture, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise})
+  playLocalVersusMatch(capture, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise}, true)
   playLocalVersusMatch(capture, {menus.PLAYER_KEYS[1].raise})
+  shootUnstableAbort(capture)
   menus.leaveSetup(bot, "CharacterSelect2p")
 end
 
@@ -627,7 +944,7 @@ end
 -- Plays the first puzzle of each kind of goal box and help, photographing its goals and its help, then a puzzle lost and won, the
 -- hint button a touch player gets and the puzzle editor, and leaves the missions
 ---@param capture TranslationCapture
-local function shootPuzzleGames(capture)
+local function playPuzzleGames(capture)
   local bot = capture.bot
   config.puzzle_level = SOLUTION_LEVEL
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
@@ -661,6 +978,18 @@ local function shootPuzzleGames(capture)
   -- last, as leaving the editor takes the player's keyboard away
   shootPuzzleEditor(capture, puzzles[1])
   backTo(capture, capture.mainMenu)
+end
+
+-- Plays the missions' puzzles as playPuzzleGames does with the staged puzzles of the goals no mission has among them, which are
+-- taken away again after
+---@param capture TranslationCapture
+local function shootPuzzleGames(capture)
+  stagedFiles.writePuzzles()
+  local ok, failure = pcall(playPuzzleGames, capture)
+  stagedFiles.removePuzzles()
+  if not ok then
+    error(failure, 0)
+  end
 end
 
 -- Starts a new run of the second challenge, wins its first stage and leaves, then walks the challenge menu showing the run in
@@ -743,6 +1072,28 @@ local function rowIndex(capture, menuScreen, title)
   end
   capture.bot:fail("no row " .. title .. " in " .. tostring(menuScreen:getCurrentLevel().title))
   return 1
+end
+
+-- Opens local Versus with no input device set up, as a player whose keys are all unbound would, and photographs the message it
+-- goes back with. The configurations are hidden only while Versus opens.
+---@param capture TranslationCapture
+local function shootTooFewDevices(capture)
+  local bot = capture.bot
+  menus.toMenuScreenHome(bot)
+  menus.openMenuScreenPath(bot, {"menu_multiplayer"})
+  local menuScreen = capture.mainMenu.menuScreen
+  local index = rowIndex(capture, menuScreen, "menu_versus")
+  menuScreen.menu:setSelectedIndex(index)
+  local configurations = GAME.input.inputConfigurations
+  GAME.input.inputConfigurations = {}
+  local ok, failure = pcall(menuScreen.openRow, menuScreen, menuScreen.shownRows[index])
+  GAME.input.inputConfigurations = configurations
+  if not ok then
+    error(failure, 0)
+  end
+  bot:wait(ROW_FRAMES)
+  shootIfNew(capture)
+  waitForTransitionGone(bot)
 end
 
 -- Picks the other renderer in Settings > Graphics, photographs the warning it asks first and answers Back, which keeps the renderer
@@ -830,6 +1181,51 @@ local function shootModStatuses(capture)
   backTo(capture, capture.mainMenu)
 end
 
+-- Selects and photographs the row of the node of the key among mod management's rows
+---@param capture TranslationCapture
+---@param scene table the ModManagement
+---@param key string
+local function shootModRow(capture, scene, key)
+  for index, row in ipairs(scene.rows) do
+    if row.node.key == key then
+      scene.rowsMenu:setSelectedIndex(index)
+      capture.bot:wait(ROW_FRAMES)
+      shootIfNew(capture)
+      return
+    end
+  end
+  capture.bot:fail("mod management lists no " .. key)
+end
+
+-- Loads a panel set staged as the player's download in a folder of its own, photographs its folder and its details on mod
+-- management's panel sets, then takes it away, loads the panel sets again and puts the mod settings back as they were
+---@param capture TranslationCapture
+local function shootDownloadedPanelSet(capture)
+  local modSettings = love.filesystem.read("modSettings.json")
+  stagedFiles.writePanelSet()
+  local ok, failure = pcall(function()
+    PanelLoader.initPanels()
+    GAME.navigationStack:push(ModManagement({tab = ModManagement.TABS[3]}))
+    capture.bot:waitForScene("ModManagement", menus.SCENE_FRAMES)
+    capture.bot:wait(SCENE_FRAMES)
+    local scene = topScene()
+    local folder = stagedFiles.PANEL_FOLDER:match("[^/]*$")
+    shootModRow(capture, scene, folder)
+    shootModRow(capture, scene, folder .. "/Capture Panels")
+  end)
+  backTo(capture, capture.mainMenu)
+  stagedFiles.removeTree(stagedFiles.PANEL_FOLDER)
+  PanelLoader.initPanels()
+  if modSettings then
+    love.filesystem.write("modSettings.json", modSettings)
+  else
+    love.filesystem.remove("modSettings.json")
+  end
+  if not ok then
+    error(failure, 0)
+  end
+end
+
 -- Photographs the settings that show more than the walk sees: the renderer's warning, the fixed scale's slider, the input
 -- configuration's other parts and the mods' statuses
 ---@param capture TranslationCapture
@@ -840,13 +1236,96 @@ local function shootSettings(capture)
   menus.toMenuScreenHome(capture.bot)
   shootInputConfiguration(capture)
   shootModStatuses(capture)
+  shootDownloadedPanelSet(capture)
 end
 
--- Walks the replay browser again, now holding the replays the capture's games saved
+-- the name the staged replays give the player, which the browser writes as You
+local OWN_REPLAY_NAME = "Translator"
+
+-- Walks the replay browser listing the staged replays of every month and weekday and the folder of those it names otherwise,
+-- then takes them away
+---@param capture TranslationCapture
+local function walkStagedReplays(capture)
+  local name = config.name
+  config.name = OWN_REPLAY_NAME
+  local ok, failure = pcall(function()
+    stagedFiles.writeDatedReplays(stagedFiles.findVersusReplay(), OWN_REPLAY_NAME)
+    GAME.navigationStack:push(ReplayBrowser({basePath = stagedFiles.REPLAYS_FOLDER}))
+    capture.bot:waitForScene("ReplayBrowser", menus.SCENE_FRAMES)
+    walkScene(capture, topScene(), 1)
+  end)
+  backTo(capture, capture.mainMenu)
+  stagedFiles.removeTree(stagedFiles.TOP_FOLDER)
+  config.name = name
+  if not ok then
+    error(failure, 0)
+  end
+end
+
+-- Walks the replay browser again, now holding the replays the capture's games saved, then the staged replays
 ---@param capture TranslationCapture
 local function walkReplays(capture)
   menus.openMainMenuEntry(capture.bot, "mm_replay_browser", "ReplayBrowser")
   walkScene(capture, topScene(), 1)
+  backTo(capture, capture.mainMenu)
+  walkStagedReplays(capture)
+end
+
+-- the texts Game's setup routine shows on the boot scene while the game starts, in their order
+local LOADING_KEYS = {"ld_theme", "ld_stages", "ld_panels", "ld_characters", "ld_analytics"}
+
+-- Shows the boot scene the game starts on over the main menu, saying each step of starting as it does, photographs each and
+-- takes it away. Its routine only says the steps; the game is loaded already.
+---@param capture TranslationCapture
+local function shootLoadingScreen(capture)
+  local shownKey = LOADING_KEYS[1]
+  local scene = BootScene({setupRoutine = function()
+    while true do
+      coroutine.yield(loc(shownKey))
+    end
+  end})
+  GAME.navigationStack:push(scene)
+  local ok, failure = pcall(function()
+    capture.bot:waitForScene("BootScene", menus.SCENE_FRAMES)
+    for _, key in ipairs(LOADING_KEYS) do
+      shownKey = key
+      capture.bot:wait(ROW_FRAMES)
+      shootIfNew(capture)
+    end
+  end)
+  GAME.navigationStack:pop()
+  -- as the boot scene does once the game started
+  love.graphics.setFont(GraphicsUtil.getGlobalFont())
+  capture.bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
+  if not ok then
+    error(failure, 0)
+  end
+end
+
+-- Has the main menu's version lines warn as they do on LÖVE 11.3 with an auto updater too old for the game, photographs them and
+-- puts the updater and the version back
+---@param capture TranslationCapture
+local function shootVersionWarnings(capture)
+  local updater, loveVersionString, updaterStates = GAME.updater, system.loveVersionString, GAME_UPDATER_STATES
+  local stream = {name = "stable"}
+  -- the states the auto updater names, which only a game it started has
+  GAME_UPDATER_STATES = updaterStates or {idle = 0, checkingForUpdates = 1, downloading = 2}
+  GAME.updater = {version = {major = 1, minor = 0}, state = GAME_UPDATER_STATES.checkingForUpdates, activeReleaseStream = stream,
+                  activeVersion = {version = "capture", releaseStream = stream}, update = function() end,
+                  getAvailableVersions = function() end}
+  system.loveVersionString = function()
+    return "11.3.0"
+  end
+  local ok, failure = pcall(function()
+    capture.mainMenu:refreshVersionInfo()
+    capture.bot:wait(ROW_FRAMES)
+    shootIfNew(capture)
+  end)
+  GAME.updater, system.loveVersionString, GAME_UPDATER_STATES = updater, loveVersionString, updaterStates
+  capture.mainMenu:refreshVersionInfo()
+  if not ok then
+    error(failure, 0)
+  end
 end
 
 -- Gets back to the main menu's Home after an area, with the keys a player leaves with, else by leaving the scenes above it
@@ -907,9 +1386,13 @@ local function emptyCaptureFolder(language)
   return directory
 end
 
+-- the scores' save file, as Scores names it
+local SCORES_FILE = "scores.json"
+
 ---@class CapturedState
 ---@field config table a copy of the config
 ---@field challengeRuns string? the challenge runs' save file
+---@field scores string? the scores' save file, which a puzzle won or lost writes to
 ---@field wroteConfig boolean whether the game wrote its config file during the capture
 ---@field writeConfig fun() the game's write_conf_file
 
@@ -917,7 +1400,7 @@ end
 ---@return CapturedState
 local function keepState()
   local state = {config = deepcpy(config), challengeRuns = love.filesystem.read(ChallengeModeSave.path("challengeMode")),
-                 wroteConfig = false, writeConfig = write_conf_file}
+                 scores = love.filesystem.read(SCORES_FILE), wroteConfig = false, writeConfig = write_conf_file}
   write_conf_file = function()
     state.wroteConfig = true
     state.writeConfig()
@@ -925,7 +1408,7 @@ local function keepState()
   return state
 end
 
--- Puts back what keepState kept: the config, written again if the game wrote it, and the challenge runs
+-- Puts back what keepState kept: the config, written again if the game wrote it, the challenge runs and the scores
 ---@param state CapturedState
 local function restoreState(state)
   write_conf_file = state.writeConfig
@@ -947,6 +1430,12 @@ local function restoreState(state)
     love.filesystem.remove(path)
   end
   GAME.challengeModeSave = ChallengeModeSave.load("challengeMode")
+  if state.scores then
+    love.filesystem.write(SCORES_FILE, state.scores)
+  else
+    love.filesystem.remove(SCORES_FILE)
+  end
+  GAME.scores = Scores.createFromScoreFile()
 end
 
 return function(bot)
@@ -978,12 +1467,19 @@ return function(bot)
       walkScene(capture, capture.mainMenu, 0)
     end)
     captureArea(capture, "first run", walkFirstRunScenes)
+    captureArea(capture, "loading", shootLoadingScreen)
+    captureArea(capture, "version warnings", shootVersionWarnings)
+    captureArea(capture, "login outcomes", function()
+      shootLoginOutcomes(capture, server)
+    end)
     captureArea(capture, "online", function()
       walkOnline(capture, server)
     end)
     captureArea(capture, "endless", shootEndlessGame)
+    captureArea(capture, "portrait game", shootPortraitGame)
     captureArea(capture, "time attack", shootTimeAttackSetup)
     captureArea(capture, "local versus", shootLocalVersus)
+    captureArea(capture, "too few devices", shootTooFewDevices)
     captureArea(capture, "missions", shootPuzzleGames)
     captureArea(capture, "challenge", shootChallenge)
     captureArea(capture, "settings", shootSettings)

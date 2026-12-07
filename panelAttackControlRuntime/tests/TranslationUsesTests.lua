@@ -54,6 +54,49 @@ local function testALoneCharacterIsNotLookedForInsideAText()
   assert(not holds(keys, "rp_level"), table.concat(keys, ", "))
 end
 
+-- A translation of several lines is found in a text that put it on one line, as the lobby's note does with the welcome
+local function testATranslationPutOnOneLineIsFound()
+  TranslationUses.start("/tmp/translation-uses-tests")
+  TranslationUses.rememberTranslation("lb_user_update", "Your name was updated.\nOld name: A")
+  local keys = keysOfDrawn("Your name was updated. Old name: A")
+  TranslationUses.stop()
+
+  assert(holds(keys, "lb_user_update"), table.concat(keys, ", "))
+end
+
+-- A translation filled into another, as a Japanese date takes its weekday, counts where the other is found, however short
+local function testATranslationFilledIntoAnotherIsFoundWithIt()
+  local languageIndex = Localization.lang_index
+  for index, code in ipairs(Localization.codes) do
+    if code == "JP" then
+      Localization.lang_index = index
+    end
+  end
+  TranslationUses.start("/tmp/translation-uses-tests")
+  local text = loc("date_day", loc("date_weekday_short_4"), loc("date_month_short_1"), 1, 1)
+  local keys = keysOfDrawn("リプレイ " .. text)
+  TranslationUses.stop()
+  Localization.lang_index = languageIndex
+
+  assert(holds(keys, "date_weekday_short_4"), table.concat(keys, ", "))
+  assert(holds(keys, "date_day"), table.concat(keys, ", "))
+end
+
+-- A number filled into a translation is not taken for a translation that happens to read the same, as an hour of 12 reads as
+-- the clock's 12 hours
+local function testANumberFilledInIsNotTakenForATranslation()
+  TranslationUses.start("/tmp/translation-uses-tests")
+  TranslationUses.rememberTranslation("date_clock_hours", "12")
+  local text = loc("date_time", "12", "00", "PM")
+  local keys = keysOfDrawn("Replay · " .. text)
+  TranslationUses.stop()
+
+  assert(not holds(keys, "date_clock_hours"), table.concat(keys, ", "))
+end
+
 testTranslationsJoinedInADrawnTextAreAllFound()
 testAJapaneseTranslationIsFoundInsideADrawnText()
 testALoneCharacterIsNotLookedForInsideAText()
+testATranslationPutOnOneLineIsFound()
+testATranslationFilledIntoAnotherIsFoundWithIt()
+testANumberFilledInIsNotTakenForATranslation()

@@ -66,6 +66,23 @@ local function redraw()
   end
 end
 
+---Returns the canvas as the window shows it: drawn over the window's background the way the game draws it there, so what the
+---game leaves uncovered, such as around a message between scenes, is the background rather than see-through
+---@param canvas love.Canvas
+---@return love.Canvas
+local function overBackground(canvas)
+  local width, height = canvas:getDimensions()
+  local flattened = love.graphics.newCanvas(width, height, {dpiscale = canvas:getDPIScale()})
+  love.graphics.push("all")
+  love.graphics.setCanvas(flattened)
+  love.graphics.origin()
+  love.graphics.clear(love.graphics.getBackgroundColor())
+  love.graphics.setBlendMode("alpha", "premultiplied")
+  love.graphics.draw(canvas)
+  love.graphics.pop()
+  return flattened
+end
+
 ---Saves the game canvas, drawing the game as it stands first when that is safe.
 ---@param name string? file name, or an absolute path; numbered automatically when left out
 ---@return string? path nil if no game canvas is available or the file cannot be written
@@ -76,12 +93,16 @@ function DebugShot.capture(name)
     return nil
   end
 
-  if canRedraw() then
+  local canDraw = canRedraw()
+  if canDraw then
     redraw()
   end
 
   -- Drawing can replace the canvas, for example after a resize or a change to portrait mode.
   local canvas = GAME.globalCanvas
+  if canDraw then
+    canvas = overBackground(canvas)
+  end
   -- a game opened with --window=none draws nothing, so its stand-in canvas has no pixels to read
   local pixels = love.graphics.readbackTexture(canvas)
   if not pixels then

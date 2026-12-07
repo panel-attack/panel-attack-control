@@ -66,6 +66,26 @@ local function remember(key, text)
   end
 end
 
+-- Remembers the translations filled into the text as shown with it, so a short one, such as a Japanese weekday in a date, is
+-- found where the text is although it is too short to look for alone. Only values with a letter count.
+---@param text string the translation the values were filled into
+---@param ... any the values filled in
+local function rememberFilledIn(text, ...)
+  if type(text) ~= "string" then
+    return
+  end
+  for i = 1, select("#", ...) do
+    local value = select(i, ...)
+    -- a value without a letter, such as an hour, could be any number that happens to equal a translation
+    local keys = type(value) == "string" and value:find("[%a\192-\255]") and keysByText[value]
+    if keys and text:find(value, 1, true) then
+      for key in pairs(keys) do
+        remember(key, text)
+      end
+    end
+  end
+end
+
 -- Remembers the text as a translation of the key, for a translation the game reads without loc, as the language list reads each
 -- language's name
 ---@param key string
@@ -118,6 +138,7 @@ function TranslationUses.start(directory)
     loc = function(key, ...)
       local text = originalLoc(key, ...)
       remember(key, text)
+      rememberFilledIn(text, ...)
       return text
     end
   end
@@ -192,7 +213,8 @@ local function shownRect(element, canvasWidth, canvasHeight)
   return {left, top, right - left, bottom - top}
 end
 
--- Returns the keys whose remembered translations the text holds, the text itself first
+-- Returns the keys whose remembered translations the text holds, as they are or with their line breaks as spaces, the text
+-- itself first
 ---@param text string
 ---@return string[]
 local function keysInText(text)
@@ -205,7 +227,9 @@ local function keysInText(text)
     return found
   end
   for translated, keys in pairs(keysByText) do
-    if isMatchedInsideText(translated) and text:find(translated, 1, true) then
+    -- a text may put a translation of several lines on one line, as the lobby's note does
+    if isMatchedInsideText(translated)
+       and (text:find(translated, 1, true) or text:find((translated:gsub("\n", " ")), 1, true)) then
       for key in pairs(keys) do
         found[#found + 1] = key
       end
