@@ -132,6 +132,27 @@ class TranslationBuildTests(unittest.TestCase):
                 with self.assertRaisesRegex(tool.ToolError, "no capture of FR.*translations/capture"):
                     tool.translation_build(Path("/checkout"), "profile", ["--languages=FR"])
 
+class TranslationCaptureProfileTests(unittest.TestCase):
+    def capture(self, state, identity, modified):
+        index = Path(state) / identity / "translations" / "EN" / "index.json"
+        index.parent.mkdir(parents=True)
+        index.write_text("{}")
+        os.utime(index, (modified, modified))
+
+    def test_the_newest_english_capture_among_the_branch_profile_and_its_numbered_ones_is_built(self):
+        with tempfile.TemporaryDirectory() as state:
+            self.capture(state, "panel-attack-testing-x", 100)
+            self.capture(state, "panel-attack-testing-x-2", 200)
+            self.capture(state, "panel-attack-testing-xy", 300)
+            with mock.patch.object(tool, "STATE_ROOT", Path(state)):
+                self.assertEqual(tool.translation_capture_identity("panel-attack-testing-x"), "panel-attack-testing-x-2")
+
+    def test_without_a_capture_the_branch_profile_is_kept(self):
+        with tempfile.TemporaryDirectory() as state:
+            with mock.patch.object(tool, "STATE_ROOT", Path(state)):
+                self.assertEqual(tool.translation_capture_identity("panel-attack-testing-x"), "panel-attack-testing-x")
+
+
 class EnglishStepUsesTests(unittest.TestCase):
     """A key English shows at a step that another language's text can't be found in gets that language's shot of the step."""
 
