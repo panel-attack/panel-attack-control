@@ -78,6 +78,17 @@ function hooks.shareScriptDriving(loadModule, isRunning)
   end
 end
 
+-- Makes the game's links, such as its guides, Discord and save folder rows, only write their address to the log, so no run
+-- opens the player's browser or file browser; the game is told the link opened
+---@param system table love.system or a stand in
+---@param log fun(message: string)
+function hooks.blockLinks(system, log)
+  system.openURL = function(url)
+    log("blocked a link to " .. tostring(url))
+    return true
+  end
+end
+
 ---@class CrashOptions
 ---@field log fun(message: string) where the tool reads a run's failure
 ---@field exit fun(status: integer)

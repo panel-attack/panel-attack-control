@@ -194,6 +194,21 @@ local function testAGameWithoutACpuSeatIsLeftAlone()
   end)
 end
 
+
+-- the game's guides, Discord and save folder rows open the player's browser or file browser, which no run may do
+local function testAGameLinkIsLoggedAndNeverOpened()
+  local opened, logged = {}, {}
+  local system = {openURL = function(url)
+    opened[#opened + 1] = url
+  end}
+  hooks.blockLinks(system, function(message)
+    logged[#logged + 1] = message
+  end)
+  assert(system.openURL("https://discord.panelattack.com") == true, "the game is told the link opened")
+  assert(#opened == 0)
+  assert(logged[1]:find("https://discord.panelattack.com", 1, true), logged[1])
+end
+
 testARunningCommandCountsAsAScriptDrivingTheCpuSeat()
 testTheGamesOwnCheckStillCountsBetweenCommands()
 testNoScriptDrivesWhenNeitherIsRunning()
@@ -209,3 +224,4 @@ testACrashIsLoggedAsAFailureTheToolReads()
 testTheGameHandlerStillWritesItsCrashLog()
 testACrashNeverOpensAUrl()
 testAGameHandlerThatErrorsStillEndsTheProcess()
+testAGameLinkIsLoggedAndNeverOpened()

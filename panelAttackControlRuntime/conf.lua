@@ -21,6 +21,10 @@ local hooks = require("tools.panelAttackControlRuntime.hooks")
 local window = require("tools.panelAttackControlRuntime.window")
 -- no script can be running this early, so a crash here only has stderr to report to
 love.errorhandler = hooks.unattendedCrash(nil, function() end)
+-- no run ever opens one of the game's links in the player's browser
+hooks.blockLinks(love.system, function(message)
+  io.stderr:write(message .. "\n")
+end)
 
 local repository = love.filesystem.getWorkingDirectory()
 assert(love.filesystem.mountFullPath(repository, "", "read", true), "could not mount the repository at " .. repository)
