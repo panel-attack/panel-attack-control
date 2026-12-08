@@ -313,11 +313,33 @@ function windowless.window()
   end})
 end
 
+local CONTROLLER_EVENTS = {"joystickadded", "joystickremoved", "joystickpressed", "joystickreleased", "joystickaxis", "joystickhat",
+  "joysticksensorupdated", "gamepadpressed", "gamepadreleased", "gamepadaxis", "gamepadsensorupdated"}
+
+---Hides the controllers plugged into the computer from the game, so a player's presses never land in a run nobody watches
+---@param joystick table love.joystick or a stand in
+---@param handlers table love.handlers or a stand in
+function windowless.ignoreControllers(joystick, handlers)
+  joystick.getJoysticks = function()
+    return {}
+  end
+  joystick.getJoystickCount = function()
+    return 0
+  end
+  for _, name in ipairs(CONTROLLER_EVENTS) do
+    -- rawget, as love.handlers raises an error for an event this LÖVE version doesn't have
+    if rawget(handlers, name) then
+      handlers[name] = doNothing
+    end
+  end
+end
+
 ---Puts the stand-ins in place of LÖVE's own, before the game loads
 ---@param love table
 function windowless.install(love)
   love.graphics = windowless.graphics(love.image, love.font)
   love.window = windowless.window()
+  windowless.ignoreControllers(love.joystick, love.handlers)
 end
 
 return windowless
