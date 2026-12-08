@@ -89,6 +89,20 @@ function hooks.blockLinks(system, log)
   end
 end
 
+-- Keeps the master volume at zero, so a run nobody watches makes no sound, while the game reads back the volume it set
+---@param audio table love.audio or a stand in
+function hooks.silenceAudio(audio)
+  local setVolume = audio.setVolume
+  local requestedVolume = audio.getVolume()
+  setVolume(0)
+  audio.setVolume = function(volume)
+    requestedVolume = volume
+  end
+  audio.getVolume = function()
+    return requestedVolume
+  end
+end
+
 ---@class CrashOptions
 ---@field log fun(message: string) where the tool reads a run's failure
 ---@field exit fun(status: integer)

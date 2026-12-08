@@ -32,6 +32,7 @@ love.errorhandler = startupCrash
 
 if window.isNone(run.window) then
   require("tools.panelAttackControlRuntime.windowless").install(love)
+  hooks.silenceAudio(love.audio)
 end
 
 -- loaded by its full path, because this folder's own main.lua is the one love.filesystem sees first

@@ -209,6 +209,21 @@ local function testAGameLinkIsLoggedAndNeverOpened()
   assert(logged[1]:find("https://discord.panelattack.com", 1, true), logged[1])
 end
 
+-- A windowless run plays nothing out loud, whatever master volume the game sets, yet reads back the volume it set
+local function testAWindowlessRunPlaysNoSound()
+  local volume = 1
+  local audio = {setVolume = function(value)
+    volume = value
+  end, getVolume = function()
+    return volume
+  end}
+  hooks.silenceAudio(audio)
+  assert(volume == 0, "silenced at once")
+  audio.setVolume(0.8)
+  assert(volume == 0, "the game's volume never reaches the speakers")
+  assert(audio.getVolume() == 0.8, "the game reads back the volume it set")
+end
+
 testARunningCommandCountsAsAScriptDrivingTheCpuSeat()
 testTheGamesOwnCheckStillCountsBetweenCommands()
 testNoScriptDrivesWhenNeitherIsRunning()
@@ -225,3 +240,4 @@ testTheGameHandlerStillWritesItsCrashLog()
 testACrashNeverOpensAUrl()
 testAGameHandlerThatErrorsStillEndsTheProcess()
 testAGameLinkIsLoggedAndNeverOpened()
+testAWindowlessRunPlaysNoSound()
