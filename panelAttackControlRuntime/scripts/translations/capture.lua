@@ -82,6 +82,13 @@ local function topScene()
   return scenes[#scenes]
 end
 
+-- Picks the tab of the menu screen's current menu through its row of tabs, as a press does, so the row shows the tab picked
+---@param menuScreen MenuScreen
+---@param index integer
+local function pickTab(menuScreen, index)
+  menuScreen.tabsRow.buttonGroup:choose(index)
+end
+
 -- Photographs the screen when it shows a key not yet photographed on its scene, on a label or in text a frame draws without one, or
 -- when the English capture photographed this step, so a key the language's text can't be found in still has a shot of where English
 -- shows it
@@ -257,7 +264,7 @@ function walkLevel(capture, scene, depth)
   local level = menuScreen:getCurrentLevel()
   if level.tabs then
     for index = 1, #level.tabs do
-      menuScreen:pickTab(index)
+      pickTab(menuScreen, index)
       capture.bot:wait(LEVEL_FRAMES)
       walkRows(capture, scene, depth)
     end
@@ -351,7 +358,7 @@ end
 ---@param index integer the tab's index
 ---@param frames integer how long the tab takes to settle
 local function walkLobbyTab(capture, menuScreen, index, frames)
-  menuScreen:pickTab(index)
+  pickTab(menuScreen, index)
   -- before what the tab asked the server for came, as the leaderboard says it is loading
   shootIfNew(capture)
   capture.bot:wait(frames)
@@ -395,7 +402,7 @@ local function shootCrowdedLobby(capture)
   local bot = capture.bot
   local menuScreen = topScene().menuScreen
   local ownId, ownName = GAME.localPlayer.publicId, config.name
-  menuScreen:pickTab(onlineLobby.TABS.players)
+  pickTab(menuScreen, onlineLobby.TABS.players)
   serverMessages.receive(serverMessages.crowdedLobby(ownId, ownName))
   serverMessages.receive(serverMessages.incomingChallenge(ownId, ownName))
   bot:wait(ROW_FRAMES)
@@ -415,7 +422,7 @@ local function shootCrowdedLobby(capture)
   bot:wait(LEVEL_FRAMES)
   -- the leaderboard the tab asks the server for comes first, so it doesn't replace the made up one
   scene.leaderboard = nil
-  menuScreen:pickTab(onlineLobby.TABS.leaderboard)
+  pickTab(menuScreen, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function()
     return scene.leaderboard ~= nil
   end, LEADERBOARD_FRAMES) then
