@@ -56,44 +56,128 @@ local function testACanvasHasTheSizeAskedFor()
   assert(width == 64 and height == 32)
 end
 
-local function testAFontMeasuresText()
-  local font = windowless.graphics(fakeImageApi(1, 1)).newFont(12)
-  assert(font:getWidth("abc") > 0 and font:getHeight() > 0)
-  local width, lines = font:getWrap("abc", 100)
-  assert(type(width) == "number" and lines[1] == "abc")
+-- the fonts the game makes, measured by love.font as LÖVE's own fonts measure: the expected numbers are what the same
+-- calls on real fonts return in a game with a window. The texts have no pairs of letters the font kerns, which LÖVE
+-- measures and love.font can't.
+local JP_FONT = "client/assets/fonts/jp.ttf"
+
+local function testAFontHasTheMetricsOfTheRealFont()
+  local font = windowless.graphics(fakeImageApi(1, 1), love.font).newFont(13, "normal", 1)
+  assert(font:getHeight() == 18 and font:getAscent() == 14 and font:getDescent() == -4, font:getHeight() .. " " .. font:getAscent())
+  assert(font:getBaseline() == 14 and font:getLineHeight() == 1 and font:getDPIScale() == 1)
 end
 
-local function testAFontWrapsAtSpacesAndNewlines()
-  local font = windowless.graphics(fakeImageApi(1, 1)).newFont(12)
-  local width, lines = font:getWrap("aaaa bbbb cc\ndd", font:getWidth("bbbb cc"))
-  assert(table.concat(lines, "|") == "aaaa|bbbb cc|dd", "wrapped into " .. table.concat(lines, "|"))
-  assert(width == font:getWidth("bbbb cc"), "as wide as its widest line, was " .. width)
+local function testAFontWithoutASizeIsLovesDefault()
+  local graphics = windowless.graphics(fakeImageApi(1, 1), love.font)
+  local font = graphics.newFont()
+  assert(font:getHeight() == 18 and font:getWidth("Hello") == 32, font:getHeight() .. " " .. font:getWidth("Hello"))
+  assert(graphics.getFont():getHeight() == 18, "the font in use before any is set is LÖVE's default")
+end
+
+local function testAFontMeasuresTextByItsGlyphs()
+  local font = windowless.graphics(fakeImageApi(1, 1), love.font).newFont(13, "normal", 1)
+  local expected = {["Hello"] = 32, ["a\tb"] = 29, ["a\rb"] = 15, ["ab\ncdef"] = 26, ["  "] = 7, ["W"] = 12, [""] = 0}
+  for text, width in pairs(expected) do
+    assert(font:getWidth(text) == width, string.format("%q is %s wide, not %s", text, font:getWidth(text), width))
+  end
+end
+
+local function testAFontAtTwiceTheDpiMeasuresInPoints()
+  local font = windowless.graphics(fakeImageApi(1, 1), love.font).newFont(13, "normal", 2)
+  assert(font:getHeight() == 18 and font:getAscent() == 14 and font:getDPIScale() == 2)
+  assert(font:getWidth("Hello, World!") == 78.5, font:getWidth("Hello, World!"))
+end
+
+local function testAFontWrapsAsLoveWraps()
+  local font = windowless.graphics(fakeImageApi(1, 1), love.font).newFont(13, "normal", 1)
+  local cases = {
+    {"The quick brown fox jumps", 60, 60, "The quick |brown |fox jumps"},
+    {"aaaa bbbb cc\ndd", 50, 48, "aaaa |bbbb cc|dd"},
+    {"Mississippi", 20, 19, "Mi|ssi|ssi|ppi"},
+    {"a\n\nb\n", 100, 8, "a||b"},
+    {"a  b", 8, 8, "a  |b"},
+    {"  lead", 10, 8, "  |l|e|a|d"},
+    {"x", 0, 0, "x"},
+    {"tab\there now", 30, 28, "tab\t|here |now"},
+  }
+  for _, case in ipairs(cases) do
+    local width, lines = font:getWrap(case[1], case[2])
+    local joined = table.concat(lines, "|")
+    assert(width == case[3] and joined == case[4], string.format("%q at %d wrapped to %q, %s wide", case[1], case[2], joined, width))
+  end
+end
+
+local function testAFontTakesTheGlyphsItLacksFromItsFallbacks()
+  local graphics = windowless.graphics(fakeImageApi(1, 1), love.font)
+  local font = graphics.newFont(14, "normal", 1)
+  local japanese = graphics.newFont(love.filesystem.newFileData(JP_FONT), 14, "normal", 1)
+  assert(font:getWidth("Aあ") == 17 and not font:hasGlyphs("あ"), "a missing glyph is the font's own missing glyph")
+  assert(japanese:getWidth("Aあ") == 24)
+  font:setFallbacks(japanese)
+  assert(font:getWidth("Aあ") == 23 and font:hasGlyphs("あ"), font:getWidth("Aあ"))
+  assert(font:getHeight() == 19, "the height is the font's own")
+end
+
+local function testAFontFromAFileHasThatFontsMetrics()
+  local font = windowless.graphics(fakeImageApi(1, 1), love.font).newFont(JP_FONT, 14, "normal", 1)
+  assert(font:getWidth("Aあ") == 24, font:getWidth("Aあ"))
+end
+
+local function testTheFontSetIsTheFontInUse()
+  local graphics = windowless.graphics(fakeImageApi(1, 1), love.font)
+  local font = graphics.newFont(20)
+  graphics.setFont(font)
+  assert(graphics.getFont() == font)
+  graphics.push("all")
+  local other = graphics.setNewFont(30)
+  assert(graphics.getFont() == other and other:getHeight() > font:getHeight())
+  graphics.pop()
+  assert(graphics.getFont() == font, "pop puts back the font push(\"all\") saved")
+  graphics.reset()
+  assert(graphics.getFont():getHeight() == 18, "reset puts back LÖVE's default font")
 end
 
 local function testTextKnowsTheFontItWasMadeWith()
-  local graphics = windowless.graphics(fakeImageApi(1, 1))
+  local graphics = windowless.graphics(fakeImageApi(1, 1), love.font)
   local font = graphics.newFont(12)
   assert(graphics.newText(font, "abc"):getFont() == font)
   assert(graphics.newTextBatch(font, "abc"):getFont() == font)
   assert(graphics.newText():getFont() == graphics.getFont(), "text made without a font has the current one")
-  local other = graphics.newFont(14)
+  local other = graphics.newFont(24)
   local text = graphics.newText(font, "abc")
   text:setFont(other)
   assert(text:getFont() == other, "a font set later replaces the one it was made with")
+  assert(text:getWidth() == other:getWidth("abc"), "and the text is measured again in it")
 end
 
-local function testTextMeasuresWhatItHolds()
-  local graphics = windowless.graphics(fakeImageApi(1, 1))
-  local font = graphics.newFont(12)
-  local text = graphics.newText(font, "abc")
-  assert(text:getWidth() == font:getWidth("abc") and text:getHeight() == font:getHeight(), "the text it was made with")
-  text:set("abcdef")
-  local width, height = text:getDimensions()
-  assert(width == font:getWidth("abcdef") and height == font:getHeight(), "the text it was set to, " .. width .. "x" .. height)
-  text:set({{1, 1, 1, 1}, "ab", {0, 0, 0, 1}, "cd"})
-  assert(text:getWidth() == font:getWidth("abcd"), "coloured text is measured by its strings")
-  text:setf("abc def", font:getWidth("abc"), "left")
-  assert(text:getWidth() == font:getWidth("abc") and text:getHeight() == 2 * font:getHeight(), "text wrapped at a limit")
+local function testTextMeasuresWhatItHoldsAsLoveDoes()
+  local graphics = windowless.graphics(fakeImageApi(1, 1), love.font)
+  local font = graphics.newFont(13, "normal", 1)
+  local text = graphics.newTextBatch(font, "ab\ncd")
+  local function assertDimensions(expectedWidth, expectedHeight, what)
+    local width, height = text:getDimensions()
+    assert(width == expectedWidth and height == expectedHeight, what .. " is " .. width .. "x" .. height)
+  end
+  assertDimensions(15, 36, "two lines")
+  text:set("abc\n")
+  assertDimensions(22, 18, "a line ended by a newline")
+  text:set("")
+  assertDimensions(0, 0, "nothing")
+  text:setf("The quick brown fox jumps", 60, "left")
+  assertDimensions(60, 54, "text wrapped at a limit")
+  text:setf("a\n\nb\n", 100, "center")
+  assertDimensions(8, 54, "wrapped text with an empty line")
+  assert(text:add("Hello") == 2, "text added is numbered after what is held")
+  assertDimensions(32, 18, "the text added last")
+  assert(text:getWidth(1) == 8 and text:getHeight(1) == 54, "the text held first")
+  text:set({{1, 0, 0, 1}, "ab", {0, 1, 0, 1}, "cd"})
+  assertDimensions(30, 18, "colored text")
+  font:setLineHeight(1.5)
+  assert(font:getHeight() == 18 and font:getLineHeight() == 1.5)
+  text:set("ab\ncd")
+  assertDimensions(15, 54, "lines 1.5 high")
+  text:setf("ab\ncd", 100, "left")
+  assertDimensions(15, 54, "wrapped lines 1.5 high")
 end
 
 local function testAnythingElseAnObjectIsAskedDoesNothing()
@@ -144,10 +228,16 @@ testAnImageFileKeepsItsSizeAtItsScale()
 testAnImageFileIsFreedOnceMeasured()
 testAnImageFromDecodedPixelsIsNotFreed()
 testACanvasHasTheSizeAskedFor()
-testAFontMeasuresText()
-testAFontWrapsAtSpacesAndNewlines()
+testAFontHasTheMetricsOfTheRealFont()
+testAFontWithoutASizeIsLovesDefault()
+testAFontMeasuresTextByItsGlyphs()
+testAFontAtTwiceTheDpiMeasuresInPoints()
+testAFontWrapsAsLoveWraps()
+testAFontTakesTheGlyphsItLacksFromItsFallbacks()
+testAFontFromAFileHasThatFontsMetrics()
+testTheFontSetIsTheFontInUse()
 testTextKnowsTheFontItWasMadeWith()
-testTextMeasuresWhatItHolds()
+testTextMeasuresWhatItHoldsAsLoveDoes()
 testAnythingElseAnObjectIsAskedDoesNothing()
 testAnImageRemembersTheFilterItWasGiven()
 testACanvasRunsWhatIsRenderedToIt()

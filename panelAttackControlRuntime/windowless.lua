@@ -2,13 +2,16 @@
 -- LÖVE starts with no window and refuses to make images, canvases or fonts without one, while the
 -- game's frame loop already skips drawing whenever love.graphics is not active. So everything the
 -- game makes is a stand-in that only knows its size, and every drawing call does nothing. Images
--- keep their real size and scale, which the game checks as it loads them.
+-- keep their real size and scale, which the game checks as it loads them, and fonts measure text as
+-- the real fonts do, through love.font, which works without a window.
+local TextShaper = require("tools.panelAttackControlRuntime.TextShaper")
+
 local windowless = {}
 
 -- the game's 1x canvas, common/engine/consts.lua
 local WIDTH, HEIGHT = 1280, 720
--- a fixed width per character is enough for laying text out that nobody sees
-local CHARACTER_WIDTH, LINE_HEIGHT = 8, 16
+-- the screen's, and so the DPI scale of a font made without one
+local DPI_SCALE = 1
 
 local function doNothing()
 end
@@ -54,51 +57,62 @@ local function standIn(kind, width, height, scale)
   end})
 end
 
----Breaks text into lines no wider than the limit at its spaces and newlines, as LÖVE wraps text; a word wider than
----the limit keeps a line of its own
----@param textFont table
----@param text string
----@param limit number
----@return string[]
-local function wrapLines(textFont, text, limit)
-  local lines = {}
-  for paragraph in (text .. "\n"):gmatch("(.-)\n") do
-    local line = ""
-    for word in paragraph:gmatch("%S+") do
-      local joined = line == "" and word or line .. " " .. word
-      if line ~= "" and textFont:getWidth(joined) > limit then
-        lines[#lines + 1] = line
-        line = word
-      else
-        line = joined
-      end
-    end
-    lines[#lines + 1] = line
+---The strings of text LÖVE takes as a string, a number, or colored text: a table of colors each followed by a string
+---@param held string|number|table|nil
+---@return string
+local function textString(held)
+  if type(held) ~= "table" then
+    return tostring(held or "")
   end
-  return lines
+  local strings = {}
+  for _, part in ipairs(held) do
+    if type(part) ~= "table" then
+      strings[#strings + 1] = tostring(part)
+    end
+  end
+  return table.concat(strings)
 end
 
----A font whose text is CHARACTER_WIDTH a character on LINE_HEIGHT lines
+---A font that measures text as the real font would, see TextShaper
+---@param shaper TextShaper
 ---@return table
-local function font()
-  local object = standIn("Font", 0, LINE_HEIGHT)
+local function font(shaper)
+  local object = standIn("Font", 0, shaper:getHeight(), shaper:getDPIScale())
   local index = getmetatable(object).__index
   local answers = {
-    getWidth = function(_, text) return CHARACTER_WIDTH * #tostring(text or "") end,
-    getHeight = function() return LINE_HEIGHT end,
-    getLineHeight = function() return 1 end,
-    getBaseline = function() return LINE_HEIGHT * 3 / 4 end,
-    getAscent = function() return LINE_HEIGHT * 3 / 4 end,
-    getDescent = function() return -LINE_HEIGHT / 4 end,
-    getWrap = function(self, text, limit)
-      local lines = wrapLines(self, tostring(text or ""), limit)
-      local width = 0
-      for _, line in ipairs(lines) do
-        width = math.max(width, self:getWidth(line))
+    getWidth = function(_, text) return shaper:getWidth(textString(text)) end,
+    getHeight = function() return shaper:getHeight() end,
+    getLineHeight = function() return shaper:getLineHeight() end,
+    setLineHeight = function(_, lineHeight) shaper:setLineHeight(lineHeight) end,
+    getBaseline = function() return shaper:getBaseline() end,
+    getAscent = function() return shaper:getAscent() end,
+    getDescent = function() return shaper:getDescent() end,
+    getKerning = function() return 0 end,
+    hasGlyphs = function(_, ...)
+      for i = 1, select("#", ...) do
+        local glyphs = select(i, ...)
+        local has
+        if type(glyphs) == "number" then
+          has = shaper:hasGlyph(glyphs)
+        else
+          has = shaper:hasGlyphs(glyphs)
+        end
+        if not has then
+          return false
+        end
       end
-      return width, lines
+      return true
+    end,
+    getWrap = function(_, text, limit) return shaper:getWrap(textString(text), limit) end,
+    setFallbacks = function(_, ...)
+      local fallbacks = {}
+      for i, fallback in ipairs({...}) do
+        fallbacks[i] = fallback.shaper
+      end
+      shaper:setFallbacks(fallbacks)
     end,
   }
+  object.shaper = shaper
   getmetatable(object).__index = function(self, name)
     return answers[name] or index(self, name)
   end
@@ -106,47 +120,67 @@ local function font()
   return object
 end
 
----A Text or TextBatch that knows the font it was made with, which the game measures wrapped text in
+---A Text or TextBatch that knows the font it was made with and measures what it holds in it, as LÖVE does
 ---@param kind "Text"|"TextBatch"
 ---@param textFont table
+---@param contents string|table|nil
 ---@return table
 local function text(kind, textFont, contents)
-  local object = standIn(kind, 0, LINE_HEIGHT)
+  local object = standIn(kind, 0, 0)
   local index = getmetatable(object).__index
-  local width, lineCount = 0, 0
+  -- each string held, with its wrap limit if it was given one, and its width and height
+  local held = {}
 
-  -- Measures the string, or the strings of coloured text, wrapped at the limit when there is one
-  local function hold(held, limit)
-    if type(held) == "table" then
-      local strings = {}
-      for _, part in ipairs(held) do
-        if type(part) == "string" then
-          strings[#strings + 1] = part
-        end
-      end
-      held = table.concat(strings)
-    end
-    held = tostring(held or "")
-    if held == "" then
-      width, lineCount = 0, 0
-    elseif limit then
-      local lines
-      width, lines = textFont:getWrap(held, limit)
-      lineCount = #lines
+  local function measure(entry)
+    if entry.limit then
+      entry.width, entry.height = textFont.shaper:measureWrapped(entry.text, entry.limit)
     else
-      width, lineCount = textFont:getWidth(held), 1
+      entry.width, entry.height = textFont.shaper:measure(entry.text)
     end
   end
-  hold(contents)
+  local function add(contents, limit)
+    local entry = {text = textString(contents), limit = limit}
+    measure(entry)
+    held[#held + 1] = entry
+    return #held
+  end
+  local function set(contents, limit)
+    held = {}
+    if textString(contents) ~= "" then
+      add(contents, limit)
+    end
+  end
+  -- the entry numbered, the last one if not given
+  local function entryAt(number)
+    return held[number or #held]
+  end
+  set(contents)
 
   local answers = {
     getFont = function() return textFont end,
-    setFont = function(_, newFont) textFont = newFont end,
-    getWidth = function() return width end,
-    getHeight = function() return lineCount * textFont:getHeight() end,
-    getDimensions = function() return width, lineCount * textFont:getHeight() end,
-    set = function(_, held) hold(held) end,
-    setf = function(_, held, limit) hold(held, limit) end,
+    setFont = function(_, newFont)
+      textFont = newFont
+      for _, entry in ipairs(held) do
+        measure(entry)
+      end
+    end,
+    getWidth = function(_, number)
+      local entry = entryAt(number)
+      return entry and entry.width or 0
+    end,
+    getHeight = function(_, number)
+      local entry = entryAt(number)
+      return entry and entry.height or 0
+    end,
+    getDimensions = function(_, number)
+      local entry = entryAt(number)
+      return entry and entry.width or 0, entry and entry.height or 0
+    end,
+    set = function(_, contents) set(contents) end,
+    setf = function(_, contents, limit) set(contents, limit) end,
+    add = function(_, contents) return add(contents) end,
+    addf = function(_, contents, limit) return add(contents, limit) end,
+    clear = function() held = {} end,
   }
   getmetatable(object).__index = function(self, name)
     return answers[name] or index(self, name)
@@ -174,9 +208,28 @@ end
 
 ---love.graphics for a game with no window
 ---@param images table love.image or a stand in
+---@param fonts table love.font, which works without a window
 ---@return table
-function windowless.graphics(images)
-  local defaultFont = font()
+function windowless.graphics(images, fonts)
+  local function newFont(...)
+    return font(TextShaper.fromNewFontArguments(fonts, DPI_SCALE, ...))
+  end
+  -- LÖVE's default font, made the first time it is in use
+  local defaultFont = nil
+  -- the font set, nil for the default font
+  local currentFont = nil
+  -- what each push saved: the font, for a push of everything
+  local pushed = {}
+  local function getFont()
+    if currentFont then
+      return currentFont
+    end
+    defaultFont = defaultFont or newFont()
+    return defaultFont
+  end
+  local function setFont(newCurrentFont)
+    currentFont = newCurrentFont
+  end
   local graphics = {
     isActive = function() return false end,
     isCreated = function() return false end,
@@ -184,9 +237,26 @@ function windowless.graphics(images)
     getWidth = function() return WIDTH end,
     getHeight = function() return HEIGHT end,
     getPixelDimensions = function() return WIDTH, HEIGHT end,
-    getDPIScale = function() return 1 end,
-    getFont = function() return defaultFont end,
-    setNewFont = function() return defaultFont end,
+    getDPIScale = function() return DPI_SCALE end,
+    getFont = getFont,
+    setFont = setFont,
+    setNewFont = function(...)
+      local newCurrentFont = newFont(...)
+      setFont(newCurrentFont)
+      return newCurrentFont
+    end,
+    push = function(stack)
+      pushed[#pushed + 1] = {all = stack == "all", font = currentFont}
+    end,
+    pop = function()
+      local saved = table.remove(pushed)
+      if saved and saved.all then
+        currentFont = saved.font
+      end
+    end,
+    reset = function()
+      currentFont = nil
+    end,
     getBackgroundColor = function() return 0, 0, 0, 1 end,
     getColor = function() return 1, 1, 1, 1 end,
     getBlendMode = function() return "alpha", "alphamultiply" end,
@@ -194,10 +264,10 @@ function windowless.graphics(images)
     getRendererInfo = function() return "none", "0", "none", "none" end,
     newImage = function(source, settings) return image(images, source, settings) end,
     newCanvas = function(width, height) return standIn("Canvas", width or WIDTH, height or HEIGHT) end,
-    newFont = function() return font() end,
+    newFont = newFont,
     newQuad = function(_, _, width, height) return standIn("Quad", width or 0, height or 0) end,
-    newText = function(textFont, contents) return text("Text", textFont or defaultFont, contents) end,
-    newTextBatch = function(textFont, contents) return text("TextBatch", textFont or defaultFont, contents) end,
+    newText = function(textFont, contents) return text("Text", textFont or getFont(), contents) end,
+    newTextBatch = function(textFont, contents) return text("TextBatch", textFont or getFont(), contents) end,
     newSpriteBatch = function() return standIn("SpriteBatch", 0, 0) end,
     newShader = function() return standIn("Shader", 0, 0) end,
     newMesh = function() return standIn("Mesh", 0, 0) end,
@@ -232,7 +302,7 @@ function windowless.window()
     isMaximized = function() return false end,
     isMinimized = function() return false end,
     hasFocus = function() return false end,
-    getDPIScale = function() return 1 end,
+    getDPIScale = function() return DPI_SCALE end,
     getTitle = function() return "" end,
     setMode = takeMode,
     updateMode = takeMode,
@@ -246,7 +316,7 @@ end
 ---Puts the stand-ins in place of LÖVE's own, before the game loads
 ---@param love table
 function windowless.install(love)
-  love.graphics = windowless.graphics(love.image)
+  love.graphics = windowless.graphics(love.image, love.font)
   love.window = windowless.window()
 end
 

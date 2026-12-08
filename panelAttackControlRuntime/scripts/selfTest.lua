@@ -7,6 +7,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.HooksTests",
   "tools.panelAttackControlRuntime.tests.WindowTests",
   "tools.panelAttackControlRuntime.tests.WindowlessTests",
+  "tools.panelAttackControlRuntime.tests.FontFileTests",
   "tools.panelAttackControlRuntime.tests.ScriptRunnerTests",
   "tools.panelAttackControlRuntime.tests.JobQueueTests",
   "tools.panelAttackControlRuntime.tests.CleanSlateTests",
