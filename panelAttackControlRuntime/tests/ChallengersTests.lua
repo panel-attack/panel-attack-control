@@ -121,8 +121,8 @@ challenger = Challengers.next({mixed[1]}, nil, rivals, {})
 assert(challenger == nil, "a rival that is not playable is left waiting")
 assert(Challengers.next({}, nil, rivals, {["12090"] = true}) == nil, "nobody waiting is nobody to play")
 
--- With nobody waiting, the host challenges a playable rival in the lobby and out of a room, the one it
--- has played least today first, never itself.
+-- With nobody waiting, the host challenges a playable rival in the lobby and out of a room, never itself. Among rivals
+-- rated alike, or unrated as these are, the one it has played least today goes first.
 local lobbyPlayers = {
   ["11961"] = {name = "EASY_CPU"},
   ["11962"] = {name = "HARD_CPU"},
@@ -153,3 +153,27 @@ assert(not rankable["11984"], "a rival past the server's rating spread is not pl
 assert(rankable["12090"], "a rival with no rating is still tried")
 rankable = Challengers.rivalsInRatingRange(everyone, {["11984"] = {ratings = {TWO_PLAYER_VS = 2400}}}, "11961")
 assert(rankable["11984"], "a host with no rating of its own tries every rival")
+
+-- The rival rated closest to the host goes first, as the even game is worth the most rating; one with no rating goes
+-- after every rated one.
+local ladder = {
+  ["11961"] = {name = "CPU_JB_Silver", ratings = {TWO_PLAYER_VS = 1000}},
+  ["12087"] = {name = "Panel_noob_CPU", ratings = {TWO_PLAYER_VS = 720}},
+  ["12088"] = {name = "Panel_copper_CPU", ratings = {TWO_PLAYER_VS = 900}},
+  ["12090"] = {name = "Panel_silver_CPU", ratings = {TWO_PLAYER_VS = 1250}},
+  ["12091"] = {name = "Unplaced_CPU", ratings = {}},
+}
+local ladderRivals = {["12087"] = true, ["12088"] = true, ["12090"] = true, ["12091"] = true}
+assert(Challengers.rivalToChallenge(ladder, "11961", ladderRivals, {["12088"] = 30}) == "12088",
+       "the closest rated rival is challenged however often it was played today")
+assert(Challengers.rivalToChallenge(ladder, "11961", {["12087"] = true, ["12091"] = true}, {["12087"] = 50}) == "12087",
+       "a rated rival goes ahead of an unrated one")
+ladder["12090"].ratings.TWO_PLAYER_VS = 1100
+assert(Challengers.rivalToChallenge(ladder, "11961", ladderRivals, {["12088"] = 2, ["12090"] = 1}) == "12090",
+       "rivals rated as close go to the one played least today")
+
+-- A room against a rival is a first-to-five set, cut short when the day's ranked games against it run out.
+assert(not Challengers.rivalRoomOver(4, 4, 10), "four all is still going")
+assert(Challengers.rivalRoomOver(5, 2, 10), "the host reaching five ends it")
+assert(Challengers.rivalRoomOver(3, 5, 10), "so does the rival")
+assert(Challengers.rivalRoomOver(1, 1, 0), "no ranked games left today ends it")

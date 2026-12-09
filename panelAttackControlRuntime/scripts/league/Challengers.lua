@@ -155,22 +155,34 @@ function Challengers.next(waiting, lastName, rivals, playable)
   return nil, false
 end
 
----The playable rival the host challenges when nobody is waiting: one in the lobby and out of a room, the one
----played least today first, then in public id order. Never the host itself.
+---The playable rival the host challenges when nobody is waiting: one in the lobby and out of a room, the one rated
+---closest to the host first, as an even game is worth the most rating, then the one played least today, then in public
+---id order. A rival with no rating, or any rival while the host has none, goes after every rated one. Never the host.
 ---@param lobbyPlayers table the lobby's players by public id
 ---@param localId any the host's public id
 ---@param playable table<string, true>
 ---@param gamesToday table<string, integer>
 ---@return any? publicId as the lobby keys it
 function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesToday)
-  local candidates = {}
+  local hostRating
+  for publicId, player in pairs(lobbyPlayers) do
+    if tostring(publicId) == tostring(localId) then
+      hostRating = versusRating(player)
+    end
+  end
+  local candidates, ratingGap = {}, {}
   for publicId, player in pairs(lobbyPlayers) do
     local id = tostring(publicId)
     if playable[id] and id ~= tostring(localId) and not player.roomNumber then
       candidates[#candidates + 1] = publicId
+      local rivalRating = versusRating(player)
+      ratingGap[publicId] = (hostRating and rivalRating) and math.abs(hostRating - rivalRating) or math.huge
     end
   end
   table.sort(candidates, function(left, right)
+    if ratingGap[left] ~= ratingGap[right] then
+      return ratingGap[left] < ratingGap[right]
+    end
     local leftGames, rightGames = gamesToday[tostring(left)] or 0, gamesToday[tostring(right)] or 0
     if leftGames ~= rightGames then
       return leftGames < rightGames
@@ -206,6 +218,20 @@ end
 ---@return boolean
 function Challengers.setOver(firstTo, championWins, challengerWins)
   return championWins >= firstTo or challengerWins >= firstTo
+end
+
+-- wins that decide a set against a rival, after which the host goes back to the lobby, where anyone else waiting
+-- goes first
+local RIVAL_FIRST_TO = 5
+
+---Whether a room against a rival is over: its first-to set is decided, or no ranked games against the rival are
+---left today.
+---@param championWins integer
+---@param rivalWins integer
+---@param rankedGamesLeft integer
+---@return boolean
+function Challengers.rivalRoomOver(championWins, rivalWins, rankedGamesLeft)
+  return Challengers.setOver(RIVAL_FIRST_TO, championWins, rivalWins) or rankedGamesLeft <= 0
 end
 
 -- the style a level preset belongs to; classic presets have a difficulty and no level
