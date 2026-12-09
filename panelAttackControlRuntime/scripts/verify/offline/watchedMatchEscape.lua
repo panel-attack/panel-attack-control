@@ -23,10 +23,11 @@ return function(bot)
   if game.letWatchersLeave then
     game:letWatchersLeave()
   end
+  -- the scene takes the escape among its presses, and a scene that left the stack gets no update after them
   local left
-  local update = game.update
-  game.update = function(scene, dt)
-    update(scene, dt)
+  local dispatchPresses = game.dispatchPresses
+  game.dispatchPresses = function(scene, dt)
+    dispatchPresses(scene, dt)
     if inputManager.allKeys.isDown.escape and not left then
       local scenes = GAME.navigationStack.scenes
       left = {aborted = scene.match.engine.aborted, top = sceneNames.of(scenes[#scenes])}
@@ -34,7 +35,7 @@ return function(bot)
   end
   bot:shot("watched-match")
   bot:tap("escape", 10)
-  game.update = update
+  game.dispatchPresses = dispatchPresses
   if not left then
     bot:fail("the watched match never saw the escape")
   end
