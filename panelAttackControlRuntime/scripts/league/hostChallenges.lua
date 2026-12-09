@@ -8,7 +8,7 @@
 --- @arg entry  What the host is called in the tally, its league entry and difficulty
 --- @arg firstTo  Wins that decide a set, 10 by default
 --- @arg level  The level the champion plays at, 10 by default whatever the profile says
---- @arg difficulty  A named CPU difficulty (copper, bronze, silver, gold) the CPU plays at, full strength when left out
+--- @arg difficulty  A named CPU difficulty (copper, bronze, silver, gold, platinum) the CPU plays at, full strength when left out
 --- @arg tallyFile  The file each set's line is appended to
 --- @arg stopFile  The champion leaves the lobby once this file exists, checked between sets only
 --- @arg loginFile  The file the server's answer to the login is written to
