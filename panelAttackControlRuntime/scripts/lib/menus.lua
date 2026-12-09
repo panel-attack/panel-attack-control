@@ -1,5 +1,6 @@
 -- Shares menu navigation, character select and match flows between verification scripts.
 local Localization = require("client.src.localization")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
 ---@class VerifyMenus
 local menus = {}
@@ -46,7 +47,7 @@ local NEW_MENU_PATHS = {
 local OPTIONS_PAGES = {
   op_debug = {pane = "menu_developer"},
   op_about = {pane = "op_about"},
-  ["Modify User ID"] = {path = {"menu_settings", "menu_profile", "menu_edit_online_id"}, scene = "SetUserIdMenu"},
+  ["Modify User ID"] = {path = {"menu_settings", "menu_profile", "menu_edit_online_id"}, scene = "SetUserIdMenuScene"},
 }
 -- the rows of the nested main menu that start what each entry of the old local mode menu started
 local NEW_LOCAL_MODE_PATHS = {
@@ -65,10 +66,10 @@ end
 -- Returns the scene a training match plays in: its own scene where the checkout has one, the plain game scene before that
 ---@return string
 function menus.trainingGameScene()
-  if love.filesystem.getInfo("client/src/scenes/TrainingGame.lua") then
-    return "TrainingGame"
+  if sceneNames.exists("TrainingGameScene") then
+    return "TrainingGameScene"
   end
-  return "GameBase"
+  return "GameBaseScene"
 end
 
 -- Opens the rows of the nested main menu one after another
@@ -136,7 +137,7 @@ end
 -- the title screen and builds a fresh main menu before it starts one
 ---@param bot ScriptBot
 function menus.toMainMenu(bot)
-  bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
 end
 
 -- Highlights the main menu entry whose localization key contains the given text and opens it,
@@ -156,7 +157,7 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
     end
     bot:tap("z", 30)
   end
-  bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
   -- the entry has opened its scene by now, so a wrong name fails in a second rather than after the long wait
   if sceneName then
     bot:waitForScene(sceneName, 60)
@@ -174,10 +175,10 @@ function menus.openOptionsPage(bot, entry)
   elseif page then
     menus.toMenuScreenHome(bot)
     menus.openMenuScreenPath(bot, page.path)
-    bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
+    bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
     bot:waitForScene(page.scene, 60)
   else
-    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
     menus.chooseEntry(bot, entry, true)
   end
 end
@@ -206,7 +207,7 @@ function menus.openSettingsPane(bot, title)
   menus.toMenuScreenHome(bot)
   menus.openMenuScreenPath(bot, {"menu_settings", title})
   -- a row such as Controls opens a scene of its own rather than a level
-  if bot:scene() ~= "MainMenu" then
+  if bot:scene() ~= "MainMenuScene" then
     return
   end
   if menus.activeLevelTitle() ~= title then
@@ -230,7 +231,7 @@ local function pickLanguage(bot, code)
     bot:fail("no " .. name .. " row in Language, highlighted: " .. tostring(bot:selectedText()))
   end
   bot:tap("z", 30)
-  if config.language_code ~= code or bot:scene() ~= "MainMenu" then
+  if config.language_code ~= code or bot:scene() ~= "MainMenuScene" then
     bot:fail("choosing " .. name .. " did not change the language in place: " .. bot:stateSummary())
   end
 end
@@ -268,7 +269,7 @@ function menus.openSelectedReplay(bot)
     bot:shot("replay-info")
   end
   bot:tap("z", 20)
-  bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
+  bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
 end
 
 -- Goes up a folder in the replay browser with Backspace, failing if it stayed in the same one
@@ -292,12 +293,12 @@ end
 ---@param bot ScriptBot
 function menus.leaveReplayBrowser(bot)
   for _ = 1, 8 do
-    if bot:scene() == "MainMenu" then
+    if bot:scene() == "MainMenuScene" then
       return
     end
     bot:tap("escape", 15)
   end
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
 end
 
 -- Opens the input configuration: the Controls pane of Settings on the nested main menu, its own scene on the old one
@@ -306,14 +307,14 @@ function menus.openInputConfiguration(bot)
   if menus.onMenuScreen() then
     menus.openSettingsPane(bot, "menu_controls")
   else
-    menus.openMainMenuEntry(bot, "mm_configure", "InputConfigMenu")
+    menus.openMainMenuEntry(bot, "mm_configure", "InputConfigMenuScene")
   end
 end
 
 -- Leaves the input configuration for the main menu, which saves its bindings
 ---@param bot ScriptBot
 function menus.leaveInputConfiguration(bot)
-  if bot:scene() == "MainMenu" then
+  if bot:scene() == "MainMenuScene" then
     bot:tap("escape", 20)
     if menus.activeLevelTitle() == "menu_controls" then
       bot:fail("escape did not leave Controls: " .. bot:stateSummary())
@@ -322,7 +323,7 @@ function menus.leaveInputConfiguration(bot)
     -- back leaves at once from the screen whose Back is in a row of buttons, and goes to the back entry first on the older one
     for _ = 1, 2 do
       bot:tap("escape", 20)
-      if bot:scene() == "MainMenu" then
+      if bot:scene() == "MainMenuScene" then
         return
       end
     end
@@ -335,11 +336,11 @@ end
 ---@param bot ScriptBot
 function menus.openModManagement(bot)
   if menus.onMenuScreen() then
-    menus.openMainMenuEntry(bot, "mod_manage_title", "ModManagement")
+    menus.openMainMenuEntry(bot, "mod_manage_title", "ModManagementScene")
   else
-    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
     menus.chooseEntry(bot, "mod_manage_title", true)
-    bot:waitForScene("ModManagement", 120)
+    bot:waitForScene("ModManagementScene", 120)
   end
 end
 
@@ -669,7 +670,7 @@ function menus.leaveSetup(bot, setupScene, destination, backKey)
   end
   bot:tap(backKey, 30)
   bot:waitForSceneToEnd(setupScene, menus.SCENE_FRAMES)
-  bot:waitForScene(destination or "MainMenu", 60)
+  bot:waitForScene(destination or "MainMenuScene", 60)
 end
 
 -- Opens a mode of the old local mode menu, through the rows of the nested main menu that start it when there is one
@@ -694,14 +695,14 @@ function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   menus.toMainMenu(bot)
   local nested = menus.onMenuScreen()
   menus.openLocalMode(bot, modeEntry)
-  bot:waitForScene("CharacterSelect2p", 60)
+  bot:waitForScene("CharacterSelect2pScene", 60)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   bot:shot("character-select-2p")
 
   menus.readyPlayers(bot, 2, gameScene)
   menus.checkClockRuns(bot)
   menus.topOut(bot, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise})
-  local result = menus.dismissResult(bot, nil, "CharacterSelect2p")
+  local result = menus.dismissResult(bot, nil, "CharacterSelect2pScene")
   local winners = result.winners or 0
   if winners == 1 and not string.find(result.resultText, loc("ss_p_wins", ""), 1, true) then
     bot:fail("one winner but the result reads '" .. tostring(result.resultText) .. "'")
@@ -711,11 +712,11 @@ function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   bot:log("result: " .. tostring(result.resultText) .. ", wins " .. tostring(result.p1Wins) .. "-" .. tostring(result.p2Wins))
 
   if nested then
-    menus.leaveSetup(bot, "CharacterSelect2p")
+    menus.leaveSetup(bot, "CharacterSelect2pScene")
   else
-    menus.leaveSetup(bot, "CharacterSelect2p", "LocalGameModeSelectionScene")
+    menus.leaveSetup(bot, "CharacterSelect2pScene", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, "back", true)
-    bot:waitForScene("MainMenu", 60)
+    bot:waitForScene("MainMenuScene", 60)
   end
 end
 

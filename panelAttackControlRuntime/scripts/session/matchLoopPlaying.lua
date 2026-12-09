@@ -11,7 +11,7 @@ return function(bot)
   local takeTurn = bot:arg("play", "random") == "cpu" and cpuPlay.turn or cpuPlay.mashingTurn
   bot:log("driving with the " .. driver.kind .. " playing " .. bot:arg("play", "random"))
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
 
   local matchNumber = 0
   while true do
@@ -42,27 +42,27 @@ return function(bot)
       return state.wantsReady == true
     end, 5, 45)
 
-    if bot:scene() == "CharacterSelectVsSelf" then
+    if bot:scene() == "CharacterSelectVsSelfScene" then
       bot:waitForState(function(state)
-        return state.scene ~= "CharacterSelectVsSelf"
+        return state.scene ~= "CharacterSelectVsSelfScene"
       end, 600)
     end
 
-    bot:waitForScene("VsSelfGame", menus.SCENE_FRAMES)
+    bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
     bot:log(string.format("match %d started on frame %d | %s", matchNumber, bot:frame(), bot:stateSummary()))
 
     local swaps = 0
-    while bot:scene() == "VsSelfGame" and not bot:matchEnded() do
+    while bot:scene() == "VsSelfGameScene" and not bot:matchEnded() do
       swaps = swaps + takeTurn(bot, driver, swaps)
     end
 
     bot:log(string.format("match %d ended on frame %d after %d swaps", matchNumber, bot:frame(), swaps))
 
     bot:waitSeconds(1.5)
-    while bot:scene() == "VsSelfGame" do
+    while bot:scene() == "VsSelfGameScene" do
       bot:tap("z", 30)
     end
 
-    bot:waitForScene("CharacterSelectVsSelf", 600)
+    bot:waitForScene("CharacterSelectVsSelfScene", 600)
   end
 end

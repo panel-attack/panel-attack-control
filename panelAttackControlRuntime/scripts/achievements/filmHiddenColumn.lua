@@ -45,7 +45,7 @@ local function chooseBronze(bot)
     bot:fail("no " .. PRESET .. " pattern")
   end
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelf", 60)
+  bot:waitForScene("CharacterSelectVsSelfScene", 60)
 end
 
 ---@param bot ScriptBot
@@ -65,11 +65,11 @@ return function(bot)
   local every = tonumber(bot:arg("every", "3"))
   coverLeftColumn()
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
+  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
   chooseBronze(bot)
   menus.claimDevices(bot, {"z"})
   chooseLevel(bot)
-  menus.startMatch(bot, "CharacterSelectVsSelf", "GameBase")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "GameBaseScene")
   for frame = 1, seconds * 60 / every do
     bot:shot(string.format("frame-%05d", frame))
     -- parks the cursor on the hidden column a second in, so the clip shows it is drawn over the cover

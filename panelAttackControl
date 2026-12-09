@@ -707,7 +707,7 @@ def overview_help(scripts=SCRIPTS):
         section("GLOBAL FLAGS, before the command", GLOBAL_FLAGS),
         section("FLAGS", HELP_FLAG),
         "EXAMPLES\n  $ {0} test --filter=StackTests\n  $ {0} verify/vsSelfMatch\n"
-        "  $ {0} run --queue verify/openMenuEntry --entry=mm_options --scene=OptionsMenu".format(PROGRAM),
+        "  $ {0} run --queue verify/openMenuEntry --entry=mm_options --scene=OptionsMenuScene".format(PROGRAM),
         LEARN_MORE,
     ])
 

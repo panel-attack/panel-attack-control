@@ -11,7 +11,7 @@ local training = require("tools.panelAttackControlRuntime.scripts.lib.training")
 local DEFAULT_LEVEL = 10
 
 -- the one UI system plays training in a scene of its own, the earlier menus in the plain game scene
-local TRAINING_GAME = love.filesystem.getInfo("client/src/scenes/TrainingGame.lua") and "TrainingGame" or "GameBase"
+local TRAINING_GAME = menus.trainingGameScene()
 
 local MEASUREMENTS = {
   "combosOfFourOrMore", "combosOfEightOrMore", "sevenOrElevenPlusCombos", "chainSteps", "exactThreeChainsInTenMinutes",
@@ -19,14 +19,14 @@ local MEASUREMENTS = {
 }
 
 local MODES = {
-  timeattack = {entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame", mode = "timeattack"},
-  endless = {entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame", mode = "endless"},
-  vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", mode = "vsSelf"},
-  factory = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = TRAINING_GAME, mode = "training",
+  timeattack = {entry = "mm_1_time", setup = "TimeAttackMenuScene", game = "TimeAttackGameScene", mode = "timeattack"},
+  endless = {entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", mode = "endless"},
+  vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", mode = "vsSelf"},
+  factory = {entry = "mm_1_training", setup = "CharacterSelectVsSelfScene", game = TRAINING_GAME, mode = "training",
              preset = "factory"},
-  training6x3 = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = TRAINING_GAME, mode = "training",
+  training6x3 = {entry = "mm_1_training", setup = "CharacterSelectVsSelfScene", game = TRAINING_GAME, mode = "training",
                  preset = "6x3", width = 6, height = 3},
-  largeGarbage = {entry = "mm_1_training", setup = "CharacterSelectVsSelf", game = TRAINING_GAME, mode = "training",
+  largeGarbage = {entry = "mm_1_training", setup = "CharacterSelectVsSelfScene", game = TRAINING_GAME, mode = "training",
                   preset = "large_garbage", level = 8},
 }
 
@@ -59,7 +59,7 @@ local function chooseTraining(bot, setup)
     training.choosePattern(bot, setup.preset)
   end
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelf", 60)
+  bot:waitForScene("CharacterSelectVsSelfScene", 60)
 end
 
 -- Switches a classic setup to modern with the style toggle, so the level selection shows
@@ -106,7 +106,7 @@ return function(bot)
   end
 
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, setup.entry, setup.mode == "training" and "TrainingMenu" or setup.setup)
+  menus.openMainMenuEntry(bot, setup.entry, setup.mode == "training" and "TrainingMenuScene" or setup.setup)
   if setup.mode == "training" then
     chooseTraining(bot, setup)
   end
@@ -145,6 +145,6 @@ return function(bot)
   if measurements.raiseLetGo ~= 0 then
     bot:fail("raise counted as let go though it was held throughout")
   end
-  menus.leaveSetup(bot, setup.setup, setup.mode == "training" and "TrainingMenu" or nil)
+  menus.leaveSetup(bot, setup.setup, setup.mode == "training" and "TrainingMenuScene" or nil)
   bot:quit()
 end

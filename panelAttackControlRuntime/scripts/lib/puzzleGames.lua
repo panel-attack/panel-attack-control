@@ -43,7 +43,7 @@ function puzzleGames.toOfferedPuzzle(bot, keys)
   bot:wait(menus.RESULT_LOCK_FRAMES)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function(state)
-    return state.scene == "PuzzleGame" and state.resultText == nil
+    return state.scene == "PuzzleGameScene" and state.resultText == nil
   end, menus.SCENE_FRAMES) then
     bot:fail("no puzzle was offered after the result: " .. bot:stateSummary())
   end
@@ -57,7 +57,7 @@ end
 function puzzleGames.startPuzzleAt(bot, indices, puzzleIndex)
   local menu = gameState.currentScene()
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
 end
 

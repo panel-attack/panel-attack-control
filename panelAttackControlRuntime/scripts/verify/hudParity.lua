@@ -5,18 +5,18 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SETUPS = {
-  vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame"},
-  endless = {entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame"},
-  timeAttack = {entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame"},
+  vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene"},
+  endless = {entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene"},
+  timeAttack = {entry = "mm_1_time", setup = "TimeAttackMenuScene", game = "TimeAttackGameScene"},
 }
 
 ---@param bot ScriptBot
 local function startPuzzle(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {"z"})
   menus.chooseEntry(bot, "Classic", true)
   menus.chooseEntry(bot, loc("start"), true)
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 end
 
 ---@param bot ScriptBot
@@ -27,9 +27,9 @@ local function startTwoPlayer(bot)
     menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, "vs", true)
   end
-  bot:waitForScene("CharacterSelect2p", 120)
+  bot:waitForScene("CharacterSelect2pScene", 120)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
-  menus.readyPlayers(bot, 2, "GameBase")
+  menus.readyPlayers(bot, 2, "GameBaseScene")
 end
 
 return function(bot)

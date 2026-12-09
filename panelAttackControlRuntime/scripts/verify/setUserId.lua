@@ -12,7 +12,7 @@ local function openUserIdScreen(bot, nested)
     menus.openOptionsPage(bot, "Modify User ID")
   else
     menus.chooseEntry(bot, "panelattack.com", true)
-    bot:waitForScene("SetUserIdMenu", 120)
+    bot:waitForScene("SetUserIdMenuScene", 120)
   end
   bot:wait(30)
 end
@@ -30,7 +30,7 @@ end
 return function(bot)
   menus.toMainMenu(bot)
   local nested = menus.onMenuScreen()
-  local returnScene = nested and "MainMenu" or "OptionsMenu"
+  local returnScene = nested and "MainMenuScene" or "OptionsMenuScene"
   if not nested then
     menus.openOptionsPage(bot, "Modify User ID")
   end

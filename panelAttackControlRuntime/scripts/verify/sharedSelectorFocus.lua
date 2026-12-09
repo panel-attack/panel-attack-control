@@ -107,7 +107,7 @@ return function(bot)
   local selector = bot:arg("selector") or "stageSelection"
   menus.toMainMenu(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2p", 60)
+  bot:waitForScene("CharacterSelect2pScene", 60)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})
 
   for _, first in ipairs({1, 2}) do

@@ -23,7 +23,7 @@ return function(bot)
     bot:fail("no puzzle " .. index .. " in " .. bot:arg("file", DEFAULT_FILE))
   end
 
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   bot:log("press a button on the controller you want to play with")
   bot:waitForState(function(state)
     return state.hasDevice == true and not state.overlayActive
@@ -37,13 +37,13 @@ return function(bot)
   local root = PuzzleSet("use cases", "", {}, sets)
   menu.currentPuzzleSetIndices = {1}
   menu:startGame(root, PuzzleSetIterator.makePuzzleSetIterator(root, {1}, index))
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 
   local stagedWidth, stagedHeight = string.match(bot:arg("staged", "6x12"), "^(%d+)x(%d+)$")
   local attempt = 0
   while true do
     bot:waitForState(function()
-      return bot:scene() == "PuzzleGame" and not bot:matchEnded()
+      return bot:scene() == "PuzzleGameScene" and not bot:matchEnded()
     end, PATIENCE_FRAMES)
     if stagedWidth then
       gameState.currentScene().match.stacks[1].engine.incomingGarbage:push({width = tonumber(stagedWidth), height = tonumber(stagedHeight),

@@ -24,8 +24,8 @@ end
 
 -- the modes played after Invisible Area that must show every column: the Single Player row, its setup and game scenes
 local LATER_MODES = {
-  {row = "menu_endless", setup = "EndlessMenu", game = "EndlessGame", shot = "endless-match"},
-  {row = "menu_vs_yourself", setup = "CharacterSelectVsSelf", game = "VsSelfGame", shot = "vs-self-match"},
+  {row = "menu_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", shot = "endless-match"},
+  {row = "menu_vs_yourself", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", shot = "vs-self-match"},
 }
 
 -- Opens a Single Player row from the main menu, which leaving a mode returns to inside Single Player
@@ -39,7 +39,7 @@ local function openSinglePlayerMode(bot, mode)
     bot:fail("no row " .. mode.row .. ", highlighted: " .. tostring(bot:selectedText()))
   end
   bot:tap("z", 30)
-  bot:waitForSceneToEnd("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
   bot:waitForScene(mode.setup, 60)
 end
 
@@ -64,7 +64,7 @@ return function(bot)
   end
 
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
+  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
   menus.chooseEntry(bot, "achievement_category_special_missions", true)
   local level = GAME.navigationStack:getActiveScene().menuScreen:getCurrentLevel()
   if level.title ~= "achievement_category_special_missions" then
@@ -72,10 +72,10 @@ return function(bot)
   end
   bot:shot("special-missions")
   menus.chooseEntry(bot, "special_mission_invisible_area", true)
-  bot:waitForScene("CharacterSelectVsSelf", 60)
+  bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.claimDevices(bot, {"z"})
   chooseLevel(bot, LEVEL)
-  menus.startMatch(bot, "CharacterSelectVsSelf", "TrainingGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "TrainingGameScene")
   menus.checkClockRuns(bot)
   local stack = localStack(bot)
   bot:log("hidden columns " .. tostring(stack.hiddenColumns))
@@ -85,7 +85,7 @@ return function(bot)
   bot:wait(240)
   bot:shot("invisible-area-match")
   menus.topOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "CharacterSelectVsSelf")
+  menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   GAME.achievements.evaluate = evaluate
 
   if not evaluated then
@@ -100,7 +100,7 @@ return function(bot)
     bot:fail("the match was not evaluated as Invisible Area's setup")
   end
 
-  menus.leaveSetup(bot, "CharacterSelectVsSelf", "TrainingMenu")
+  menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
   -- out of Special Missions, then out of Training
   bot:tap("escape", 20)
   bot:tap("escape", 20)
@@ -123,11 +123,11 @@ return function(bot)
     menus.leaveSetup(bot, mode.setup)
   end
 
-  openSinglePlayerMode(bot, {row = "menu_training", setup = "TrainingMenu"})
+  openSinglePlayerMode(bot, {row = "menu_training", setup = "TrainingMenuScene"})
   training.choosePattern(bot, "factory")
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelf", 60)
-  menus.startMatch(bot, "CharacterSelectVsSelf", "TrainingGame")
+  bot:waitForScene("CharacterSelectVsSelfScene", 60)
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "TrainingGameScene")
   menus.checkClockRuns(bot)
   local factoryStack = localStack(bot)
   bot:log("factory hidden columns " .. tostring(factoryStack.hiddenColumns))

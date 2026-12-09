@@ -18,7 +18,7 @@ return function(bot)
   local puzzleLevel = config.puzzle_level
   config.puzzle_level = SOLUTION_LEVEL
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local keys = menus.PLAYER_KEYS[menus.claimedKeyboard(bot)]
 
@@ -40,7 +40,7 @@ return function(bot)
   menus.expectResult(bot, loc("pl_you_win"), "combo-won")
   bot:log("the solution's five swaps made the +5 and won the puzzle")
   puzzleGames.toOfferedPuzzle(bot, keys)
-  menus.abortMatch(bot, "PuzzleMenu")
+  menus.abortMatch(bot, "PuzzleMenuScene")
 
   puzzleGames.startPuzzle(bot, CHAIN_COMBO_SET, 1)
   bot:shot("chain-combo-start")

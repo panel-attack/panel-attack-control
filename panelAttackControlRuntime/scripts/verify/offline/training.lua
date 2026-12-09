@@ -29,20 +29,20 @@ end
 ---@param bot ScriptBot
 local function playMatch(bot)
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelf", 60)
+  bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelf", menus.trainingGameScene())
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", menus.trainingGameScene())
   menus.checkClockRuns(bot)
   bot:shot("training-match")
   menus.topOut(bot, {"c"})
-  local result = menus.dismissResult(bot, nil, "CharacterSelectVsSelf")
+  local result = menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   bot:log("training result: " .. tostring(result.resultText))
-  menus.leaveSetup(bot, "CharacterSelectVsSelf", "TrainingMenu")
+  menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
 end
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
+  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
 
   selectPattern(bot)
   if not isCustom(bot:entryValue()) then
@@ -71,6 +71,6 @@ return function(bot)
 
   playMatch(bot)
   menus.backOutOfMenu(bot)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   bot:quit()
 end

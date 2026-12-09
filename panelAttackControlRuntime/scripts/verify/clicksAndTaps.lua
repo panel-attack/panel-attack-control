@@ -129,13 +129,13 @@ local function checkButton(bot)
   local x, y = settledButtonCenter(bot, "mm_options")
   mouseDown(bot, x, y)
   bot:wait(20)
-  if bot:scene() ~= "MainMenu" then
+  if bot:scene() ~= "MainMenuScene" then
     bot:fail("the button acted when the click landed: " .. bot:stateSummary())
   end
   mouseMove(bot, x, y, x + 500, y)
   mouseUp(bot, x + 500, y)
   bot:wait(30)
-  if bot:scene() ~= "MainMenu" then
+  if bot:scene() ~= "MainMenuScene" then
     bot:fail("the button acted on a release outside it: " .. bot:stateSummary())
   end
   bot:log("a click held on the button and released outside it did nothing")
@@ -143,7 +143,7 @@ local function checkButton(bot)
   x, y = settledButtonCenter(bot, "mm_options")
   mouseDown(bot, x, y)
   mouseUp(bot, x, y)
-  bot:waitForScene("OptionsMenu", 120)
+  bot:waitForScene("OptionsMenuScene", 120)
   bot:log("a click released on the button opened the options")
 end
 
@@ -229,7 +229,7 @@ local function checkGridScroll(bot, scene)
   if container.scrollY == scrolledTo then
     bot:fail("the drag did not scroll the list")
   end
-  if activations > 0 or bot:scene() ~= "ModManagement" then
+  if activations > 0 or bot:scene() ~= "ModManagementScene" then
     bot:fail("the drag pressed the button it started on: " .. bot:stateSummary())
   end
 end
@@ -239,7 +239,7 @@ end
 ---@param bot ScriptBot
 local function checkScroll(bot)
   menus.chooseEntry(bot, "mod_manage_title", true)
-  bot:waitForScene("ModManagement", 120)
+  bot:waitForScene("ModManagementScene", 120)
   bot:wait(30)
   local scene = topScene()
   if not scene.rowsMenu then
@@ -289,7 +289,7 @@ local function checkScroll(bot)
   if list.scrollY == scrolledTo then
     bot:fail("the drag did not scroll the list")
   end
-  if bot:scene() ~= "ModManagement" or scene.movingNode ~= nil or #scene.rowItems ~= rowCount
+  if bot:scene() ~= "ModManagementScene" or scene.movingNode ~= nil or #scene.rowItems ~= rowCount
     or (row.statusGroup and row.statusGroup.selectedIndex) ~= statusBefore then
     bot:fail("the drag changed the row it started on: " .. bot:stateSummary())
   end
@@ -331,7 +331,7 @@ end
 
 ---@param bot ScriptBot
 local function checkTextField(bot)
-  menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenu")
+  menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenuScene")
   bot:wait(10)
   local field = topScene().nameField
   field:stopEditing()
@@ -355,12 +355,12 @@ local function checkTextField(bot)
   end
   bot:log("the text field started editing when the click was released inside it")
   bot:tap("escape", 10)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
 end
 
 ---@param bot ScriptBot
 local function checkCarousel(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
   local scene = topScene()
@@ -406,7 +406,7 @@ local function checkCarousel(bot)
   if carousel.selectedId ~= selected then
     bot:fail("dragging back left the carousel on " .. carousel.selectedId .. ", not " .. selected)
   end
-  if bot:scene() ~= "CharacterSelectVsSelf" then
+  if bot:scene() ~= "CharacterSelectVsSelfScene" then
     bot:fail("the drags left character select: " .. bot:stateSummary())
   end
 end
@@ -423,20 +423,20 @@ return function(bot)
   checkSlider(bot)
   checkScroll(bot)
   for _ = 1, 8 do
-    if bot:scene() == "MainMenu" then
+    if bot:scene() == "MainMenuScene" then
       break
     end
     bot:tap("x", 20)
   end
-  bot:waitForScene("MainMenu", 120)
+  bot:waitForScene("MainMenuScene", 120)
   checkScrollingText(bot)
   for _ = 1, 8 do
-    if bot:scene() == "MainMenu" then
+    if bot:scene() == "MainMenuScene" then
       break
     end
     bot:tap("x", 20)
   end
-  bot:waitForScene("MainMenu", 120)
+  bot:waitForScene("MainMenuScene", 120)
   checkTextField(bot)
   checkCarousel(bot)
   love.mouse.isDown = originalIsDown

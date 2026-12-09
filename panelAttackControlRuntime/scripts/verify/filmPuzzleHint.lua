@@ -11,6 +11,7 @@
 --- @arg expect the solution's swaps as row,column pairs separated by ;, for the captions
 --- @arg level the puzzle level to play at, default the profile's
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
@@ -90,7 +91,7 @@ end
 ---@return table? scene the puzzle game on top, if it is
 local function puzzleGame()
   local scene = gameState.currentScene()
-  if scene and scene.name == "PuzzleGame" then
+  if sceneNames.of(scene) == "PuzzleGameScene" then
     return scene
   end
 end
@@ -139,7 +140,7 @@ local function startPuzzle(bot, setName, puzzleIndex)
   end
   menu.currentPuzzleSetIndices = indices
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 end
 
 ---@param bot ScriptBot
@@ -374,7 +375,7 @@ return function(bot)
     GAME.localPlayer:setLevel(tonumber(level))
   end
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   if scenario == "touch" then
     useFinger()
     film.recording = true

@@ -125,7 +125,7 @@ local function host(bot, driver)
       film.caption = bot:arg("guestName", "guest") .. (driver and " quit" or " left")
         .. ": straight back to the lobby with a notification, instead of the old 5 second message screen"
     end
-    return bot:scene() == "Lobby" and not GAME.navigationStack.transition
+    return bot:scene() == "LobbyScene" and not GAME.navigationStack.transition
   end, PARTNER_FRAMES), "the host is back in the lobby after the guest left")
   local backOnFrame = bot:frame()
   bot:log("room closed on frame " .. tostring(leftOnFrame) .. ", lobby on screen with no transition on frame " .. backOnFrame)

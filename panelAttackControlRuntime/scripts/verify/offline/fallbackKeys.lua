@@ -10,15 +10,15 @@ return function(bot)
   end
 
   bot:tap(menus.PLAYER_KEYS[1].start, 40)
-  if bot:scene() ~= "MainMenu" then
+  if bot:scene() ~= "MainMenuScene" then
     bot:fail("return is bound to Start and still opened " .. tostring(bot:scene()))
   end
   bot:tap("kpenter", 10)
-  bot:waitForScene("OptionsMenu", menus.SCENE_FRAMES)
+  bot:waitForScene("OptionsMenuScene", menus.SCENE_FRAMES)
   bot:shot("opened-with-keypad-enter")
   bot:tap("escape", 10)
   bot:tap("escape", 10)
-  bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
   bot:log("return opened nothing, keypad enter opened the options and escape left them")
   bot:quit()
 end

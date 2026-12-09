@@ -32,6 +32,6 @@ return function(bot)
   bot:log("scrolled to " .. scrolledTo .. ", the text is " .. label.layoutRect.height .. " high in " .. container.layoutRect.height)
   bot:shot("mod-warning-scrolled")
   bot:tap("escape", 10)
-  bot:waitForScene("MainMenu", 120)
+  bot:waitForScene("MainMenuScene", 120)
   bot:quit()
 end

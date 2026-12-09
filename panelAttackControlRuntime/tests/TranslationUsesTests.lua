@@ -103,7 +103,7 @@ local function testAShotIsListedWithItsStep()
   TranslationUses.start(directory)
   TranslationUses.shotStep = 7
   TranslationUses.beginShot()
-  TranslationUses.endShot(directory .. "/0001-MainMenu.png")
+  TranslationUses.endShot(directory .. "/0001-MainMenuScene.png")
   TranslationUses.writeIndex(directory, "EN")
   TranslationUses.stop()
   local file = assert(io.open(directory .. "/index.json", "r"))

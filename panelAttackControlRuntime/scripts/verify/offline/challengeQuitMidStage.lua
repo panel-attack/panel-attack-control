@@ -8,12 +8,12 @@ local DIFFICULTY = 1
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
+  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallenge", 60)
+  bot:waitForScene("CharacterSelectChallengeScene", 60)
   menus.claimDevices(bot, {"z"})
 
-  menus.startMatch(bot, "CharacterSelectChallenge", "Game1pChallenge")
+  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
   bot:log(challengeRuns.describe(DIFFICULTY))
   if bot:state().continues ~= 0 then

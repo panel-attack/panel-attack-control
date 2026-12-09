@@ -47,13 +47,13 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   waitForOverlay(bot)
   bot:hold("escape", 0.5)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   bot:log("Escape held: left for " .. bot:scene())
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   waitForOverlay(bot)
   local overlay = gameState.currentScene().inputDeviceOverlay
   local slot = overlay.playerSlots[1]

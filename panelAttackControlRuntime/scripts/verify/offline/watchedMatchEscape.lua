@@ -4,13 +4,14 @@
 --- lobby, here the main menu as there is none. A behaviour check: watching a match takes two other games in an online
 --- room, and the offline Vs Self room starts its next game after the abort, so the leave is read in the frame it happens.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local inputManager = require("client.src.inputManager")
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
 
   local game = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
@@ -28,7 +29,7 @@ return function(bot)
     update(scene, dt)
     if inputManager.allKeys.isDown.escape and not left then
       local scenes = GAME.navigationStack.scenes
-      left = {aborted = scene.match.engine.aborted, top = scenes[#scenes].name}
+      left = {aborted = scene.match.engine.aborted, top = sceneNames.of(scenes[#scenes])}
     end
   end
   bot:shot("watched-match")
@@ -38,7 +39,7 @@ return function(bot)
     bot:fail("the watched match never saw the escape")
   end
   bot:log("in the escape frame: aborted " .. tostring(left.aborted) .. ", top scene " .. left.top)
-  if not left.aborted or left.top ~= "MainMenu" then
+  if not left.aborted or left.top ~= "MainMenuScene" then
     bot:fail("escape did not abort the watched match and leave it")
   end
   bot:quit()

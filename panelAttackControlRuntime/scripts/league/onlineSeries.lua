@@ -343,7 +343,7 @@ local function play(bot)
     end
 
     -- back in the lobby means the set ended, so find the opponent and challenge again
-    if bot:scene() == "Lobby" then
+    if bot:scene() == "LobbyScene" then
       OnlineRoom.closePlayerSubmenu(bot)
       if challengeByName(opponent) then
         bot:log("challenged " .. opponent .. " on frame " .. bot:frame())
@@ -353,7 +353,7 @@ local function play(bot)
 
       -- give the other side real time to answer before proposing again
       bot:waitForState(function(state)
-        return state.scene ~= "Lobby"
+        return state.scene ~= "LobbyScene"
       end, 900)
     elseif OnlineRoom.inCharacterSelect(bot) then
       OnlineRoom.readyUp(bot, driver)
@@ -361,7 +361,7 @@ local function play(bot)
       -- both sides ready is what starts the match, so wait on the game rather than on a guess, and
       -- say what the room looked like if it never gets there
       local started = bot:waitForState(function(state)
-        return string.find(tostring(state.scene), "CharacterSelect") == nil
+        return not OnlineRoom.isCharacterSelect(state.scene)
       end, READY_STALL_FRAMES)
       if not started and OnlineRoom.inCharacterSelect(bot) then
         -- readied up and nothing happened, so the other side is not coming: leave and challenge

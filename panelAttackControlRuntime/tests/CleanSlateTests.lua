@@ -49,7 +49,7 @@ local function slateFor(game, config)
 end
 
 local function mainMenu()
-  return setmetatable({name = "MainMenu"}, sceneClass("MainMenu"))
+  return setmetatable({name = "MainMenuScene"}, sceneClass("MainMenuScene"))
 end
 
 local function testNothingIsSettledWhileAScreenIsChanging()
@@ -65,7 +65,7 @@ local function testNothingIsSettledWhileTheGameBoots()
 end
 
 local function testTheTitleScreenIsPressedThrough()
-  local deps = slateFor(fakeGame({scene("TitleScreen")}))
+  local deps = slateFor(fakeGame({scene("TitleScreenScene")}))
   for _ = 1, 5 do
     deps.slate:update()
   end
@@ -74,7 +74,7 @@ local function testTheTitleScreenIsPressedThrough()
 end
 
 local function testReturnIsReleasedWhenTheTitleScreenLeavesOnThePress()
-  local game = fakeGame({scene("TitleScreen")})
+  local game = fakeGame({scene("TitleScreenScene")})
   local deps = slateFor(game)
   deps.slate:update()
   game.navigationStack.scenes[1] = mainMenu()
@@ -84,13 +84,13 @@ local function testReturnIsReleasedWhenTheTitleScreenLeavesOnThePress()
 end
 
 local function testScenesAboveTheMainMenuAreLeft()
-  local game = fakeGame({mainMenu(), scene("CharacterSelectVsSelf"), scene("VsSelfGame")})
+  local game = fakeGame({mainMenu(), scene("CharacterSelectVsSelfScene"), scene("VsSelfGameScene")})
   slateFor(game).slate:update()
   assert(#game.navigationStack.scenes == 1)
 end
 
 local function testABattleRoomIsShutDownWhenItsScenesAreLeft()
-  local game = fakeGame({mainMenu(), scene("VsSelfGame")})
+  local game = fakeGame({mainMenu(), scene("VsSelfGameScene")})
   local shut = 0
   game.battleRoom = {shutdown = function() shut = shut + 1 end}
   slateFor(game).slate:update()
@@ -108,7 +108,7 @@ end
 
 local function testAMatchWithoutARoomIsEndedWhenItsSceneIsLeft()
   local ended = false
-  local game = fakeGame({mainMenu(), {name = "ReplayGame", match = {deinit = function() ended = true end}}})
+  local game = fakeGame({mainMenu(), {name = "ReplayGameScene", match = {deinit = function() ended = true end}}})
   slateFor(game).slate:update()
   game.popCallback()
   assert(ended == true)
@@ -120,6 +120,17 @@ local function testTheMainMenuIsBuiltAgain()
   local deps = slateFor(game)
   assert(deps.slate:update() == false)
   assert(game.replaced and game.replaced.fresh == true)
+end
+
+-- a checkout from before the game's scene rename calls its title screen and main menu TitleScreen and MainMenu
+local function testACheckoutWithTheOlderSceneNamesSettlesOnItsMainMenu()
+  local game = fakeGame({scene("TitleScreen")})
+  local deps = slateFor(game)
+  deps.slate:update()
+  assert(deps.events[1] and deps.events[1][2] == "return", "the older title screen is pressed through")
+  game.navigationStack.scenes[1] = setmetatable({name = "MainMenu"}, sceneClass("MainMenu"))
+  assert(deps.slate:update() == false and game.replaced and game.replaced.fresh == true, "the older main menu is built again")
+  assert(deps.slate:update() == true, "the slate settles on the older main menu")
 end
 
 local function testSettlingParksTheWindowAndWritesTheConfig()
@@ -156,5 +167,6 @@ testABattleRoomIsShutDownWhenItsScenesAreLeft()
 testABattleRoomLeftOnTheMainMenuIsShutDown()
 testAMatchWithoutARoomIsEndedWhenItsSceneIsLeft()
 testTheMainMenuIsBuiltAgain()
+testACheckoutWithTheOlderSceneNamesSettlesOnItsMainMenu()
 testSettlingParksTheWindowAndWritesTheConfig()
 testTheConfigABootLeftIsPutBackBeforeTheNextScript()

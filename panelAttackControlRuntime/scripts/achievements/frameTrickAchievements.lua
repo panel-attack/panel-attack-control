@@ -198,7 +198,7 @@ return function(bot)
   writePuzzleSet(board, swaps)
 
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local keys = claimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)

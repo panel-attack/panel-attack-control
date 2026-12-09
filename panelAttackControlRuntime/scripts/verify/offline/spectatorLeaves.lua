@@ -7,7 +7,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
   local scene = GAME.navigationStack:getActiveScene()
@@ -19,7 +19,7 @@ return function(bot)
   end
   bot:shot("character-select")
   bot:tap("escape", 10)
-  bot:waitForScene("MainMenu", 120)
+  bot:waitForScene("MainMenuScene", 120)
   bot:log("escape left the spectated room")
   bot:quit()
 end

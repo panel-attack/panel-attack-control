@@ -18,11 +18,11 @@ return function(bot)
   GAME.achievements.progress.unlocked = {}
 
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
+  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   -- the menu remembers the difficulty last played, which an earlier command in the same profile may have changed
   challengeRuns.pickDifficulty(bot, 1)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallenge", 60)
+  bot:waitForScene("CharacterSelectChallengeScene", 60)
   menus.claimDevices(bot, {"z"})
   local challenge = GAME.battleRoom
   bot:log(string.format("difficulty %d, %d stages, %d continues", challenge.difficulty, #challenge.stages,

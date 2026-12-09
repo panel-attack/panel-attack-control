@@ -44,7 +44,7 @@ local function checkLeaderboard(bot, closeKey)
   bot:shot("leaderboard-" .. closeKey)
 
   bot:tap(closeKey, 30)
-  expect(bot, bot:scene() == "Lobby", closeKey .. " on the leaderboard stayed in the lobby")
+  expect(bot, bot:scene() == "LobbyScene", closeKey .. " on the leaderboard stayed in the lobby")
   expect(bot, not scene.leaderboard.isVisible, closeKey .. " hid the leaderboard")
   expect(bot, not scene.leaderboard:hasFocus(InputSource.anyPlayer), closeKey .. " released the leaderboard's focus")
   expect(bot, scene.leaderboardToggleLabel.text == "lb_show_board", "the toggle reads show again")
@@ -95,7 +95,7 @@ local function checkLeaderboardTab(bot)
     bot:tap(KEYS.raise, 20)
   end
   expect(bot, onlineLobby.pickedTab() == onlineLobby.TABS.players, "the previous tab key went back to Players")
-  expect(bot, bot:scene() == "Lobby", "the tab keys stayed in the lobby")
+  expect(bot, bot:scene() == "LobbyScene", "the tab keys stayed in the lobby")
   expect(bot, selectedIndex() == playersIndex, "Players is on the row it was on")
 end
 

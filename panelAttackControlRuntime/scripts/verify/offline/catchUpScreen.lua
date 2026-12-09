@@ -3,17 +3,17 @@
 --- runs the match nor leaves, and shoots it once its progress is filled in. A render check: a spectator reaches this
 --- screen only by joining an online match already under way, which no command drives yet.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-local GameCatchUp = require("client.src.scenes.GameCatchUp")
+local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
 
   local scenes = GAME.navigationStack.scenes
-  local catchUp = GameCatchUp(scenes[#scenes])
+  local catchUp = GameCatchUpScene(scenes[#scenes])
   catchUp.update = function() end
   local engine = catchUp.match.stacks[1].engine
   local playToEnd = engine.play_to_end
@@ -25,7 +25,7 @@ return function(bot)
   end
   engine.play_to_end = playToEnd
   GAME.navigationStack:push(catchUp)
-  bot:waitForScene("GameCatchUp", 120)
+  bot:waitForScene("GameCatchUpScene", 120)
   bot:wait(30)
   bot:log("catching up at " .. engine.clock .. " of " .. #engine.confirmedInput .. " frames, progress " .. catchUp.progress)
   bot:shot("catch-up")

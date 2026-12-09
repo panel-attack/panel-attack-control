@@ -5,12 +5,12 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenu")
+  menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
   menus.claimDevices(bot, {"z"})
   bot:shot("time-attack-menu")
 
   local replaysBefore, folderBefore = menus.replayCount(), GAME.lastReplayPath
-  menus.startMatch(bot, "TimeAttackMenu", "TimeAttackGame")
+  menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   bot:wait(240)
   local timeLeft = bot:state().timeLeft
@@ -20,10 +20,10 @@ return function(bot)
   end
   menus.pauseAndResume(bot)
   menus.topOut(bot, {"c"})
-  local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenu")
+  local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
   bot:log("game over with score " .. tostring(result.score) .. " and " .. tostring(result.timeLeft) .. " frames left")
   menus.checkReplaySaved(bot, replaysBefore, folderBefore)
 
-  menus.leaveSetup(bot, "TimeAttackMenu")
+  menus.leaveSetup(bot, "TimeAttackMenuScene")
   bot:quit()
 end

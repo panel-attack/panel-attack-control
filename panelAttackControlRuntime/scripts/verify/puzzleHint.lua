@@ -26,7 +26,7 @@ local function startPuzzle(bot, setName, puzzleIndex)
   end
   menu.currentPuzzleSetIndices = indices
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 end
 
 return function(bot)
@@ -36,7 +36,7 @@ return function(bot)
   local column = tonumber(bot:arg("column", "1"))
 
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   startPuzzle(bot, setName, puzzleIndex)
   bot:wait(60)

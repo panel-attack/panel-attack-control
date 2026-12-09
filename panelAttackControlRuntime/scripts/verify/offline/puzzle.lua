@@ -48,7 +48,7 @@ local function swapFor(bot, keys, expected)
   bot:wait(70)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function(state)
-    return state.scene == "PuzzleGame" and state.resultText == nil
+    return state.scene == "PuzzleGameScene" and state.resultText == nil
   end, menus.SCENE_FRAMES) then
     bot:fail("no next puzzle after '" .. result .. "': " .. bot:stateSummary())
   end
@@ -57,7 +57,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local held = menus.claimedKeyboard(bot)
   local keys = menus.PLAYER_KEYS[held]
@@ -74,7 +74,7 @@ return function(bot)
   menus.changeAndRestore(bot, "randomColors", "puzzle_randomColors", menuKeys)
 
   menus.chooseEntry(bot, loc("start"), true)
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
   bot:hold(keys.tauntDown, 1)
   bot:shot("hint")
@@ -94,12 +94,12 @@ return function(bot)
   swapFor(bot, keys, loc("pl_you_win"))
   bot:log("the right swap solved the puzzle")
 
-  menus.abortMatch(bot, "PuzzleMenu")
+  menus.abortMatch(bot, "PuzzleMenuScene")
   menus.backOutOfMenu(bot)
   if bot:state().puzzleDepth ~= 0 then
     bot:fail("back inside the set did not return to the puzzle sets: " .. bot:stateSummary())
   end
   menus.backOutOfMenu(bot)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   bot:quit()
 end

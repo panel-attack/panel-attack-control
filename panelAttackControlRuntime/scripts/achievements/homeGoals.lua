@@ -160,10 +160,10 @@ return function(bot)
   local modeRow = goalsRow.pane.rows[modeIndex]
   bot:tap("z", 10)
   bot:waitForState(function(state)
-    return state.scene ~= "MainMenu"
+    return state.scene ~= "MainMenuScene"
   end, 300)
   bot:log("opening " .. modeRow.title .. " opened " .. bot:state().scene)
-  if bot:state().scene == "MainMenu" then
+  if bot:state().scene == "MainMenuScene" then
     bot:fail("opening a goal of one mode stayed on the main menu")
   end
   bot:wait(30)

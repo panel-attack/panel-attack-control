@@ -7,7 +7,7 @@
 --- @required server  the address to log in to, such as localhost
 --- @arg port  the server's port
 --- @arg name  the name to log in with, BoardReader if not given
-local Lobby = require("client.src.scenes.Lobby")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 local NetClient = require("client.src.network.NetClient")
 local InputSource = require("client.src.input.InputSource")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -189,8 +189,8 @@ end
 return function(bot)
   menus.toMainMenu(bot)
   config.name = bot:arg("name") or "BoardReader"
-  GAME.navigationStack:push(Lobby({serverIp = bot:arg("server"), serverPort = tonumber(bot:arg("port"))}))
-  bot:waitForScene("Lobby", 120)
+  GAME.navigationStack:push(LobbyScene({serverIp = bot:arg("server"), serverPort = tonumber(bot:arg("port"))}))
+  bot:waitForScene("LobbyScene", 120)
   local loggedIn = bot:waitForState(function()
     return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
   end, 60 * 15)

@@ -55,12 +55,12 @@ return function(bot)
     bot:fail("the canvas is at " .. GAME.canvasXScale .. "x, not " .. scale .. "x")
   end
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   pickPanels(bot, panelId)
   bot:shot("character-select")
 
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   bot:wait(SETTLE_FRAMES)
   menus.checkClockRuns(bot)
   logFilters(bot)

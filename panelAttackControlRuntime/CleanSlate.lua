@@ -1,4 +1,5 @@
 local class = require("common.lib.class")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
 -- Resets the scenes, config, and window before each script without restarting the game.
 -- Saves the config before the first script and restores it before later scripts.
@@ -113,12 +114,12 @@ function CleanSlate:update()
     game.battleRoom:shutdown()
     return false
   end
-  if top.name == "TitleScreen" then
+  if sceneNames.of(top) == "TitleScreenScene" then
     self:pressThroughTitle()
     return false
   end
   self:releaseReturn()
-  if top.name ~= "MainMenu" then
+  if sceneNames.of(top) ~= "MainMenuScene" then
     return false
   end
   if not self.rebuilt then

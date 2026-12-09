@@ -8,7 +8,7 @@ local Layout = require("client.src.ui.Layout")
 
 ---@param bot ScriptBot
 return function(bot)
-  bot:waitForScene("MainMenu", 600)
+  bot:waitForScene("MainMenuScene", 600)
   local scenes = GAME.navigationStack.scenes
   local root = scenes[#scenes].uiRoot
   local cover = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1280, 720), floating = {attachTo = "parent"}}})

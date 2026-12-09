@@ -81,8 +81,8 @@ return function(bot)
   expectAStack(bot, function() bot:tap("f2", 2) end, "screenshot-notification-stack")
   expectNotificationsGone(bot, "screenshot-notification-stack-gone")
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
 
   local function copy()

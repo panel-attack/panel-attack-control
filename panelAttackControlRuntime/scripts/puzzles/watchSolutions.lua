@@ -65,7 +65,7 @@ local function watchPuzzle(bot, entry, index)
   end
   menu.currentPuzzleSetIndices = entry.indices
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, entry.indices, index))
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 
   local scene = gameState.currentScene()
   local puzzle = scene:getCurrentPuzzle()
@@ -77,7 +77,7 @@ local function watchPuzzle(bot, entry, index)
     return "the solution would not play", ""
   end
   bot:waitSeconds(1)
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:waitForMatchEnd()
   scene = gameState.currentScene()
 
@@ -86,7 +86,7 @@ local function watchPuzzle(bot, entry, index)
 end
 
 return function(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   -- the puzzle menu needs a claimed device before it will start anything, and the overlay wants a button held
   bot:repeatUntil(function()
     bot:press("return", 20)
@@ -126,10 +126,10 @@ return function(bot)
     end
     bot:waitSeconds(hold)
     -- a played solution offers the same puzzle again, which is a running match the pause menu can leave
-    while bot:scene() == "PuzzleGame" and bot:matchEnded() do
+    while bot:scene() == "PuzzleGameScene" and bot:matchEnded() do
       bot:tap("z", 30)
     end
-    menus.abortMatch(bot, "PuzzleMenu")
+    menus.abortMatch(bot, "PuzzleMenuScene")
   end
 
   if lost > 0 then

@@ -14,14 +14,14 @@ end
 
 ---@param bot ScriptBot
 local function recordReplay(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenu")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
   local before, folderBefore = menus.replayCount(), GAME.lastReplayPath
-  menus.startMatch(bot, "EndlessMenu", "EndlessGame")
+  menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
   menus.topOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "EndlessMenu")
+  menus.dismissResult(bot, nil, "EndlessMenuScene")
   menus.checkReplaySaved(bot, before, folderBefore)
-  menus.leaveSetup(bot, "EndlessMenu")
+  menus.leaveSetup(bot, "EndlessMenuScene")
   -- leaving the setup returns to the Single Player level, and the replays row is on Home
   bot:tap("x", 20)
 end
@@ -30,12 +30,12 @@ end
 ---@param bot ScriptBot
 ---@param shotName string
 local function watchToTheEnd(bot, shotName)
-  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
+  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   -- the browser opens on the folder of the last replay with its cursor on the parent entry
   bot:tap("down", 10)
   bot:tap("z", 20)
   bot:tap("z", 20)
-  bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
+  bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
   for _ = 1, 6 do
     bot:tap("right", 4)
@@ -51,10 +51,10 @@ local function watchToTheEnd(bot, shotName)
 
   bot:tap("escape", 15)
   bot:tap("escape", 15)
-  bot:waitForScene("ReplayBrowser", 120)
+  bot:waitForScene("ReplayBrowserScene", 120)
   bot:tap("escape", 15)
   bot:tap("escape", 15)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
 end
 
 return function(bot)

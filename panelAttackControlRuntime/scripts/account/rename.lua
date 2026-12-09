@@ -5,7 +5,7 @@
 --- @required userId  The private user ID of the account to rename
 --- @required name  The name the account gets
 --- @arg server  localhost to rename on a local server instead of the public one
-local Lobby = require("client.src.scenes.Lobby")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 local save = require("client.src.save")
 local AccountLogin = require("tools.panelAttackControlRuntime.scripts.account.AccountLogin")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -29,7 +29,7 @@ return function(bot)
   local restore = AccountLogin.loginAs(save, config, userId, name)
   bot:log("logging in as " .. userId .. " with the name " .. name)
   if bot:arg("server") == "localhost" then
-    GAME.navigationStack:push(Lobby({serverIp = "localhost"}))
+    GAME.navigationStack:push(LobbyScene({serverIp = "localhost"}))
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_online")
   end

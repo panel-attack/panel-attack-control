@@ -23,7 +23,7 @@ end
 ---@param row integer
 ---@param inPane boolean
 local function expectRow(bot, what, row, inPane)
-  if bot:scene() ~= "ModManagement" then
+  if bot:scene() ~= "ModManagementScene" then
     bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:scene()))
   end
   local selected = list().menu.selectedIndex
@@ -39,7 +39,7 @@ end
 ---@param key string
 local function leaveWith(bot, key)
   bot:tap(key, 20)
-  bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
   local level = scene().menuScreen:getCurrentLevel()
   bot:log(key .. " left the tab for " .. tostring(level.title))
 end
@@ -130,7 +130,7 @@ end
 ---@param row integer? the row expected selected, nil when the tabs are expected to have the presses
 local function expectRowOrTabs(bot, what, row)
   local modManagement = scene()
-  if bot:scene() ~= "ModManagement" then
+  if bot:scene() ~= "ModManagementScene" then
     bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:scene()))
   end
   if row == nil then
@@ -166,7 +166,7 @@ end
 ---@param key string
 local function leaveFromOld(bot, key)
   bot:tap(key, 20)
-  bot:waitForScene("OptionsMenu", menus.SCENE_FRAMES)
+  bot:waitForScene("OptionsMenuScene", menus.SCENE_FRAMES)
   bot:log(key .. " left Mod Management for the options")
 end
 
@@ -189,9 +189,9 @@ local function checkBackRow(bot)
   expectRowOrTabs(bot, "up from the back row", backRow - 1)
 
   for _, key in ipairs({"x", "z", "escape"}) do
-    if bot:scene() ~= "ModManagement" then
+    if bot:scene() ~= "ModManagementScene" then
       menus.chooseEntry(bot, "mod_manage_title", true)
-      bot:waitForScene("ModManagement", 120)
+      bot:waitForScene("ModManagementScene", 120)
     end
     toBackRow(bot)
     leaveFromOld(bot, key)

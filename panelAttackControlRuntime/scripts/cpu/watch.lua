@@ -79,13 +79,13 @@ end
 ---@param bot ScriptBot
 ---@param sceneName string
 local function startTraining(bot, sceneName)
-  if sceneName == "TrainingMenu" then
+  if sceneName == "TrainingMenuScene" then
     local width = cpuRun.number(bot, "width", TRAINING_WIDTH)
     local height = cpuRun.number(bot, "height", TRAINING_HEIGHT)
     gameState.currentScene():goToCharacterSelect(nil, width, height)
-    bot:waitForScene("CharacterSelectVsSelf", menus.SCENE_FRAMES)
+    bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
   end
-  readyUp(bot, "CharacterSelectVsSelf")
+  readyUp(bot, "CharacterSelectVsSelfScene")
 end
 
 -- Challenge mode's menu asks for the difficulty before it opens character select, and every stage
@@ -93,11 +93,11 @@ end
 ---@param bot ScriptBot
 ---@param sceneName string
 local function startChallenge(bot, sceneName)
-  if sceneName == "ChallengeModeMenu" then
+  if sceneName == "ChallengeModeMenuScene" then
     gameState.currentScene():goToCharacterSelect(cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
-    bot:waitForScene("CharacterSelectChallenge", menus.SCENE_FRAMES)
+    bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
   end
-  menus.readyUp(bot, "CharacterSelectChallenge")
+  menus.readyUp(bot, "CharacterSelectChallengeScene")
 end
 
 -- Ends the watch when a stack is not playing the level it was put on, so a match is never watched
@@ -137,7 +137,7 @@ end
 ---@param bot ScriptBot
 local function openLocalVersus(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
 end
 
@@ -147,7 +147,7 @@ local function startLocalVersus(bot)
   for _, player in ipairs(GAME.battleRoom.players) do
     levelPreset.hold(player, cpuRun.number(bot, "level", STANDARD_LEVEL))
   end
-  menus.readyPlayers(bot, 2, "GameBase")
+  menus.readyPlayers(bot, 2, "GameBaseScene")
 end
 
 -- What each mode needs: the main menu entry that opens it or the function that does, the setup screen it lands on, the scene
@@ -155,18 +155,18 @@ end
 -- returns somewhere other than the setup screen, the screen it returns to. holdsLevel marks the
 -- modes played at --level, whose stacks are checked against that level's preset.
 local MODES = {
-  timeattack = {holdsLevel = true, entry = "mm_1_time", setup = "TimeAttackMenu", game = "TimeAttackGame", start = readyUp},
-  endless = {holdsLevel = true, entry = "mm_1_endless", setup = "EndlessMenu", game = "EndlessGame", start = readyUp},
-  vs = {holdsLevel = true, entry = "mm_1_vs", setup = "CharacterSelectVsSelf", game = "VsSelfGame", start = readyUp},
-  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenu", rematch = "CharacterSelectVsSelf",
+  timeattack = {holdsLevel = true, entry = "mm_1_time", setup = "TimeAttackMenuScene", game = "TimeAttackGameScene", start = readyUp},
+  endless = {holdsLevel = true, entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", start = readyUp},
+  vs = {holdsLevel = true, entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", start = readyUp},
+  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenuScene", rematch = "CharacterSelectVsSelfScene",
               game = menus.trainingGameScene(), start = startTraining},
-  challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenu", rematch = "CharacterSelectChallenge",
-               game = "Game1pChallenge", start = startChallenge, over = challengeOver},
-  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2p", game = "GameBase", start = startLocalVersus},
+  challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenuScene", rematch = "CharacterSelectChallengeScene",
+               game = "Game1pChallengeScene", start = startChallenge, over = challengeOver},
+  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2pScene", game = "GameBaseScene", start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",
-    setup = "PuzzleMenu",
-    game = "PuzzleGame",
+    setup = "PuzzleMenuScene",
+    game = "PuzzleGameScene",
     start = function(bot)
       -- the puzzle menu needs a claimed device before it will start anything, and the overlay that
       -- claims one wants a button held rather than tapped
@@ -210,7 +210,7 @@ return function(bot)
   local matchNumber = 0
   while true do
     -- Only from the setup screen, because not every mode goes back to one. A puzzle that has been
-    -- solved sets the next puzzle up itself and leaves the game sitting in PuzzleGame.
+    -- solved sets the next puzzle up itself and leaves the game sitting in PuzzleGameScene.
     if bot:scene() == mode.setup or bot:scene() == mode.rematch then
       mode.start(bot, bot:scene())
     end

@@ -93,7 +93,7 @@ local function gridContent(scene, description)
 end
 
 local function characterSelect(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   local scene = sceneWith(bot, "ui")
   local cursor = scene.ui.cursors[1]
@@ -138,9 +138,9 @@ local function characterSelect(bot)
 end
 
 local function pause(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   bot:wait(240)
   local scene = gameState.currentScene()
   local InputSource = package.loaded["client.src.input.InputSource"]
@@ -178,7 +178,7 @@ local function pause(bot)
 end
 
 local function editor(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   local menu = sceneWith(bot, "rootPuzzleSet")
   -- the first set holding puzzles, depth first, since which sets ship differs between checkouts
   local set = menu.rootPuzzleSet
@@ -222,7 +222,7 @@ end
 
 local function twoPlayer(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2p", menus.SCENE_FRAMES)
+  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
   local keys = menus.PLAYER_KEYS
   menus.claimDevices(bot, {keys[1].swap, keys[2].swap})
   local scene = sceneWith(bot, "ui")

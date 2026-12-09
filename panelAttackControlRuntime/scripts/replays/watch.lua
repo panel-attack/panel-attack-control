@@ -39,14 +39,14 @@ return function(bot)
   menus.toMainMenu(bot)
   -- The browser opens on the folder of the last replay saved, with its cursor on the parent entry.
   GAME.lastReplayPath = directory
-  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
+  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   for _ = 1, index do
     bot:tap("down", 8)
   end
   bot:tap("z", 20)
   bot:shot("replay-info")
   bot:tap("z", 20)
-  bot:waitForScene("ReplayGame", menus.SCENE_FRAMES)
+  bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
   if bot:arg("shot") then
     bot:waitSeconds(tonumber(bot:arg("shot")))

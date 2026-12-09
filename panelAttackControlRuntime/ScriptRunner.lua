@@ -1,6 +1,7 @@
 local logger = require("common.lib.logger")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
 local LayoutDump = require("tools.panelAttackControlRuntime.LayoutDump")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local TranslationUses = require("tools.panelAttackControlRuntime.TranslationUses")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
@@ -200,7 +201,7 @@ function ScriptRunner.matchState(scene)
       snapshot.timeLeft = engine.timeLimit - stack.stopWatch
     end
     -- a puzzle shows its result text once it is over, and a solved one never topped out
-    if scene.puzzleSetIterator ~= nil or scene.name == "PuzzleGame" then
+    if scene.puzzleSetIterator ~= nil or sceneNames.of(scene) == "PuzzleGameScene" then
       snapshot.puzzleSolved = scene.text ~= nil and not snapshot.toppedOut and engine.aborted ~= true
     end
   end
@@ -216,7 +217,7 @@ end
 ---@param scene table
 ---@return ("Menu" | "Grid" | "Back")?
 function ScriptRunner.modReceiveMode(scene)
-  if scene.receiveMode or scene.name ~= "ModManagement" or not scene.menu then
+  if scene.receiveMode or sceneNames.of(scene) ~= "ModManagementScene" or not scene.menu then
     return scene.receiveMode
   end
   local parts = {{"Menu", scene.menu}, {"Grid", scene.cursor}, {"Back", scene.backButton}}
@@ -305,9 +306,7 @@ defaultHost = {
     love.event.push(...)
   end,
   currentScene = function()
-    local scene = topScene()
-
-    return scene and scene.name
+    return sceneNames.of(topScene())
   end,
   matchEnded = function()
     local scene = topScene()
@@ -357,7 +356,7 @@ defaultHost = {
     end
 
     local scene = topScene()
-    snapshot.scene = scene and scene.name
+    snapshot.scene = sceneNames.of(scene)
     for key, value in pairs(ScriptRunner.matchState(scene)) do
       snapshot[key] = value
     end

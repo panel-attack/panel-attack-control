@@ -47,12 +47,12 @@ class CommandResultTests(unittest.TestCase):
         ])
 
     def test_reads_a_failure_whose_message_runs_over_several_lines(self):
-        output = ("-- failed (exit 1): crashed: client/src/scenes/EndlessGame.lua:16: boom\nstack traceback:\n"
+        output = ("-- failed (exit 1): crashed: client/src/scenes/EndlessGameScene.lua:16: boom\nstack traceback:\n"
                   "\t[C]: in function 'error'\n\t[love \"boot.lua\"]:515: in function <[love \"boot.lua\"]:470> in 36s, "
                   "results /tmp/panel-verify/p-2/jobs/4\n")
         result = nightly.command_results(output)[0]
         self.assertEqual(result["status"], 1)
-        self.assertTrue(result["message"].startswith("crashed: client/src/scenes/EndlessGame.lua:16: boom\nstack"))
+        self.assertTrue(result["message"].startswith("crashed: client/src/scenes/EndlessGameScene.lua:16: boom\nstack"))
         self.assertEqual(result["results"], Path("/tmp/panel-verify/p-2/jobs/4"))
 
     def test_a_lone_run_has_no_command_name(self):

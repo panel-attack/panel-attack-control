@@ -211,8 +211,8 @@ local function tourScreens(bot)
   if not ok and not (type(result) == "table" and result[QUIT] == 0) then
     error(type(result) == "table" and ("verify/screenTour quit with status " .. tostring(result[QUIT])) or result, 0)
   end
-  menus.abortMatch(bot, "CharacterSelectVsSelf")
-  menus.leaveSetup(bot, "CharacterSelectVsSelf")
+  menus.abortMatch(bot, "CharacterSelectVsSelfScene")
+  menus.leaveSetup(bot, "CharacterSelectVsSelfScene")
   menus.toMainMenu(bot)
 end
 
@@ -227,19 +227,19 @@ local function playVsSelf(bot, recorder, stageId, matchFrames)
   table.sort(characterIds)
   GAME.localPlayer:setCharacter(characterIds[1])
   GAME.localPlayer:setStage(stageId)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   -- the match's panel seed comes from math.random
   math.randomseed(SEED)
   love.math.setRandomSeed(SEED)
-  if not menus.readyUp(bot, "CharacterSelectVsSelf") then
-    bot:fail("could not ready up on CharacterSelectVsSelf: " .. bot:stateSummary())
+  if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
+    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:stateSummary())
   end
-  bot:waitForScene("VsSelfGame", menus.SCENE_FRAMES)
+  bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
   measureGameUpdates(recorder, function()
     bot:wait(matchFrames)
   end)
-  menus.abortMatch(bot, "CharacterSelectVsSelf")
-  menus.leaveSetup(bot, "CharacterSelectVsSelf")
+  menus.abortMatch(bot, "CharacterSelectVsSelfScene")
+  menus.leaveSetup(bot, "CharacterSelectVsSelfScene")
   menus.toMainMenu(bot)
 end
 

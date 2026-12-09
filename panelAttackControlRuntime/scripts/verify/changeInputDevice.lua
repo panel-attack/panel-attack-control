@@ -29,12 +29,12 @@ end
 return function(bot)
   menus.toMainMenu(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2p", 60)
+  bot:waitForScene("CharacterSelect2pScene", 60)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})
 
   moveToChangeInput(bot)
   bot:tap(KEYS[1].swap, 20)
-  if bot:scene() ~= "CharacterSelect2p" or bot:state().overlayActive ~= true then
+  if bot:scene() ~= "CharacterSelect2pScene" or bot:state().overlayActive ~= true then
     bot:fail("change input device did not open the device overlay: " .. bot:stateSummary())
   end
   bot:shot("overlay-open")

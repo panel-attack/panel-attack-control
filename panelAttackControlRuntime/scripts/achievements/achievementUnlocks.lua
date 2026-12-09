@@ -92,7 +92,7 @@ end
 -- Starts a Vs Self match and looks for an unlocking swap, raising new rows in while its board has none
 -- Returns the player's stack and, when one was found, the swap's left panel, the row it unlocks and the board searched
 local function startMatchWithUnlockingSwap(bot)
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   local stack = playerStack()
   if not bot:waitForState(function()
     return stack.stopWatchIsRunning
@@ -117,7 +117,7 @@ return function(bot)
   -- rows unlocked by earlier runs in this profile were loaded at startup and would not be announced again
   GAME.achievements.progress.unlocked = {}
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, "left", 9)
@@ -132,10 +132,10 @@ return function(bot)
     end
     bot:log("match " .. attempt .. " had no unlocking swap, starting another")
     -- raising may already have topped the match out, which returns to character select by itself
-    if bot:state().scene == "VsSelfGame" and not bot:state().matchEnded then
-      menus.abortMatch(bot, "CharacterSelectVsSelf")
+    if bot:state().scene == "VsSelfGameScene" and not bot:state().matchEnded then
+      menus.abortMatch(bot, "CharacterSelectVsSelfScene")
     else
-      bot:waitForScene("CharacterSelectVsSelf", 600)
+      bot:waitForScene("CharacterSelectVsSelfScene", 600)
     end
     love.filesystem.remove("achievements.json")
   end
@@ -167,7 +167,7 @@ return function(bot)
     bot:fail("achievements.json was written before the match ended: " .. unlocked)
   end
 
-  menus.abortMatch(bot, "CharacterSelectVsSelf")
+  menus.abortMatch(bot, "CharacterSelectVsSelfScene")
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}")
   local ids = {}
   for id in pairs(saved.unlocked or {}) do

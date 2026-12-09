@@ -11,6 +11,7 @@ local TESTS = {
   "tools.panelAttackControlRuntime.tests.ScriptRunnerTests",
   "tools.panelAttackControlRuntime.tests.JobQueueTests",
   "tools.panelAttackControlRuntime.tests.CleanSlateTests",
+  "tools.panelAttackControlRuntime.tests.SceneNamesTests",
   "tools.panelAttackControlRuntime.tests.JobRunnerTests",
   "tools.panelAttackControlRuntime.tests.LoveVersionTests",
   "tools.panelAttackControlRuntime.tests.LauncherTests",

@@ -84,7 +84,7 @@ end
 ---@param bot ScriptBot
 local function solve(bot)
   writePuzzleSet()
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   if logUnlocks(bot, "after loading the puzzle menu")["complete-a-puzzle-set"] then
     bot:fail("loading the menu with no records unlocked complete-a-puzzle-set")
   end
@@ -93,7 +93,7 @@ local function solve(bot)
   local keys = claimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   menus.chooseEntry(bot, loc("start"), true)
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
   cursorTo(bot, keys, 1, 3)
   bot:tap(keys.swap, 4)
@@ -138,7 +138,7 @@ local function records(bot)
   end
   bot:log("saved solved records for " .. count .. " beginner missions")
 
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   bot:shot("mission-check-menu")
   local unlocked = logUnlocks(bot, "after loading the puzzle menu")
   clearPuzzleRecords()

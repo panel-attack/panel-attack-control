@@ -63,7 +63,7 @@ return function(bot)
     bot:fail("the canvas is at " .. GAME.canvasXScale .. "x, not " .. scale .. "x")
   end
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   pickStage(bot, stageId)
   bot:wait(30)

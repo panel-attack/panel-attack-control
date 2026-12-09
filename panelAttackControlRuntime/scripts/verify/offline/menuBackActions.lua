@@ -4,28 +4,28 @@
 --- message transition: Return at a third of a second must not skip it, Return after a second and a half must. A render
 --- and behaviour check: the design helper is only on the main menu with a debug setting, and messages come from network errors.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-local DesignHelper = require("client.src.scenes.DesignHelper")
+local DesignHelperScene = require("client.src.scenes.DesignHelperScene")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 
 return function(bot)
   menus.toMainMenu(bot)
-  GAME.navigationStack:push(DesignHelper())
-  bot:waitForScene("DesignHelper", 120)
+  GAME.navigationStack:push(DesignHelperScene())
+  bot:waitForScene("DesignHelperScene", 120)
   bot:wait(30)
   bot:shot("design-helper")
   bot:tap("escape", 10)
   bot:wait(30)
-  local stillOpen = GAME.navigationStack:getActiveScene().name == "DesignHelper"
+  local stillOpen = getmetatable(GAME.navigationStack:getActiveScene()) == DesignHelperScene
   if stillOpen then
     bot:log("escape did not leave the design helper")
     GAME.navigationStack:pop()
   end
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
 
   if menus.onMenuScreen() then
-    menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenu")
+    menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenuScene")
   else
-    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
   end
   GAME.navigationStack:pop(MessageTransition(love.timer.getTime(), 5, "a message to skip", false))
   bot:wait(10)
@@ -41,7 +41,7 @@ return function(bot)
   if GAME.navigationStack.transition then
     bot:fail("Return did not skip the message")
   end
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   bot:log("return skipped the message after a fifth of it")
   if stillOpen then
     bot:fail("escape did not leave the design helper")

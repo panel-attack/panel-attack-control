@@ -8,17 +8,17 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 -- the main menu entries photographed, with the scene each opens. On the nested main menu the input configuration and the options
 -- are panes of Settings, photographed entered: Controls, and General as the first page of the options.
 local SCREENS = {
-  {"mm_1_endless", "EndlessMenu"},
-  {"mm_1_puzzle", "PuzzleMenu"},
-  {"mm_1_time", "TimeAttackMenu"},
-  {"mm_1_vs", "CharacterSelectVsSelf"},
-  {"mm_1_training", "TrainingMenu"},
-  {"mm_1_challenge_mode", "ChallengeModeMenu"},
+  {"mm_1_endless", "EndlessMenuScene"},
+  {"mm_1_puzzle", "PuzzleMenuScene"},
+  {"mm_1_time", "TimeAttackMenuScene"},
+  {"mm_1_vs", "CharacterSelectVsSelfScene"},
+  {"mm_1_training", "TrainingMenuScene"},
+  {"mm_1_challenge_mode", "ChallengeModeMenuScene"},
   {"mm_2_vs_local", nil},
-  {"mm_replay_browser", "ReplayBrowser"},
-  {"mm_configure", "InputConfigMenu", "menu_controls"},
-  {"mm_set_name", "SetNameMenu"},
-  {"mm_options", "OptionsMenu", "op_general"},
+  {"mm_replay_browser", "ReplayBrowserScene"},
+  {"mm_configure", "InputConfigMenuScene", "menu_controls"},
+  {"mm_set_name", "SetNameMenuScene"},
+  {"mm_options", "OptionsMenuScene", "op_general"},
 }
 -- long enough for the countdown to finish and panels to be on screen
 local MATCH_SETTLE_FRAMES = 240
@@ -27,7 +27,7 @@ local MATCH_SEED = 1
 -- Leaves the screen with player 1's back key, or escape where that does nothing, until the main menu is back on Home
 local function backToMainMenu(bot)
   for attempt = 1, 6 do
-    if bot:scene() == "MainMenu" then
+    if bot:scene() == "MainMenuScene" then
       if menus.onMenuScreen() then
         menus.toMenuScreenHome(bot)
       end
@@ -35,7 +35,7 @@ local function backToMainMenu(bot)
     end
     bot:tap(attempt % 2 == 1 and menus.PLAYER_KEYS[1].back or "escape", 30)
   end
-  bot:waitForScene("MainMenu", 120)
+  bot:waitForScene("MainMenuScene", 120)
 end
 
 -- Gives the local player the alphabetically first visible character and stage, so no shot depends on a random roll
@@ -66,7 +66,7 @@ return function(bot)
   menus.toMainMenu(bot)
   fixSelections(bot)
   bot:wait(settle)
-  bot:shot("00-MainMenu")
+  bot:shot("00-MainMenuScene")
 
   for index, screen in ipairs(SCREENS) do
     local entry, scene, pane = screen[1], screen[2], screen[3]
@@ -88,22 +88,22 @@ return function(bot)
     bot:wait(settle)
     bot:shot(string.format("%02d-%s", index, nestedPane and pane or bot:scene()))
     if nestedLocalVs then
-      menus.leaveSetup(bot, "CharacterSelect2p")
+      menus.leaveSetup(bot, "CharacterSelect2pScene")
     end
     backToMainMenu(bot)
   end
 
   photographDebugSwitches(bot, settle)
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   -- the match's panel seed comes from math.random
   math.randomseed(MATCH_SEED)
   love.math.setRandomSeed(MATCH_SEED)
-  if not menus.readyUp(bot, "CharacterSelectVsSelf") then
-    bot:fail("could not ready up on CharacterSelectVsSelf: " .. bot:stateSummary())
+  if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
+    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:stateSummary())
   end
-  bot:waitForScene("VsSelfGame", menus.SCENE_FRAMES)
+  bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
   bot:wait(MATCH_SETTLE_FRAMES)
-  bot:shot(string.format("%02d-VsSelfGame", #SCREENS + 1))
+  bot:shot(string.format("%02d-VsSelfGameScene", #SCREENS + 1))
   bot:quit()
 end

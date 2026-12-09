@@ -198,7 +198,7 @@ local function startReplay(bot)
   bot:log("replay " .. directory .. "/" .. filename)
   -- The browser opens on the folder of the last replay saved
   GAME.lastReplayPath = directory
-  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
+  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   local downs = replayRowOffset(directory, filename)
   if not downs then
     bot:fail("the browser does not list " .. filename .. " in " .. directory)
@@ -223,7 +223,7 @@ local function choosePlayerMods(bot, player)
 end
 
 local function startTraining(bot)
-  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
+  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
   local pattern
   for _, value in ipairs(save.readAttackFiles("training")) do
     if value.name == TRAINING_PATTERN then
@@ -234,17 +234,17 @@ local function startTraining(bot)
     bot:fail("no training pattern called " .. TRAINING_PATTERN)
   end
   gameState.currentScene():goToCharacterSelect(pattern)
-  bot:waitForScene("CharacterSelectVsSelf", menus.SCENE_FRAMES)
+  bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
   choosePlayerMods(bot, GAME.localPlayer)
   bot:wait(30)
-  menus.readyUp(bot, "CharacterSelectVsSelf")
+  menus.readyUp(bot, "CharacterSelectVsSelfScene")
   bot:waitForScene(menus.trainingGameScene(), menus.SCENE_FRAMES)
 end
 
 local function startPuzzle(bot)
   choosePlayerMods(bot, GAME.localPlayer)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   -- the puzzle menu needs a claimed device, and the overlay that claims one wants a button held
   bot:repeatUntil(function()
     bot:press("return", 20)
@@ -258,7 +258,7 @@ local function startPuzzle(bot)
   end
   scene.currentPuzzleSetIndices = indices
   scene:startGame(scene.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(scene.rootPuzzleSet, indices, 1))
-  bot:waitForScene("PuzzleGame", menus.SCENE_FRAMES)
+  bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:waitSeconds(1)
   bot:tap(menus.PLAYER_KEYS[1].swap, 2)
 end

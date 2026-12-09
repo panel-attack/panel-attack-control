@@ -49,12 +49,12 @@ end
 ---@param bot ScriptBot
 local function soundTest(bot)
   menus.chooseEntry(bot, "mm_music_test", true)
-  bot:waitForScene("SoundTest", 120)
+  bot:waitForScene("SoundTestScene", 120)
   changeAndRestore(bot, "character")
   menus.chooseEntry(bot, "op_music_play", true)
   bot:shot("sound-test")
   menus.chooseEntry(bot, "back", true)
-  bot:waitForScene("OptionsMenu", 60)
+  bot:waitForScene("OptionsMenuScene", 60)
 end
 
 -- Opens each grid of Mod Management from its menu of tabs and leaves it, then leaves Mod Management for the scene it was opened
@@ -113,7 +113,7 @@ end
 ---@param bot ScriptBot
 local function escapeToMainMenu(bot)
   bot:tap("escape", 20)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
 end
 
 -- Opens a row of a Settings pane that opens a scene and waits for it
@@ -152,7 +152,7 @@ local function walkNestedOptions(bot)
   changeAndRestore(bot, "op_menu_music", "enableMenuMusic")
   changeAndRestore(bot, "op_use_music_from", "use_music_from")
   menus.chooseEntry(bot, "mm_music_test", true)
-  bot:waitForScene("SoundTest", 120)
+  bot:waitForScene("SoundTestScene", 120)
   changeAndRestore(bot, "character")
   menus.chooseEntry(bot, "op_music_play", true)
   bot:shot("sound-test")
@@ -165,7 +165,7 @@ local function walkNestedOptions(bot)
   flipTwice(bot, "Show Stack Debug Info")
   bot:shot("options-debug")
 
-  openFromPane(bot, "op_about", "menu_system_info", "SystemInfo")
+  openFromPane(bot, "op_about", "menu_system_info", "SystemInfoScene")
   bot:tap("down", 10)
   bot:shot("system-info")
   escapeToMainMenu(bot)
@@ -175,7 +175,7 @@ local function walkNestedOptions(bot)
   escapeToMainMenu(bot)
 
   for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
-    openFromPane(bot, "menu_mods", tab, "ModManagement")
+    openFromPane(bot, "menu_mods", tab, "ModManagementScene")
     bot:tap("down", 10)
     bot:shot("mods-" .. tab)
     escapeToMainMenu(bot)
@@ -189,7 +189,7 @@ return function(bot)
     walkNestedOptions(bot)
     return
   end
-  menus.openMainMenuEntry(bot, "mm_options", "OptionsMenu")
+  menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
 
   changeAndRestore(bot, "op_language", "language_code")
 
@@ -238,10 +238,10 @@ return function(bot)
   backToBase(bot)
 
   menus.chooseEntry(bot, "mod_manage_title", true)
-  bot:waitForScene("ModManagement", 120)
-  manageMods(bot, "OptionsMenu")
+  bot:waitForScene("ModManagementScene", 120)
+  manageMods(bot, "OptionsMenuScene")
 
   menus.chooseEntry(bot, "back", true)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   bot:quit()
 end

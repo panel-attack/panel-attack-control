@@ -1,4 +1,5 @@
 local json = require("common.lib.dkjson")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
 -- Records which localization keys each screenshot shows and where, for the translation audit. While recording, every loc call
 -- is remembered with the text it returned. A shot then lists the visible labels that translate a key, the visible labels whose
@@ -372,7 +373,7 @@ function TranslationUses.endShot(path)
   end
   local stack = GAME.navigationStack
   local scene = stack and stack.scenes and stack.scenes[#stack.scenes]
-  shots[#shots + 1] = {file = path:match("[^/]*$"), scene = scene and scene.name or "?", uses = uses, step = TranslationUses.shotStep}
+  shots[#shots + 1] = {file = path:match("[^/]*$"), scene = sceneNames.of(scene) or "?", uses = uses, step = TranslationUses.shotStep}
   TranslationUses.shotStep = nil
 end
 

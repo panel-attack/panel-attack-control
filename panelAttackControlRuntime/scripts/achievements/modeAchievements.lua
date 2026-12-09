@@ -40,21 +40,21 @@ end
 
 ---@param bot ScriptBot
 local function timeAttack(bot)
-  menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenu")
+  menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
   menus.claimDevices(bot, {"z"})
 
-  menus.startMatch(bot, "TimeAttackMenu", "TimeAttackGame")
+  menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   bot:wait(60)
-  menus.abortMatch(bot, "TimeAttackMenu")
+  menus.abortMatch(bot, "TimeAttackMenuScene")
   if logUnlocks(bot, "after the abort")["play-a-game-of-time-attack"] then
     bot:fail("an aborted time attack unlocked play-a-game-of-time-attack")
   end
 
-  menus.startMatch(bot, "TimeAttackMenu", "TimeAttackGame")
+  menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   menus.topOut(bot, {"c"})
-  local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenu")
+  local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
   bot:log("game over with score " .. tostring(result.score))
   local unlocked = logUnlocks(bot, "after the game over")
   if not unlocked["play-a-game-of-time-attack"] then
@@ -103,16 +103,16 @@ local TRAINING_PRESETS = {
 
 ---@param bot ScriptBot
 local function training(bot)
-  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenu")
+  menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
   local preset = TRAINING_PRESETS[bot:arg("preset") or "factory"]
   if not preset then
     bot:fail("no preset " .. tostring(bot:arg("preset")))
   end
   preset.choose(bot)
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelf", 60)
+  bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelf", "GameBase")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "GameBaseScene")
   menus.checkClockRuns(bot)
 
   local seat = watchedSeat(bot)
@@ -123,7 +123,7 @@ local function training(bot)
   bot:shot("training-" .. preset.id)
   menus.topOut(bot, {"c"})
   bot:log("time alive " .. tostring(seat.player.stack.engine.stopWatch) .. " frames")
-  menus.dismissResult(bot, nil, "CharacterSelectVsSelf")
+  menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   local unlocked = logUnlocks(bot, "after the game over")
   for _, id in ipairs(preset.lockedRows) do
     if unlocked[id] then

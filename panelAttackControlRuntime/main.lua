@@ -8,6 +8,7 @@ local window = require("tools.panelAttackControlRuntime.window")
 local JobQueue = require("tools.panelAttackControlRuntime.JobQueue")
 local JobRunner = require("tools.panelAttackControlRuntime.JobRunner")
 local CleanSlate = require("tools.panelAttackControlRuntime.CleanSlate")
+local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
 -- how often an idle game looks for a queued script
 local POLL_FRAMES = 15
@@ -34,6 +35,8 @@ if window.isNone(run.window) then
   require("tools.panelAttackControlRuntime.windowless").install(love)
   hooks.silenceAudio(love.audio)
 end
+
+sceneNames.findOlderModules(package.loaders, love.filesystem)
 
 -- loaded by its full path, because this folder's own main.lua is the one love.filesystem sees first
 assert(loadfile(repository .. "/main.lua"))()

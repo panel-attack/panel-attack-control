@@ -2,15 +2,17 @@
 -- playing a match to its end and reading who won it, and finding the way back to the lobby when the
 -- room goes wrong. league/onlineSeries plays a series between two league entries with these, and
 -- league/hostChallenges plays the champion against whoever challenges it.
-local Lobby = require("client.src.scenes.Lobby")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local OnlineRoom = {}
 
 -- the scene an online versus match runs in
-OnlineRoom.MATCH_SCENE = "GameBase"
+OnlineRoom.MATCH_SCENE = "GameBaseScene"
 local MATCH_SCENE = OnlineRoom.MATCH_SCENE
+-- the scenes a room picks characters in
+local CHARACTER_SELECT_SCENES = {CharacterSelect2pScene = true, CharacterSelectVsSelfScene = true, CharacterSelectChallengeScene = true}
 -- everything a player's lobby submenu contains, used to tell an open submenu from the player list
 local SUBMENU_ENTRIES = {vs = true, gm_time_attack = true, back = true}
 -- how long a match may go without its clock moving before the bot decides the room is wedged and
@@ -28,19 +30,26 @@ function OnlineRoom.abandonRoom(bot, reason)
   if GAME and GAME.battleRoom then
     pcall(function()
       GAME.battleRoom:shutdown()
-      GAME.navigationStack:popToName("Lobby")
+      GAME.navigationStack:popToName(LobbyScene.name)
     end)
   end
+end
+
+-- Whether the scene is one where the room's players pick their characters
+---@param sceneName string?
+---@return boolean
+function OnlineRoom.isCharacterSelect(sceneName)
+  return CHARACTER_SELECT_SCENES[sceneName] == true
 end
 
 ---@param bot ScriptBot
 ---@return boolean
 function OnlineRoom.inCharacterSelect(bot)
-  return string.find(tostring(bot:scene()), "CharacterSelect") ~= nil
+  return OnlineRoom.isCharacterSelect(bot:scene())
 end
 
 -- The scene an online match runs in, by its exact name. Matching on "Game" instead also matches
--- EndlessGame and TimeAttackGame, so a bot that strayed into another mode happily reports playing
+-- EndlessGameScene and TimeAttackGameScene, so a bot that strayed into another mode happily reports playing
 -- matches there while its opponent waits in a lobby it has left.
 ---@param bot ScriptBot
 ---@return boolean
@@ -56,11 +65,11 @@ end
 function OnlineRoom.returnToLobby(bot)
   bot:log("unexpected scene " .. tostring(bot:scene()) .. ", returning to the lobby")
   for _ = 1, 4 do
-    if bot:scene() == "Lobby" then
+    if bot:scene() == "LobbyScene" then
       return
     end
     -- logged out: escape here quits the game, so log in again instead
-    if bot:scene() == "MainMenu" then
+    if bot:scene() == "MainMenuScene" then
       OnlineRoom.enterLobby(bot)
       return
     end
@@ -70,7 +79,7 @@ function OnlineRoom.returnToLobby(bot)
 
   if GAME and GAME.navigationStack then
     pcall(function()
-      GAME.navigationStack:popToName("Lobby")
+      GAME.navigationStack:popToName(LobbyScene.name)
     end)
     bot:waitSeconds(1)
   end
@@ -85,7 +94,7 @@ end
 ---@param driver table
 function OnlineRoom.readyUp(bot, driver)
   local function roomClosed(state)
-    return string.find(tostring(state.scene), "CharacterSelect") == nil
+    return not OnlineRoom.isCharacterSelect(state.scene)
   end
 
   -- the device overlay wants a button held down to assign that device to the player, and it eats
@@ -344,13 +353,13 @@ function OnlineRoom.enterLobby(bot)
     -- The main menu only reaches the public server and, behind a persisted debug setting, beta and
     -- localhost. Pushing the lobby directly reaches any address and keeps an unattended league
     -- entirely self-contained.
-    GAME.navigationStack:push(Lobby({serverIp = server, serverPort = tonumber(bot:arg("port"))}))
+    GAME.navigationStack:push(LobbyScene({serverIp = server, serverPort = tonumber(bot:arg("port"))}))
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_online")
   end
 
   -- logging in and receiving the first lobby state takes a moment
-  bot:waitForScene("Lobby", 60 * 60 * 2)
+  bot:waitForScene("LobbyScene", 60 * 60 * 2)
   OnlineRoom.reportLogin(bot, login)
   bot:waitSeconds(5)
 end

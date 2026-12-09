@@ -92,19 +92,19 @@ end
 local function readyForStage(bot, controls)
   controls.swap()
   return bot:waitForState(function(state)
-    return state.scene == "Game1pChallenge"
+    return state.scene == "Game1pChallengeScene"
   end, 300)
 end
 
 ---@param bot ScriptBot
 ---@param controls table
 local function beatChallenge(bot, controls)
-  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
+  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallenge", 60)
+  bot:waitForScene("CharacterSelectChallengeScene", 60)
   claim(bot, controls)
 
-  while bot:scene() == "CharacterSelectChallenge" do
+  while bot:scene() == "CharacterSelectChallengeScene" do
     local stage = bot:state().challengeStage
     if not readyForStage(bot, controls) then
       bot:fail("could not ready into stage " .. tostring(stage) .. ": " .. bot:stateSummary())
@@ -117,7 +117,7 @@ local function beatChallenge(bot, controls)
     end
     bot:wait(70)
     controls.swap(10)
-    bot:waitForSceneToEnd("Game1pChallenge", menus.SCENE_FRAMES)
+    bot:waitForSceneToEnd("Game1pChallengeScene", menus.SCENE_FRAMES)
   end
   bot:log("won every stage")
 
@@ -125,7 +125,7 @@ local function beatChallenge(bot, controls)
   bot:shot("recap")
   bot:wait(140)
   controls.swap(10)
-  bot:waitForScene("MainMenu", 120)
+  bot:waitForScene("MainMenuScene", 120)
   -- the shutdown runs once the transition to the main menu has finished, which the scene name runs ahead of
   bot:wait(30)
   bot:log("after the recap: " .. leftovers())
@@ -178,7 +178,7 @@ return function(bot)
   bot:log("before the challenge: " .. leftovers())
   local released = beatChallenge(bot, controls)
 
-  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenu")
+  menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   local before = bot:selectedText()
   controls.down()
   local moves = bot:selectedText() ~= before
@@ -192,7 +192,7 @@ return function(bot)
     bot:fail("no " .. startEntry .. " entry: " .. tostring(bot:selectedText()))
   end
   controls.swap(60)
-  local opened = bot:scene() == "CharacterSelectChallenge"
+  local opened = bot:scene() == "CharacterSelectChallengeScene"
   bot:log(name .. " on " .. startEntry .. " opens a new challenge: " .. tostring(opened) .. ", now in " .. tostring(bot:scene()))
 
   local readied = false
@@ -212,7 +212,7 @@ return function(bot)
   end
   -- escape on the frame the stage scene is pushed does not reach its pause check yet
   menus.checkClockRuns(bot)
-  menus.abortMatch(bot, "CharacterSelectChallenge")
-  menus.leaveSetup(bot, "CharacterSelectChallenge", nil, controls.backKey)
+  menus.abortMatch(bot, "CharacterSelectChallengeScene")
+  menus.leaveSetup(bot, "CharacterSelectChallengeScene", nil, controls.backKey)
   bot:quit()
 end

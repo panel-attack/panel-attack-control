@@ -145,7 +145,7 @@ local function openRoomWith(bot, publicId, name)
   local netClient = GAME.netClient
   netClient:challengePlayerById(publicId, GameModes.IDs.TWO_PLAYER_VS)
   local opened = bot:waitForState(function(state)
-    return state.scene ~= "Lobby"
+    return state.scene ~= "LobbyScene"
   end, ROOM_OPEN_FRAMES)
   if not opened then
     netClient:withdrawChallengeForId(publicId, GameModes.IDs.TWO_PLAYER_VS)
@@ -321,7 +321,7 @@ local function host(bot)
   local relogins = 0
   while true do
     local scene = bot:scene()
-    if scene == "Lobby" then
+    if scene == "LobbyScene" then
       if set then
         -- back in the lobby with the set undecided: the challenger left the room
         recordSet(bot, set, false, rivals)
@@ -360,7 +360,7 @@ local function host(bot)
       GAME.localPlayer:setWantsRanked(set ~= nil and set.rivalId ~= nil)
       OnlineRoom.readyUp(bot, driver)
       local started = bot:waitForState(function(state)
-        return string.find(tostring(state.scene), "CharacterSelect") == nil
+        return not OnlineRoom.isCharacterSelect(state.scene)
       end, HUMAN_READY_FRAMES)
       if not started and OnlineRoom.inCharacterSelect(bot) then
         OnlineRoom.abandonRoom(bot, "the challenger never readied up")

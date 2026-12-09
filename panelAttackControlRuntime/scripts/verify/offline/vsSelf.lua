@@ -5,7 +5,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
 
   local levelBefore = bot:state().level
@@ -15,18 +15,18 @@ return function(bot)
     bot:fail("the level did not change from " .. tostring(levelBefore) .. ": " .. bot:stateSummary())
   end
 
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
-  menus.abortMatch(bot, "CharacterSelectVsSelf")
+  menus.abortMatch(bot, "CharacterSelectVsSelfScene")
   bot:log("aborted the first match from the pause menu")
 
   local replaysBefore, folderBefore = menus.replayCount(), GAME.lastReplayPath
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
   menus.topOut(bot, {"c"})
-  menus.dismissResult(bot, loc("pl_gameover"), "CharacterSelectVsSelf")
+  menus.dismissResult(bot, loc("pl_gameover"), "CharacterSelectVsSelfScene")
   menus.checkReplaySaved(bot, replaysBefore, folderBefore)
 
-  menus.leaveSetup(bot, "CharacterSelectVsSelf")
+  menus.leaveSetup(bot, "CharacterSelectVsSelfScene")
   bot:quit()
 end

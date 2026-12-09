@@ -6,7 +6,7 @@ local function fakeHost(scene)
   local host = {
     events = {},
     logs = {},
-    scene = scene or "MainMenu",
+    scene = scene or "MainMenuScene",
   }
   host.pushEvent = function(...)
     host.events[#host.events + 1] = {...}
@@ -118,34 +118,34 @@ local function testPressHoldsTheKeyForTheRequestedFrames()
 end
 
 local function testWaitForSceneReturnsOnceTheSceneIsOnTop()
-  local host = fakeHost("MainMenu")
+  local host = fakeHost("MainMenuScene")
   local arrived = false
   ScriptRunner.start(function(bot)
-    bot:waitForScene("CharacterSelect", 600)
+    bot:waitForScene("CharacterSelectScene", 600)
     arrived = true
   end, host)
 
   runFrames(10)
   assert(arrived == false)
-  host.scene = "CharacterSelect"
+  host.scene = "CharacterSelectScene"
   runFrames(3)
   assert(arrived == true)
 end
 
 local function testWaitForSceneFailsTheScriptWhenItNeverArrives()
-  local host = fakeHost("MainMenu")
+  local host = fakeHost("MainMenuScene")
   ScriptRunner.start(function(bot)
-    bot:waitForScene("CharacterSelect", 5)
+    bot:waitForScene("CharacterSelectScene", 5)
   end, host)
 
   runFrames(30)
   assert(ScriptRunner.isRunning() == false)
   assert(ScriptRunner.failure ~= nil)
-  assert(string.find(ScriptRunner.failure, "CharacterSelect", 1, true) ~= nil)
+  assert(string.find(ScriptRunner.failure, "CharacterSelectScene", 1, true) ~= nil)
 end
 
 local function testWaitForMatchEndReturnsOnceTheMatchIsOver()
-  local host = fakeHost("VsSelfGame")
+  local host = fakeHost("VsSelfGameScene")
   local over = false
   ScriptRunner.start(function(bot)
     bot:waitForMatchEnd(600)
@@ -160,7 +160,7 @@ local function testWaitForMatchEndReturnsOnceTheMatchIsOver()
 end
 
 local function testWaitForMatchEndFailsWhenTheMatchNeverEnds()
-  local host = fakeHost("VsSelfGame")
+  local host = fakeHost("VsSelfGameScene")
   ScriptRunner.start(function(bot)
     bot:waitForMatchEnd(5)
   end, host)
@@ -171,7 +171,7 @@ local function testWaitForMatchEndFailsWhenTheMatchNeverEnds()
 end
 
 local function testTheScriptCanAskWhetherTheMatchEnded()
-  local host = fakeHost("VsSelfGame")
+  local host = fakeHost("VsSelfGameScene")
   local seenWhileRunning, seenAfter
   ScriptRunner.start(function(bot)
     seenWhileRunning = bot:matchEnded()
@@ -187,7 +187,7 @@ local function testTheScriptCanAskWhetherTheMatchEnded()
 end
 
 local function testNavigateToStopsOnTheNamedEntry()
-  local host = fakeHost("Lobby")
+  local host = fakeHost("LobbyScene")
   host.menu = {"alice", "JamBoxTest2", "carol"}
   host.selected = 1
   -- moving down is what the game does with the key, mirrored here so the bot drives a real list
@@ -209,7 +209,7 @@ local function testNavigateToStopsOnTheNamedEntry()
 end
 
 local function testNavigateToGivesUpAfterTheStepLimit()
-  local host = fakeHost("Lobby")
+  local host = fakeHost("LobbyScene")
   host.menu = {"alice"}
   host.selected = 1
 
@@ -249,8 +249,8 @@ local function testPadPressFailsLoudlyWhenNoPadMapsTheButton()
 end
 
 local function testTheScriptCanReadTheGameState()
-  local host = fakeHost("CharacterSelect2p")
-  host.gameState = {scene = "CharacterSelect2p", wantsReady = true, hasDevice = false, overlayActive = true}
+  local host = fakeHost("CharacterSelect2pScene")
+  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = true, hasDevice = false, overlayActive = true}
 
   local seen, summary
   ScriptRunner.start(function(bot)
@@ -262,16 +262,16 @@ local function testTheScriptCanReadTheGameState()
   assert(seen.wantsReady == true)
   assert(seen.overlayActive == true)
   -- the summary is what gets logged, so every field has to survive into it
-  assert(string.find(summary, "scene=CharacterSelect2p", 1, true) ~= nil)
+  assert(string.find(summary, "scene=CharacterSelect2pScene", 1, true) ~= nil)
   assert(string.find(summary, "wantsReady=true", 1, true) ~= nil)
   assert(string.find(summary, "hasDevice=false", 1, true) ~= nil)
   assert(string.find(summary, "overlayActive=true", 1, true) ~= nil)
 end
 
 local function testTheStateReportsWhereTheCursorIsSitting()
-  local host = fakeHost("CharacterSelectVsSelf")
+  local host = fakeHost("CharacterSelectVsSelfScene")
   -- what the cursor is on decides whether a press readies up or walks out of the room
-  host.gameState = {scene = "CharacterSelectVsSelf", cursorX = 9, cursorY = 6, cursorElement = "leaveButton"}
+  host.gameState = {scene = "CharacterSelectVsSelfScene", cursorX = 9, cursorY = 6, cursorElement = "leaveButton"}
 
   local summary
   ScriptRunner.start(function(bot)
@@ -303,7 +303,7 @@ local function testUpdateIsHarmlessWhenNoScriptIsLoaded()
 end
 
 local function testTheScriptCanReadTheCurrentSceneAndLog()
-  local host = fakeHost("Lobby")
+  local host = fakeHost("LobbyScene")
   local seen
   ScriptRunner.start(function(bot)
     seen = bot:scene()
@@ -311,8 +311,8 @@ local function testTheScriptCanReadTheCurrentSceneAndLog()
   end, host)
 
   runFrames(5)
-  assert(seen == "Lobby")
-  assert(host.logs[1] == "at Lobby")
+  assert(seen == "LobbyScene")
+  assert(host.logs[1] == "at LobbyScene")
 end
 
 -- a script's own files go in its results folder, which is where its log is
@@ -361,11 +361,11 @@ end
 -- a timeout is the game not doing what the command expected, so the reason reads without the runner's file and line
 local function testAWaitThatTimesOutFailsWithOnlyTheReason()
   ScriptRunner.start(function(bot)
-    bot:waitForScene("PuzzleMenu", 2)
-  end, fakeHost("MainMenu"))
+    bot:waitForScene("PuzzleMenuScene", 2)
+  end, fakeHost("MainMenuScene"))
 
   runFrames(10)
-  assert(ScriptRunner.failure:find("^timed out after 2 frames waiting for scene PuzzleMenu"), ScriptRunner.failure)
+  assert(ScriptRunner.failure:find("^timed out after 2 frames waiting for scene PuzzleMenuScene"), ScriptRunner.failure)
 end
 
 local function testAMissingControllerFailsWithOnlyTheReason()
@@ -446,8 +446,8 @@ local function testAPadButtonLeftDownIsReleased()
 end
 
 local function testWaitForStateReturnsOnceThePredicateHolds()
-  local host = fakeHost("CharacterSelect2p")
-  host.gameState = {scene = "CharacterSelect2p", wantsReady = false}
+  local host = fakeHost("CharacterSelect2pScene")
+  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = false}
 
   local ready
   ScriptRunner.start(function(bot)
@@ -458,14 +458,14 @@ local function testWaitForStateReturnsOnceThePredicateHolds()
 
   runFrames(10)
   assert(ready == nil)
-  host.gameState = {scene = "CharacterSelect2p", wantsReady = true}
+  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = true}
   runFrames(5)
   assert(ready == true)
 end
 
 local function testWaitForStateGivesUpAfterTheTimeout()
-  local host = fakeHost("CharacterSelect2p")
-  host.gameState = {scene = "CharacterSelect2p", wantsReady = false}
+  local host = fakeHost("CharacterSelect2pScene")
+  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = false}
 
   local ready
   ScriptRunner.start(function(bot)
@@ -482,8 +482,8 @@ local function testWaitForStateGivesUpAfterTheTimeout()
 end
 
 local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
-  local host = fakeHost("CharacterSelectVsSelf")
-  host.gameState = {scene = "CharacterSelectVsSelf", wantsReady = false}
+  local host = fakeHost("CharacterSelectVsSelfScene")
+  host.gameState = {scene = "CharacterSelectVsSelfScene", wantsReady = false}
 
   local attempts = 0
   local succeeded
@@ -491,7 +491,7 @@ local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
     succeeded = bot:repeatUntil(function()
       attempts = attempts + 1
       if attempts == 3 then
-        host.gameState = {scene = "CharacterSelectVsSelf", wantsReady = true}
+        host.gameState = {scene = "CharacterSelectVsSelfScene", wantsReady = true}
       end
     end, function(state)
       return state.wantsReady == true
@@ -504,8 +504,8 @@ local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
 end
 
 local function testRepeatUntilGivesUpAfterTheAttemptLimit()
-  local host = fakeHost("CharacterSelectVsSelf")
-  host.gameState = {scene = "CharacterSelectVsSelf", wantsReady = false}
+  local host = fakeHost("CharacterSelectVsSelfScene")
+  host.gameState = {scene = "CharacterSelectVsSelfScene", wantsReady = false}
 
   local attempts = 0
   local succeeded
@@ -617,8 +617,8 @@ local function testWatchersAreClearedWhenANewScriptStarts()
 end
 
 local function testWaitForChangeReturnsOnceTheValueMoves()
-  local host = fakeHost("GameBase")
-  host.gameState = {scene = "GameBase", matchClock = 100}
+  local host = fakeHost("GameBaseScene")
+  host.gameState = {scene = "GameBaseScene", matchClock = 100}
 
   local moved
   ScriptRunner.start(function(bot)
@@ -629,15 +629,15 @@ local function testWaitForChangeReturnsOnceTheValueMoves()
 
   runFrames(10)
   assert(moved == nil)
-  host.gameState = {scene = "GameBase", matchClock = 101}
+  host.gameState = {scene = "GameBaseScene", matchClock = 101}
   runFrames(5)
   assert(moved == true)
 end
 
 local function testWaitForChangeReportsAStalledValue()
   -- A stalled match can keep rendering while its simulation clock stays unchanged.
-  local host = fakeHost("GameBase")
-  host.gameState = {scene = "GameBase", matchClock = 100}
+  local host = fakeHost("GameBaseScene")
+  host.gameState = {scene = "GameBaseScene", matchClock = 100}
 
   local moved
   ScriptRunner.start(function(bot)
@@ -652,8 +652,8 @@ local function testWaitForChangeReportsAStalledValue()
 end
 
 local function testWaitForChangeTreatsAMissingValueAsStalled()
-  local host = fakeHost("Lobby")
-  host.gameState = {scene = "Lobby"}
+  local host = fakeHost("LobbyScene")
+  host.gameState = {scene = "LobbyScene"}
 
   local moved
   ScriptRunner.start(function(bot)
@@ -680,7 +680,7 @@ end
 
 -- a name field only sees typed text, never key presses
 local function testTypeSendsOneTextInputPerCharacter()
-  local host = fakeHost("SetNameMenu")
+  local host = fakeHost("SetNameMenuScene")
   ScriptRunner.start(function(bot)
     bot:type("JB 2")
   end, host)
@@ -694,7 +694,7 @@ end
 
 -- a device is only claimed by a key held for a quarter of a second, which a tap never is
 local function testHoldKeepsTheKeyDownForTheSeconds()
-  local host = fakeHost("CharacterSelect2p")
+  local host = fakeHost("CharacterSelect2pScene")
   ScriptRunner.start(function(bot)
     bot:hold("j", 0.5)
   end, host)
@@ -706,7 +706,7 @@ local function testHoldKeepsTheKeyDownForTheSeconds()
 end
 
 local function menuHost(entries)
-  local host = fakeHost("OptionsMenu")
+  local host = fakeHost("OptionsMenuScene")
   host.menu = entries
   host.selected = 1
   host.pushEvent = function(...)
@@ -770,7 +770,7 @@ local function testSelectEntryGivesUpAfterOneLapOfTheMenu()
 end
 
 local function testEntryValueReadsTheHighlightedControl()
-  local host = fakeHost("OptionsMenu")
+  local host = fakeHost("OptionsMenuScene")
   host.selectedEntryValue = function()
     return 75
   end

@@ -113,11 +113,11 @@ class ScriptArgumentTests(unittest.TestCase):
 class TranslationBuildTests(unittest.TestCase):
     def test_the_index_names_each_shot_as_the_jpeg_the_build_stores(self):
         index = {"language": "FR", "canvas": {"width": 1280, "height": 720},
-                 "shots": [{"file": "0001-MainMenu.png", "scene": "MainMenu", "uses": [{"key": "back", "how": "label"}]}]}
+                 "shots": [{"file": "0001-MainMenuScene.png", "scene": "MainMenuScene", "uses": [{"key": "back", "how": "label"}]}]}
         built = tool.translation_build_index(index)
-        self.assertEqual(built["shots"][0]["file"], "0001-MainMenu.jpg")
+        self.assertEqual(built["shots"][0]["file"], "0001-MainMenuScene.jpg")
         self.assertEqual(built["shots"][0]["uses"], index["shots"][0]["uses"])
-        self.assertEqual(index["shots"][0]["file"], "0001-MainMenu.png")
+        self.assertEqual(index["shots"][0]["file"], "0001-MainMenuScene.png")
 
     def test_the_game_files_leave_out_the_tests(self):
         with mock.patch.object(tool.subprocess, "check_output",
@@ -159,9 +159,9 @@ class EnglishStepUsesTests(unittest.TestCase):
     english_layout = 'UIElement 0,0 1280x720\n  Label 10,20 80x18 "Thu Jan 2"\n  Label 10,40 60x18 "Back"\n'
     japanese_layout = 'UIElement 0,0 1280x720\n  Label 10,22 50x18 "1月2日(木)"\n  Label 10,40 40x18 "戻る"\n'
 
-    def indexes(self, japanese_scene="ReplayBrowser", japanese_uses=None):
+    def indexes(self, japanese_scene="ReplayBrowserScene", japanese_uses=None):
         english = {"language": "EN", "shots": [
-            {"file": "0005-ReplayBrowser.png", "scene": "ReplayBrowser", "step": 7,
+            {"file": "0005-ReplayBrowserScene.png", "scene": "ReplayBrowserScene", "step": 7,
              "uses": [{"key": "date_weekday_short_5", "how": "text", "rect": [10, 20, 80, 18]},
                       {"key": "back", "how": "label", "rect": [10, 40, 60, 18]}]}]}
         japanese = {"language": "JP", "shots": [
@@ -190,7 +190,7 @@ class EnglishStepUsesTests(unittest.TestCase):
         self.assertEqual([use["key"] for use in built["shots"][0]["uses"]].count("back"), 1)
 
     def test_a_step_on_another_scene_is_not_matched(self):
-        english, japanese = self.indexes(japanese_scene="MainMenu")
+        english, japanese = self.indexes(japanese_scene="MainMenuScene")
         built = tool.add_english_step_uses(japanese, english, self.layouts())
         self.assertEqual([use["key"] for use in built["shots"][0]["uses"]], ["back"])
 

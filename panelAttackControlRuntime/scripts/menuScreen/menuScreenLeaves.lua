@@ -1,5 +1,5 @@
 --- Open leaves of the main menu's levels and come back, checking each opens its scene and back returns to the level
---- Single Player > Endless must open EndlessMenu, Settings > About > System Info the system information, Settings >
+--- Single Player > Endless must open EndlessMenuScene, Settings > About > System Info the system information, Settings >
 --- Profile > Name the name entry. Leaving each must land on the level and row it was opened from. Needs a checkout whose
 --- main menu is a menu screen of levels.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -26,7 +26,7 @@ local function checkLeaf(bot, path, sceneName, leave)
   bot:shot(path[#path])
   bot:log(path[#path] .. " opened " .. sceneName .. ", highlighted: " .. tostring(bot:selectedText()))
   leave(bot)
-  bot:waitForScene("MainMenu", menus.SCENE_FRAMES)
+  bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
   bot:wait(30)
   if bot:selectedText() ~= path[#path] then
     bot:fail("coming back from " .. sceneName .. " landed on " .. tostring(bot:selectedText()))
@@ -39,14 +39,14 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  checkLeaf(bot, {"menu_single_player", "menu_endless"}, "EndlessMenu", function()
+  checkLeaf(bot, {"menu_single_player", "menu_endless"}, "EndlessMenuScene", function()
     menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
-    menus.leaveSetup(bot, "EndlessMenu")
+    menus.leaveSetup(bot, "EndlessMenuScene")
   end)
-  checkLeaf(bot, {"menu_settings", "op_about", "menu_system_info"}, "SystemInfo", function()
+  checkLeaf(bot, {"menu_settings", "op_about", "menu_system_info"}, "SystemInfoScene", function()
     bot:tap("escape", 20)
   end)
-  checkLeaf(bot, {"menu_settings", "menu_profile", "menu_name"}, "SetNameMenu", function()
+  checkLeaf(bot, {"menu_settings", "menu_profile", "menu_name"}, "SetNameMenuScene", function()
     bot:tap("escape", 20)
   end)
   bot:quit()

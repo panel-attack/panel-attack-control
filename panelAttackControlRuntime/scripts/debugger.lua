@@ -25,7 +25,7 @@ end
 
 ---@param bot ScriptBot
 return function(bot)
-  bot:waitForScene("MainMenu")
+  bot:waitForScene("MainMenuScene")
   if bot:arg("marks") then
     Catalog.markMissions(readMarks(bot:arg("marks")))
   end

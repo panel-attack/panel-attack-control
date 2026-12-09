@@ -28,11 +28,11 @@ end
 -- closes the room back to the lobby, where the same presses open the first menu entry, Endless, and
 -- put the client in a room of its own that the lobby never hears it leave. So readying stops pressing
 -- the moment character select is gone.
-local bot, driver = botOn("Lobby")
+local bot, driver = botOn("LobbyScene")
 OnlineRoom.readyUp(bot, driver)
 assert(bot.presses == 0, "nothing is pressed once the room has closed: " .. bot.presses)
 
-bot, driver = botOn("CharacterSelect2p")
+bot, driver = botOn("CharacterSelect2pScene")
 OnlineRoom.readyUp(bot, driver)
 assert(bot.presses > 0, "in character select it presses until the room is ready")
 
@@ -40,7 +40,7 @@ assert(bot.presses > 0, "in character select it presses until the room is ready"
 -- there it logs in again rather than backing out any further.
 local menuBot = {escapes = 0}
 function menuBot:scene()
-  return "MainMenu"
+  return "MainMenuScene"
 end
 function menuBot:press()
   self.escapes = self.escapes + 1
@@ -58,13 +58,13 @@ assert(menuBot.escapes == 0, "escape is never pressed on the main menu: " .. men
 assert(loggedInAgain, "a client on the main menu logs in to the lobby again")
 
 -- Backing out of a stray menu can itself land on the main menu, and the next escape would quit
-local strayBot = {escapes = 0, current = "OptionsMenu"}
+local strayBot = {escapes = 0, current = "OptionsMenuScene"}
 function strayBot:scene()
   return self.current
 end
 function strayBot:press()
   self.escapes = self.escapes + 1
-  self.current = "MainMenu"
+  self.current = "MainMenuScene"
 end
 function strayBot:waitSeconds() end
 function strayBot:log() end

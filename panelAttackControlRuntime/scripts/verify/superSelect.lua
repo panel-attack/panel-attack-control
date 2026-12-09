@@ -54,7 +54,7 @@ return function(bot)
   characters[CHARACTER].stage = stage
   local stageBefore = player.settings.selectedStageId
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   local scene = gameState.currentScene()
   local button = findDescendant(scene.ui.characterGrid, function(element)

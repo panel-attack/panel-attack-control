@@ -43,7 +43,7 @@ end
 return function(bot)
   local entries = entriesOf(bot:arg("path"))
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenu")
+  menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {"z"})
   for i = 1, #entries - 1 do
     highlight(bot, entries[i])

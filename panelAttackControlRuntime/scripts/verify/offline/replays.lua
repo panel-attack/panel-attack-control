@@ -5,21 +5,21 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 -- Plays Endless to game over so the browser opens on a folder with a fresh replay in it
 ---@param bot ScriptBot
 local function recordReplay(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenu")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
   local before, folderBefore = menus.replayCount(), GAME.lastReplayPath
-  menus.startMatch(bot, "EndlessMenu", "EndlessGame")
+  menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
   menus.topOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "EndlessMenu")
+  menus.dismissResult(bot, nil, "EndlessMenuScene")
   menus.checkReplaySaved(bot, before, folderBefore)
-  menus.leaveSetup(bot, "EndlessMenu")
+  menus.leaveSetup(bot, "EndlessMenuScene")
 end
 
 return function(bot)
   menus.toMainMenu(bot)
   recordReplay(bot)
 
-  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowser")
+  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   bot:shot("replay-browser")
   menus.openSelectedReplay(bot)
   menus.checkClockRuns(bot)
@@ -55,7 +55,7 @@ return function(bot)
   end
   bot:log("z advanced a frame, return resumed and paused again")
   bot:tap("escape", 15)
-  bot:waitForScene("ReplayBrowser", 120)
+  bot:waitForScene("ReplayBrowserScene", 120)
   bot:shot("replay-browser-back")
   menus.replayFolderUp(bot)
   bot:shot("replay-browser-parent")

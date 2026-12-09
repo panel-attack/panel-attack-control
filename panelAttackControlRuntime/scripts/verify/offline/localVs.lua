@@ -4,6 +4,6 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  menus.playLocalTwoPlayer(bot, "vs", "GameBase")
+  menus.playLocalTwoPlayer(bot, "vs", "GameBaseScene")
   bot:quit()
 end

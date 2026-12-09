@@ -42,8 +42,8 @@ end
 
 function clips.copy(bot, film)
   menus.toMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelf")
-  menus.startMatch(bot, "CharacterSelectVsSelf", "VsSelfGame")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
   film:start("Vs Self match")
   bot:wait(LEAD_FRAMES)
@@ -81,7 +81,7 @@ function clips.sceneChange(bot, film)
   film.caption = "F2 on the main menu, then straight into Replays: the notification stays up across the scene change"
   bot:tap("f2", 20)
   bot:tap("z", 10)
-  bot:waitForScene("ReplayBrowser", menus.SCENE_FRAMES)
+  bot:waitForScene("ReplayBrowserScene", menus.SCENE_FRAMES)
   film.caption = "Replays: the notification from the main menu finishes its hold here and leaves"
   waitForNotificationsToLeave(bot)
 end

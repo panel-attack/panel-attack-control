@@ -8,7 +8,7 @@ local NEW_NAME = "JamBoxBot"
 ---@param bot ScriptBot
 ---@param name string
 local function typeName(bot, name)
-  menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenu")
+  menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenuScene")
   bot:wait(10)
   for _ = 1, #(bot:config("name") or "") + 2 do
     bot:tap("backspace", 3)
@@ -33,23 +33,23 @@ return function(bot)
   typeName(bot, NEW_NAME)
   bot:shot("typed-name")
   bot:tap("escape", 10)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   if bot:config("name") ~= original then
     bot:fail("escape saved the name: " .. tostring(bot:config("name")))
   end
 
   typeName(bot, "")
   bot:tap("return", 20)
-  if bot:scene() ~= "SetNameMenu" then
+  if bot:scene() ~= "SetNameMenuScene" then
     bot:fail("return accepted a blank name and left for " .. tostring(bot:scene()))
   end
   bot:shot("blank-name")
   bot:tap("escape", 10)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
 
   typeName(bot, NEW_NAME)
   bot:tap("return", 10)
-  bot:waitForScene("MainMenu", 60)
+  bot:waitForScene("MainMenuScene", 60)
   if bot:config("name") ~= NEW_NAME then
     bot:fail("return did not save the name, it is " .. tostring(bot:config("name")))
   end
