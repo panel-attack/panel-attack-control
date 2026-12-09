@@ -19,8 +19,10 @@ end
 function challengeRuns.pickedDifficulty()
   local menu = challengeMenu()
   local menuScreen = menu.menuScreen
-  if menuScreen then
-    -- the difficulties are the first menu's rows, in order
+  if menuScreen and menuScreen.pages then
+    -- the difficulties are the first menu's rows, in order, and its page keeps the selection while a difficulty is open
+    return menuScreen.pages[1].menu.selectedIndex
+  elseif menuScreen then
     return menuScreen.selectedIndices[1] or menuScreen.menu.selectedIndex
   end
   return menu.difficulty or menu.difficultyStepper.value

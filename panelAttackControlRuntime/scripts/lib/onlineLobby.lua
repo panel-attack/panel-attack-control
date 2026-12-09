@@ -42,8 +42,8 @@ end
 -- Returns the lobby of tabs' selected row
 ---@return table?
 function onlineLobby.selectedRow()
-  local menuScreen = onlineLobby.scene().menuScreen
-  return menuScreen.shownRows[menuScreen.menu.selectedIndex]
+  local page = menus.menuScreenPage(onlineLobby.scene().menuScreen)
+  return page.shownRows[page.menu.selectedIndex]
 end
 
 -- Whether the row is a player's row on the lobby of tabs' Players tab
@@ -73,10 +73,15 @@ function onlineLobby.listsPlayer()
   return false
 end
 
--- Returns the index in TABS of the lobby of tabs' picked tab
+-- Returns the index in TABS of the lobby of tabs' picked tab: the one its first page shows, or on a checkout whose menu screen
+-- shows every menu on itself, the one it keeps for the lobby's menu
 ---@return integer
 function onlineLobby.pickedTab()
   local scene = onlineLobby.scene()
+  local pages = scene.menuScreen.pages
+  if pages then
+    return pages[1].pickedTabIndex
+  end
   return scene.menuScreen:getPickedTabIndex(scene.onlineLevel)
 end
 

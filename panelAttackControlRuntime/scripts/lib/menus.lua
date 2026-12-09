@@ -106,6 +106,14 @@ function menus.isRowOpened(item)
   return item.opened == true
 end
 
+-- Returns the page a menu screen shows, holding the current menu's rows, top bar, tabs and card, or on a checkout whose menu
+-- screen shows every menu on itself, the screen, which holds them
+---@param menuScreen table a MenuScreen
+---@return table
+function menus.menuScreenPage(menuScreen)
+  return menuScreen.page or menuScreen
+end
+
 -- Returns the menu of rows a menu screen takes input in: its one column's rows, or on a checkout whose menu screen has a list
 -- with a preview pane, the list's rows or the pane's once the player entered the pane
 ---@param menuScreen table a MenuScreen
@@ -113,7 +121,7 @@ end
 function menus.menuScreenRows(menuScreen)
   local list = menuScreen.listWithPreview
   if not list then
-    return menuScreen.menu
+    return menus.menuScreenPage(menuScreen).menu
   end
   return menus.isPaneEntered(list) and list.paneMenu or list.menu
 end

@@ -73,7 +73,7 @@ end
 -- Returns the index of the lobby of tabs' selected row
 ---@return integer
 local function selectedIndex()
-  return lobby().menuScreen.menu.selectedIndex
+  return menus.menuScreenPage(lobby().menuScreen).menu.selectedIndex
 end
 
 -- On the lobby of tabs the next tab key picks the leaderboard, whose lines take down, and the previous tab key goes back to

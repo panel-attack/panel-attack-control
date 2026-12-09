@@ -88,7 +88,7 @@ end
 ---@param menuScreen MenuScreen
 ---@param index integer
 local function pickTab(menuScreen, index)
-  menuScreen.tabsRow.buttonGroup:choose(index)
+  menus.menuScreenPage(menuScreen).tabsRow.buttonGroup:choose(index)
 end
 
 -- Photographs the screen when it shows a key not yet photographed on its scene, on a label or in text a frame draws without one, or
@@ -186,10 +186,11 @@ local SCENES_PREVIEWING_CHOICES = {TrainingMenuScene = true}
 -- highlights each choice in turn without picking it
 ---@param capture TranslationCapture
 local function shootPickerLists(capture, menuScreen)
-  for index, item in ipairs(menuScreen.menu.menuItems) do
+  local menu = menus.menuScreenPage(menuScreen).menu
+  for index, item in ipairs(menu.menuItems) do
     local picker = item.picker
     if picker and picker.open and #picker.choiceTexts > 1 then
-      menuScreen.menu:setSelectedIndex(index)
+      menu:setSelectedIndex(index)
       picker:open(InputSource.anyPlayer)
       capture.bot:wait(ROW_FRAMES)
       shootIfNew(capture)
@@ -228,8 +229,10 @@ end
 ---@param depth integer
 local function walkRows(capture, scene, depth)
   local menuScreen = scene.menuScreen
-  for index = 1, #menuScreen.shownRows do
-    menuScreen.menu:setSelectedIndex(index)
+  -- the menu's page, which is the menu's again after the walk backs out of the menus its rows open
+  local page = menus.menuScreenPage(menuScreen)
+  for index = 1, #page.shownRows do
+    page.menu:setSelectedIndex(index)
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
   end
@@ -238,12 +241,12 @@ local function walkRows(capture, scene, depth)
     return
   end
   local index = 1
-  while index <= #menuScreen.shownRows do
-    local row = menuScreen.shownRows[index]
+  while index <= #page.shownRows do
+    local row = page.shownRows[index]
     local levelCount = #menuScreen.levels
     if (row.level and isNewLevel(capture, scene, row)) or opensSafely(scene, row) then
-      menuScreen.menu:setSelectedIndex(index)
-      menuScreen:openRow(row)
+      page.menu:setSelectedIndex(index)
+      page:openRow(row)
       capture.bot:wait(LEVEL_FRAMES)
       if topScene() ~= scene then
         walkScene(capture, topScene(), depth + 1)
@@ -335,9 +338,9 @@ local function walkFirstRunScene(capture, scene)
   capture.bot:waitForScene(sceneNames.of(scene), menus.SCENE_FRAMES)
   capture.bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
-  local menuScreen = scene.menuScreen
-  for index = 1, #menuScreen.shownRows do
-    menuScreen.menu:setSelectedIndex(index)
+  local page = menus.menuScreenPage(scene.menuScreen)
+  for index = 1, #page.shownRows do
+    page.menu:setSelectedIndex(index)
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
   end
@@ -366,8 +369,9 @@ local function walkLobbyTab(capture, menuScreen, index, frames)
   shootIfNew(capture)
   capture.bot:wait(frames)
   shootIfNew(capture)
-  for row = 1, #menuScreen.shownRows do
-    menuScreen.menu:setSelectedIndex(row)
+  local page = menus.menuScreenPage(menuScreen)
+  for row = 1, #page.shownRows do
+    page.menu:setSelectedIndex(row)
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
   end
@@ -390,8 +394,9 @@ end
 ---@param capture TranslationCapture
 ---@param menuScreen MenuScreen
 local function shootLobbyRows(capture, menuScreen)
-  for row = 1, #menuScreen.shownRows do
-    menuScreen.menu:setSelectedIndex(row)
+  local page = menus.menuScreenPage(menuScreen)
+  for row = 1, #page.shownRows do
+    page.menu:setSelectedIndex(row)
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
   end
@@ -1108,7 +1113,7 @@ end
 ---@param title string
 ---@return integer
 local function rowIndex(capture, menuScreen, title)
-  for index, row in ipairs(menuScreen.shownRows) do
+  for index, row in ipairs(menus.menuScreenPage(menuScreen).shownRows) do
     if row.title == title then
       return index
     end
@@ -1125,11 +1130,12 @@ local function shootTooFewDevices(capture)
   menus.toMenuScreenHome(bot)
   menus.openMenuScreenPath(bot, {"menu_multiplayer"})
   local menuScreen = capture.mainMenu.menuScreen
+  local page = menus.menuScreenPage(menuScreen)
   local index = rowIndex(capture, menuScreen, "menu_versus")
-  menuScreen.menu:setSelectedIndex(index)
+  page.menu:setSelectedIndex(index)
   local configurations = GAME.input.inputConfigurations
   GAME.input.inputConfigurations = {}
-  local ok, failure = pcall(menuScreen.openRow, menuScreen, menuScreen.shownRows[index])
+  local ok, failure = pcall(page.openRow, page, page.shownRows[index])
   GAME.input.inputConfigurations = configurations
   if not ok then
     error(failure, 0)
@@ -1143,9 +1149,10 @@ end
 ---@param capture TranslationCapture
 local function shootRendererWarning(capture)
   local menuScreen = topScene().menuScreen
+  local menu = menus.menuScreenPage(menuScreen).menu
   local index = rowIndex(capture, menuScreen, "op_renderer")
-  menuScreen.menu:setSelectedIndex(index)
-  local picker = menuScreen.menu.menuItems[index].picker
+  menu:setSelectedIndex(index)
+  local picker = menu.menuItems[index].picker
   local renderer = config.renderer
   local other = picker.values[1] == renderer and picker.values[2] or picker.values[1]
   picker.onChange(picker, other)
@@ -1161,16 +1168,17 @@ end
 ---@param capture TranslationCapture
 local function shootFixedScale(capture)
   local menuScreen = topScene().menuScreen
+  local menu = menus.menuScreenPage(menuScreen).menu
   local index = rowIndex(capture, menuScreen, "op_scale")
-  local picker = menuScreen.menu.menuItems[index].picker
+  local picker = menu.menuItems[index].picker
   local scaleType = config.gameScaleType
   if scaleType ~= "fixed" then
     picker.onChange(picker, "fixed")
     capture.bot:wait(LEVEL_FRAMES)
-    menuScreen.menu:setSelectedIndex(rowIndex(capture, menuScreen, "op_scale_fixed_value"))
+    menu:setSelectedIndex(rowIndex(capture, menuScreen, "op_scale_fixed_value"))
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
-    picker = menuScreen.menu.menuItems[rowIndex(capture, menuScreen, "op_scale")].picker
+    picker = menu.menuItems[rowIndex(capture, menuScreen, "op_scale")].picker
     picker.onChange(picker, scaleType)
     capture.bot:wait(LEVEL_FRAMES)
   end
