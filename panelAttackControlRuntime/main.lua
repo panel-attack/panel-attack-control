@@ -2,9 +2,18 @@
 -- These manage the window, run queued scripts, and report crashes before exiting.
 local runConfig = require("tools.panelAttackControlRuntime.runConfig")
 local hooks = require("tools.panelAttackControlRuntime.hooks")
+local window = require("tools.panelAttackControlRuntime.window")
+
+local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
+
+-- before any module that loads game code: the game's UI reads fonts as it loads, which needs the stand-in graphics
+if window.isNone(run.window) then
+  require("tools.panelAttackControlRuntime.windowless").install(love)
+  hooks.silenceAudio(love.audio)
+end
+
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
-local window = require("tools.panelAttackControlRuntime.window")
 local JobQueue = require("tools.panelAttackControlRuntime.JobQueue")
 local JobRunner = require("tools.panelAttackControlRuntime.JobRunner")
 local CleanSlate = require("tools.panelAttackControlRuntime.CleanSlate")
@@ -14,7 +23,6 @@ local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local POLL_FRAMES = 15
 
 local repository = love.filesystem.getWorkingDirectory()
-local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
 local title = "Panel Attack " .. run.identity
 
 ---@type JobRunner?
@@ -30,11 +38,6 @@ end
 
 local startupCrash = hooks.unattendedCrash(nil, reportCrash)
 love.errorhandler = startupCrash
-
-if window.isNone(run.window) then
-  require("tools.panelAttackControlRuntime.windowless").install(love)
-  hooks.silenceAudio(love.audio)
-end
 
 sceneNames.findOlderModules(package.loaders, love.filesystem)
 
