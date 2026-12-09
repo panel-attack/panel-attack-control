@@ -1,8 +1,9 @@
 --- Rebind a key in the input configuration menu and bind it back
---- Moves the configuration slider to a keyboard configuration, rebinds its raise2 key to another key,
---- checks the configuration took it, binds the original key back and leaves. Clear All Inputs and Reset
---- Keys To Default are left out: leaving the menu saves the bindings, which would wipe the profile's own.
+--- Picks a keyboard configuration, on the row of configurations above the key rows or on an older menu's slider, rebinds its
+--- raise2 key to another key, checks the configuration took it, binds the original key back and leaves. Clear All Inputs and
+--- Reset Keys To Default are left out: leaving the menu saves the bindings, which would wipe the profile's own.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 
 local KEY = "Raise2"
 local SPARE_KEY = "p"
@@ -19,12 +20,83 @@ local function keyboardConfiguration()
   end
 end
 
+---@return table scene the input configuration
+local function scene()
+  return GAME.navigationStack:getActiveScene()
+end
+
+-- Whether the input configuration shows its configurations as a row of buttons above its key rows, each part taking the presses
+-- in turn, rather than as an older menu's slider
+---@return boolean
+local function hasRowOfConfigurations()
+  return scene().configurationRow ~= nil
+end
+
+-- Moves the presses up to the row of configurations and picks the configuration on it
+---@param bot ScriptBot
+---@param index integer
+local function pickOnRowOfConfigurations(bot, index)
+  for _ = 1, 4 do
+    if scene():getPart(scene().focusedPart) == scene().configurationRow then
+      break
+    end
+    bot:tap("up", 8)
+  end
+  if scene():getPart(scene().focusedPart) ~= scene().configurationRow then
+    bot:fail("up never reached the row of configurations")
+  end
+  for _ = 1, 8 do
+    if scene().configIndex == index then
+      return
+    end
+    bot:tap(scene().configIndex < index and "right" or "left", 10)
+  end
+  bot:fail("the row of configurations never reached " .. index .. ", it is on " .. tostring(scene().configIndex))
+end
+
+-- Moves the presses down to the key rows and onto the raise2 row
+---@param bot ScriptBot
+local function selectKeyRow(bot)
+  for _ = 1, 40 do
+    local keys = scene().keysMenu
+    if scene():getPart(scene().focusedPart) == keys
+        and ScriptRunner.entryLabel(keys.menuItems[keys.selectedIndex]) == string.lower(KEY) then
+      return
+    end
+    bot:tap("down", 8)
+  end
+  bot:fail("down never reached the " .. KEY .. " row")
+end
+
+-- Picks the configuration on an older menu's slider
+---@param bot ScriptBot
+---@param index integer
+local function pickOnSlider(bot, index)
+  if not bot:selectEntry("configuration", {exact = true}) then
+    bot:fail("no configuration slider, highlighted: " .. tostring(bot:selectedText()))
+  end
+  for _ = 1, 8 do
+    if bot:entryValue() == index then
+      break
+    end
+    bot:tap(bot:entryValue() < index and "right" or "left", 10)
+  end
+  if bot:entryValue() ~= index then
+    bot:fail("the configuration slider never reached " .. index .. ", it is on " .. tostring(bot:entryValue()))
+  end
+end
+
 -- Activates the raise2 entry and presses a key once the menu waits for one
 ---@param bot ScriptBot
 ---@param index integer
 ---@param key string
 local function bind(bot, index, key)
-  menus.chooseEntry(bot, string.lower(KEY), true)
+  if hasRowOfConfigurations() then
+    selectKeyRow(bot)
+    bot:tap("z", 10)
+  else
+    menus.chooseEntry(bot, string.lower(KEY), true)
+  end
   if not bot:waitForState(function(state)
     return state.settingKey == true
   end, 60) then
@@ -50,17 +122,10 @@ return function(bot)
   ---@cast original string
 
   menus.openInputConfiguration(bot)
-  if not bot:selectEntry("configuration", {exact = true}) then
-    bot:fail("no configuration slider, highlighted: " .. tostring(bot:selectedText()))
-  end
-  for _ = 1, 8 do
-    if bot:entryValue() == index then
-      break
-    end
-    bot:tap(bot:entryValue() < index and "right" or "left", 10)
-  end
-  if bot:entryValue() ~= index then
-    bot:fail("the configuration slider never reached " .. index .. ", it is on " .. tostring(bot:entryValue()))
+  if hasRowOfConfigurations() then
+    pickOnRowOfConfigurations(bot, index)
+  else
+    pickOnSlider(bot, index)
   end
 
   bind(bot, index, SPARE_KEY)

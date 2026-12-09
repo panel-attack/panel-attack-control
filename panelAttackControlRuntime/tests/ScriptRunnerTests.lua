@@ -857,6 +857,24 @@ local function testAOneColumnMenuScreensRowsAreTheActiveMenu()
   assert(ScriptRunner.activeMenu({menuScreen = {menu = rows}}) == rows)
 end
 
+-- a scene showing a page of rows, such as a menu on a scene of its own, takes input in the page's rows
+local function testAPagesRowsAreTheActiveMenu()
+  local rows = {selectedIndex = 1}
+  assert(ScriptRunner.activeMenu({page = {menu = rows}}) == rows)
+end
+
+-- the puzzle sets a player opened are menus on scenes of their own above the puzzle menu, one per set
+local function testThePuzzleDepthCountsTheMenusAboveThePuzzleMenu()
+  local puzzles = {name = "PuzzleMenuScene", page = {}, getOwner = function(self) return self end}
+  local classic = {name = "MenuScene", owner = puzzles, page = {}, getOwner = function(self) return self.owner end}
+  local stack = {scenes = {{name = "MainMenuScene"}, puzzles, classic}}
+  assert(ScriptRunner.puzzleDepth(puzzles, stack) == 0, "the puzzle menu's own page is its list of sets")
+  assert(ScriptRunner.puzzleDepth(classic, stack) == 1, "a set opened from the list is one deep, read "
+         .. tostring(ScriptRunner.puzzleDepth(classic, stack)))
+  assert(ScriptRunner.puzzleDepth({name = "MenuScene", page = {}, getOwner = function(self) return self end}, stack) == nil,
+         "another menu has no puzzle depth")
+end
+
 -- a menu row draws its texts with a layout, which keeps the localization key of each
 local function testAMenuRowIsNamedByItsTitle()
   local layout = {keys = {title = "menu_settings", subtitle = "menu_settings_sub"}}
@@ -943,6 +961,8 @@ testASubMenuWinsOverTheMenuBelowIt()
 testAShownPauseMenuIsTheActiveMenu()
 testAMenuScreensListIsTheActiveMenu()
 testAOneColumnMenuScreensRowsAreTheActiveMenu()
+testAPagesRowsAreTheActiveMenu()
+testThePuzzleDepthCountsTheMenusAboveThePuzzleMenu()
 testAMenuRowIsNamedByItsTitle()
 testTheMatchStateReportsTheResultAndTheStacks()
 testTheMatchStateReportsTheStackCursor()

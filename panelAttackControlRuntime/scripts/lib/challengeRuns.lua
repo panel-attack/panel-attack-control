@@ -7,10 +7,41 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 -- frames from a challenge stage's start to the end of its countdown
 local COUNTDOWN_FRAMES = 190
 
--- The Challenge Mode menu, the scene on top
+---@return table scene the scene on top of the navigation stack
+local function topScene()
+  return GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+end
+
+-- The Challenge Mode menu: the scene on top, or the scene owning the menu on top, such as a difficulty's Continue and New Game
 ---@return table
 local function challengeMenu()
-  return GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  local top = topScene()
+  return top.getOwner and top:getOwner() or top
+end
+
+-- How many of the Challenge Mode menu's menus are open over its difficulty rows: its menus on scenes of their own above it, or on
+-- an older checkout the levels its menu screen holds above the first
+---@return integer
+local function menusOverDifficulties()
+  local menuScreen = topScene().menuScreen
+  if menuScreen then
+    return #menuScreen.levels - 1
+  end
+  local scenes = GAME.navigationStack.scenes
+  local menu = challengeMenu()
+  for index = #scenes, 1, -1 do
+    if scenes[index] == menu then
+      return #scenes - index
+    end
+  end
+  return 0
+end
+
+-- Whether the Challenge Mode menu picks a difficulty with a row per difficulty rather than an older menu's stepper
+---@return boolean
+function challengeRuns.hasDifficultyRows()
+  local menu = challengeMenu()
+  return menu.menuScreen ~= nil or menu.page ~= nil
 end
 
 -- The difficulty the Challenge Mode menu has picked: the row of the difficulty opened or selected on a menu of difficulty rows,
@@ -24,6 +55,9 @@ function challengeRuns.pickedDifficulty()
     return menuScreen.pages[1].menu.selectedIndex
   elseif menuScreen then
     return menuScreen.selectedIndices[1] or menuScreen.menu.selectedIndex
+  elseif menu.page then
+    -- the menu's own page is its difficulty rows, which keeps its selection while a difficulty is open over it
+    return menu.page.menu.selectedIndex
   end
   return menu.difficulty or menu.difficultyStepper.value
 end
@@ -33,16 +67,16 @@ end
 ---@param bot ScriptBot
 ---@param difficulty integer
 function challengeRuns.pickDifficulty(bot, difficulty)
-  local menuScreen = challengeMenu().menuScreen
-  if menuScreen then
-    for _ = 1, #menuScreen.levels - 1 do
+  local hasRows = challengeRuns.hasDifficultyRows()
+  if hasRows then
+    for _ = 1, menusOverDifficulties() do
       bot:tap("escape", 20)
     end
   elseif not bot:selectEntry("difficulty", {exact = true}) then
     bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
   end
   local up, down = "up", "down"
-  if not menuScreen then
+  if not hasRows then
     up, down = "left", "right"
   end
   for _ = 1, 20 do
@@ -59,10 +93,15 @@ end
 -- beside its difficulty stepper already
 ---@param bot ScriptBot
 function challengeRuns.openPickedDifficulty(bot)
-  local menuScreen = challengeMenu().menuScreen
-  if menuScreen and #menuScreen.levels == 1 then
+  if challengeRuns.hasDifficultyRows() and menusOverDifficulties() == 0 then
     bot:tap("z", 20)
   end
+end
+
+-- Whether the picked difficulty's Continue and New Game are open over the difficulty rows
+---@return boolean
+function challengeRuns.isDifficultyOpen()
+  return menusOverDifficulties() == 1
 end
 
 -- Starts a new run of the picked difficulty, throwing away the unfinished one an earlier run left

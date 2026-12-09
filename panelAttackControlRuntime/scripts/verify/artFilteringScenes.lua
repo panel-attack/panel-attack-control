@@ -166,14 +166,25 @@ local function findReplay(text)
   end
 end
 
--- How many rows below the one the replay browser opens on the replay's row is: the menu screen browser opens on the folder's
+-- The replay browser's folder shown, listing its files: a folder on a menu of its own, the browser's own root, or on an older
+-- checkout the current level of the menu screen holding the folders
+---@param scene table the scene shown
+---@return table
+local function shownReplayFolder(scene)
+  if scene.menuScreen then
+    return scene.menuScreen:getCurrentLevel()
+  end
+  return scene.options or scene.rootMenu
+end
+
+-- How many rows below the one the replay browser opens on the replay's row is: the browser of folder menus opens on the folder's
 -- first replay and lists the rest after it in its file order, the old one opened on the parent entry above the folder's items
 ---@param directory string
 ---@param filename string
 ---@return integer?
 local function replayRowOffset(directory, filename)
   local scene = gameState.currentScene()
-  if not scene.menuScreen then
+  if not menus.shownPage(scene) then
     for i, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
       if item == filename then
         -- the old browser's info screen comes after this, which openSelectedReplay steps through from the row above
@@ -182,9 +193,9 @@ local function replayRowOffset(directory, filename)
     end
     return nil
   end
-  local level = scene.menuScreen:getCurrentLevel()
-  for i = 1, level.listed do
-    if level.files[i]:sub(-#filename) == filename then
+  local folder = shownReplayFolder(scene)
+  for i = 1, folder.listed do
+    if folder.files[i]:sub(-#filename) == filename then
       return i - 1
     end
   end

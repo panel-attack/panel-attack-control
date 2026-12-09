@@ -22,7 +22,7 @@ return function(bot)
   end
   bot:waitForScene("MainMenuScene", 60)
 
-  if menus.onMenuScreen() then
+  if menus.isMainMenuNested() then
     menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenuScene")
   else
     menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")

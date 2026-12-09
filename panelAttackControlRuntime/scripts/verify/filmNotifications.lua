@@ -69,8 +69,8 @@ function clips.sceneChange(bot, film)
   menus.toMainMenu(bot)
   -- the replays entry is highlighted before filming, as the main menu does not move along its rows on the film's clock
   local entry = "mm_replay_browser"
-  if menus.onMenuScreen() then
-    menus.toMenuScreenHome(bot)
+  if menus.isMainMenuNested() then
+    menus.backToHome(bot)
     entry = "menu_replays"
   end
   if not bot:selectEntry(entry, {exact = true}) then

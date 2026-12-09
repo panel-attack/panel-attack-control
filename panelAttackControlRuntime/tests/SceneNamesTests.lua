@@ -19,6 +19,14 @@ local function testAnOlderSceneIsReadUnderItsNameEndingInScene()
   assert(sceneNames.of(nil) == nil, "no scene has no name")
 end
 
+-- a menu on a scene of its own, such as Settings, is the menu of the scene that opened it, which older checkouts showed inside it
+local function testAMenuSceneGoesByTheNameOfTheSceneOwningIt()
+  local mainMenu = {name = "MainMenuScene", getOwner = function(self) return self end}
+  local settings = {name = "MenuScene", owner = mainMenu, getOwner = function(self) return self.owner end}
+  assert(sceneNames.of(settings) == "MainMenuScene", "Settings reads as the main menu, read " .. tostring(sceneNames.of(settings)))
+  assert(sceneNames.of(mainMenu) == "MainMenuScene", "a scene owning itself reads as itself")
+end
+
 local function testAnOlderCheckoutLoadsASceneRequiredByItsNewName()
   local loaders = {}
   local loaded = {}
@@ -40,5 +48,6 @@ local function testASceneExistsUnderEitherName()
 end
 
 testAnOlderSceneIsReadUnderItsNameEndingInScene()
+testAMenuSceneGoesByTheNameOfTheSceneOwningIt()
 testAnOlderCheckoutLoadsASceneRequiredByItsNewName()
 testASceneExistsUnderEitherName()

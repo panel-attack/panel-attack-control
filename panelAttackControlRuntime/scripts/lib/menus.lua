@@ -28,7 +28,7 @@ menus.PLAYER_KEYS = {
 }
 
 -- the rows of the nested main menu that lead to the scene each entry of the old flat main menu opened. The old options and input
--- configuration screens are panes of Settings now, opened with openSettingsPane, so mm_options and mm_configure have no path.
+-- configuration screens are pages of Settings now, opened with openSettingsPage, so mm_options and mm_configure have no path.
 local NEW_MENU_PATHS = {
   mm_1_endless = {"menu_single_player", "menu_endless"},
   mm_1_puzzle = {"menu_single_player", "menu_missions"},
@@ -42,11 +42,11 @@ local NEW_MENU_PATHS = {
   -- Mods lists a row per tab of mod management, which opens it on that tab
   mod_manage_title = {"menu_settings", "menu_mods", "mod_manage_characters"},
 }
--- what each page of the old options menu became, by the entry of the options' base page that opened it: a pane of Settings, or a
--- row of a pane that opens the page's scene
+-- what each page of the old options menu became, by the entry of the options' base page that opened it: a page of Settings, or a
+-- row of a page that opens the page's scene
 local OPTIONS_PAGES = {
-  op_debug = {pane = "menu_developer"},
-  op_about = {pane = "op_about"},
+  op_debug = {settingsPage = "menu_developer"},
+  op_about = {settingsPage = "op_about"},
   ["Modify User ID"] = {path = {"menu_settings", "menu_profile", "menu_edit_online_id"}, scene = "SetUserIdMenuScene"},
 }
 -- the rows of the nested main menu that start what each entry of the old local mode menu started
@@ -55,12 +55,18 @@ local NEW_LOCAL_MODE_PATHS = {
   rp_browser_info_time_trial = {"menu_multiplayer", "menu_time_attack"},
 }
 
--- Returns whether the main menu is the nested menu screen rather than the old flat menu
----@return boolean
-function menus.onMenuScreen()
+---@return table? scene the scene on top of the navigation stack
+local function topScene()
   local scenes = GAME.navigationStack.scenes
-  local top = scenes[#scenes]
-  return top ~= nil and top.menuScreen ~= nil
+  return scenes[#scenes]
+end
+
+-- Returns whether the main menu is nested menus rather than the old flat menu: a page for each menu, on a scene of its own or on a
+-- menu screen holding the menus on older checkouts
+---@return boolean
+function menus.isMainMenuNested()
+  local top = topScene()
+  return top ~= nil and (top.menuScreen ~= nil or top.page ~= nil)
 end
 
 -- Returns the scene a training match plays in: its own scene where the checkout has one, the plain game scene before that
@@ -75,7 +81,7 @@ end
 -- Opens the rows of the nested main menu one after another
 ---@param bot ScriptBot
 ---@param path string[] the rows' title keys
-function menus.openMenuScreenPath(bot, path)
+function menus.openRows(bot, path)
   for _, entry in ipairs(path) do
     if not bot:selectEntry(entry, {exact = true}) then
       bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
@@ -106,34 +112,48 @@ function menus.isRowOpened(item)
   return item.opened == true
 end
 
--- Returns the page a menu screen shows, holding the current menu's rows, top bar, tabs and card, or on a checkout whose menu
--- screen shows every menu on itself, the screen, which holds them
----@param menuScreen table a MenuScreen
----@return table
-function menus.menuScreenPage(menuScreen)
-  return menuScreen.page or menuScreen
-end
-
--- Returns the menu of rows a menu screen takes input in: its one column's rows, or on a checkout whose menu screen has a list
--- with a preview pane, the list's rows or the pane's once the player entered the pane
----@param menuScreen table a MenuScreen
----@return table
-function menus.menuScreenRows(menuScreen)
-  local list = menuScreen.listWithPreview
-  if not list then
-    return menus.menuScreenPage(menuScreen).menu
+-- Returns the page a scene shows, holding its menu's rows, top bar, tabs and card: the scene's own, or on an older checkout whose
+-- scenes hold their menus on a menu screen, the screen's page, or the screen itself where it shows every menu on itself
+---@param scene table
+---@return table?
+function menus.shownPage(scene)
+  local menuScreen = scene.menuScreen
+  if menuScreen then
+    return menuScreen.page or menuScreen
   end
-  return menus.isPaneEntered(list) and list.paneMenu or list.menu
+  return scene.page
 end
 
--- Backs the nested main menu out to Home, as it stays on the menu a scene was opened from
----@param bot ScriptBot
-function menus.toMenuScreenHome(bot)
-  local scenes = GAME.navigationStack.scenes
-  local menuScreen = scenes[#scenes].menuScreen
-  for _ = 1, 10 do
+-- Returns the menu of rows a scene takes input in: its page's rows, or on a checkout whose menu screen has a list with a preview
+-- pane, the list's rows or the pane's once the player entered the pane
+---@param scene table
+---@return table?
+function menus.shownRows(scene)
+  local list = scene.menuScreen and scene.menuScreen.listWithPreview
+  if list then
+    return menus.isPaneEntered(list) and list.paneMenu or list.menu
+  end
+  local page = menus.shownPage(scene)
+  return page and page.menu
+end
+
+-- Returns whether the player is on Home, the first menu of the nested main menu
+---@return boolean
+function menus.isOnHome()
+  local top = topScene()
+  local menuScreen = top.menuScreen
+  if menuScreen then
     local list = menuScreen.listWithPreview
-    if #menuScreen.levels == 1 and not (list and menus.isPaneEntered(list)) then
+    return #menuScreen.levels == 1 and not (list and menus.isPaneEntered(list))
+  end
+  return sceneNames.of(top) == "MainMenuScene" and top:getOwner() == top
+end
+
+-- Backs the nested main menu out to Home, as leaving a scene lands on the menu it was opened from
+---@param bot ScriptBot
+function menus.backToHome(bot)
+  for _ = 1, 10 do
+    if menus.isOnHome() then
       return
     end
     bot:tap("escape", 15)
@@ -155,10 +175,10 @@ end
 --- the menu reports as its text, and it is the same in every language.
 ---@param sceneName string? the scene the entry opens; without it, leaving the main menu is enough
 function menus.openMainMenuEntry(bot, entryText, sceneName)
-  local path = menus.onMenuScreen() and NEW_MENU_PATHS[entryText]
+  local path = menus.isMainMenuNested() and NEW_MENU_PATHS[entryText]
   if path then
-    menus.toMenuScreenHome(bot)
-    menus.openMenuScreenPath(bot, path)
+    menus.backToHome(bot)
+    menus.openRows(bot, path)
   else
     if not bot:selectEntry(entryText) then
       bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
@@ -172,17 +192,17 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
   end
 end
 
--- Opens what a page of the old options menu became: the Developer or About pane under Settings, entered, or the user id scene
--- from Settings > Profile. The old flat main menu still opens the options menu on the page.
+-- Opens what a page of the old options menu became: the Developer or About page under Settings, or the user id scene from
+-- Settings > Profile. The old flat main menu still opens the options menu on the page.
 ---@param bot ScriptBot
 ---@param entry string the base page's entry for the page: op_debug, op_about or Modify User ID
 function menus.openOptionsPage(bot, entry)
-  local page = menus.onMenuScreen() and OPTIONS_PAGES[entry]
-  if page and page.pane then
-    menus.openSettingsPane(bot, page.pane)
+  local page = menus.isMainMenuNested() and OPTIONS_PAGES[entry]
+  if page and page.settingsPage then
+    menus.openSettingsPage(bot, page.settingsPage)
   elseif page then
-    menus.toMenuScreenHome(bot)
-    menus.openMenuScreenPath(bot, page.path)
+    menus.backToHome(bot)
+    menus.openRows(bot, page.path)
     bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
     bot:waitForScene(page.scene, 60)
   else
@@ -191,35 +211,38 @@ function menus.openOptionsPage(bot, entry)
   end
 end
 
--- Returns the level of the menu screen the player is in: the entered pane's, or the current level's. A menu screen of one column
--- has no panes, so its current level is the one the player is in.
+-- Returns the level of an older checkout's menu screen the player is in: the entered pane's, or the current level's. A menu screen
+-- of one column has no panes, so its current level is the one the player is in.
 ---@param menuScreen table a MenuScreen
 ---@return table
 function menus.activeLevel(menuScreen)
   return menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
 end
 
--- The title of the menu the player is in on the nested main menu, see activeLevel
+-- The title key of the menu the player is in, such as op_audio: the shown page's, or on an older checkout the active level's of
+-- the menu screen holding the menus
 ---@return string?
-function menus.activeLevelTitle()
-  local scenes = GAME.navigationStack.scenes
-  local menuScreen = scenes[#scenes].menuScreen
-  return menuScreen and menus.activeLevel(menuScreen).title
+function menus.shownMenuTitle()
+  local top = topScene()
+  if top.menuScreen then
+    return menus.activeLevel(top.menuScreen).title
+  end
+  return top.page and top.page.options.title
 end
 
--- Opens a row of Settings on the nested main menu from Home and checks the player is in its pane of rows after, as General, Graphics,
--- Audio, Language, Controls, Profile, Mods, About and Developer all are
+-- Opens a row of Settings on the nested main menu from Home and checks the player is on its page of rows after, as General,
+-- Graphics, Audio, Language, Profile, Mods, About and Developer all are
 ---@param bot ScriptBot
 ---@param title string the Settings row's title key, such as op_general or menu_controls
-function menus.openSettingsPane(bot, title)
-  menus.toMenuScreenHome(bot)
-  menus.openMenuScreenPath(bot, {"menu_settings", title})
-  -- a row such as Controls opens a scene of its own rather than a level
+function menus.openSettingsPage(bot, title)
+  menus.backToHome(bot)
+  menus.openRows(bot, {"menu_settings", title})
+  -- a row such as Controls opens a scene of its own rather than a menu of the main menu
   if bot:scene() ~= "MainMenuScene" then
     return
   end
-  if menus.activeLevelTitle() ~= title then
-    bot:fail("opening " .. title .. " in Settings didn't enter its pane, the player is in " .. tostring(menus.activeLevelTitle()))
+  if menus.shownMenuTitle() ~= title then
+    bot:fail("opening " .. title .. " in Settings didn't show its page, the player is on " .. tostring(menus.shownMenuTitle()))
   end
 end
 
@@ -248,7 +271,7 @@ end
 ---@param bot ScriptBot
 ---@param shotName string?
 function menus.switchLanguageAndBack(bot, shotName)
-  menus.openSettingsPane(bot, "op_language")
+  menus.openSettingsPage(bot, "op_language")
   local start = config.language_code
   local other
   for _, code in ipairs(Localization:get_list_codes()) do
@@ -267,11 +290,11 @@ function menus.switchLanguageAndBack(bot, shotName)
   pickLanguage(bot, start)
 end
 
--- Plays the replay the browser has selected, which on opening is the newest in the last replay's folder: on the menu screen
+-- Plays the replay the browser has selected, which on opening is the newest in the last replay's folder: on the nested
 -- browser the row plays it straight away, on the old one its info screen comes first, below the folder's parent entry
 ---@param bot ScriptBot
 function menus.openSelectedReplay(bot)
-  if not menus.onMenuScreen() then
+  if not menus.isMainMenuNested() then
     bot:tap("down", 10)
     bot:tap("z", 20)
     bot:shot("replay-info")
@@ -283,18 +306,18 @@ end
 -- Goes up a folder in the replay browser with Backspace, failing if it stayed in the same one
 ---@param bot ScriptBot
 function menus.replayFolderUp(bot)
-  if not menus.onMenuScreen() then
+  if not menus.isMainMenuNested() then
     -- the old browser comes back on the replay's info screen, one escape away from its file list
     bot:tap("escape", 15)
     bot:tap("backspace", 15)
     return
   end
-  local before = menus.activeLevelTitle()
+  local before = menus.shownMenuTitle()
   bot:tap("backspace", 15)
-  if menus.activeLevelTitle() == before then
+  if menus.shownMenuTitle() == before then
     bot:fail("backspace did not go up from the folder " .. tostring(before))
   end
-  bot:log("backspace went up from " .. tostring(before) .. " to " .. tostring(menus.activeLevelTitle()))
+  bot:log("backspace went up from " .. tostring(before) .. " to " .. tostring(menus.shownMenuTitle()))
 end
 
 -- Leaves the replay browser for the main menu, with escape from each folder it is in
@@ -312,8 +335,8 @@ end
 -- Opens the input configuration: the Controls pane of Settings on the nested main menu, its own scene on the old one
 ---@param bot ScriptBot
 function menus.openInputConfiguration(bot)
-  if menus.onMenuScreen() then
-    menus.openSettingsPane(bot, "menu_controls")
+  if menus.isMainMenuNested() then
+    menus.openSettingsPage(bot, "menu_controls")
   else
     menus.openMainMenuEntry(bot, "mm_configure", "InputConfigMenuScene")
   end
@@ -324,7 +347,7 @@ end
 function menus.leaveInputConfiguration(bot)
   if bot:scene() == "MainMenuScene" then
     bot:tap("escape", 20)
-    if menus.activeLevelTitle() == "menu_controls" then
+    if menus.shownMenuTitle() == "menu_controls" then
       bot:fail("escape did not leave Controls: " .. bot:stateSummary())
     end
   else
@@ -343,7 +366,7 @@ end
 -- old one
 ---@param bot ScriptBot
 function menus.openModManagement(bot)
-  if menus.onMenuScreen() then
+  if menus.isMainMenuNested() then
     menus.openMainMenuEntry(bot, "mod_manage_title", "ModManagementScene")
   else
     menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
@@ -352,11 +375,10 @@ function menus.openModManagement(bot)
   end
 end
 
--- Goes back one menu: escape on a menu screen, whose menus have no back entry, the back entry on an older menu
+-- Goes back one menu: escape on a menu page, which has no back entry, the back entry on an older menu
 ---@param bot ScriptBot
 function menus.backOutOfMenu(bot)
-  local scenes = GAME.navigationStack.scenes
-  if scenes[#scenes].menuScreen then
+  if menus.shownPage(topScene()) then
     bot:tap("escape", 20)
   else
     menus.chooseEntry(bot, "back", true)
@@ -685,9 +707,9 @@ end
 ---@param bot ScriptBot
 ---@param modeEntry string the local mode menu entry
 function menus.openLocalMode(bot, modeEntry)
-  if menus.onMenuScreen() then
-    menus.toMenuScreenHome(bot)
-    menus.openMenuScreenPath(bot, NEW_LOCAL_MODE_PATHS[modeEntry])
+  if menus.isMainMenuNested() then
+    menus.backToHome(bot)
+    menus.openRows(bot, NEW_LOCAL_MODE_PATHS[modeEntry])
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, modeEntry, true)
@@ -701,7 +723,7 @@ end
 ---@param gameScene string
 function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   menus.toMainMenu(bot)
-  local nested = menus.onMenuScreen()
+  local nested = menus.isMainMenuNested()
   menus.openLocalMode(bot, modeEntry)
   bot:waitForScene("CharacterSelect2pScene", 60)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})

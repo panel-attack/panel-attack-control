@@ -16,7 +16,7 @@ end
 ---@param bot ScriptBot
 ---@param wanted boolean
 local function toggleTo(bot, wanted)
-  if menus.onMenuScreen() then
+  if menus.isMainMenuNested() then
     pressAltEnter(bot)
   else
     menus.chooseEntry(bot, "mm_fullscreen", true)

@@ -2,7 +2,7 @@
 --- Language, general toggles and replay sharing, theme, scale, sliders and toggles in graphics, volume,
 --- the sound test, a debug toggle, system info, and the character and stage grids in Manage Mods.
 --- Leaves out the about page links, which open a browser. On a nested main menu, whose Settings change settings in place, it
---- walks each Settings pane and opens system info, the user id and each mod management tab from their Settings rows.
+--- walks each Settings page and opens system info, the user id and each mod management tab from their Settings rows.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Opens an options page from the base page and checks it is the one showing
@@ -116,30 +116,30 @@ local function escapeToMainMenu(bot)
   bot:waitForScene("MainMenuScene", 60)
 end
 
--- Opens a row of a Settings pane that opens a scene and waits for it
+-- Opens a row of a Settings page that opens a scene and waits for it
 ---@param bot ScriptBot
----@param pane string
+---@param settingsPage string the Settings row opening the page, such as op_about
 ---@param row string
 ---@param scene string
-local function openFromPane(bot, pane, row, scene)
-  menus.toMenuScreenHome(bot)
-  menus.openMenuScreenPath(bot, {"menu_settings", pane, row})
+local function openFromSettingsPage(bot, settingsPage, row, scene)
+  menus.backToHome(bot)
+  menus.openRows(bot, {"menu_settings", settingsPage, row})
   bot:waitForScene(scene, 120)
 end
 
--- Walks the nested main menu's Settings: each pane's settings changed in place and put back, the sound test, a debug toggle,
+-- Walks the nested main menu's Settings: each page's settings changed in place and put back, the sound test, a debug toggle,
 -- system info, the user id and each tab of mod management from its own Settings row
 ---@param bot ScriptBot
 local function walkNestedOptions(bot)
   menus.switchLanguageAndBack(bot, "settings-language")
 
-  menus.openSettingsPane(bot, "op_general")
+  menus.openSettingsPage(bot, "op_general")
   changeAndRestore(bot, "op_fps", "show_fps")
   changeAndRestore(bot, "menu_ingame_info", "show_ingame_infos")
   changeAndRestore(bot, "op_replay_public", "save_replays_publicly")
   bot:shot("options-general")
 
-  menus.openSettingsPane(bot, "op_graphics")
+  menus.openSettingsPage(bot, "op_graphics")
   changeAndRestore(bot, "op_portrait_darkness", "portrait_darkness")
   changeAndRestore(bot, "op_popfx", "popfx")
   changeAndRestore(bot, "op_renderTelegraph", "renderTelegraph")
@@ -147,7 +147,7 @@ local function walkNestedOptions(bot)
   changeAndRestore(bot, "op_shakeIntensity", "shakeIntensity")
   bot:shot("options-graphics")
 
-  menus.openSettingsPane(bot, "op_audio")
+  menus.openSettingsPage(bot, "op_audio")
   changeAndRestore(bot, "op_vol", "master_volume")
   changeAndRestore(bot, "op_menu_music", "enableMenuMusic")
   changeAndRestore(bot, "op_use_music_from", "use_music_from")
@@ -157,15 +157,15 @@ local function walkNestedOptions(bot)
   menus.chooseEntry(bot, "op_music_play", true)
   bot:shot("sound-test")
   escapeToMainMenu(bot)
-  if menus.activeLevelTitle() ~= "op_audio" then
-    bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.activeLevelTitle()))
+  if menus.shownMenuTitle() ~= "op_audio" then
+    bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.shownMenuTitle()))
   end
 
-  menus.openSettingsPane(bot, "menu_developer")
+  menus.openSettingsPage(bot, "menu_developer")
   flipTwice(bot, "Show Stack Debug Info")
   bot:shot("options-debug")
 
-  openFromPane(bot, "op_about", "menu_system_info", "SystemInfoScene")
+  openFromSettingsPage(bot, "op_about", "menu_system_info", "SystemInfoScene")
   bot:tap("down", 10)
   bot:shot("system-info")
   escapeToMainMenu(bot)
@@ -175,7 +175,7 @@ local function walkNestedOptions(bot)
   escapeToMainMenu(bot)
 
   for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
-    openFromPane(bot, "menu_mods", tab, "ModManagementScene")
+    openFromSettingsPage(bot, "menu_mods", tab, "ModManagementScene")
     bot:tap("down", 10)
     bot:shot("mods-" .. tab)
     escapeToMainMenu(bot)
@@ -185,7 +185,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  if menus.onMenuScreen() then
+  if menus.isMainMenuNested() then
     walkNestedOptions(bot)
     return
   end

@@ -6,7 +6,7 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the main menu entries photographed, with the scene each opens. On the nested main menu the input configuration and the options
--- are panes of Settings, photographed entered: Controls, and General as the first page of the options.
+-- are pages of Settings: Controls, and General as the first page of the options.
 local SCREENS = {
   {"mm_1_endless", "EndlessMenuScene"},
   {"mm_1_puzzle", "PuzzleMenuScene"},
@@ -28,8 +28,8 @@ local MATCH_SEED = 1
 local function backToMainMenu(bot)
   for attempt = 1, 6 do
     if bot:scene() == "MainMenuScene" then
-      if menus.onMenuScreen() then
-        menus.toMenuScreenHome(bot)
+      if menus.isMainMenuNested() then
+        menus.backToHome(bot)
       end
       return
     end
@@ -69,14 +69,14 @@ return function(bot)
   bot:shot("00-MainMenuScene")
 
   for index, screen in ipairs(SCREENS) do
-    local entry, scene, pane = screen[1], screen[2], screen[3]
+    local entry, scene, settingsPage = screen[1], screen[2], screen[3]
     -- the nested main menu has no local mode menu, its Multiplayer level starts the modes itself
-    local nestedLocalVs = entry == "mm_2_vs_local" and menus.onMenuScreen()
-    local nestedPane = pane and menus.onMenuScreen()
+    local nestedLocalVs = entry == "mm_2_vs_local" and menus.isMainMenuNested()
+    local isSettingsPage = settingsPage and menus.isMainMenuNested()
     if nestedLocalVs then
       menus.openLocalMode(bot, "vs")
-    elseif nestedPane then
-      menus.openSettingsPane(bot, pane)
+    elseif isSettingsPage then
+      menus.openSettingsPage(bot, settingsPage)
     else
       menus.openMainMenuEntry(bot, entry, scene)
     end
@@ -86,7 +86,7 @@ return function(bot)
       menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
     end
     bot:wait(settle)
-    bot:shot(string.format("%02d-%s", index, nestedPane and pane or bot:scene()))
+    bot:shot(string.format("%02d-%s", index, isSettingsPage and settingsPage or bot:scene()))
     if nestedLocalVs then
       menus.leaveSetup(bot, "CharacterSelect2pScene")
     end

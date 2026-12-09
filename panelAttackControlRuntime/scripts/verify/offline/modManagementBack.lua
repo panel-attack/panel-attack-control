@@ -1,7 +1,9 @@
 --- Move through and back out of Mod Management's Characters tab with the keys a player uses
---- On a nested main menu: opens the tab from Settings > Mods, checks up from the first row wraps to the last and down wraps
---- back, enters the first row's pane with z and checks x leaves the pane but stays on the tab, then leaves the tab for
---- Settings with x and, reopened, with Escape.
+--- On a nested main menu, where the tabs sit above the rows: opens the tab from Settings > Mods, checks up from the first row
+--- moves to the tabs and down comes back, picks the first row up with the move key and checks x drops it but stays on the tab,
+--- then leaves the tab for Settings > Mods with x and, reopened, with Escape. Where each row had a pane beside the list: checks
+--- up from the first row wraps to the last and down wraps back, enters the first row's pane with z and checks x leaves the pane
+--- but stays on the tab, then leaves the same two ways.
 --- On the old flat main menu, where Mod Management has tabs above its rows: opens it from the options, checks up from the first row reaches the tabs and down
 --- comes back, moves down to the Back row and shoots it, checks down stops there and up returns to the row above, then leaves
 --- for the options from the Back row with x (back), z (select) and Escape. Where Mod Management is a menu of tabs, each a grid
@@ -40,14 +42,59 @@ end
 local function leaveWith(bot, key)
   bot:tap(key, 20)
   bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
-  local level = scene().menuScreen:getCurrentLevel()
-  bot:log(key .. " left the tab for " .. tostring(level.title))
+  local title = menus.shownMenuTitle()
+  bot:log(key .. " left the tab for " .. tostring(title))
+  if title ~= "menu_mods" then
+    bot:fail(key .. " left the tab for " .. tostring(title) .. " rather than Mods")
+  end
 end
 
--- The tab on the nested main menu: a list with a pane per row, left for Settings
+-- what takes the presses on Mod Management, by the name expectFocus is given
+local FOCUS_NAMES = {rows = "the rows", tabs = "the tabs", moving = "the row picked up"}
+
+-- Fails unless Mod Management shows with the row selected, the tabs or the rows taking the presses and the row picked up or not
+---@param bot ScriptBot
+---@param what string what was just pressed
+---@param row integer
+---@param focus "rows"|"tabs"|"moving" where the presses go: the rows, the tabs, or the row picked up
+local function expectFocus(bot, what, row, focus)
+  if bot:scene() ~= "ModManagementScene" then
+    bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:scene()))
+  end
+  local selected = scene().rowsMenu.selectedIndex
+  local shownFocus = scene().isTabsFocused and "tabs" or (scene().movingNode and "moving" or "rows")
+  if selected ~= row or shownFocus ~= focus then
+    bot:fail(string.format("%s: expected row %d with %s taking presses, on row %d with %s", what, row, FOCUS_NAMES[focus], selected,
+                           FOCUS_NAMES[shownFocus]))
+  end
+  bot:log(what .. ": row " .. selected .. ", " .. FOCUS_NAMES[focus] .. " taking presses")
+end
+
+-- The tab on the nested main menu where the tabs sit above the rows, left for Settings > Mods
+---@param bot ScriptBot
+local function checkTabsAboveRows(bot)
+  expectFocus(bot, "opened the tab", 1, "rows")
+  bot:tap("up", 6)
+  expectFocus(bot, "up from the first row", 1, "tabs")
+  bot:wait(10)
+  bot:shot("tabs-focused")
+  bot:tap("down", 6)
+  expectFocus(bot, "down from the tabs", 1, "rows")
+
+  bot:tap(menus.PLAYER_KEYS[1].tauntUp, 10)
+  expectFocus(bot, "the move key on the first row", 1, "moving")
+  bot:shot("row-picked-up")
+  bot:tap("x", 10)
+  expectFocus(bot, "x with a row picked up", 1, "rows")
+
+  leaveWith(bot, "x")
+  menus.openModManagement(bot)
+  leaveWith(bot, "escape")
+end
+
+-- The tab on a nested main menu whose list has a pane per row, left for Settings
 ---@param bot ScriptBot
 local function checkMenuScreenTab(bot)
-  menus.openModManagement(bot)
   local rowCount = #list().menu.menuItems
   expectRow(bot, "opened the tab", 1, false)
 
@@ -200,8 +247,13 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  if menus.onMenuScreen() then
-    checkMenuScreenTab(bot)
+  if menus.isMainMenuNested() then
+    menus.openModManagement(bot)
+    if scene().menuScreen then
+      checkMenuScreenTab(bot)
+    else
+      checkTabsAboveRows(bot)
+    end
   else
     menus.openModManagement(bot)
     if scene().rowsMenu then

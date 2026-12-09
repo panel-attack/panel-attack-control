@@ -149,11 +149,10 @@ end
 ---@param name string the player's input, for the log
 ---@return boolean
 local function pickDifficulty(bot, controls, name)
-  local menuScreen = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].menuScreen
-  if menuScreen then
+  if challengeRuns.hasDifficultyRows() then
     challengeRuns.pickDifficulty(bot, GAME.challengeModeSave:getLastDifficulty())
     controls.swap()
-    local opened = #menuScreen.levels == 2
+    local opened = challengeRuns.isDifficultyOpen()
     bot:log(name .. " opens the difficulty: " .. tostring(opened))
     bot:shot("difficulty-after-recap")
     return opened

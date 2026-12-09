@@ -70,10 +70,10 @@ local function checkSubmenuBack(bot)
   expect(bot, scene.lobbyMenu.selectedIndex ~= listIndex, "down moves the lobby list again")
 end
 
--- Returns the index of the lobby of tabs' selected row
+-- Returns the index of the selected row of the menu shown: the lobby of tabs' or the open player's challenges
 ---@return integer
 local function selectedIndex()
-  return menus.menuScreenPage(lobby().menuScreen).menu.selectedIndex
+  return menus.shownPage(lobby()).menu.selectedIndex
 end
 
 -- On the lobby of tabs the next tab key picks the leaderboard, whose lines take down, and the previous tab key goes back to
@@ -107,7 +107,8 @@ local function checkChallengesBack(bot)
   bot:tap(KEYS.down, 8)
   expect(bot, selectedIndex() == 2, "down moved to the player's second challenge")
   bot:tap("escape", 30)
-  expect(bot, lobby().playerLevel == nil, "escape left the player's challenges")
+  expect(bot, onlineLobby.scene().playerScene == nil and onlineLobby.scene().playerLevel == nil,
+         "escape left the player's challenges")
   expect(bot, onlineLobby.pickedTab() == onlineLobby.TABS.players, "the lobby is on Players")
   expect(bot, onlineLobby.isPlayerRow(onlineLobby.selectedRow()), "Players is still on the player")
 end

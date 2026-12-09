@@ -21,8 +21,8 @@ end
 
 ---@param bot ScriptBot
 local function startTwoPlayer(bot)
-  if menus.onMenuScreen() then
-    menus.openMenuScreenPath(bot, {"menu_multiplayer", "menu_versus"})
+  if menus.isMainMenuNested() then
+    menus.openRows(bot, {"menu_multiplayer", "menu_versus"})
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, "vs", true)

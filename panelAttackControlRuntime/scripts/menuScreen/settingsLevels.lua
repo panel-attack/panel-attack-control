@@ -1,7 +1,7 @@
 --- Open General, Graphics and Audio under Settings and change a setting on each with the keyboard
---- Each shows its settings in the pane beside the Settings list and opening it moves into that pane. Flips Show FPS with select,
---- steps Save replays publicly with right, raises the master volume with right, checks each reached config and puts it back,
---- photographing every menu. Needs a checkout whose settings menus change settings in place.
+--- Each opens its settings on a page of its own. Flips Show FPS with select, steps Save replays publicly with right, raises the
+--- master volume with right, checks each reached config and puts it back, photographing every menu. Needs a checkout whose
+--- settings menus change settings in place.
 --- @arg language a language code such as GE or JP to show the menus in, the profile's language by default
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 

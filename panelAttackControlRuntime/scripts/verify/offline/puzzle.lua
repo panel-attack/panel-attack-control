@@ -1,7 +1,8 @@
 --- Play the first Classic puzzle: fail it, reset it, solve it, and leave from the next one
---- Steps the set's level slider and random colors toggle and puts both back, holds the hint key, moves
---- the cursor and resets the puzzle, makes the wrong swap and checks the puzzle is lost and offered again,
---- makes the right swap and checks it is solved, then leaves the next puzzle from the pause menu.
+--- Steps the set's level slider and random colors toggle and puts both back, on the set's Options menu where each set is a menu
+--- of its own and on the set's menu before, holds the hint key, moves the cursor and resets the puzzle, makes the wrong swap and
+--- checks the puzzle is lost and offered again, makes the right swap and checks it is solved, then leaves the next puzzle from
+--- the pause menu.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Classic Set 1 Puzzle 1 has three panels on the bottom row with a gap in column 3 and one swap to spend.
@@ -26,6 +27,18 @@ local function cursorTo(bot, keys, column)
     end
   end
   bot:fail("the puzzle cursor never reached row " .. BOTTOM_ROW .. " column " .. column .. ": " .. bot:stateSummary())
+end
+
+-- Whether the set's menu has a row opening an Options menu of its own, holding the level and random colors
+---@return boolean
+local function hasOptionsRow()
+  local page = menus.shownPage(GAME.navigationStack:getActiveScene())
+  for _, row in ipairs(page and page.shownRows or {}) do
+    if row.title == loc("mm_options") then
+      return true
+    end
+  end
+  return false
 end
 
 -- Swaps and waits for the puzzle's verdict, then leaves the result with the player's own swap key
@@ -70,8 +83,18 @@ return function(bot)
   if bot:state().puzzleDepth ~= 1 then
     bot:fail("choosing Classic did not open it: " .. bot:stateSummary())
   end
+  local hasOptionsMenu = hasOptionsRow()
+  if hasOptionsMenu then
+    menus.chooseEntry(bot, loc("mm_options"), true)
+  end
   menus.changeAndRestore(bot, "level", "puzzle_level", menuKeys)
   menus.changeAndRestore(bot, "randomColors", "puzzle_randomColors", menuKeys)
+  if hasOptionsMenu then
+    menus.backOutOfMenu(bot)
+    if bot:state().puzzleDepth ~= 1 then
+      bot:fail("back from the Options did not return to Classic: " .. bot:stateSummary())
+    end
+  end
 
   menus.chooseEntry(bot, loc("start"), true)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)

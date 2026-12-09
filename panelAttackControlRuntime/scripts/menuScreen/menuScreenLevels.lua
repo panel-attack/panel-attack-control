@@ -1,14 +1,15 @@
---- Walk the main menu's levels with the keyboard and the mouse, photographing each one
+--- Walk the main menu's menus with the keyboard and the mouse, photographing each one
 --- Opens Single Player and Settings from Home with the keyboard and comes back with escape, checking back lands on
 --- the row that was opened, then moves the mouse onto Multiplayer, checking that leaves the selection alone, clicks it
---- and photographs the menu it opens. Needs a checkout whose main menu is a menu screen of levels.
+--- and photographs the menu it opens, then backs out to Home and checks a back there selects Quit. Needs a checkout whose main
+--- menu is nested menus.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
--- Returns the middle of the second row of the menu the menu screen shows, Home's Multiplayer, on the canvas
----@param menuScreen table a MenuScreen
+-- Returns the middle of the second row of the menu shown, Home's Multiplayer, on the canvas
 ---@return {x: number, y: number}
-local function secondRowMiddle(menuScreen)
-  local row = menus.menuScreenRows(menuScreen).menuItems[2]
+local function secondRowMiddle()
+  local scenes = GAME.navigationStack.scenes
+  local row = menus.shownRows(scenes[#scenes]).menuItems[2]
   local x, y = row:getScreenPos()
   return {x = x + row.layoutRect.width / 2, y = y + row.layoutRect.height / 2}
 end
@@ -33,9 +34,8 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  local menuScreen = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].menuScreen
-  if not menuScreen then
-    bot:fail("this checkout's main menu has no menu screen")
+  if not menus.isMainMenuNested() then
+    bot:fail("this checkout's main menu isn't nested menus")
   end
   bot:tap("down", 10)
   bot:tap("up", 10)
@@ -58,7 +58,7 @@ return function(bot)
   end
 
   bot:tap("up", 10)
-  local rowX, rowY = toWindow(secondRowMiddle(menuScreen))
+  local rowX, rowY = toWindow(secondRowMiddle())
   love.event.push("mousemoved", rowX, rowY, 1, 1, false)
   bot:wait(10)
   bot:log("after moving the mouse onto Multiplayer, highlighted: " .. tostring(bot:selectedText()))
@@ -75,5 +75,16 @@ return function(bot)
     bot:fail("clicking Multiplayer did not open it")
   end
   bot:shot("multiplayer-mouse")
+  bot:tap("escape", 20)
+  if bot:selectedText() ~= "menu_multiplayer" then
+    bot:fail("back from Multiplayer landed on " .. tostring(bot:selectedText()))
+  end
+  -- a back on Quit would quit, so the check stops at the selection
+  bot:tap("escape", 20)
+  bot:log("a back on Home selects " .. tostring(bot:selectedText()))
+  if bot:selectedText() ~= "mm_quit" then
+    bot:fail("a back on Home selected " .. tostring(bot:selectedText()) .. " rather than Quit")
+  end
+  bot:shot("home-back-selects-quit")
   bot:quit()
 end

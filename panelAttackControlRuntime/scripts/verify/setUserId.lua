@@ -29,7 +29,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  local nested = menus.onMenuScreen()
+  local nested = menus.isMainMenuNested()
   local returnScene = nested and "MainMenuScene" or "OptionsMenuScene"
   if not nested then
     menus.openOptionsPage(bot, "Modify User ID")

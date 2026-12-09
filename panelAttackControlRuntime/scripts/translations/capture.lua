@@ -77,6 +77,16 @@ local SOLUTION_SWAPS = {{3, 1}, {3, 2}, {2, 3}, {1, 4}, {3, 3}}
 ---@field walkedLevels table<string, boolean> the menus walked, by their scene's name and title, so a menu every set repeats is walked once
 ---@field mainMenu Scene?
 
+-- the rows of the main menu that open a menu of its own rather than a scene, by their title's key, where each menu is a scene of
+-- its own; an older checkout marks such a row with the level it opens
+local MAIN_MENU_ROWS_OPENING_MENUS = {
+  menu_single_player = true, menu_multiplayer = true, menu_settings = true, op_general = true, op_graphics = true, op_audio = true,
+  op_language = true, menu_profile = true, menu_mods = true, op_about = true, menu_developer = true,
+}
+-- the scenes whose rows that open a scene all open a menu of the scene's own: Challenge's difficulties and the warning before a
+-- new game, and a lobby player's challenges
+local SCENES_OPENING_ONLY_MENUS = {ChallengeModeMenuScene = true, LobbyScene = true}
+
 -- Returns the scene on top of the navigation stack
 ---@return Scene
 local function topScene()
@@ -84,11 +94,53 @@ local function topScene()
   return scenes[#scenes]
 end
 
--- Picks the tab of the menu screen's current menu through its row of tabs, as a press does, so the row shows the tab picked
----@param menuScreen MenuScreen
+-- Returns the scene whose menu the scene is, such as the main menu for Settings, or the scene itself when it is no other's menu
+---@param scene Scene
+---@return Scene
+local function owningScene(scene)
+  return scene.getOwner and scene:getOwner() or scene
+end
+
+-- Returns the title key of the menu the scene shows: its page's, or on an older checkout its menu screen's current level's
+---@param scene Scene
+---@return string?
+local function menuTitle(scene)
+  if scene.menuScreen then
+    return scene.menuScreen:getCurrentLevel().title
+  end
+  return scene.page and scene.page.options.title
+end
+
+-- Returns the tabs of the menu the scene shows, nil for a menu without tabs
+---@param scene Scene
+---@return table[]?
+local function shownTabs(scene)
+  if scene.menuScreen then
+    return scene.menuScreen:getCurrentLevel().tabs
+  end
+  return scene.page.options.tabs
+end
+
+-- Picks the tab of the menu the scene shows through its row of tabs, as a press does, so the row shows the tab picked
+---@param scene Scene
 ---@param index integer
-local function pickTab(menuScreen, index)
-  menus.menuScreenPage(menuScreen).tabsRow.buttonGroup:choose(index)
+local function pickTab(scene, index)
+  menus.shownPage(scene).tabsRow.buttonGroup:choose(index)
+end
+
+-- Writes the main menu's version lines again, as they read the updater and the LÖVE version only when written: through the main
+-- menu, or where the version is an overlay on each of its menus, through Home's
+---@param mainMenu Scene
+local function refreshVersionInfo(mainMenu)
+  if mainMenu.refreshVersionInfo then
+    mainMenu:refreshVersionInfo()
+    return
+  end
+  for _, child in ipairs(mainMenu.uiRoot.children) do
+    if child.TYPE == "VersionInfo" then
+      child:showLines()
+    end
+  end
 end
 
 -- Photographs the screen when it shows a key not yet photographed on its scene, on a label or in text a frame draws without one, or
@@ -123,11 +175,15 @@ local function shootIfNew(capture)
   end
 end
 
--- Returns whether the row opens one of the mission sets inside the set the puzzle menu shows
----@param scene table the PuzzleMenuScene
----@param row MenuLevelRow
+-- Returns whether the row opens one of the mission sets inside the set the puzzle menu shows: where each set is a menu of its own,
+-- every row opening a menu but the Options
+---@param scene table the PuzzleMenuScene, or a menu of it
+---@param row MenuRow
 ---@return boolean
 local function opensPuzzleSet(scene, row)
+  if not scene.menuScreen then
+    return row.opens ~= nil and row.title ~= loc("mm_options")
+  end
   local level = scene.menuScreen:getCurrentLevel()
   local puzzleSet = scene.rootPuzzleSet:getPuzzleSetFromIndices(level.puzzleSetIndices or {})
   for _, childSet in ipairs(puzzleSet.puzzleSets) do
@@ -140,10 +196,10 @@ end
 
 -- Returns whether opening the row only opens a scene, a folder of the replay browser or a mission set, which the walk may do
 ---@param scene Scene
----@param row MenuLevelRow
+---@param row MenuRow
 ---@return boolean
 local function opensSafely(scene, row)
-  if not row.open then
+  if not (row.open or row.opens) then
     return false
   elseif SCENE_ROWS[row.title] then
     return true
@@ -153,7 +209,7 @@ local function opensSafely(scene, row)
     return opensPuzzleSet(scene, row)
   end
   -- About's guides share the tabs' titles and open a link, so only Settings > Mods' rows count
-  if scene.menuScreen:getCurrentLevel().title == "menu_mods" then
+  if menuTitle(scene) == "menu_mods" then
     for _, tab in ipairs(ModManagementScene.TABS) do
       if row.title == tab.title then
         return true
@@ -185,8 +241,9 @@ local SCENES_PREVIEWING_CHOICES = {TrainingMenuScene = true}
 -- Opens the list of each picker among the menu's rows and photographs it, and on a scene whose card shows the highlighted choice,
 -- highlights each choice in turn without picking it
 ---@param capture TranslationCapture
-local function shootPickerLists(capture, menuScreen)
-  local menu = menus.menuScreenPage(menuScreen).menu
+---@param scene Scene
+local function shootPickerLists(capture, scene)
+  local menu = menus.shownPage(scene).menu
   for index, item in ipairs(menu.menuItems) do
     local picker = item.picker
     if picker and picker.open and #picker.choiceTexts > 1 then
@@ -207,15 +264,31 @@ local function shootPickerLists(capture, menuScreen)
   end
 end
 
-local walkLevel
+local walkMenu
+
+-- Returns whether the row opens a menu rather than a scene: the level it is marked with on an older checkout, or a menu scene of
+-- the main menu, of a scene whose rows open only menus, or the Options of a mission set
+---@param scene Scene
+---@param row MenuRow
+---@return boolean
+local function opensMenu(scene, row)
+  if row.level then
+    return true
+  elseif not row.opens then
+    return false
+  end
+  local sceneName = sceneNames.of(scene)
+  return (sceneName == "MainMenuScene" and MAIN_MENU_ROWS_OPENING_MENUS[row.title] == true) or SCENES_OPENING_ONLY_MENUS[sceneName]
+      or (sceneName == "PuzzleMenuScene" and row.title == loc("mm_options"))
+end
 
 -- Returns whether the walk goes into the row's menu: one not walked yet on the scene, as each mission set's options are the same
 ---@param capture TranslationCapture
 ---@param scene Scene
----@param row MenuLevelRow
+---@param row MenuRow
 ---@return boolean
 local function isNewLevel(capture, scene, row)
-  local name = tostring(sceneNames.of(scene)) .. "/" .. tostring(row.level.title)
+  local name = tostring(sceneNames.of(scene)) .. "/" .. tostring(row.level and row.level.title or row.title)
   if capture.walkedLevels[name] then
     return false
   end
@@ -230,29 +303,30 @@ end
 local function walkRows(capture, scene, depth)
   local menuScreen = scene.menuScreen
   -- the menu's page, which is the menu's again after the walk backs out of the menus its rows open
-  local page = menus.menuScreenPage(menuScreen)
+  local page = menus.shownPage(scene)
   for index = 1, #page.shownRows do
     page.menu:setSelectedIndex(index)
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
   end
-  shootPickerLists(capture, menuScreen)
+  shootPickerLists(capture, scene)
   if depth >= DEEPEST_LEVEL then
     return
   end
   local index = 1
   while index <= #page.shownRows do
     local row = page.shownRows[index]
-    local levelCount = #menuScreen.levels
-    if (row.level and isNewLevel(capture, scene, row)) or opensSafely(scene, row) then
+    local levelCount = menuScreen and #menuScreen.levels
+    if (opensMenu(scene, row) and isNewLevel(capture, scene, row)) or opensSafely(scene, row) then
       page.menu:setSelectedIndex(index)
       page:openRow(row)
       capture.bot:wait(LEVEL_FRAMES)
+      -- a menu of a scene of its own is walked as the scene it is, an older checkout's level of a menu screen on its scene
       if topScene() ~= scene then
         walkScene(capture, topScene(), depth + 1)
         backTo(capture, scene)
-      elseif #menuScreen.levels > levelCount then
-        walkLevel(capture, scene, depth + 1)
+      elseif menuScreen and #menuScreen.levels > levelCount then
+        walkMenu(capture, scene, depth + 1)
         menuScreen:back()
         capture.bot:wait(LEVEL_FRAMES)
       end
@@ -261,16 +335,15 @@ local function walkRows(capture, scene, depth)
   end
 end
 
--- Walks the menu the scene's menu screen shows: each of its tabs' rows, or its rows
+-- Walks the menu the scene shows: each of its tabs' rows, or its rows
 ---@param capture TranslationCapture
 ---@param scene Scene
 ---@param depth integer
-function walkLevel(capture, scene, depth)
-  local menuScreen = scene.menuScreen
-  local level = menuScreen:getCurrentLevel()
-  if level.tabs then
-    for index = 1, #level.tabs do
-      pickTab(menuScreen, index)
+function walkMenu(capture, scene, depth)
+  local tabs = shownTabs(scene)
+  if tabs then
+    for index = 1, #tabs do
+      pickTab(scene, index)
       capture.bot:wait(LEVEL_FRAMES)
       walkRows(capture, scene, depth)
     end
@@ -294,7 +367,7 @@ local function claimDevicesIfAsked(capture, scene)
   end
 end
 
--- Photographs the scene, walking its menu screen's menus where it has one, claiming a device first where it asks for one
+-- Photographs the scene, walking its menu where it shows rows, claiming a device first where it asks for one
 ---@param capture TranslationCapture
 ---@param scene Scene
 ---@param depth integer
@@ -303,8 +376,9 @@ function walkScene(capture, scene, depth)
   shootIfNew(capture)
   claimDevicesIfAsked(capture, scene)
   shootIfNew(capture)
-  if scene.menuScreen then
-    walkLevel(capture, scene, depth)
+  local page = menus.shownPage(scene)
+  if page and page.menu then
+    walkMenu(capture, scene, depth)
   end
 end
 
@@ -338,7 +412,7 @@ local function walkFirstRunScene(capture, scene)
   capture.bot:waitForScene(sceneNames.of(scene), menus.SCENE_FRAMES)
   capture.bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
-  local page = menus.menuScreenPage(scene.menuScreen)
+  local page = menus.shownPage(scene)
   for index = 1, #page.shownRows do
     page.menu:setSelectedIndex(index)
     capture.bot:wait(ROW_FRAMES)
@@ -360,16 +434,16 @@ end
 
 -- Selects and photographs each row of the lobby's tab, waiting first for what the tab asks the server for
 ---@param capture TranslationCapture
----@param menuScreen MenuScreen
+---@param lobby Scene
 ---@param index integer the tab's index
 ---@param frames integer how long the tab takes to settle
-local function walkLobbyTab(capture, menuScreen, index, frames)
-  pickTab(menuScreen, index)
+local function walkLobbyTab(capture, lobby, index, frames)
+  pickTab(lobby, index)
   -- before what the tab asked the server for came, as the leaderboard says it is loading
   shootIfNew(capture)
   capture.bot:wait(frames)
   shootIfNew(capture)
-  local page = menus.menuScreenPage(menuScreen)
+  local page = menus.shownPage(lobby)
   for row = 1, #page.shownRows do
     page.menu:setSelectedIndex(row)
     capture.bot:wait(ROW_FRAMES)
@@ -390,11 +464,11 @@ local function waitForTransitionGone(bot)
   end
 end
 
--- Selects and photographs each row the lobby's open tab or player shows
+-- Selects and photographs each row the scene shows: the lobby's open tab, or the open player's challenges
 ---@param capture TranslationCapture
----@param menuScreen MenuScreen
-local function shootLobbyRows(capture, menuScreen)
-  local page = menus.menuScreenPage(menuScreen)
+---@param scene Scene the lobby, or the menu of the player's challenges where it is a scene of its own
+local function shootLobbyRows(capture, scene)
+  local page = menus.shownPage(scene)
   for row = 1, #page.shownRows do
     page.menu:setSelectedIndex(row)
     capture.bot:wait(ROW_FRAMES)
@@ -408,9 +482,9 @@ end
 ---@param capture TranslationCapture
 local function shootCrowdedLobby(capture)
   local bot = capture.bot
-  local menuScreen = topScene().menuScreen
+  local lobby = topScene()
   local ownId, ownName = GAME.localPlayer.publicId, config.name
-  pickTab(menuScreen, onlineLobby.TABS.players)
+  pickTab(lobby, onlineLobby.TABS.players)
   serverMessages.receive(serverMessages.crowdedLobby(ownId, ownName))
   serverMessages.receive(serverMessages.incomingChallenge(ownId, ownName))
   bot:wait(ROW_FRAMES)
@@ -421,24 +495,33 @@ local function shootCrowdedLobby(capture)
   GAME.netClient:emitSignal("lobbyStateV2Update", lobbyData)
   bot:wait(LEVEL_FRAMES)
   shootIfNew(capture)
-  shootLobbyRows(capture, menuScreen)
-  local scene = topScene()
-  scene:openPlayer(serverMessages.PLAYERS[1].publicPlayerID)
+  shootLobbyRows(capture, lobby)
+  local challengerId = serverMessages.PLAYERS[1].publicPlayerID
+  -- a player's challenges are a menu scene the lobby owns, or on an older checkout a level the lobby opens on its menu screen
+  if lobby.openPlayer then
+    lobby:openPlayer(challengerId)
+  else
+    GAME.navigationStack:push(lobby:createPlayerScene(challengerId))
+  end
   bot:wait(LEVEL_FRAMES)
-  shootLobbyRows(capture, menuScreen)
-  menuScreen:back()
+  shootLobbyRows(capture, topScene())
+  if lobby.menuScreen then
+    lobby.menuScreen:back()
+  else
+    GAME.navigationStack:popTo(lobby)
+  end
   bot:wait(LEVEL_FRAMES)
   -- the leaderboard the tab asks the server for comes first, so it doesn't replace the made up one
-  scene.leaderboard = nil
-  pickTab(menuScreen, onlineLobby.TABS.leaderboard)
+  lobby.leaderboard = nil
+  pickTab(lobby, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function()
-    return scene.leaderboard ~= nil
+    return lobby.leaderboard ~= nil
   end, LEADERBOARD_FRAMES) then
     bot:fail("the server never sent the leaderboard")
   end
   GAME.netClient:emitSignal("leaderboardUpdate", serverMessages.leaderboard(ownName))
   bot:wait(LEVEL_FRAMES)
-  shootLobbyRows(capture, menuScreen)
+  shootLobbyRows(capture, lobby)
 end
 
 -- Watches the first made up room, in character select, as the server grants it, photographs it with its players' pings and
@@ -587,11 +670,11 @@ local function walkLobby(capture, server, playerName)
   else
     bot:wait(LEVEL_FRAMES)
     shootIfNew(capture)
-    local menuScreen = topScene().menuScreen
-    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.singlePlayer, LEVEL_FRAMES)
-    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.leaderboard, LEADERBOARD_FRAMES)
+    local lobby = topScene()
+    walkLobbyTab(capture, lobby, onlineLobby.TABS.singlePlayer, LEVEL_FRAMES)
+    walkLobbyTab(capture, lobby, onlineLobby.TABS.leaderboard, LEADERBOARD_FRAMES)
     bot:wait(WELCOME_FRAMES)
-    walkLobbyTab(capture, menuScreen, onlineLobby.TABS.players, LEVEL_FRAMES)
+    walkLobbyTab(capture, lobby, onlineLobby.TABS.players, LEVEL_FRAMES)
     local restorePings = serverMessages.keepMadeUpPings(GAME.localPlayer.publicId)
     local ok, failure = pcall(function()
       shootCrowdedLobby(capture)
@@ -1052,7 +1135,7 @@ local function shootChallengeRunInProgress(capture)
   claimDevicesIfAsked(capture, topScene())
   challengeRuns.winStage(GAME.battleRoom)
   menus.leaveSetup(bot, "CharacterSelectChallengeScene")
-  capture.mainMenu = topScene()
+  capture.mainMenu = owningScene(topScene())
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   -- the difficulties' menus were walked before the run started
   capture.walkedLevels = {}
@@ -1095,7 +1178,7 @@ local function shootChallenge(capture)
   bot:tap(menus.PLAYER_KEYS[1].swap, 10)
   bot:waitForScene("MainMenuScene", 120)
   bot:wait(30)
-  capture.mainMenu = topScene()
+  capture.mainMenu = owningScene(topScene())
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.pickDifficulty(bot, 1)
   bot:wait(LEVEL_FRAMES)
@@ -1107,18 +1190,18 @@ local function shootChallenge(capture)
   shootChallengeRunInProgress(capture)
 end
 
--- Returns the index of the row with the title among the menu screen's rows, failing when there is none
+-- Returns the index of the row with the title among the rows the scene shows, failing when there is none
 ---@param capture TranslationCapture
----@param menuScreen MenuScreen
+---@param scene Scene
 ---@param title string
 ---@return integer
-local function rowIndex(capture, menuScreen, title)
-  for index, row in ipairs(menus.menuScreenPage(menuScreen).shownRows) do
+local function rowIndex(capture, scene, title)
+  for index, row in ipairs(menus.shownPage(scene).shownRows) do
     if row.title == title then
       return index
     end
   end
-  capture.bot:fail("no row " .. title .. " in " .. tostring(menuScreen:getCurrentLevel().title))
+  capture.bot:fail("no row " .. title .. " in " .. tostring(menuTitle(scene)))
   return 1
 end
 
@@ -1127,11 +1210,11 @@ end
 ---@param capture TranslationCapture
 local function shootTooFewDevices(capture)
   local bot = capture.bot
-  menus.toMenuScreenHome(bot)
-  menus.openMenuScreenPath(bot, {"menu_multiplayer"})
-  local menuScreen = capture.mainMenu.menuScreen
-  local page = menus.menuScreenPage(menuScreen)
-  local index = rowIndex(capture, menuScreen, "menu_versus")
+  menus.backToHome(bot)
+  menus.openRows(bot, {"menu_multiplayer"})
+  local multiplayer = topScene()
+  local page = menus.shownPage(multiplayer)
+  local index = rowIndex(capture, multiplayer, "menu_versus")
   page.menu:setSelectedIndex(index)
   local configurations = GAME.input.inputConfigurations
   GAME.input.inputConfigurations = {}
@@ -1148,9 +1231,9 @@ end
 -- Picks the other renderer in Settings > Graphics, photographs the warning it asks first and answers Back, which keeps the renderer
 ---@param capture TranslationCapture
 local function shootRendererWarning(capture)
-  local menuScreen = topScene().menuScreen
-  local menu = menus.menuScreenPage(menuScreen).menu
-  local index = rowIndex(capture, menuScreen, "op_renderer")
+  local graphics = topScene()
+  local menu = menus.shownPage(graphics).menu
+  local index = rowIndex(capture, graphics, "op_renderer")
   menu:setSelectedIndex(index)
   local picker = menu.menuItems[index].picker
   local renderer = config.renderer
@@ -1167,18 +1250,18 @@ end
 -- Picks the fixed scale in Settings > Graphics, photographs the slider row it shows and picks the scale type back
 ---@param capture TranslationCapture
 local function shootFixedScale(capture)
-  local menuScreen = topScene().menuScreen
-  local menu = menus.menuScreenPage(menuScreen).menu
-  local index = rowIndex(capture, menuScreen, "op_scale")
+  local graphics = topScene()
+  local menu = menus.shownPage(graphics).menu
+  local index = rowIndex(capture, graphics, "op_scale")
   local picker = menu.menuItems[index].picker
   local scaleType = config.gameScaleType
   if scaleType ~= "fixed" then
     picker.onChange(picker, "fixed")
     capture.bot:wait(LEVEL_FRAMES)
-    menu:setSelectedIndex(rowIndex(capture, menuScreen, "op_scale_fixed_value"))
+    menu:setSelectedIndex(rowIndex(capture, graphics, "op_scale_fixed_value"))
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
-    picker = menu.menuItems[rowIndex(capture, menuScreen, "op_scale")].picker
+    picker = menu.menuItems[rowIndex(capture, graphics, "op_scale")].picker
     picker.onChange(picker, scaleType)
     capture.bot:wait(LEVEL_FRAMES)
   end
@@ -1281,10 +1364,10 @@ end
 -- configuration's other parts and the mods' statuses
 ---@param capture TranslationCapture
 local function shootSettings(capture)
-  menus.openSettingsPane(capture.bot, "op_graphics")
+  menus.openSettingsPage(capture.bot, "op_graphics")
   shootRendererWarning(capture)
   shootFixedScale(capture)
-  menus.toMenuScreenHome(capture.bot)
+  menus.backToHome(capture.bot)
   shootInputConfiguration(capture)
   shootModStatuses(capture)
   shootDownloadedPanelSet(capture)
@@ -1378,12 +1461,12 @@ local function shootVersionWarnings(capture)
     return "11.3.0"
   end
   local ok, failure = pcall(function()
-    capture.mainMenu:refreshVersionInfo()
+    refreshVersionInfo(capture.mainMenu)
     capture.bot:wait(ROW_FRAMES)
     shootIfNew(capture)
   end)
   GAME.updater, system.loveVersionString, GAME_UPDATER_STATES = updater, loveVersionString, updaterStates
-  capture.mainMenu:refreshVersionInfo()
+  refreshVersionInfo(capture.mainMenu)
   if not ok then
     error(failure, 0)
   end
@@ -1412,8 +1495,8 @@ local function returnToMainMenu(capture)
       GAME.battleRoom:shutdown()
     end
   end
+  menus.backToHome(bot)
   capture.mainMenu = topScene()
-  menus.toMenuScreenHome(bot)
 end
 
 -- Runs one area of the walk, logging it and getting back to the main menu when it fails, so the next area still runs
@@ -1542,8 +1625,8 @@ return function(bot)
   TranslationUses.rememberTranslation("LANG", Localization.data[language]["LANG"])
   local server = bot:arg("server", "localhost")
   local ok, failure = pcall(function()
+    menus.backToHome(bot)
     capture.mainMenu = topScene()
-    menus.toMenuScreenHome(bot)
     captureArea(capture, "menus", function()
       walkScene(capture, capture.mainMenu, 0)
     end)

@@ -12,10 +12,12 @@ local KEYS = menus.PLAYER_KEYS[1]
 -- the most presses it takes to walk the lobby list to a player
 local MOST_STEPS = 12
 
--- Returns the lobby scene, the current scene while a script is in the lobby
+-- Returns the lobby scene while a script is in the lobby: the current scene, or the scene owning it when it is a menu the lobby
+-- opened, such as a player's challenges
 ---@return table
 function onlineLobby.scene()
-  return gameState.currentScene()
+  local scene = gameState.currentScene()
+  return scene.getOwner and scene:getOwner() or scene
 end
 
 -- Whether the lobby is the lobby of tabs
@@ -42,7 +44,7 @@ end
 -- Returns the lobby of tabs' selected row
 ---@return table?
 function onlineLobby.selectedRow()
-  local page = menus.menuScreenPage(onlineLobby.scene().menuScreen)
+  local page = menus.shownPage(onlineLobby.scene())
   return page.shownRows[page.menu.selectedIndex]
 end
 
@@ -73,23 +75,36 @@ function onlineLobby.listsPlayer()
   return false
 end
 
--- Returns the index in TABS of the lobby of tabs' picked tab: the one its first page shows, or on a checkout whose menu screen
--- shows every menu on itself, the one it keeps for the lobby's menu
+-- Returns the index in TABS of the lobby of tabs' picked tab: the one its page shows, or on an older checkout whose lobby holds
+-- its menus on a menu screen, the one the screen's first page shows, or the one the screen keeps for the lobby's menu where it
+-- shows every menu on itself
 ---@return integer
 function onlineLobby.pickedTab()
   local scene = onlineLobby.scene()
-  local pages = scene.menuScreen.pages
-  if pages then
-    return pages[1].pickedTabIndex
+  local menuScreen = scene.menuScreen
+  if not menuScreen then
+    return scene.page.pickedTabIndex
+  elseif menuScreen.pages then
+    return menuScreen.pages[1].pickedTabIndex
   end
-  return scene.menuScreen:getPickedTabIndex(scene.onlineLevel)
+  return menuScreen:getPickedTabIndex(scene.onlineLevel)
+end
+
+-- Returns how many tabs the lobby of tabs has
+---@return integer
+local function tabCount()
+  local scene = onlineLobby.scene()
+  if scene.onlineLevel then
+    return #scene.onlineLevel.tabs
+  end
+  return #scene.page.options.tabs
 end
 
 -- Picks the lobby of tabs' tab with the next tab key, failing the run if it never comes up
 ---@param bot ScriptBot
 ---@param index integer one of TABS
 function onlineLobby.pickTab(bot, index)
-  for _ = 1, #onlineLobby.scene().onlineLevel.tabs do
+  for _ = 1, tabCount() do
     if onlineLobby.pickedTab() == index then
       return
     end
@@ -124,7 +139,8 @@ function onlineLobby.openPlayer(bot)
   local scene = onlineLobby.scene()
   local opened = scene.playerSubMenu ~= nil
   if onlineLobby.hasTabs() then
-    opened = scene.playerLevel ~= nil
+    -- the challenges are a menu scene the lobby owns, or on an older checkout a level of its menu screen
+    opened = scene.playerScene ~= nil or scene.playerLevel ~= nil
   end
   if not opened then
     bot:fail("select on a player opened none of their challenges: " .. bot:stateSummary())

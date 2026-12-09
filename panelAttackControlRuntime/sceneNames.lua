@@ -7,11 +7,13 @@ local SUFFIX = "Scene"
 local SCENES_MODULE = "client.src.scenes."
 local SCENES_FOLDER = "client/src/scenes/"
 
--- The scene's name, ending in Scene whichever name the checkout gives it
+-- The scene's name, ending in Scene whichever name the checkout gives it. A menu on a scene of its own, such as Settings, goes by
+-- the name of the scene whose menu it is, the main menu for Settings, as older checkouts showed those menus inside that scene.
 ---@param scene table?
 ---@return string?
 function sceneNames.of(scene)
-  local name = scene and scene.name
+  local owner = scene and scene.getOwner and scene:getOwner() or scene
+  local name = owner and owner.name
   if name == nil or name:sub(-#SUFFIX) == SUFFIX then
     return name
   end

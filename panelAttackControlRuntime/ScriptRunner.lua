@@ -115,9 +115,7 @@ function ScriptRunner.activeMenu(scene)
     return scene.pauseMenu.isVisible and scene.pauseMenu or nil
   end
 
-  local menuScreenList = scene.menuScreen and menus.menuScreenRows(scene.menuScreen)
-
-  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menuScreenList or scene.menu
+  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menus.shownRows(scene) or scene.menu
       or (scene.ui and scene.ui.menu)
 end
 
@@ -242,15 +240,31 @@ function ScriptRunner.waitingForKey(scene)
   return level and level.binder and level.binder:isWaiting()
 end
 
--- How many puzzle sets deep the puzzle menu is, 0 on its list of sets: its menu screen's open level, or the old menu's indices
----@param scene table
+-- How many puzzle sets deep the puzzle menu is, 0 on its list of sets: how many of its menus are open above it, each set on a
+-- scene of its own, or on older checkouts its menu screen's open level or the old menu's indices
+---@param scene table the scene shown
+---@param stack table? the navigation stack, the game's when nil
 ---@return integer?
-function ScriptRunner.puzzleDepth(scene)
+function ScriptRunner.puzzleDepth(scene, stack)
   if scene.currentPuzzleSetIndices then
     return #scene.currentPuzzleSetIndices
+  elseif scene.menuScreen then
+    local level = menus.activeLevel(scene.menuScreen)
+    return level.puzzleSetIndices and #level.puzzleSetIndices
+  elseif not scene.page or sceneNames.of(scene) ~= "PuzzleMenuScene" then
+    return nil
   end
-  local level = scene.menuScreen and menus.activeLevel(scene.menuScreen)
-  return level and level.puzzleSetIndices and #level.puzzleSetIndices
+  local owner = scene:getOwner()
+  local depth = 0
+  local scenes = (stack or GAME.navigationStack).scenes
+  for index = #scenes, 1, -1 do
+    if scenes[index] == owner then
+      return depth
+    elseif depth > 0 or scenes[index] == scene then
+      depth = depth + 1
+    end
+  end
+  return nil
 end
 
 -- What a script can see of the battle room's own progress, which for a challenge is its stage

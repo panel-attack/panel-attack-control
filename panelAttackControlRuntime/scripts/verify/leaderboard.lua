@@ -116,14 +116,14 @@ end
 ---@param lobby table
 ---@return integer
 local function selectedRank(lobby)
-  return lobby.leaderboardFirstRank + menus.menuScreenPage(lobby.menuScreen).menu.selectedIndex - 1
+  return lobby.leaderboardFirstRank + menus.shownPage(lobby).menu.selectedIndex - 1
 end
 
 -- Picks the lobby of tabs' leaderboard, moves through its lines with the keys and a drag, and picks the tab before it
 ---@param bot ScriptBot
 ---@param lobby table
 local function checkLeaderboardTab(bot, lobby)
-  local menu = menus.menuScreenPage(lobby.menuScreen).menu
+  local menu = menus.shownPage(lobby).menu
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function() return lobby.leaderboard ~= nil end, 300) then
     bot:fail("the leaderboard tab never got the ranked players")
