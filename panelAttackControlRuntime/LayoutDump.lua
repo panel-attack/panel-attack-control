@@ -32,6 +32,11 @@ function LayoutDump.writeBeside(shotPath)
   root:layOut()
   local lines = {}
   addLines(lines, scene.uiRoot, 0, 0, 0)
+  -- the hint bar the stack draws over the scene, on a checkout whose stack has one
+  if stack.hintBar and stack.getScreenPos then
+    local stackX, stackY = stack:getScreenPos()
+    addLines(lines, stack.hintBar, stackX, stackY, 0)
+  end
   local file = io.open((shotPath:gsub("%.png$", ".layout.txt")), "w")
   if file then
     file:write(table.concat(lines, "\n"), "\n")
