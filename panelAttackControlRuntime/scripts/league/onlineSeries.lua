@@ -1,7 +1,7 @@
 --- Play online matches against another game, as one side of a CPU league series
 --- Both games challenge each other by name from the lobby, and whoever gets there second accepts.
 --- Open the game first with `launch user-id=<id> username=<name>` so it logs in to that account.
---- @arg opponent  The player name to challenge, JamBoxTest2 by default
+--- @arg opponent  The player name to challenge
 --- @arg play  cpu to play with a computer player, random to mash, random by default
 --- @arg cpu  A folder under common/engine/computerPlayers, played with --play=cpu
 --- @arg entry  The league entry this side plays, for the league's status page
@@ -291,7 +291,8 @@ end
 
 ---@param bot ScriptBot
 local function play(bot)
-  local opponent = bot:arg("opponent", "JamBoxTest2")
+  local opponent = bot:arg("opponent")
+  assert(opponent, "an online series must be given --opponent=<the player name to challenge>")
   local wantsPad = bot:arg("input", "keyboard") == "pad"
   if not wantsPad then
     Controllers.ignore()
