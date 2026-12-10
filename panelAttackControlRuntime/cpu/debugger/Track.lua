@@ -1,6 +1,7 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local ClientMatch = require("client.src.ClientMatch")
+local ModController = require("client.src.mods.ModController")
 local Player = require("client.src.Player")
 local ChallengeModePlayer = require("client.src.ChallengeModePlayer")
 local GameModes = require("common.data.GameModes")
@@ -21,6 +22,7 @@ local Recorder = require("tools.panelAttackControlRuntime.cpu.debugger.Recorder"
 ---@field source Recorder|PlayerRecorder
 ---@field frame integer the frame the playback match is on
 ---@field playback ClientMatch? built once the recording has its first keyframe
+---@field characterUsers table[] playback stacks whose characters the track loaded, released with the playback
 ---@field rewind {base: integer?, states: table[], filled: integer} engine states of the frames after one keyframe,
 --- filled while stepping backwards so continuous rewind restores instead of re-simulating every frame
 ---@field level integer
@@ -34,6 +36,7 @@ local Track = class(
     self.spec = spec
     self.participant = spec.seats[1]
     self.level = 10
+    self.characterUsers = {}
     self:setSource(source)
   end
 )
@@ -58,8 +61,12 @@ function Track:setSource(source)
   self.rewind = {base = nil, states = {}, filled = -1}
 end
 
--- Releases the playback match and its canvases; the next seek builds it again
+-- Releases the playback match, its canvases and its characters; the next seek builds it again
 function Track:deinit()
+  for _, stack in ipairs(self.characterUsers) do
+    ModController:releaseModsFor(stack)
+  end
+  self.characterUsers = {}
   if self.playback then
     self.playback:deinit()
     self.playback = nil
@@ -160,6 +167,11 @@ function Track:buildPlayback()
     stack.engine:disconnectSignal("rollbackPerformed", stack)
     stack.engine:setMaxRunsPerFrame(1)
     stack.engine.play_to_end = nil
+    -- a match built outside a battle room has not loaded its characters, whose images a chain's card already needs
+    if stack.character and not stack.character.fullyLoaded then
+      ModController:loadModFor(stack.character, stack, true)
+      self.characterUsers[#self.characterUsers + 1] = stack
+    end
   end
   self.playback = playback
   self.frame = 0

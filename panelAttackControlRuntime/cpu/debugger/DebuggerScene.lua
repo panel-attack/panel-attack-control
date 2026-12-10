@@ -6,7 +6,6 @@ local input = require("client.src.inputManager")
 local Scene = require("client.src.scenes.Scene")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Telegraph = require("client.src.graphics.Telegraph")
-local ModController = require("client.src.mods.ModController")
 local TreeView = require("tools.panelAttackControlRuntime.cpu.debugger.TreeView")
 local Transport = require("tools.panelAttackControlRuntime.cpu.debugger.Transport")
 local DebuggerSurface = require("tools.panelAttackControlRuntime.cpu.debugger.DebuggerSurface")
@@ -104,7 +103,6 @@ local NOTE_CURSOR_PERIOD = 0.5
 ---@field hasLeft boolean set once leave popped the scene
 ---@field championName string? the champion's entry, read once per opened item
 ---@field workingCpu string the folder under common/engine/computerPlayers the working copy plays
----@field modUsers table[] stacks whose characters the scene loaded, released when the item closes
 ---@overload fun(options: DebuggerSceneOptions): DebuggerScene
 local DebuggerScene = class(
   ---@param self DebuggerScene
@@ -125,7 +123,6 @@ local DebuggerScene = class(
     self.pendingOpen = options.open
     self.previousLoveCallbacks = nil
     self.hasLeft = false
-    self.modUsers = {}
 
     self.tree = TreeView({
       x = 0, y = 0, width = TREE_WIDTH, height = consts.CANVAS_HEIGHT,
@@ -313,7 +310,6 @@ function DebuggerScene:closeItem()
   self.badge = nil
   self.championName = nil
   self.selectedSlot = nil
-  self:releaseCharacters()
   self.transport:setTimeline(nil)
   self.tree:setOpen(nil)
 end
@@ -1016,29 +1012,12 @@ function DebuggerScene:previewFor(slotIndex, seat, ranking)
   return alternative and PlanOverlay.previewOf(alternative, ranking), alternative and preview.index
 end
 
--- Loads a stack's character before its first draw; a match built outside a battle room has not loaded it
----@param stack table PlayerStack
-function DebuggerScene:loadCharacter(stack)
-  if stack.character and not stack.character.fullyLoaded then
-    ModController:loadModFor(stack.character, stack, true)
-    self.modUsers[#self.modUsers + 1] = stack
-  end
-end
-
-function DebuggerScene:releaseCharacters()
-  for _, stack in ipairs(self.modUsers) do
-    ModController:releaseModsFor(stack)
-  end
-  self.modUsers = {}
-end
-
 -- Draws one stack of a slot where layout put it, with its cards and pop effects, and the plan's route over all of it while paused
 ---@param slot DebuggerSlot
 ---@param rect DebuggerSlotRect
 ---@param stack table PlayerStack
 ---@param matchEnded boolean
 function DebuggerScene:drawStack(slot, rect, stack, matchEnded)
-  self:loadCharacter(stack)
   if stack.gfxScale ~= GAME_SCALE then
     stack.gfxScale = GAME_SCALE
     stack:moveForRenderIndex(stack.renderIndex or rect.seat)
