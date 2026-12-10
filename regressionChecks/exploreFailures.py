@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Explores a Panel Attack checkout unattended, as a nightly job: runs the verify/offline suite and a few explore/monkey
+"""Explores a Panel Attack checkout unattended for failures: runs the verify/offline suite and a few explore/monkey
 runs, each on a fresh profile, then checks every game log for ERROR and WARN lines.
 
-Every run's results are copied into one folder per night, with summary.txt saying what failed and the command that
+Every run's results are copied into one folder per run, with summary.txt saying what failed and the command that
 replays each failure. The summary is also printed, for the Claude session that runs the job to report. Exits 0 when
 nothing failed.
 
-    exploreNightly.py --checkout=PATH [--runs=3] [--minutes=10] [--seed=N] [--no-suite] [--update=upstream/alpha]
+    exploreFailures.py --checkout=PATH [--runs=3] [--minutes=10] [--seed=N] [--no-suite] [--update=upstream/alpha]
 """
 
 import argparse
@@ -27,7 +27,7 @@ TOOL = HERE.parent / "panelAttackControl"
 _loader = importlib.machinery.SourceFileLoader("panelAttackControl", str(TOOL))
 tool = importlib.util.module_from_spec(importlib.util.spec_from_loader("panelAttackControl", _loader))
 _loader.exec_module(tool)
-RESULTS_ROOT = Path.home() / "Library/Logs/PanelAttackNightly/explore"
+RESULTS_ROOT = Path.home() / "Library/Logs/PanelAttackRegressionChecks/explore"
 LOVE_SAVE_ROOT = tool.LOVE_SAVE_ROOT
 STATE_ROOT = tool.STATE_ROOT
 PROFILE_PREFIX = "panel-attack-testing-explore-"
@@ -85,8 +85,8 @@ def failure_kind(result, problems):
     return None
 
 
-def night_seed(date):
-    """The first seed of a night's monkey runs, so each night explores somewhere new and a date names its seeds."""
+def date_seed(date):
+    """The first seed of a day's monkey runs, so each day explores somewhere new and a date names its seeds."""
     return int(date.strftime("%Y%m%d")) * 100
 
 
@@ -121,7 +121,7 @@ def run_tool(checkout, profile, timeout, arguments, log_path):
 
 
 def keep_results(result, target):
-    """Copy a command's results folder into the night's folder, returning where it went."""
+    """Copy a command's results folder into the run's folder, returning where it went."""
     if result["results"].is_dir():
         shutil.copytree(result["results"], target, dirs_exist_ok=True)
     return target
@@ -129,7 +129,7 @@ def keep_results(result, target):
 
 def monkey_rerun(checkout, seed, minutes):
     return "%s --checkout=%s --runs=1 --seed=%d --minutes=%s --no-suite" % (
-        shlex.quote(str(HERE / "exploreNightly.py")), shlex.quote(str(checkout)), seed, minutes)
+        shlex.quote(str(HERE / "exploreFailures.py")), shlex.quote(str(checkout)), seed, minutes)
 
 
 def suite_rerun(checkout, command):
@@ -145,14 +145,14 @@ def check_command(result, kept, profile):
     return problems
 
 
-def run_suite(checkout, night, stamp):
+def run_suite(checkout, run_folder, stamp):
     profile = PROFILE_PREFIX + stamp + "-suite"
-    _, output = run_tool(checkout, profile, SUITE_TIMEOUT_SECONDS, ["suite", "verify/offline"], night / "suite.log")
+    _, output = run_tool(checkout, profile, SUITE_TIMEOUT_SECONDS, ["suite", "verify/offline"], run_folder / "suite.log")
     failures = []
     try:
         for result in command_results(output):
             name = result["command"] or "suite"
-            kept = keep_results(result, night / "suite" / name.replace("/", "_"))
+            kept = keep_results(result, run_folder / "suite" / name.replace("/", "_"))
             problems = check_command(result, kept, profile)
             kind = failure_kind(result, problems)
             if kind:
@@ -163,11 +163,11 @@ def run_suite(checkout, night, stamp):
     return failures
 
 
-def run_monkey(checkout, night, stamp, seed, minutes):
+def run_monkey(checkout, run_folder, stamp, seed, minutes):
     profile = "%s%s-seed%d" % (PROFILE_PREFIX, stamp, seed)
     timeout = int(float(minutes) * 60) + MONKEY_GRACE_SECONDS
     arguments = ["run", "explore/monkey", "--seed=%d" % seed, "--minutes=%s" % minutes]
-    log_path = night / ("monkey-%d.log" % seed)
+    log_path = run_folder / ("monkey-%d.log" % seed)
     _, output = run_tool(checkout, profile, timeout, arguments, log_path)
     try:
         results = command_results(output)
@@ -175,7 +175,7 @@ def run_monkey(checkout, night, stamp, seed, minutes):
             return [{"what": "explore/monkey seed %d" % seed, "kind": "the tool reported no result", "problems": [],
                      "results": log_path, "rerun": monkey_rerun(checkout, seed, minutes)}]
         result = results[-1]
-        kept = keep_results(result, night / ("monkey-%d" % seed))
+        kept = keep_results(result, run_folder / ("monkey-%d" % seed))
         problems = check_command(result, kept, profile)
         kind = failure_kind(result, problems)
     finally:
@@ -197,7 +197,7 @@ def update_checkout(checkout, ref):
 
 
 def summary_text(checkout, commit, failures, runs):
-    lines = ["Panel Attack nightly exploration of %s at %s" % (checkout, commit), ""]
+    lines = ["Panel Attack exploration of %s at %s" % (checkout, commit), ""]
     lines += ["ran: " + ", ".join(runs), ""]
     if not failures:
         lines.append("nothing failed")
@@ -215,10 +215,10 @@ def main(argv=None):
     parser.add_argument("--checkout", required=True, type=Path, help="the panel-game checkout to explore")
     parser.add_argument("--runs", type=int, default=3, help="how many explore/monkey runs, each on its own seed")
     parser.add_argument("--minutes", default="10", help="how long each explore/monkey run plays")
-    parser.add_argument("--seed", type=int, help="the first run's seed; tonight's date gives one when left out")
+    parser.add_argument("--seed", type=int, help="the first run's seed; today's date gives one when left out")
     parser.add_argument("--no-suite", action="store_true", help="skip the verify/offline suite")
     parser.add_argument("--update", metavar="REMOTE/BRANCH", help="first move the checkout onto the latest of this ref")
-    parser.add_argument("--results", type=Path, default=RESULTS_ROOT, help="where each night's folder goes")
+    parser.add_argument("--results", type=Path, default=RESULTS_ROOT, help="where each run's folder goes")
     options = parser.parse_args(argv)
 
     checkout = options.checkout.resolve()
@@ -227,24 +227,24 @@ def main(argv=None):
     commit = subprocess.run(["git", "-C", str(checkout), "log", "-1", "--format=%h %s"], capture_output=True,
                             text=True).stdout.strip()
     now = datetime.datetime.now()
-    first_seed = options.seed if options.seed is not None else night_seed(now)
+    first_seed = options.seed if options.seed is not None else date_seed(now)
     # the seed tells apart two runs started in the same second
     stamp = now.strftime("%Y%m%d-%H%M%S")
-    night = options.results / ("%s-seed%d" % (stamp, first_seed))
-    night.mkdir(parents=True)
+    run_folder = options.results / ("%s-seed%d" % (stamp, first_seed))
+    run_folder.mkdir(parents=True)
 
     failures, runs = [], []
     if not options.no_suite:
         runs.append("suite verify/offline")
-        failures += run_suite(checkout, night, stamp)
+        failures += run_suite(checkout, run_folder, stamp)
     for seed in range(first_seed, first_seed + options.runs):
         runs.append("explore/monkey seed %d for %s minutes" % (seed, options.minutes))
-        failures += run_monkey(checkout, night, stamp, seed, options.minutes)
+        failures += run_monkey(checkout, run_folder, stamp, seed, options.minutes)
 
     summary = summary_text(checkout, commit, failures, runs)
-    (night / "summary.txt").write_text(summary)
+    (run_folder / "summary.txt").write_text(summary)
     print(summary, end="")
-    print("results %s" % night)
+    print("results %s" % run_folder)
     return 1 if failures else 0
 
 

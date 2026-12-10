@@ -1,9 +1,9 @@
---- Measure update time, memory and the hottest functions of a fixed set of scenarios, for comparing one night's run with the last
+--- Measure update time, memory and the hottest functions of a fixed set of scenarios, for comparing one run with the last
 --- Plays the engine's 10-minute replay and one CPU match headless, walks verify/screenTour's menus, and plays Vs Self on a
 --- fixed seed with nobody pressing anything on each built-in stage. Each scenario records its update time per frame (p50,
 --- p99 and max in ms), the Lua heap after a full collection before and after it (MB), the process footprint after it
 --- (MB) and the functions jit.profile sampled most inside its updates. With --window=none nothing is drawn, so drawing is
---- not measured. Writes the scenarios as JSON for nightly/perfNightly.py to compare.
+--- not measured. Writes the scenarios as JSON for regressionChecks/perfRegressions.py to compare.
 --- @arg out  An absolute JSON file to write, perf.json in the results folder by default
 --- @arg only  Run only the scenarios whose name contains this text
 --- @arg cpu  The computer player of the CPU match, DummyCpu by default
@@ -86,7 +86,7 @@ local function scenarioEntry(name, kind, updateMs, recorder, luaBefore)
 end
 
 ---Plays a scenario `repeats` times unsampled and keeps the play with the median p99, so one disturbed play does not
----decide the night, then once more sampled for its hottest functions, whose frame times are dropped. The timed plays go
+---decide the run, then once more sampled for its hottest functions, whose frame times are dropped. The timed plays go
 ---without the sampler so its signals add nothing to their frames. The heap after is read once all plays are done.
 ---@param name string
 ---@param kind "headless"|"client"

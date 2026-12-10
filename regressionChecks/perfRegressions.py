@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Run perf/frameTimes on a game checkout and compare it with the last run, for a nightly check of update time and memory.
+"""Run perf/frameTimes on a game checkout and compare it with the last run, to find where update time or memory grew.
 
-  perfNightly.py run --checkout=DIR [--results=DIR] [--update=REMOTE/BRANCH] [--passes=N] [--timeout=SECONDS] [--no-notify]
-  perfNightly.py compare PREVIOUS CURRENT
+  perfRegressions.py run --checkout=DIR [--results=DIR] [--update=REMOTE/BRANCH] [--passes=N] [--timeout=SECONDS] [--no-notify]
+  perfRegressions.py compare PREVIOUS CURRENT
 
 run plays perf/frameTimes with no window in --checkout, under a save profile of its own, --passes times (2 by default)
-in a game each, into a new timestamped folder of --results (~/Library/Logs/PanelAttackNightly/perf by default). Each
+in a game each, into a new timestamped folder of --results (~/Library/Logs/PanelAttackRegressionChecks/perf by default). Each
 scenario keeps the pass with the lowest p99, so one disturbed pass on a busy machine does not raise an alarm, and a
 pass that fails or hangs leaves the others to measure; the passes are kept as perf-pass<N>.json and the merge as
 perf.json, beside run.log and summary.md. --update first fetches REMOTE and checks its BRANCH out detached, and refuses
@@ -32,12 +32,12 @@ import sys
 from pathlib import Path
 
 HARNESS = Path(__file__).resolve().parent.parent / "panelAttackControl"
-DEFAULT_RESULTS = Path.home() / "Library/Logs/PanelAttackNightly/perf"
+DEFAULT_RESULTS = Path.home() / "Library/Logs/PanelAttackRegressionChecks/perf"
 RESULT_FILE = "perf.json"
 SUMMARY_FILE = "summary.md"
 LATEST_SUMMARY = "latest-summary.md"
-# its own save profile, so the nightly run never shares a game or settings with a session's runs
-PROFILE = "panel-attack-testing-nightly-perf"
+# its own save profile, so a check never shares a game or settings with a session's runs
+PROFILE = "panel-attack-testing-perfRegressions"
 P50_LIMIT = 0.20
 P99_LIMIT = 0.20
 LUA_HEAP_LIMIT = 0.10
@@ -48,7 +48,7 @@ DEFAULT_PASSES = 2
 # A pass takes about nine minutes. A pass that hangs is given up on at this, and the other passes still measure.
 DEFAULT_TIMEOUT_SECONDS = 15 * 60
 TOP_FUNCTIONS_SHOWN = 5
-NOTIFICATION_TITLE = "Panel Attack nightly profiling"
+NOTIFICATION_TITLE = "Panel Attack perf regressions"
 
 
 class Unreadable(Exception):
@@ -158,7 +158,7 @@ def checkout_line(run):
 def summary(previous, current, found):
     """The run's summary as markdown: the verdict, every scenario against the last run, and for each regressed
     scenario the functions that now take a bigger share of its samples."""
-    lines = ["# Nightly profiling: %s" % ("%d regression%s" % (len(found), "" if len(found) == 1 else "s")
+    lines = ["# Perf regressions: %s" % ("%d regression%s" % (len(found), "" if len(found) == 1 else "s")
                                           if found else "no regressions"), ""]
     lines.append("- this run: %s" % checkout_line(current))
     if previous is not None:
@@ -241,7 +241,7 @@ def write_summary(results, folder, text):
     shutil.copyfile(folder / SUMMARY_FILE, results / LATEST_SUMMARY)
 
 
-def run_nightly(arguments):
+def run_check(arguments):
     game = Path(arguments.checkout).resolve()
     results = Path(arguments.results).expanduser()
     folder = results / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -294,7 +294,7 @@ def run_nightly(arguments):
 
 
 def failed(results, folder, reason, arguments):
-    write_summary(results, folder, "# Nightly profiling: the run failed\n\n%s\n" % reason)
+    write_summary(results, folder, "# Perf regressions: the run failed\n\n%s\n" % reason)
     print(reason, file=sys.stderr)
     if arguments.notify:
         notify("The run failed: " + reason)
@@ -319,7 +319,7 @@ def main():
 
     try:
         if arguments.command == "run":
-            return run_nightly(arguments)
+            return run_check(arguments)
         previous, current = read_run(arguments.previous), read_run(arguments.current)
     except Unreadable as error:
         print(error, file=sys.stderr)

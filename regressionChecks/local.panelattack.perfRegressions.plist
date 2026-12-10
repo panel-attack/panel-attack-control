@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- A template: runs nightly/perfNightly.py at 3:00 every night, after the exploration run is done. HARNESS is this
-     repo and CHECKOUT a game checkout kept for this, since it is moved to upstream/alpha each night. Copy to
+<!-- A template: runs regressionChecks/perfRegressions.py at 3:00 each day, after the exploration run is done. HARNESS is this
+     repo and CHECKOUT a game checkout kept for this, since it is moved to upstream/alpha on each run. Copy to
      ~/Library/LaunchAgents/, replace HARNESS and CHECKOUT with absolute paths and check LOVE and PATH, then:
-     launchctl bootstrap gui/$UID ~/Library/LaunchAgents/local.panelattack.perfNightly.plist
-     nightly/README.md has the details. -->
+     launchctl bootstrap gui/$UID ~/Library/LaunchAgents/local.panelattack.perfRegressions.plist
+     regressionChecks/README.md has the details. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>local.panelattack.perfNightly</string>
+  <string>local.panelattack.perfRegressions</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/python3</string>
-    <string>HARNESS/nightly/perfNightly.py</string>
+    <string>HARNESS/regressionChecks/perfRegressions.py</string>
     <string>run</string>
     <string>--checkout=CHECKOUT</string>
     <string>--update=upstream/alpha</string>
@@ -36,8 +36,8 @@
     <integer>0</integer>
   </dict>
   <key>StandardOutPath</key>
-  <string>/tmp/panel-attack-perfNightly.out</string>
+  <string>/tmp/panel-attack-perfRegressions.out</string>
   <key>StandardErrorPath</key>
-  <string>/tmp/panel-attack-perfNightly.err</string>
+  <string>/tmp/panel-attack-perfRegressions.err</string>
 </dict>
 </plist>

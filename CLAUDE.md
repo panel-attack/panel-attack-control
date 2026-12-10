@@ -20,8 +20,8 @@ helpers they share. A script written to answer one question once goes in `scratc
 - `scripts/cpu/` - measuring computer players: missions, challenge runs, tournaments, traces and films, and the
   headless match and mission they play in. `cpu/stateBased/` is for the state-based CPU alone.
 - `scripts/league/` - the CPU league's offline and online series.
-- `scripts/perf/` - measuring the game's own update time, memory and hottest functions, for the nightly comparison
-  `nightly/perfNightly.py` runs.
+- `scripts/perf/` - measuring the game's own update time, memory and hottest functions, for the comparison
+  `regressionChecks/perfRegressions.py` runs.
 - `scripts/explore/` - bots that play the game on their own from a seed, looking for crashes, logged errors and stuck
   screens.
 - `scripts/glossary/` - films and stills for the glossary.
@@ -32,8 +32,9 @@ helpers they share. A script written to answer one question once goes in `scratc
 - `tests/` - the runtime's own tests, run by `selfTest`.
 - `tools/` - Python reports over sweep and review results.
 - `cloud/` - setting up and working in a cloud session.
-- `nightly/` (at the repo root) - unattended runs for a scheduled job: `exploreNightly.py` runs the offline suite
-  and `explore/monkey` on fresh profiles and reports what failed.
+- `regressionChecks/` (at the repo root) - unattended checks of a game checkout, for a scheduler to run:
+  `perfRegressions.py` compares update time and memory with the last run, and `exploreFailures.py` runs the offline
+  suite and `explore/monkey` on fresh profiles and reports what failed.
 
 `scripts/`, `debugger/` and `tests/` are under `panelAttackControlRuntime/`; `tools/` and `cloud/` are at the repo
 root. Some commands and tests need code only certain game checkouts have (a computer player, its missions) and fail

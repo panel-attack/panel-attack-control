@@ -55,7 +55,8 @@ which is what tests and measurements want.
   Lua file whose first lines are a `---` description is a command, named by its path (`verify/offline/options`).
   `CLAUDE.md` says what each folder is for.
 - `panelAttackControlRuntime/debugger/` - a window for watching computer player games and puzzles frame by frame.
-- `nightly/` - unattended nightly runs: performance comparisons and exploration for crashes (`nightly/README.md`).
+- `regressionChecks/` - unattended checks of a game checkout: update time and memory against the last run, and
+  exploration for crashes (`regressionChecks/README.md`).
 - `cloud/` - setting up a Claude Code cloud environment that runs the game (`cloud/README.md`).
 - `tools/`, `glossaryClips/`, `puzzleGuide/`, `guideAchievements/` - reports and media for the website's guides.
 
