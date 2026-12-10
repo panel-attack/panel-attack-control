@@ -2,7 +2,7 @@
 --- Every board row that turns into panels takes one row from the panel source, so the count is how many
 --- rows a garbage panel buffer has to cover for the solution to win on the same frame.
 local InputCompression = require("common.data.InputCompression")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 local PuzzleSource = require("common.engine.PuzzleSource")
 

@@ -11,7 +11,7 @@
 --- @arg replays  Set to lost to save each game lost as a replay under this identity's replays folder, or all for every game; each saved game logs its replay's path and the trace command that plays it again
 local challengeMeter = require("tools.panelAttackControlRuntime.scripts.cpu.challengeMeter")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local GameModes = require("common.data.GameModes")

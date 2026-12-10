@@ -5,7 +5,7 @@
 --- @arg level  The level it plays at, 10 by default
 --- @arg start  How many seeds to skip first, 0 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")

@@ -4,9 +4,9 @@
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Puzzle = require("common.engine.Puzzle")
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
-local filming = require("tools.panelAttackControlRuntime.scripts.filming")
+local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
 local garbageStill = require("tools.panelAttackControlRuntime.scripts.glossary.garbageStill")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 local DIRECTORY = "capture/garbage"
 

@@ -2,7 +2,7 @@
 --- Every puzzle file the game ships, not only the missions, with the CPU's default configuration.
 --- @required cpu  A folder under common/engine/computerPlayers
 local puzzleStudy = require("client.src.debug.puzzleStudy")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 return function(bot)
   local cpuName = bot:arg("cpu")

@@ -8,7 +8,7 @@
 --- @arg seed  One seed to play instead of the numbered ones, such as a seed a test or a trace names
 --- @arg replay  Set to save each game as a replay under this identity's replays folder, playable from the game's replay browser
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")

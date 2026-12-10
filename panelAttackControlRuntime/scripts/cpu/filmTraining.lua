@@ -9,8 +9,8 @@
 --- @arg height  How tall each block is, 12 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-local filming = require("tools.panelAttackControlRuntime.scripts.filming")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ClientMatch = require("client.src.ClientMatch")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local GameModes = require("common.data.GameModes")

@@ -1,6 +1,6 @@
 local LevelPresets = require("common.data.LevelPresets")
 local Player = require("client.src.Player")
-local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
 
 local function testAPlayerHeldAtALevelPlaysThatLevelsPreset()
   local player = Player.createLocalPlayerFromConfig()

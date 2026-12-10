@@ -18,7 +18,7 @@
 --- @arg boards  An absolute file to write the boards with shock panels standing to, for cpu/shockBoards
 --- @arg boardShock  How many shock panels a board needs standing to be written, 3 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local shockTally = require("tools.panelAttackControlRuntime.scripts.cpu.shockTally")
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")

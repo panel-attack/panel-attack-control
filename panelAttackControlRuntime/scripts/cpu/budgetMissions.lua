@@ -4,7 +4,7 @@
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
 --- @arg file  A puzzle file to score on its own instead of the game's missions and the built ones, e.g. client/tests/StateBasedCPUMissions/BuiltMissions.json
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
 

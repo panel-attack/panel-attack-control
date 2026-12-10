@@ -3,7 +3,7 @@
 --- what the top row held on the frame that broke it, and the frames health drained.
 --- @required replay  A replay file: an absolute path, or one under the save directory
 --- @arg min  The shortest stretch listed, in frames, 60 by default
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")

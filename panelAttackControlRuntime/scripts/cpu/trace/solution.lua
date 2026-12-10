@@ -4,7 +4,7 @@
 --- @arg file  A puzzle file to look in instead of the game's missions and the built ones
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")

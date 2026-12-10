@@ -10,7 +10,7 @@
 --- @arg level  The level played at, 10 by default
 --- @arg filter  A fragment of a board's name
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local shockTally = require("tools.panelAttackControlRuntime.scripts.cpu.shockTally")
 local CpuSituations = require("common.tests.engine.CpuSituations")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")

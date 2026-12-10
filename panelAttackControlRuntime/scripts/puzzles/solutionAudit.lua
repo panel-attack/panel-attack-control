@@ -3,7 +3,7 @@
 --- either a broken puzzle or a rule change nobody meant to make.
 --- @flag verbose  List every puzzle with its goals, not only the failures
 local InputCompression = require("common.data.InputCompression")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 return function(bot)

@@ -3,7 +3,7 @@
 --- and Empty Board when the solution left no colored panel. It is a starting point for review, not a verdict.
 --- @flag all  Study every puzzle, not only the ones typed chain
 local InputCompression = require("common.data.InputCompression")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 ---The chains the solution made, the tally's own plus the one it was still in.

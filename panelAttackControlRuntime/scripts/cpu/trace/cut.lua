@@ -8,7 +8,7 @@
 --- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
 
 ---The situation a file holds: a cut's log, or Lua returning the table.

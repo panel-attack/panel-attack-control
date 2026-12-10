@@ -8,7 +8,7 @@
 --- @arg name  With stack, what the film's directory is called, custom by default
 --- @flag multibar  Put the stop time and health bars in the picture, left of the stack
 local cpuFilm = require("tools.panelAttackControlRuntime.scripts.cpu.cpuFilm")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local Puzzle = require("common.engine.Puzzle")
 
 return function(bot)

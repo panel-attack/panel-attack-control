@@ -27,7 +27,7 @@ local CpuSeat = require("tools.panelAttackControlRuntime.scripts.cpu.league.CpuS
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
-local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
 
 -- the champion always reads itself as the left side, so a game it won is "left"
 local CHAMPION = "left"

@@ -10,7 +10,7 @@
 local ClientMatch = require("client.src.ClientMatch")
 local InputCompression = require("common.data.InputCompression")
 local json = require("common.lib.dkjson")
-local filming = require("tools.panelAttackControlRuntime.scripts.filming")
+local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
 local puzzlePaths = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzlePaths")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 

@@ -1,8 +1,8 @@
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Puzzle = require("common.engine.Puzzle")
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
-local filming = require("tools.panelAttackControlRuntime.scripts.filming")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 -- a board one row short of the top that keeps rising, nothing on it able to match
 local function risingBoard()

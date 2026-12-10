@@ -11,7 +11,7 @@
 --- @arg matchFrames  How many frames each Vs Self match is measured for, 1200 by default
 local FrameTimeRecorder = require("tools.panelAttackControlRuntime.scripts.perf.FrameTimeRecorder")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")

@@ -6,7 +6,7 @@
 --- @arg match  Only replays whose file name contains this text, L10-.*-L10-VS by default (a Lua pattern)
 --- @arg names  An absolute file of replay names, one a line, to play instead of every match in the folder
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local json = require("common.lib.dkjson")
 local Match = require("common.engine.Match")
 local ReplayV3 = require("common.data.ReplayV3")

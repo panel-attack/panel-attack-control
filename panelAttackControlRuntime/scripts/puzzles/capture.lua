@@ -3,7 +3,7 @@
 --- @arg set  Only the sets whose name contains this text, or a puzzle number to film just that puzzle
 --- @flag one  Film only the first puzzle of each set
 local puzzleCapture = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleCapture")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 return function(bot)
   local captured

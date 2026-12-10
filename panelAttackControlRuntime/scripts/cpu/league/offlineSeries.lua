@@ -14,7 +14,7 @@
 --- @arg frames  The longest a game may run before it is a draw, 36000 by default
 --- @arg level  The level both play at, 10 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 local Sprt = require("tools.panelAttackControlRuntime.scripts.cpu.sprt")
 

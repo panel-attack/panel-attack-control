@@ -1,7 +1,7 @@
 --- Find recorded mission solutions that walk a panel across a clear before it pops
 --- Lists every panel swapped into a cell whose panel below is matched, popping or popped, that then
 --- comes to rest along the same row on a panel that is not clearing: the clear was the floor it crossed on.
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")

@@ -7,7 +7,7 @@
 --- @arg to  A clock to stop at instead of the game's end
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")

@@ -1,7 +1,7 @@
 -- A glossary demo's board as a match the game can play and draw.
 local ClientMatch = require("client.src.ClientMatch")
 local GameModes = require("common.data.GameModes")
-local filming = require("tools.panelAttackControlRuntime.scripts.filming")
+local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
 
 local demoMatch = {}
 

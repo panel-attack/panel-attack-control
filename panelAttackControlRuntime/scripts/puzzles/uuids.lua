@@ -3,7 +3,7 @@
 --- which is what a score migration has to carry across. The v3 and v4 UUIDs are the keys older score files
 --- use, which their upgrade recomputes from the puzzle's current data.
 local Puzzle = require("common.engine.Puzzle")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 return function(bot)

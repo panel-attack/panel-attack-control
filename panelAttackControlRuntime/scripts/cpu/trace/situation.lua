@@ -5,7 +5,7 @@
 --- @arg boards  Set to log the board every time its colours move
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
 local situations = require("common.tests.engine.StateBasedCPUSituations")
 

@@ -1,4 +1,4 @@
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local logger = require("common.lib.logger")
 
 -- The level the rest of the run is entitled to, since these tests move it about.

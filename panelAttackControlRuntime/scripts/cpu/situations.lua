@@ -2,7 +2,7 @@
 --- Prints, per variation, whether it lived, the frames it lasted and the block it cleared, then how many variations passed.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg filter  A fragment of a situation's name
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local CpuSituations = require("common.tests.engine.CpuSituations")
 local situations = require("common.tests.engine.StateBasedCPUSituations")
 

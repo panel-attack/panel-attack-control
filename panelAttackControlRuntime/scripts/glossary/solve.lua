@@ -8,7 +8,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local DemoDriver = require("tools.panelAttackControlRuntime.scripts.glossary.DemoDriver")
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
 local glossaryData = require("tools.panelAttackControlRuntime.scripts.glossary.glossaryData")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 -- how long to keep watching after the last swap, so a chain it set off has finished before what it
 -- made is counted

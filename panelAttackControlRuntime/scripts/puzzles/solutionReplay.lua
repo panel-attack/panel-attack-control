@@ -3,7 +3,7 @@
 local ClientMatch = require("client.src.ClientMatch")
 local Player = require("client.src.Player")
 local PuzzleSet = require("client.src.PuzzleSet")
-local levelPreset = require("tools.panelAttackControlRuntime.scripts.levelPreset")
+local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
 
 local solutionReplay = {}
 

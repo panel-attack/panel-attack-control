@@ -12,7 +12,7 @@
 --- @arg top    How many functions each table lists, 40 by default
 --- @arg allocs Functions to count allocations of, Module.function separated by commas (Board.copy,Reach.find)
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")

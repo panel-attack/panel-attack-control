@@ -8,8 +8,8 @@
 --- @arg to  The last frame filmed, 900 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-local filming = require("tools.panelAttackControlRuntime.scripts.filming")
-local quietLogging = require("tools.panelAttackControlRuntime.scripts.quietLogging")
+local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
+local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeModePlayer = require("client.src.ChallengeModePlayer")
 local ClientMatch = require("client.src.ClientMatch")
