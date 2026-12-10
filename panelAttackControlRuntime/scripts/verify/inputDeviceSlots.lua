@@ -4,7 +4,7 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local nested = menus.isMainMenuNested()
   menus.openLocalMode(bot, "vs")
   bot:waitForScene("CharacterSelect2pScene", 60)

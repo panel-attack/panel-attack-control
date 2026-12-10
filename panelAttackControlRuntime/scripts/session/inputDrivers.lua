@@ -15,15 +15,15 @@ local inputDrivers = {}
 -- measure a budget in, and a way to wait out a frame
 ---@class InputDriverBot
 ---@field log fun(self: InputDriverBot, message: string)
----@field frame fun(self: InputDriverBot): integer
+---@field getFrame fun(self: InputDriverBot): integer
 ---@field wait fun(self: InputDriverBot, frames: integer)
 ---@field hasPad fun(self: InputDriverBot): boolean
----@field padCanDrive fun(self: InputDriverBot, keyName: string): boolean
----@field padDown fun(self: InputDriverBot, keyName: string)
----@field padUp fun(self: InputDriverBot, keyName: string)
----@field padAction fun(self: InputDriverBot, keyName: string, holdFrames: integer?)
----@field keyDown fun(self: InputDriverBot, key: string)
----@field keyUp fun(self: InputDriverBot, key: string)
+---@field canPadDriveAction fun(self: InputDriverBot, keyName: string): boolean
+---@field sendPadDown fun(self: InputDriverBot, keyName: string)
+---@field sendPadUp fun(self: InputDriverBot, keyName: string)
+---@field pressPadAction fun(self: InputDriverBot, keyName: string, holdFrames: integer?)
+---@field sendKeyDown fun(self: InputDriverBot, key: string)
+---@field sendKeyUp fun(self: InputDriverBot, key: string)
 ---@field press fun(self: InputDriverBot, key: string, holdFrames: integer?)
 
 local MOVES = {"Left", "Right", "Up", "Down"}
@@ -61,7 +61,7 @@ end
 -- A configuration saved for a pad that reported a hat keeps its up1/down1 bindings forever, and on
 -- a pad that reports no hats those never fire again, so a bot bound that way cannot move at all.
 -- Nothing is written to disk: a scripted run must not leave the player's key file rearranged.
----@param bot InputDriverBot
+---@param bot ScriptBot|InputDriverBot the script's bot, or a stand-in with the same methods
 ---@return boolean repaired whether the pad can drive every action after this
 function inputDrivers.repairPad(bot)
   local joystick, customId = registerFirstPad()
@@ -94,7 +94,7 @@ function inputDrivers.repairPad(bot)
 end
 
 -- Builds the driver a script presses things through
----@param bot InputDriverBot
+---@param bot ScriptBot|InputDriverBot the script's bot, or a stand-in with the same methods
 ---@param wantsPad boolean whether the script asked to be played on the controller
 ---@return table driver
 function inputDrivers.create(bot, wantsPad)
@@ -117,7 +117,8 @@ function inputDrivers.create(bot, wantsPad)
   -- own files because those are frozen one copy per version: a version that set its own ceiling
   -- would beat the field on pressing speed instead of on play, and versions frozen before any
   -- limit existed could not be held to one at all.
-  ---@param inputBudget InputBudget? nil removes the limit, which is what menus run without
+  ---@param inputBudget table? the computer player's InputBudget, which only checkouts with one have; nil removes the limit,
+  --- which is what menus run without
   driver.limitInputs = function(inputBudget)
     budget = inputBudget
   end

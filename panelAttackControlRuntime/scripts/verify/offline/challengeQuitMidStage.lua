@@ -7,7 +7,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local DIFFICULTY = 1
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)

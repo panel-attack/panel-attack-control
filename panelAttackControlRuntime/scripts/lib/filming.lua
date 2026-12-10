@@ -11,7 +11,7 @@ local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPr
 
 local filming = {}
 
--- the colour behind the board in every frame filmed
+-- the color behind the board in every frame filmed
 filming.BACKGROUND = {0.05, 0.05, 0.07}
 
 local STRIP_HEIGHT = 44

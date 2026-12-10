@@ -1,5 +1,7 @@
 -- Writes where the layout put every element of the scene on top, one line per element, next to a screenshot, so two
 -- checkouts' layouts can be compared without animations in the way
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
+
 local LayoutDump = {}
 
 -- Appends one line per element under element: its kind, its rect on screen, whether it is visible and its text
@@ -37,11 +39,7 @@ function LayoutDump.writeBeside(shotPath)
     local stackX, stackY = stack:getScreenPos()
     addLines(lines, stack.hintBar, stackX, stackY, 0)
   end
-  local file = io.open((shotPath:gsub("%.png$", ".layout.txt")), "w")
-  if file then
-    file:write(table.concat(lines, "\n"), "\n")
-    file:close()
-  end
+  diskFiles.writeFile((shotPath:gsub("%.png$", ".layout.txt")), table.concat(lines, "\n") .. "\n")
 end
 
 return LayoutDump

@@ -11,7 +11,7 @@ local CONTROLLER = "hintBarLiveGuid:1:"
 local SETTLE_FRAMES = 10
 
 -- Returns what the bar shows, for the log: its draw state and each shown hint's action and buttons
----@param bar HintBar
+---@param bar table the HintBar
 ---@return string
 local function describe(bar)
   local parts = {"state=" .. bar:getCurrentDrawState()}
@@ -28,7 +28,7 @@ local function describe(bar)
 end
 
 -- Returns the hints the bar shows and whether every glyph of them is drawn in the state
----@param bar HintBar
+---@param bar table the HintBar
 ---@param glyphState string
 ---@return integer shownHints
 ---@return boolean isEveryGlyphInState
@@ -47,7 +47,7 @@ end
 
 ---@param bot ScriptBot
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local bar = GAME.navigationStack.hintBar
   if not bar then
     bot:fail("this checkout's navigation stack has no hint bar")

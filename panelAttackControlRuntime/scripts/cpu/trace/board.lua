@@ -1,5 +1,5 @@
 --- Trace a CPU through a board written as a stack string
---- Logs the board every time its colours move, then whether the puzzle was solved.
+--- Logs the board every time its colors move, then whether the puzzle was solved.
 --- @arg stack  The board as a puzzle stack string
 --- @arg file  A puzzle file to take the board from instead, with its stop and shake time and its buffers
 --- @arg puzzle  Which puzzle of the file's first set, 1 by default
@@ -21,7 +21,8 @@ return function(bot)
   if bot:getArg("file") then
     puzzle = PuzzleSet.loadFromFile(bot:getArg("file"))[1].puzzles[tonumber(bot:getArg("puzzle", "1"))]
   else
-    puzzle = Puzzle({stack = bot:getArg("stack"), puzzleType = bot:getArg("type", "chain"), moves = 0, stopTime = tonumber(bot:getArg("stop"))})
+    puzzle = Puzzle({stack = bot:getArg("stack"), puzzleType = bot:getArg("type", "chain"), moves = 0,
+                     stopTime = tonumber(bot:getArg("stop"))})
   end
 
   quietLogging.runQuietly(function()
@@ -32,8 +33,10 @@ return function(bot)
     match:start()
     local stagedWidth, stagedHeight = string.match(bot:getArg("staged", ""), "^(%d+)x(%d+)$")
     if stagedWidth then
-      stack.incomingGarbage:push({width = tonumber(stagedWidth), height = tonumber(stagedHeight), isMetal = false, isChain = true,
-                                  frameEarned = 0})
+      ---@type ChainGarbage
+      local staged = {width = tonumber(stagedWidth), height = tonumber(stagedHeight), isMetal = false, isChain = true,
+                      frameEarned = 0}
+      stack.incomingGarbage:push(staged)
     end
     local player = bot:getArg("cpu") == "solutions" and HeadlessMission.newSolutionPlayer(puzzle, stack)
       or HeadlessMission.loadPlayer(bot:getArg("cpu"), match, stack)
@@ -61,13 +64,7 @@ return function(bot)
         previous = now
       end
       if match:hasEnded() then
-        local panels = 0
-        for row = 1, stack.height do
-          for col = 1, stack.width do
-            local p = stack.panels[row][col]
-            if not p.isGarbage and p.color ~= 0 and p.color ~= 9 then panels = panels + 1 end
-          end
-        end
+        local _, panels = HeadlessMission.countGarbageAndPanelsLeft(stack)
         bot:log(string.format("ended at clock %d: %s, panels left %d", stack.clock,
                               stack.game_over_clock <= 0 and "solved" or "failed", panels))
         break

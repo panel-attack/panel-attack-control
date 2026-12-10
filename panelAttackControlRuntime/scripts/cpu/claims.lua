@@ -1,12 +1,20 @@
 --- Hold a CPU's claims to what the game did, across the modes the league measures
---- Plays time attack, vs self, a versus game against itself and challenge stages with the CPU's checks on, through the checkout's StateBasedCPUWatch where the player takes an observer and through the player's own switches where it keeps them: the board each plan said it would leave against the board the game has, every refused swap, every swap pressed from a cursor its route did not lead to, and, where the match has a single stack, each finder's claimed chain, combo and garbage against an engine replay, and the chain each queue claims against the game's own chain counter. The thinking limit is lifted, since checking is not the CPU playing. Missions take the same checks through cpu/missions with CPU_VERIFY and STATE_BASED_CPU_AUDIT set.
+--- Plays time attack, vs self, a versus game against itself and challenge stages with the CPU's checks on, through the
+--- checkout's StateBasedCPUWatch where the player takes an observer and through the player's own switches where it
+--- keeps them: the board each plan said it would leave against the board the game has, every refused swap, every swap
+--- pressed from a cursor its route did not lead to, and, where the match has a single stack, each finder's claimed
+--- chain, combo and garbage against an engine replay, and the chain each queue claims against the game's own chain
+--- counter. The thinking limit is lifted, since checking is not the CPU playing. Missions take the same checks through
+--- cpu/missions with CPU_VERIFY and STATE_BASED_CPU_AUDIT set. In the replays mode, each replay whose CPU stack (its
+--- player named *_CPU) lost is handed to the CPU --before frames before its game over, while the other stack plays its
+--- recorded inputs.
 --- @required cpu  A folder under common/engine/computerPlayers whose player takes an observer, or offers verify and statistics
 --- @arg modes  Comma separated from timeattack, vsself, versus, challenge; all four by default
 --- @arg seeds  Games per mode, 2 by default
 --- @arg frames  The longest a vs self or versus game runs, 7200 by default
 --- @arg level  The level played outside challenge, 10 by default
 --- @arg examples  How many disagreements to write out per mode, 4 by default
---- @arg replays  For the replays mode: a file listing saved versus replays one path a line; in each one the CPU's stack (the one whose player is named *_CPU) lost, it is handed to the CPU some frames before its game over while the other stack plays its recorded inputs
+--- @arg replays  For the replays mode: a file listing saved versus replays, one path a line
 --- @arg before  For the replays mode: how many frames before the game over the CPU takes over, 600 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local ChainClaims = require("tools.panelAttackControlRuntime.scripts.cpu.chainClaims")
@@ -14,7 +22,6 @@ local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local ThinkBudget = require("common.engine.computerPlayers.ThinkBudget")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
@@ -39,7 +46,7 @@ local function getChecker(implementation)
   return watches[implementation] or implementation
 end
 
----Whether a panel the engine refused the last swap on is matched with a colour a block had not shown when the swap's plan
+---Whether a panel the engine refused the last swap on is matched with a color a block had not shown when the swap's plan
 ---read its board, where the player or its watch can say so.
 ---@param implementation table
 ---@param stack Stack
@@ -54,25 +61,25 @@ local function wasRefusedOnUnshownColor(implementation, stack, panel)
   return type(implementation.refusedOnUnshownColor) == "function" and implementation:refusedOnUnshownColor(panel) or false
 end
 
----One line per row, top first: each cell's colour and, beside it, the first letter of its state.
+---One line per row, top first: each cell's color and, beside it, the first letter of its state.
 ---@param stack Stack
 ---@return string
 local function describeFrame(stack)
   local rows = {}
   for row = stack.height, 1, -1 do
-    local colours, states = {}, {}
+    local colors, states = {}, {}
     for col = 1, stack.width do
       local panel = stack.panels[row][col]
-      colours[col] = panel.isGarbage and "#" or tostring(panel.color)
+      colors[col] = panel.isGarbage and "#" or tostring(panel.color)
       states[col] = panel.state == "normal" and "." or string.sub(panel.state, 1, 1)
     end
-    if table.concat(colours) ~= "000000" or row <= 1 then
-      rows[#rows + 1] = string.format("r%-2d %s %s", row, table.concat(colours), table.concat(states))
+    if table.concat(colors) ~= "000000" or row <= 1 then
+      rows[#rows + 1] = string.format("r%-2d %s %s", row, table.concat(colors), table.concat(states))
     end
   end
 
-  return string.format("frame %d cursor r%d c%d swaps %d chain %d\n%s", stack.clock, stack.cur_row, stack.cur_col, stack.swapCount, stack.chain_counter,
-                       table.concat(rows, "\n"))
+  return string.format("frame %d cursor r%d c%d swaps %d chain %d\n%s", stack.clock, stack.cur_row, stack.cur_col, stack.swapCount,
+                       stack.chain_counter, table.concat(rows, "\n"))
 end
 
 ---@class ClaimFindings
@@ -89,14 +96,16 @@ end
 ---@field refusals string[] swaps the engine refused, as the player described them, each headed by its game
 ---@field refusedWhy string[] what the engine refused each swap for, each headed by its game
 ---@field misplaced string[] swaps pressed from a cursor their route did not lead to, as the player described them, each headed by its game
----@field refusedUnshown integer of the refusals the engine named, those on a match made with a colour a block had not shown when the swap's plan read the board
+---@field refusedUnshown integer of the refusals the engine named, those on a match made with a color a block had not
+---shown when the swap's plan read the board
 ---@field audit table<string, table> finder tallies summed over the mode's games
 ---@field chainChecked integer chain claims the game answered, the queue's presses all out
 ---@field chainShort integer of those, the ones the game's chain counter stopped under
 ---@field chainOver integer and the ones it went past
 ---@field chainDropped integer chain claims whose queue was let go of before its presses were out
----@field chainUnseen integer chain claims the game went past out of colours a block had not shown when the plan was made
----@field chainLaterPlan integer chain claims the game did not make but the queue pressed alone did, a later plan on the same chain having changed it
+---@field chainUnseen integer chain claims the game went past out of colors a block had not shown when the plan was made
+---@field chainLaterPlan integer chain claims the game did not make but the queue pressed alone did, a later plan on the
+---same chain having changed it
 ---@field chainExamples string[]
 
 ---@return ClaimFindings
@@ -120,10 +129,10 @@ local function getMistakeKind(difference)
     return "garbage left"
   end
 
-  return difference.mine == "0" and "cleared too early" or (difference.theirs == "0" and "missed a clear" or "wrong colour")
+  return difference.mine == "0" and "cleared too early" or (difference.theirs == "0" and "missed a clear" or "wrong color")
 end
 
----Why the engine refuses a swap of these two panels, in the terms of Stack:canSwap. A panel matched with a colour a block
+---Why the engine refuses a swap of these two panels, in the terms of Stack:canSwap. A panel matched with a color a block
 ---had not shown when the plan read the board is named apart, where the player can say so: no plan could see that match.
 ---@param stack Stack
 ---@param panel1 Panel
@@ -145,7 +154,7 @@ local function explainRefusal(stack, panel1, panel2, implementation)
     if not panel:allowsSwap() then
       local unshown = wasRefusedOnUnshownColor(implementation, stack, panel)
       return string.format("r%dc%d is %s%s", panel.row, panel.column, describePanel(panel),
-                           unshown and ", with a colour a block had not shown when the plan read the board" or ""), unshown
+                           unshown and ", with a color a block had not shown when the plan read the board" or ""), unshown
     end
   end
   local above = stack.panels[panel1.row + 1]
@@ -173,56 +182,53 @@ local function keepWhatTheWatchFinds(watch, implementation, findings)
   watch.refused = function(self, cpu, refusal)
     refused(self, cpu, refusal)
     local reports = self.claims.refusals
-    findings.refusals[#findings.refusals + 1] = string.format("%s frame %d: %s\n-- the frames before it:\n%s", tostring(implementation.traceLabel),
-                                                              cpu.stack.clock, reports[#reports], table.concat(implementation.recentFrames or {}, "\n"))
+    findings.refusals[#findings.refusals + 1] = string.format("%s frame %d: %s\n-- the frames before it:\n%s",
+                                                              tostring(implementation.traceLabel), cpu.stack.clock, reports[#reports],
+                                                              table.concat(implementation.recentFrames or {}, "\n"))
   end
   watch.pressed = function(self, cpu, input, plan)
     local misplaced = #self.claims.misplaced
     pressed(self, cpu, input, plan)
     if #self.claims.misplaced > misplaced then
-      findings.misplaced[#findings.misplaced + 1] = string.format("%s %s\n-- the frames before it:\n%s", tostring(implementation.traceLabel),
+      findings.misplaced[#findings.misplaced + 1] = string.format("%s %s\n-- the frames before it:\n%s",
+                                                                  tostring(implementation.traceLabel),
                                                                   self.claims.misplaced[#self.claims.misplaced],
                                                                   table.concat(implementation.recentFrames or {}, "\n"))
     end
   end
 end
 
----Turns on the checks a player keeps itself, as the state-based CPU did before it took an observer.
----@param name string
+---Records a swap the engine refused a player that keeps its own checks, as the state-based CPU did before it took an
+---observer. Under verification the player raises the refusal with the board, the cursor and the plan beside it; that
+---report is what is kept.
+---@param findings ClaimFindings
+---@param swapRefused fun(self: table, refusal: table) the player's own handler of a refused swap
+---@param implementation table
+---@param refusal table
+local function recordRefusal(findings, swapRefused, implementation, refusal)
+  local _, described = pcall(swapRefused, implementation, refusal)
+  local recent = implementation.recentFrames or {}
+  findings.refusals[#findings.refusals + 1] = string.format("%s frame %d: %s\n-- the frames before it:\n%s",
+                                                            tostring(implementation.traceLabel), implementation.stack.clock,
+                                                            tostring(described), table.concat(recent, "\n"))
+end
+
+---Has a player that keeps its own checks record every swap pressed off its route as it comes.
 ---@param implementation table
 ---@param findings ClaimFindings
-local function checkItsOwn(name, implementation, findings)
-  if implementation.verifying == nil or type(implementation.verify) ~= "function" then
-    error(name .. " offers no claim checking: its player takes no observer and has no verifying switch or verify method", 0)
-  end
-  implementation.verifying = true
-  implementation.auditing = true
-  local swapRefused = implementation.swapRefused
-  if swapRefused then
-    implementation.swapRefused = function(self, refusal)
-      -- Under verification the player raises the refusal with the board, the cursor and the plan beside it; that report
-      -- is what is kept, and the refusal is then handled the way play handles it.
-      local _, described = pcall(swapRefused, self, refusal)
-      local recent = self.recentFrames or {}
-      findings.refusals[#findings.refusals + 1] = string.format("%s frame %d: %s\n-- the frames before it:\n%s", tostring(self.traceLabel),
-                                                                self.stack.clock, tostring(described), table.concat(recent, "\n"))
-      self.verifying = false
-      swapRefused(self, refusal)
-      self.verifying = true
-    end
-  end
+local function keepMisplacedSwaps(implementation, findings)
   local swapMisplaced = implementation.swapMisplaced
   if swapMisplaced then
     implementation.swapMisplaced = function(self, misplaced)
-      findings.misplaced[#findings.misplaced + 1] = string.format("%s %s\n-- the frames before it:\n%s", tostring(self.traceLabel), misplaced,
-                                                                  table.concat(self.recentFrames or {}, "\n"))
+      findings.misplaced[#findings.misplaced + 1] = string.format("%s %s\n-- the frames before it:\n%s", tostring(self.traceLabel),
+                                                                  misplaced, table.concat(self.recentFrames or {}, "\n"))
       swapMisplaced(self, misplaced)
     end
   end
 end
 
----Loads the CPU with its checks on and nothing charged for them. A refused swap is recorded and then
----handled the way play handles it, rather than raised: raised, it would idle every frame after it.
+---Loads the CPU with its checks on and nothing charged for them, as cpuWatch.enableClaimChecks plays it, recording
+---what the checks find.
 ---@param name string
 ---@param stack Stack
 ---@param match Match
@@ -230,11 +236,17 @@ end
 ---@return table player
 local function loadCheckedPlayer(name, stack, match, findings)
   local player = ComputerPlayer.load(name, stack, match)
-  player.thinkBudget = ThinkBudget.new(math.huge)
-  player.strict = false
   local implementation = player.implementation
-  local watch = cpuWatch.on(implementation, {claims = true, audit = true})
-  if watch then
+  local swapRefused = implementation.swapRefused
+  local checker = cpuWatch.enableClaimChecks(player, function(self, refusal)
+    recordRefusal(findings, swapRefused, self, refusal)
+  end)
+  if not checker then
+    error(name .. " offers no claim checking: its player takes no observer and has no verifying switch or verify method", 0)
+  elseif checker == implementation then
+    keepMisplacedSwaps(implementation, findings)
+  else
+    local watch = checker
     watches[implementation] = watch
     keepWhatTheWatchFinds(watch, implementation, findings)
     player.verify = function()
@@ -243,8 +255,6 @@ local function loadCheckedPlayer(name, stack, match, findings)
     player.statistics = function()
       return watch:getStatistics()
     end
-  else
-    checkItsOwn(name, implementation, findings)
   end
   local canSwap = stack.canSwap
   stack.canSwap = function(self, panel1, panel2)
@@ -344,7 +354,7 @@ local function checkChain(implementation, stack, findings, label, exampleLimit)
   if verdict == "right" then
     return
   end
-  -- More than claimed, out of colours a block had not shown yet when the plan was made, is nothing the plan could see.
+  -- More than claimed, out of colors a block had not shown yet when the plan was made, is nothing the plan could see.
   if verdict == "unseen" then
     findings.chainUnseen = findings.chainUnseen + 1
     return
@@ -409,8 +419,9 @@ local function traceDecisions(implementation, stack)
     implementation.tracedFound[key] = value
   end
   table.sort(counted)
-  traced[#traced + 1] = (string.format("TRACE %s frame %d cursor r%d c%d queue %s %s", tostring(implementation.traceLabel), stack.clock, stack.cur_row, stack.cur_col,
-                            table.concat(implementation.plannedInputs or {}), table.concat(counted, ",")))
+  traced[#traced + 1] = string.format("TRACE %s frame %d cursor r%d c%d queue %s %s", tostring(implementation.traceLabel),
+                                      stack.clock, stack.cur_row, stack.cur_col, table.concat(implementation.plannedInputs or {}),
+                                      table.concat(counted, ","))
 end
 
 ---Runs a built match to its end or the frame cap, checking every CPU in it each frame.
@@ -496,14 +507,7 @@ local function checkVersus(context, findings)
   local level = LevelPresets.getModern(context.level)
   for index = 1, context.seeds do
     local seed = cpuRun.getSeed(index)
-    local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF).matchRules)
-    local left = match:createStackWithSettings(level, false, "controller")
-    local right = match:createStackWithSettings(level, false, "controller")
-    left:setMaxRunsPerFrame(1)
-    right:setMaxRunsPerFrame(1)
-    match:addTarget(left, right)
-    match:addTarget(right, left)
-    match:start()
+    local match, left, right = cpuRun.startVersusMatch(seed, level, GameModes.IDs.ONE_PLAYER_VS_SELF)
     local seats = {{stack = left, label = "seed " .. seed .. " left"}, {stack = right, label = "seed " .. seed .. " right"}}
     for seatIndex, seat in ipairs(seats) do
       seat.player = loadCheckedPlayer(context.name, seat.stack, match, findings)
@@ -515,17 +519,10 @@ end
 
 local function checkChallenge(context, findings)
   local stages = ChallengeMode.createStages(ChallengeMode, cpuRun.CHALLENGE_DIFFICULTY)
-  local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
   for index = 1, context.seeds do
     for _, stage in ipairs(stages) do
       local seed = cpuRun.getSeed(index)
-      local match = Match(GeneratorSource(seed, true), mode.matchRules)
-      local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
-      stack:setMaxRunsPerFrame(1)
-      local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
-      match:addTarget(challenger, stack)
-      match:addTarget(stack, challenger)
-      match:start()
+      local match, stack = cpuRun.startChallengeMatch(seed, stage)
       local player = loadCheckedPlayer(context.name, stack, match, findings)
       match.computerPlayers[1] = player
       runChecked(match, {{player = player, stack = stack, label = string.format("stage %d seed %d", stage.index, seed)}}, 36000,
@@ -534,30 +531,19 @@ local function checkChallenge(context, findings)
   end
 end
 
----A saved replay's match, built and started, every stack running one frame a run.
+---A saved replay's match, started as cpuRun.startReplayMatch starts it.
 ---@param path string
----@return Match? match nil where the file is not a replay
+---@return Match? match nil where the file cannot be read or is not a replay
 ---@return table? data the decoded file
 local function loadReplayMatch(path)
-  local handle = io.open(path, "r")
-  if not handle then
-    return nil
-  end
-  local data = json.decode(handle:read("*a"))
-  handle:close()
+  local text = cpuRun.readReplayText(path)
+  local data = text and json.decode(text)
   local replay = data and ReplayV3.createFromTable(data, true)
   if not replay then
     return nil
   end
-  local match = Match.createFromReplay(replay)
-  for _, each in ipairs(match.stacks) do
-    if each.setMaxRunsPerFrame then
-      each:setMaxRunsPerFrame(1)
-    end
-  end
-  match:start()
 
-  return match, data
+  return cpuRun.startReplayMatch(replay), data
 end
 
 ---Which of a replay's stacks a CPU played, by its player's name.
@@ -620,7 +606,9 @@ local modes = {
 ---@param mode string
 ---@param findings ClaimFindings
 local function report(bot, mode, findings)
-  bot:log(string.format("== %s: %d games, %d frames; board claims %d, the game disagreed with %d (%.1f%%); engine replay checked %d, disagreed %d; refused swaps %d, %d of them on a match made with a colour a block had not shown; swaps pressed off their route %d",
+  bot:log(string.format("== %s: %d games, %d frames; board claims %d, the game disagreed with %d (%.1f%%); "
+                        .. "engine replay checked %d, disagreed %d; refused swaps %d, %d of them on a match made with a color a "
+                        .. "block had not shown; swaps pressed off their route %d",
                         mode, findings.games, findings.frames, findings.checked, findings.wrong,
                         100 * findings.wrong / math.max(1, findings.checked), findings.shadowChecked, findings.shadowWrong,
                         #findings.refusals, findings.refusedUnshown, #findings.misplaced))
@@ -658,20 +646,23 @@ local function report(bot, mode, findings)
   end
   table.sort(names)
   if #names > 0 then
-    bot:log("   finder       checked  held  no match  mid-cascade  refused live/proj/unseen   chain right/over/under   combo right/over/under   block right/over/under")
+    bot:log("   finder       checked  held  no match  mid-cascade  refused live/proj/unseen   chain right/over/under   "
+            .. "combo right/over/under   block right/over/under")
   end
   for _, finder in ipairs(names) do
     local t = findings.audit[finder]
-    bot:log(string.format("   %-12s %7d %5d %9d %12d %8d %4d/%d/%-4d   %9d %5d %6d   %9d %5d %6d   %9d %5d %6d", finder, t.checked or 0, t.held or 0,
-                          t.noMatch or 0,
-                          t.midCascade or 0, t.refused or 0, t.refusedLive or 0, t.refusedProjected or 0, t.refusedUnseen or 0, t.chainRight or 0, t.chainOver or 0, t.chainUnder or 0,
+    bot:log(string.format("   %-12s %7d %5d %9d %12d %8d %4d/%d/%-4d   %9d %5d %6d   %9d %5d %6d   %9d %5d %6d", finder,
+                          t.checked or 0, t.held or 0, t.noMatch or 0, t.midCascade or 0, t.refused or 0, t.refusedLive or 0,
+                          t.refusedProjected or 0, t.refusedUnseen or 0, t.chainRight or 0, t.chainOver or 0, t.chainUnder or 0,
                           t.comboRight or 0, t.comboOver or 0, t.comboUnder or 0, t.garbageRight or 0, t.garbageOver or 0,
                           t.garbageUnder or 0))
   end
   for _, example in ipairs(findings.examples) do
     bot:log("   " .. example)
   end
-  bot:log(string.format("   chain claims %d, the game disagreed with %d (%d short, %d over); %d the queue alone made, a later plan on the same chain changed; %d went past the claim on colours a block had not shown yet; %d not checked, their queue dropped",
+  bot:log(string.format("   chain claims %d, the game disagreed with %d (%d short, %d over); %d the queue alone made, a later plan "
+                        .. "on the same chain changed; %d went past the claim on colors a block had not shown yet; %d not checked, "
+                        .. "their queue dropped",
                         findings.chainChecked, findings.chainShort + findings.chainOver, findings.chainShort, findings.chainOver,
                         findings.chainLaterPlan, findings.chainUnseen, findings.chainDropped))
   for _, example in ipairs(findings.chainExamples) do

@@ -5,7 +5,7 @@ local notifications = {}
 -- How many pixels right of its place the notification is drawn, 0 once it has slid in
 ---@param notification table a Notification of the running game
 ---@return number
-function notifications.slideOffsetOf(notification)
+function notifications.getSlideOffset(notification)
   if notification.getSlideOffset then
     return notification:getSlideOffset()
   end

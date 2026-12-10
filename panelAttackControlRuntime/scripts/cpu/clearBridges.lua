@@ -25,7 +25,7 @@ local function findPanelPosition(stack, panel)
   end
 end
 
----Notes every colour panel being swapped over a clearing panel that is not garbage, with where and when.
+---Notes every color panel being swapped over a clearing panel that is not garbage, with where and when.
 ---@param stack table
 ---@param over table<table, {row: integer, col: integer, clock: integer}>
 local function markCrossings(stack, over)

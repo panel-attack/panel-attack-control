@@ -1,5 +1,6 @@
 --- Trace a CPU through one training game, board by board
---- Large Garbage. Logs the board every time its colours move, and every plan the CPU commits. STATE_BASED_CPU_AUDIT in the environment lifts the frame budget, and STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
+--- Large Garbage. Logs the board every time its colors move, and every plan the CPU commits. STATE_BASED_CPU_AUDIT in
+--- the environment lifts the frame budget, and STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg seed  Which game to play, counted from 0, 0 by default
 --- @arg frames  The longest the game may run, 7200 by default

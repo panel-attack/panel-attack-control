@@ -60,7 +60,7 @@ end
 ---The strings of text LÖVE takes as a string, a number, or colored text: a table of colors each followed by a string
 ---@param held string|number|table|nil
 ---@return string
-local function toPlainText(held)
+function windowless.toPlainText(held)
   if type(held) ~= "table" then
     return tostring(held or "")
   end
@@ -80,7 +80,7 @@ local function newStandInFont(shaper)
   local object = newStandIn("Font", 0, shaper:getHeight(), shaper:getDPIScale())
   local index = getmetatable(object).__index
   local answers = {
-    getWidth = function(_, newStandInText) return shaper:getWidth(toPlainText(newStandInText)) end,
+    getWidth = function(_, text) return shaper:getWidth(windowless.toPlainText(text)) end,
     getHeight = function() return shaper:getHeight() end,
     getLineHeight = function() return shaper:getLineHeight() end,
     setLineHeight = function(_, lineHeight) shaper:setLineHeight(lineHeight) end,
@@ -103,7 +103,7 @@ local function newStandInFont(shaper)
       end
       return true
     end,
-    getWrap = function(_, newStandInText, limit) return shaper:getWrap(toPlainText(newStandInText), limit) end,
+    getWrap = function(_, text, limit) return shaper:getWrap(windowless.toPlainText(text), limit) end,
     setFallbacks = function(_, ...)
       local fallbacks = {}
       for i, fallback in ipairs({...}) do
@@ -139,14 +139,14 @@ local function newStandInText(kind, textFont, contents)
     end
   end
   local function add(contents, limit)
-    local entry = {text = toPlainText(contents), limit = limit}
+    local entry = {text = windowless.toPlainText(contents), limit = limit}
     measure(entry)
     held[#held + 1] = entry
     return #held
   end
   local function set(contents, limit)
     held = {}
-    if toPlainText(contents) ~= "" then
+    if windowless.toPlainText(contents) ~= "" then
       add(contents, limit)
     end
   end

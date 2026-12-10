@@ -3,19 +3,19 @@
 --- achievement as if it was done in play, checks the goal is marked done, then leaves the pane and checks the done goal
 --- was replaced in the pane by a new one at the end. Then records a best toward a goal any mode can do, checks it is
 --- marked partly done with its best in a badge, opens it and checks Single Player opened and the pane was left, checks
---- back returns into the pane on that goal, and opens a goal of one mode and checks that mode's scene opened. Needs a checkout whose main menu has the Goals row.
+--- back returns into the pane on that goal, and opens a goal of one mode and checks that mode's scene opened. Needs a checkout whose main
+--- menu has the Goals row.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local AchievementGoalLevels = require("client.src.achievements.AchievementGoalLevels")
 
 ---@return table
 local function getMenuScreen()
-  local scenes = GAME.navigationStack.scenes
-  return scenes[#scenes].menuScreen
+  return gameState.getTopScene().menuScreen
 end
 
 ---@param bot ScriptBot
----@return MenuLevelRow
+---@return table row the Goals MenuLevelRow
 local function selectGoals(bot)
   if not bot:selectEntry("menu_goals", {exact = true}) then
     bot:fail("Home has no Goals row, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
@@ -39,7 +39,7 @@ local function placeOf(title)
 end
 
 ---@param bot ScriptBot
----@param rows MenuLevelRow[]
+---@param rows table[] MenuLevelRows
 local function logRows(bot, rows)
   for i, row in ipairs(rows) do
     bot:log(i .. ": " .. row.title .. " - " .. tostring(row.subtitle) .. ", mark " .. tostring(row.mark)
@@ -49,7 +49,7 @@ local function logRows(bot, rows)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local goalsRow = selectGoals(bot)
   local list = getMenuScreen().listWithPreview
   bot:log("pane shows " .. #list.paneMenu.menuItems .. " of " .. #goalsRow.pane.rows .. " goals")

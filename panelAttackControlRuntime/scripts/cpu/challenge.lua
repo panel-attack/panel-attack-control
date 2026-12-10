@@ -1,31 +1,33 @@
 --- Measure how far a CPU gets through challenge mode on a number of continues
---- Plays the game's own stages for a difficulty in order: a stage lost costs a continue and is played again on a new seed, and the run ends when the last stage is beaten or the continues are spent. The same arguments play the same run every time. Each game's line carries what held the stack up at the ceiling, its panels and its attack, and every game's measurements, with a snapshot of each death, go to challenge.json in the results folder. Each game there carries the md5 of the CPU's confirmed inputs and its think time, so two checkouts' sweeps compare game by game with cpu/compareSweeps.py challenge.
+--- Plays the game's own stages for a difficulty in order: a stage lost costs a continue and is played again on a new
+--- seed, and the run ends when the last stage is beaten or the continues are spent. The same arguments play the same
+--- run every time. Each game's line carries what held the stack up at the ceiling, its panels and its attack, and every
+--- game's measurements, with a snapshot of each death, go to challenge.json in the results folder. Each game there
+--- carries the md5 of the CPU's confirmed inputs and its think time, so two checkouts' sweeps compare game by game with
+--- cpu/compareSweeps.py challenge. Replays saved with --replays go under this identity's replays folder.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
 --- @arg continues  How many continues the run may spend, 10 by default
 --- @arg frames  The longest one game may run before it counts as lost, 36000 by default
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
---- @arg seeds  Set to play every stage on this many seeds instead and print each stage's wins: no continues, and the same seeds for every CPU
+--- @arg seeds  Play every stage on this many seeds instead and print each stage's wins: no continues, the same seeds for every CPU
 --- @arg close  The cover in frames at or under which a topped-out frame counts as a close call, 10 by default
---- @arg replays  Set to lost to save each game lost as a replay under this identity's replays folder, or all for every game; each saved game logs its replay's path and the trace command that plays it again
-local challengeMeter = require("tools.panelAttackControlRuntime.scripts.cpu.challengeMeter")
+--- @arg replays  lost to save each lost game as a replay, all for every game; each logs its path and the command that traces it
+local ChallengeMeter = require("tools.panelAttackControlRuntime.scripts.cpu.ChallengeMeter")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local GameModes = require("common.data.GameModes")
-local GeneratorSource = require("common.engine.GeneratorSource")
-local LevelPresets = require("common.data.LevelPresets")
-local Match = require("common.engine.Match")
 local tableUtils = require("common.lib.tableUtils")
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 local ReplayV3 = require("common.data.ReplayV3")
 local consts = require("common.engine.consts")
 local fileUtils = require("client.src.FileUtils")
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
----@class ChallengeGameResult : table what challengeMeter:report measured, besides these
+---@class ChallengeGameResult : table what ChallengeMeter:report measured, besides these
 ---@field stage integer
 ---@field seed integer
 ---@field outcome "won"|"lost"|"tied"|"timed out" a tie is both dying on one frame, which the client replays for free
@@ -74,18 +76,11 @@ end
 ---@param replays string? "lost" to save the game as a replay when it is lost, "all" to save it whatever its result
 ---@return ChallengeGameResult
 local function play(name, seed, stage, maxFrames, closeCover, replays)
-  local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
-  local match = Match(GeneratorSource(seed, true), mode.matchRules)
-  local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
-  stack:setMaxRunsPerFrame(1)
-  local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
-  match:addTarget(challenger, stack)
-  match:addTarget(stack, challenger)
-  match:start()
+  local match, stack, challenger = cpuRun.startChallengeMatch(seed, stage)
   local player = ComputerPlayer.load(name, stack, match)
   match.computerPlayers[1] = player
 
-  local meter = challengeMeter.new(stack, challenger, closeCover)
+  local meter = ChallengeMeter(stack, challenger, closeCover)
   local outcome = "timed out"
   for _ = 1, maxFrames do
     HeadlessMatch.runFrame(match)
@@ -100,7 +95,7 @@ local function play(name, seed, stage, maxFrames, closeCover, replays)
   result.stage, result.seed, result.outcome, result.won = stage.index, seed, outcome, outcome == "won"
   result.frames, result.worstMillis = meter.frames, player.thinkBudget:worst() * 1000
   result.thinkSeconds = player.thinkBudget.totalCharged
-  result.inputs = love.data.encode("string", "hex", love.data.hash("md5", table.concat(stack.confirmedInput)))
+  result.inputs = love.data.encode("string", "hex", love.data.hash("string", "md5", table.concat(stack.confirmedInput)))
   if replays == "all" or (replays == "lost" and not result.won) then
     result.replayPath = saveReplay(match, name, seed, stage)
   end
@@ -159,16 +154,15 @@ local function report(bot, games, run)
                           or summary.lowestCover
     summary.gpm, summary.frames = summary.gpm + game.gpm / #games, summary.frames + game.frames / #games
   end
-  bot:log(string.format("measured: %d lost, %d tied, %d timed out of %d games; thin=%d close=%d (cover <= %d) lowest cover %s; mean gpm %.1f, mean %.0f frames a game",
+  bot:log(string.format("measured: %d lost, %d tied, %d timed out of %d games; thin=%d close=%d (cover <= %d) lowest cover %s; "
+                        .. "mean gpm %.1f, mean %.0f frames a game",
                         summary.lost, summary.tied, summary["timed out"], #games, summary.thin, summary.closeCalls,
                         run.closeCover, summary.lowestCover or "-", summary.gpm, summary.frames))
 
   local path = bot:getResultsPath("challenge.json")
   if path then
     run.summary, run.games = summary, games
-    local file = assert(io.open(path, "w"))
-    file:write(json.encode(run, {indent = true}))
-    file:close()
+    assert(diskFiles.writeFile(path, json.encode(run, {indent = true})), "cannot write " .. path)
   end
 end
 

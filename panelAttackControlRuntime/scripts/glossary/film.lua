@@ -1,8 +1,10 @@
 --- Film each glossary demo's Solution as PNG frames
---- One folder per term under capture/glossary/ in the save folder, drawn by the game's own renderer with Esme's garbage and the player's panels. Run glossary/solve first; a term whose puzzle has no Solution is skipped.
+--- One folder per term under capture/glossary/ in the save folder, drawn by the game's own renderer with Esme's garbage and the player's
+--- panels. Run glossary/solve first; a term whose puzzle has no Solution is skipped.
 --- @required site  The website checkout, the folder guide.html is in
 --- @arg term  Only the term with this id
---- @arg page  glossary, the default, howToPlay for the How to Play steps in guide/howToPlay.js and their boards in guide/howToPlay-puzzles.json, or lessons for the examples of the guide's lessons in guide/lessons.js
+--- @arg page  glossary, the default, howToPlay for the How to Play steps in guide/howToPlay.js and their boards in
+---   guide/howToPlay-puzzles.json, or lessons for the examples of the guide's lessons in guide/lessons.js
 local InputCompression = require("common.data.InputCompression")
 local json = require("common.lib.dkjson")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")

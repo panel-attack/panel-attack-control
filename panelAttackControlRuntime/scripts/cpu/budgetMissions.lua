@@ -2,7 +2,7 @@
 --- Logs a BUDGET line per puzzle with the presses spent and how many the budget refused.
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
---- @arg file  A puzzle file to score on its own instead of the game's missions and the built ones, e.g. client/tests/StateBasedCPUMissions/BuiltMissions.json
+--- @arg file  A puzzle file scored instead of every mission, e.g. client/tests/StateBasedCPUMissions/BuiltMissions.json
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
@@ -13,13 +13,13 @@ return function(bot)
   local missions = cpuRun.loadMissionsMatching(bot, bot:getArg("filter"))
 
   local lastBudget, lastPlayer = nil, nil
-  local playerFor
+  local loadPlayer
   if id == "solutions" then
     bot:log(id .. " = the input string recorded with each puzzle")
-    playerFor = function(mission, _, stack) return HeadlessMission.newSolutionPlayer(mission.puzzle, stack) end
+    loadPlayer = function(mission, _, stack) return HeadlessMission.newSolutionPlayer(mission.puzzle, stack) end
   else
     bot:log(id .. " = common/engine/computerPlayers/" .. id)
-    playerFor = function(_, match, stack)
+    loadPlayer = function(_, match, stack)
       ---@class CountedBudget: InputBudget
       ---@field refused integer actions the budget turned down
       ---@field pressed integer actions the budget let through
@@ -48,7 +48,7 @@ return function(bot)
   end
   local function makeDriver(mission, match, stack)
     lastBudget = nil
-    lastPlayer = playerFor(mission, match, stack)
+    lastPlayer = loadPlayer(mission, match, stack)
     return lastPlayer
   end
 

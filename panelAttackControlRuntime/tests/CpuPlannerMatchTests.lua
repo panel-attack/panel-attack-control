@@ -61,7 +61,7 @@ local function cpuInput()
     local step = CpuPlanner.getCursorStep(grid.cursorRow, grid.cursorCol, swap.row, swap.col)
     if step then
       return DIRECTION_INPUT[step]
-    elseif CpuPlanner.swapIsStillOn(grid, swap) then
+    elseif CpuPlanner.isSwapStillOn(grid, swap) then
       settledAt = stack.clock + SETTLE_FRAMES
       return KeyDataEncoding.swap
     end

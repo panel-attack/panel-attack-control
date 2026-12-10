@@ -15,20 +15,20 @@ local function fakeImageApi(width, height)
 end
 
 local function testNothingIsDrawn()
-  local graphics = windowless.newGraphics(fakeImageApi(1, 1))
+  local graphics = windowless.newGraphics(fakeImageApi(1, 1), love.font)
   assert(graphics.isActive() == false and graphics.isCreated() == false)
   assert(graphics.rectangle("fill", 0, 0, 10, 10) == nil)
 end
 
 local function testTheScreenIsTheGameCanvas()
-  local graphics = windowless.newGraphics(fakeImageApi(1, 1))
+  local graphics = windowless.newGraphics(fakeImageApi(1, 1), love.font)
   local width, height = graphics.getDimensions()
   assert(width == 1280 and height == 720 and graphics.getWidth() == 1280 and graphics.getHeight() == 720)
 end
 
 local function testAnImageFileKeepsItsSizeAtItsScale()
   local images = fakeImageApi(200, 100)
-  local image = windowless.newGraphics(images).newImage("panels/a@2x.png")
+  local image = windowless.newGraphics(images, love.font).newImage("panels/a@2x.png")
   local width, height = image:getDimensions()
   local pixelWidth, pixelHeight = image:getPixelDimensions()
   assert(width == 100 and height == 50, width .. "x" .. height)
@@ -38,20 +38,20 @@ end
 
 local function testAnImageFileIsFreedOnceMeasured()
   local images = fakeImageApi(4, 4)
-  windowless.newGraphics(images).newImage("panels/a.png")
+  windowless.newGraphics(images, love.font).newImage("panels/a.png")
   assert(images.decoded[1] == "panels/a.png" and images.released == 1)
 end
 
 local function testAnImageFromDecodedPixelsIsNotFreed()
   local images = fakeImageApi(8, 6)
   local data = images.newImageData("made by the caller")
-  local image = windowless.newGraphics(images).newImage(data)
+  local image = windowless.newGraphics(images, love.font).newImage(data)
   local width, height = image:getDimensions()
   assert(width == 8 and height == 6 and image:getDPIScale() == 1 and images.released == 0)
 end
 
 local function testACanvasHasTheSizeAskedFor()
-  local canvas = windowless.newGraphics(fakeImageApi(1, 1)).newCanvas(64, 32)
+  local canvas = windowless.newGraphics(fakeImageApi(1, 1), love.font).newCanvas(64, 32)
   local width, height = canvas:getDimensions()
   assert(width == 64 and height == 32)
 end
@@ -181,12 +181,12 @@ local function testTextMeasuresWhatItHoldsAsLoveDoes()
 end
 
 local function testAnythingElseAnObjectIsAskedDoesNothing()
-  local image = windowless.newGraphics(fakeImageApi(2, 2)).newImage("a.png")
+  local image = windowless.newGraphics(fakeImageApi(2, 2), love.font).newImage("a.png")
   assert(image:setMipmapFilter("nearest") == image)
 end
 
 local function testAnImageRemembersTheFilterItWasGiven()
-  local image = windowless.newGraphics(fakeImageApi(2, 2)).newImage("a.png")
+  local image = windowless.newGraphics(fakeImageApi(2, 2), love.font).newImage("a.png")
   assert(image:getFilter() == "linear", "an image starts linear, as LÖVE's default filter")
   assert(image:setFilter("nearest", "linear", 4) == nil)
   local min, mag, anisotropy = image:getFilter()
@@ -194,7 +194,7 @@ local function testAnImageRemembersTheFilterItWasGiven()
 end
 
 local function testACanvasRunsWhatIsRenderedToIt()
-  local canvas = windowless.newGraphics(fakeImageApi(1, 1)).newCanvas(64, 32)
+  local canvas = windowless.newGraphics(fakeImageApi(1, 1), love.font).newCanvas(64, 32)
   local ran = false
   canvas:renderTo(function() ran = true end)
   assert(ran, "renderTo should run the function, whose drawing does nothing")

@@ -1,4 +1,5 @@
 local logger = require("common.lib.logger")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- Which CPU folder plays each participant: the league's sealed champion, seated as an untracked
 -- computerPlayers/<Name><n> folder, or the working copy the debugger was opened with, reloadable without restarting the game
@@ -12,7 +13,7 @@ local seatedFolder = nil
 -- folders of the sealed entries seated this session, by entry
 local seatedEntries = {}
 
--- The league repository, CPU_LEAGUE, which panelAttackControl sets to its own neighbour unless already set
+-- The league repository, CPU_LEAGUE, which panelAttackControl sets to its own neighbor unless already set
 ---@return string
 function Champion.getLeagueRoot()
   return os.getenv("CPU_LEAGUE") or ""
@@ -22,32 +23,6 @@ end
 ---@return string?
 function Champion.findCheckoutRoot()
   return love.filesystem.getRealDirectory(Champion.PLAYERS .. "/computerPlayer.lua")
-end
-
----@param path string
----@return string?
-local function readFile(path)
-  local file = io.open(path, "rb")
-  if not file then
-    return nil
-  end
-  local text = file:read("*a")
-  file:close()
-  return text
-end
-
----@param path string
----@param text string
-local function writeFile(path, text)
-  local file = assert(io.open(path, "wb"))
-  file:write(text)
-  file:close()
-end
-
----@param text string
----@return string
-local function quote(text)
-  return "'" .. string.gsub(text, "'", "'\\''") .. "'"
 end
 
 -- Splits an entry like Modem-36 into its CPU name and the folder it is seated as
@@ -104,10 +79,10 @@ end
 function Champion.buildSeatedFiles(sealedDir, name, folder)
   local files = {}
   local own = (MODULE_PREFIX .. name .. "."):gsub("%p", "%%%0")
-  local pipe = assert(io.popen("cd " .. quote(sealedDir) .. " && find . -type f"))
+  local pipe = assert(io.popen("cd " .. diskFiles.quoteForShell(sealedDir) .. " && find . -type f"))
   for path in pipe:lines() do
     local relative = string.gsub(path, "^%./", "")
-    local text = assert(readFile(sealedDir .. "/" .. relative))
+    local text = assert(diskFiles.readFile(sealedDir .. "/" .. relative))
     if string.match(relative, "%.lua$") then
       text = string.gsub(text, own, MODULE_PREFIX .. folder .. ".")
     end
@@ -124,7 +99,7 @@ end
 ---@return boolean
 local function isCurrent(target, files)
   for relative, text in pairs(files) do
-    if readFile(target .. "/" .. relative) ~= text then
+    if diskFiles.readFile(target .. "/" .. relative) ~= text then
       return false
     end
   end
@@ -165,11 +140,11 @@ function Champion.installEntry(entry, leagueRoot, checkoutRoot)
     return folder, false
   end
 
-  os.execute("rm -rf " .. quote(target))
+  os.execute("rm -rf " .. diskFiles.quoteForShell(target))
   for relative, text in pairs(files) do
     local directory = string.match(target .. "/" .. relative, "^(.*)/[^/]+$")
-    os.execute("mkdir -p " .. quote(directory))
-    writeFile(target .. "/" .. relative, text)
+    diskFiles.makeDirectory(directory)
+    assert(diskFiles.writeFile(target .. "/" .. relative, text), "cannot write " .. target .. "/" .. relative)
   end
   Champion.unload(folder)
   logger.info("seated " .. entry .. " as computerPlayers/" .. folder)
@@ -205,14 +180,6 @@ function Champion.prepareCpuName(participant, entry, working)
     return seatedEntries[entry]
   end
   return nil
-end
-
--- Drops the working copy's modules so the next load reads its Lua from disk again; the champion's
--- folder is a different module path and stays loaded
----@param working string the working copy's folder under common/engine/computerPlayers
----@return integer dropped
-function Champion.reloadWorkingCopy(working)
-  return Champion.unload(working)
 end
 
 return Champion

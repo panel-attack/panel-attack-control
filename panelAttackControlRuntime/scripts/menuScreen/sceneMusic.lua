@@ -7,6 +7,7 @@
 --- profile's volume is raised in memory so the game plays music at all; the run stays silent.
 --- @arg themeTracks "all" gives the theme a title_screen and a select_screen track copied from its main one, so every label has a
 --- track; the theme's own tracks by default
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local Music = require("client.src.music.Music")
 local SoundController = require("client.src.music.SoundController")
@@ -19,7 +20,7 @@ local SETTLE_FRAMES = 20
 -- Returns the theme label of a track, or what else it is
 ---@param track table?
 ---@return string
-local function trackName(track)
+local function getTrackName(track)
   if not track then
     return "no track"
   end
@@ -44,12 +45,12 @@ end
 
 -- Returns the active track and whether it plays
 ---@return string
-local function trackState()
+local function describeTrackState()
   local track = SoundController.activeTrack
   if not track then
     return "no track"
   end
-  return trackName(track) .. (track:isPlaying() and " playing" or " stopped")
+  return getTrackName(track) .. (track:isPlaying() and " playing" or " stopped")
 end
 
 -- Logs each track started or stopped, and on every frame the scene on top or the track changed, what plays
@@ -57,22 +58,21 @@ end
 local function recordMusic(bot)
   local events = {}
   local play, stop = Music.play, Music.stop
-  Music.play = function(music, ...)
-    if music.paused ~= false then
-      events[#events + 1] = (music.paused and "resumed " or "started ") .. trackName(music)
+  Music.play = function(music)
+    if not music:isPlaying() then
+      events[#events + 1] = (music:isPaused() and "resumed " or "started ") .. getTrackName(music)
     end
-    return play(music, ...)
+    return play(music)
   end
-  Music.stop = function(music, ...)
-    if music.paused == false then
-      events[#events + 1] = "stopped " .. trackName(music)
+  Music.stop = function(music)
+    if music:isPlaying() then
+      events[#events + 1] = "stopped " .. getTrackName(music)
     end
-    return stop(music, ...)
+    return stop(music)
   end
   local lastLine
   bot:watch(function()
-    local scenes = GAME.navigationStack.scenes
-    local line = describeScene(scenes[#scenes]) .. ": " .. trackState()
+    local line = describeScene(gameState.getTopScene()) .. ": " .. describeTrackState()
     if line ~= lastLine or #events > 0 then
       bot:log("obs " .. line .. (#events > 0 and (" (" .. table.concat(events, ", ") .. ")") or ""))
       lastLine = line
@@ -257,7 +257,7 @@ end
 
 ---@param bot ScriptBot
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   if bot:getArg("themeTracks") == "all" then
     giveThemeEveryTrack()
   end

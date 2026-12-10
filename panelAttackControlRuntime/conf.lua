@@ -48,6 +48,8 @@ function love.conf(t)
   t.window.width, t.window.height, t.window.x, t.window.y = window.resolve(run.window)
   t.window.fullscreen = false
   if window.isNone(run.window) then
+    -- LÖVE opens no window for false, which its annotations leave out of the window table's type
+    ---@diagnostic disable-next-line: assign-type-mismatch
     t.window = false
   end
 end

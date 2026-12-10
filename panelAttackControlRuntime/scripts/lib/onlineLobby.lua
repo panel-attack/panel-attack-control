@@ -16,8 +16,7 @@ local MOST_STEPS = 12
 -- opened, such as a player's challenges
 ---@return table
 function onlineLobby.getScene()
-  local scene = gameState.getTopScene()
-  return scene.getOwner and scene:getOwner() or scene
+  return gameState.getOwningScene(gameState.getTopScene())
 end
 
 -- Whether the lobby is the lobby of tabs

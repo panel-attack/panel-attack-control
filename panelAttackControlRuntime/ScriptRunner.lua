@@ -1,3 +1,4 @@
+local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
 local LayoutDump = require("tools.panelAttackControlRuntime.LayoutDump")
@@ -275,6 +276,19 @@ function ScriptRunner.getRoomState(room)
   return {challengeStage = room.stageIndex, continues = room.continues, challengeComplete = room.challengeComplete}
 end
 
+-- The highlighted entry of the menu that has focus
+---@return table?
+local function getSelectedEntry()
+  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
+  if not menu or not menu.selectedIndex then
+    return nil
+  end
+  -- Menu keeps its entries in menuItems, ScrollMenu indexes its children directly
+  local entries = menu.menuItems or menu.children
+
+  return entries and entries[menu.selectedIndex]
+end
+
 -- What the runner is allowed to touch in the game, replaced wholesale by tests
 ---@class ScriptHost
 ---@field pushEvent fun(...) puts an event on love's queue
@@ -289,22 +303,7 @@ end
 ---@field getSelectedEntryIndex (fun(): integer?)? which entry of the menu that has focus is highlighted
 ---@field getSelectedEntryValue fun(): any the value of the highlighted entry's control
 ---@field getConfig fun(key: string): any a value of the game's live config
-local defaultHost
-
--- The highlighted entry of the menu that has focus
----@return table?
-local function getSelectedEntry()
-  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
-  if not menu or not menu.selectedIndex then
-    return nil
-  end
-  -- Menu keeps its entries in menuItems, ScrollMenu indexes its children directly
-  local entries = menu.menuItems or menu.children
-
-  return entries and entries[menu.selectedIndex]
-end
-
-defaultHost = {
+local defaultHost = {
   pushEvent = function(...)
     love.event.push(...)
   end,
@@ -526,8 +525,9 @@ local host = defaultHost
 
 -- Provides input, waiting, and observation helpers to a running script.
 ---@class ScriptBot
-local Bot = {}
-Bot.__index = Bot
+---@overload fun(): ScriptBot
+local Bot = class(function()
+end)
 
 -- Suspends the script for the given number of game frames
 ---@param frames integer
@@ -544,7 +544,6 @@ function Bot:waitSeconds(seconds)
 end
 
 -- Holds a key down for a number of frames and releases it, as a person would
--- The game's love.keypressed handler ignores events without a scancode.
 ---@param key string a love key name such as "return", "up" or "z"
 ---@param holdFrames integer? how long to hold it, two frames by default
 function Bot:press(key, holdFrames)
@@ -553,11 +552,12 @@ function Bot:press(key, holdFrames)
   self:sendKeyUp(key)
 end
 
--- Sends a key-down event without waiting. Call once when the key should become held,
--- Then call keyUp to release it. Repeated calls send repeated key-down events.
+-- Sends a key-down event without waiting. Call once when the key should become held, then sendKeyUp to release it.
+-- Repeated calls send repeated key-down events.
 ---@param key string a love key name
 function Bot:sendKeyDown(key)
   ScriptRunner.held.keys[key] = true
+  -- the key again as its scancode, since the game's love.keypressed ignores an event without one
   host.pushEvent("keypressed", key, key, false)
 end
 
@@ -931,7 +931,7 @@ function ScriptRunner.start(script, scriptHost)
   ScriptRunner.watchers = {}
   ScriptRunner.held = {keys = {}, pads = {}}
   ScriptRunner.coroutine = coroutine.create(function()
-    script(setmetatable({}, Bot))
+    script(Bot())
   end)
 end
 

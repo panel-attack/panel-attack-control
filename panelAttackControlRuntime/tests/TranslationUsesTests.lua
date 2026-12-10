@@ -1,5 +1,6 @@
 local TranslationUses = require("tools.panelAttackControlRuntime.TranslationUses")
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- Returns whether the list holds the key
 ---@param keys string[]
@@ -99,16 +100,14 @@ end
 -- find another language's shot of the step English shows a key at
 local function testAShotIsListedWithItsStep()
   local directory = "/tmp/translation-uses-tests"
-  os.execute("mkdir -p '" .. directory .. "'")
+  diskFiles.makeDirectory(directory)
   TranslationUses.start(directory)
   TranslationUses.shotStep = 7
   TranslationUses.beginShot()
   TranslationUses.endShot(directory .. "/0001-MainMenuScene.png")
   TranslationUses.writeIndex(directory, "EN")
   TranslationUses.stop()
-  local file = assert(io.open(directory .. "/index.json", "r"))
-  local index = json.decode(file:read("*a"))
-  file:close()
+  local index = json.decode(assert(diskFiles.readFile(directory .. "/index.json")))
   os.remove(directory .. "/index.json")
 
   assert(index.shots[1].step == 7, tostring(index.shots[1].step))

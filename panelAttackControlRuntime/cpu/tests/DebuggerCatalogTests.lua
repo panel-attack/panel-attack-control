@@ -9,6 +9,7 @@ local ChallengeMode = require("client.src.ChallengeMode")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local PuzzleSet = require("client.src.PuzzleSet")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local SCRATCH = os.tmpname()
 os.remove(SCRATCH)
@@ -18,10 +19,8 @@ local realResultsDir, realSaveRoot = Versus.getResultsDir, OnlineReplays.saveRoo
 ---@param path string
 ---@param text string
 local function writeFile(path, text)
-  os.execute('mkdir -p "' .. string.match(path, "^(.*)/[^/]*$") .. '"')
-  local file = assert(io.open(path, "w"))
-  file:write(text)
-  file:close()
+  diskFiles.makeDirectory(string.match(path, "^(.*)/[^/]*$"))
+  assert(diskFiles.writeFile(path, text), "cannot write " .. path)
 end
 
 -- Points the league branches at a scratch league: one offline series of two games, and replays saved by both show
@@ -159,9 +158,7 @@ end
 -- a keep test drawn from the seed log is listed under its --start, its games numbered as cpu/tournament numbers them
 local function testAKeepDrawIsListedWithItsOwnSeeds()
   local log = love.filesystem.getSaveDirectory() .. "/debuggerCatalogSeeds.tsv"
-  local file = assert(io.open(log, "w"))
-  file:write("2026-10-07\tr7 keep cc2\t5000\t480\n2026-10-07\tr7 deaths\t9000\t60\n")
-  file:close()
+  assert(diskFiles.writeFile(log, "2026-10-07\tr7 keep cc2\t5000\t480\n2026-10-07\tr7 deaths\t9000\t60\n"))
   local seedLogPath = Versus.getSeedLogPath
   Versus.getSeedLogPath = function()
     return log
@@ -296,4 +293,4 @@ testTheSaveRootHoldsThisGamesSaveDirectory()
 testTheLeagueResultsAreInTheLeaguesSaveDirectory()
 Versus.getResultsDir, OnlineReplays.saveRoot = realResultsDir, realSaveRoot
 Catalog.reload()
-os.execute('rm -rf "' .. SCRATCH .. '"')
+os.execute("rm -rf " .. diskFiles.quoteForShell(SCRATCH))

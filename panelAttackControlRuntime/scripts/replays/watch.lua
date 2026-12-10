@@ -1,5 +1,6 @@
 --- Open a saved replay in the game window and leave it playing
---- Finds the first replay under this profile's replays folder whose file name contains the text, walks the replay browser to it as a player would, and starts playback. Run it with --queue so the game stays open to watch.
+--- Finds the first replay under this profile's replays folder whose file name contains the text, walks the replay browser to it as a
+--- player would, and starts playback. Run it with --queue so the game stays open to watch.
 --- @required file  Part of the replay's file name, such as a seed
 --- @arg shot  Seconds into playback to take a screenshot and end the watch there
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -36,7 +37,7 @@ return function(bot)
     end
   end
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   -- The browser opens on the folder of the last replay saved, with its cursor on the parent entry.
   GAME.lastReplayPath = directory
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")

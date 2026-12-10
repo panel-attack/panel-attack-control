@@ -25,7 +25,8 @@ function garbageStill.buildStackString(width, height)
 end
 
 ---The block's cells in a picture of the board, in the picture's pixels.
----@param geometry {scale: number, panelX: number, panelY: number, displacement: number} where the board's cells are, as glossary/film notes it
+---@param geometry {scale: number, panelX: number, panelY: number, displacement: number} where the board's cells are, as
+--- glossary/film notes it
 ---@param width integer
 ---@param height integer
 ---@return number x
@@ -36,13 +37,6 @@ function garbageStill.getBlockBox(geometry, width, height)
   local scale = geometry.scale
   local top = geometry.panelY + (BOARD_ROWS - 1 - height) * PANEL + geometry.displacement
   return geometry.panelX * scale, top * scale, width * PANEL * scale, height * PANEL * scale
-end
-
----A string as one single-quoted shell argument, each quote inside it closed, escaped and reopened.
----@param text string
----@return string
-function garbageStill.quoteForShell(text)
-  return "'" .. text:gsub("'", [['\'']]) .. "'"
 end
 
 return garbageStill

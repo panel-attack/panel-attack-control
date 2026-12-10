@@ -1,5 +1,6 @@
 --- Photograph the warning that lists the mods that failed to validate, scroll it, and leave it with Escape
---- Shows the warning for a made-up invalid mod with a reason too long for the screen, as boot would with broken mods installed, shoots it, scrolls it down a
+--- Shows the warning for a made-up invalid mod with a reason too long for the screen, as boot would with broken mods installed, shoots it,
+--- scrolls it down a
 --- page and shoots it again, then checks Escape returns to the main menu. A render check: the real warning needs broken
 --- mods in the save directory at boot.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
@@ -8,7 +9,7 @@ local ModLoader = require("client.src.mods.ModLoader")
 local ModValidationScene = require("client.src.scenes.ModValidationScene")
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local invalidMods = ModLoader.invalidMods
   ModLoader.invalidMods = {}
   local reasons = {}

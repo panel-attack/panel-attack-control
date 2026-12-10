@@ -1,6 +1,6 @@
 local Transport = require("tools.panelAttackControlRuntime.cpu.debugger.Transport")
 
--- a timeline with the interface's behaviour over a fixed recorded length
+-- a timeline with the interface's behavior over a fixed recorded length
 local function fakeTimeline(recorded, frameCount)
   local timeline = {frame = 0, speed = 1, paused = true, tracks = {{recordedFrames = recorded, frameCount = frameCount}}}
   function timeline:play() self.paused = false end

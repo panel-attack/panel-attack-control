@@ -23,7 +23,8 @@ end
 local function testAMenuSceneGoesByTheNameOfTheSceneOwningIt()
   local mainMenu = {name = "MainMenuScene", getOwner = function(self) return self end}
   local settings = {name = "MenuScene", owner = mainMenu, getOwner = function(self) return self.owner end}
-  assert(sceneNames.getName(settings) == "MainMenuScene", "Settings reads as the main menu, read " .. tostring(sceneNames.getName(settings)))
+  local name = sceneNames.getName(settings)
+  assert(name == "MainMenuScene", "Settings reads as the main menu, read " .. tostring(name))
   assert(sceneNames.getName(mainMenu) == "MainMenuScene", "a scene owning itself reads as itself")
 end
 

@@ -1,41 +1,23 @@
 --- Hand one stack of a saved replay to a CPU at a frame and trace what it does from there
---- Plays the replay headless to the frame on its own inputs, then drops that stack's recorded inputs after it and seats the CPU on it, while the other stack keeps playing its recorded inputs. Logs every plan the CPU commits, the board every time its colours move, the first clock it pressed something other than the replay did, and when the game ends. A decision the CPU fails is logged by the game to game.log as "skipped a failed decision".
+--- Plays the replay headless to the frame on its own inputs, then drops that stack's recorded inputs after it and seats
+--- the CPU on it, while the other stack keeps playing its recorded inputs. Logs every plan the CPU commits, the board
+--- every time its colors move, the first clock it pressed something other than the replay did, and when the game ends.
+--- A decision the CPU fails is logged by the game to game.log as "skipped a failed decision". --spent counts the
+--- presses in the CPU's own allowance only where it keeps one; with --restart that allowance starts empty.
 --- @required replay  A replay file: an absolute path, or one under the save directory
 --- @required frame  The clock the CPU takes the stack over at
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg player  Which of the replay's stacks the CPU takes over, 1 by default
 --- @arg frames  How long to play after the takeover at most, 600 by default
 --- @arg where  Every this many frames a decision has been running, log where in the CPU's code it is paused
---- @flag spent  Count the presses the replay made inside the input window as spent, in the arena's budget and in the CPU's own allowance when it keeps one
---- @flag restart  Count them in the arena's budget only, as the game's CPU seat does when it rebuilds a CPU whose frame overran: the new CPU's own allowance starts empty
+--- @flag spent  Count the replay's presses inside the input window as spent, in the arena's budget and the CPU's allowance
+--- @flag restart  Count them in the arena's budget only, as the CPU seat does rebuilding a CPU whose frame overran
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local stackStatus = require("tools.panelAttackControlRuntime.scripts.cpu.trace.stackStatus")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local ReplayV3 = require("common.data.ReplayV3")
-local Match = require("common.engine.Match")
-local json = require("common.lib.dkjson")
-
-local function readReplay(bot, path)
-  local handle = io.open(path, "r")
-  if handle then
-    local text = handle:read("*a")
-    handle:close()
-    return text
-  end
-  local text = love.filesystem.read(path)
-  if not text then
-    bot:fail("cannot read " .. path)
-  end
-
-  return text
-end
-
-local function describeStack(stack)
-  return string.format("clock %d  stop %d  pre-stop %d  shake %d  health %d  chain %d  cursor r%d c%d", stack.clock, stack.stop_time,
-    stack.pre_stop_time or 0, stack.shake_time, stack.health or 0, stack.chain_counter or 0, stack.cur_row, stack.cur_col)
-end
 
 -- The first clock after the takeover the CPU pressed something other than the replay did, or how far they agree.
 local function describeDivergence(recorded, played, from)
@@ -65,18 +47,7 @@ return function(bot)
   local spent = bot:getArg("spent") or restart
 
   quietLogging.runQuietly(function()
-    local data = json.decode(readReplay(bot, path))
-    local replay = data and ReplayV3.createFromTable(data, true)
-    if not replay then
-      bot:fail(path .. " is not a replay")
-    end
-    local match = Match.createFromReplay(replay)
-    for _, each in ipairs(match.stacks) do
-      if each.setMaxRunsPerFrame then
-        each:setMaxRunsPerFrame(1)
-      end
-    end
-    match:start()
+    local match = cpuRun.startReplayMatch(cpuRun.loadReplay(bot, path))
     local stack = match.stacks[index]
     while stack.clock < frame and not match:hasEnded() do
       match:run()
@@ -108,8 +79,9 @@ return function(bot)
     for _ = 1, maxFrames do
       local now = picture(stack, {rowDigits = 2})
       if now ~= previous then
-        bot:log(describeStack(stack) .. string.format("  decisions %d  queued %d  input %s", brain.decisions or -1, #(brain.plannedInputs or {}),
-          tostring(stack.confirmedInput[stack.clock])) .. "\n" .. now)
+        bot:log(stackStatus.describe(stack) .. string.format("  decisions %d  queued %d  input %s", brain.decisions or -1,
+                                                             #(brain.plannedInputs or {}), tostring(stack.confirmedInput[stack.clock]))
+                .. "\n" .. now)
         previous = now
       end
       if match:hasEnded() then
@@ -129,7 +101,8 @@ return function(bot)
       for _, plan in ipairs(brain.queuedPlans or {}) do
         if not seen[plan] then
           seen[plan] = true
-          bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left or -1, tostring(brain.mode), plan.description))
+          bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left or -1, tostring(brain.mode),
+                                plan.description))
         end
       end
       local last = cpuWatch.getLastDecision(brain)
@@ -138,7 +111,7 @@ return function(bot)
         bot:log(decision)
       end
     end
-    bot:log(describeStack(stack))
+    bot:log(stackStatus.describe(stack))
     bot:log(describeDivergence(recorded, stack.confirmedInput, frame))
     local lines = {}
     for i, each in ipairs(match.stacks) do

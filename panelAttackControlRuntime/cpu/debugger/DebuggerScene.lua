@@ -10,6 +10,7 @@ local TreeView = require("tools.panelAttackControlRuntime.cpu.debugger.TreeView"
 local Transport = require("tools.panelAttackControlRuntime.cpu.debugger.Transport")
 local DebuggerSurface = require("tools.panelAttackControlRuntime.cpu.debugger.DebuggerSurface")
 local Catalog = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.Catalog")
+local Setups = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.Setups")
 local Timeline = require("tools.panelAttackControlRuntime.cpu.debugger.Timeline")
 local Track = require("tools.panelAttackControlRuntime.cpu.debugger.Track")
 local Recorder = require("tools.panelAttackControlRuntime.cpu.debugger.Recorder")
@@ -180,10 +181,7 @@ function DebuggerScene:getParticipantName(spec, seat)
   elseif participant == "working" then
     return "Working copy"
   elseif participant == "champion" then
-    if not self.championName then
-      local ok, champion = pcall(Champion.findCurrent)
-      self.championName = ok and champion and champion.entry or "Champion"
-    end
+    self.championName = self.championName or Setups.getChampionName()
     return self.championName
   end
   return "Recorded"
@@ -358,7 +356,7 @@ function DebuggerScene:rerunWorkingCopy()
     self.transport:setStatus("Nothing open that the working copy plays")
     return
   end
-  local ok, err = pcall(Champion.reloadWorkingCopy, self.workingCpu)
+  local ok, err = pcall(Champion.unload, self.workingCpu)
   if not ok then
     self.transport:setStatus("Reloading the working copy failed: " .. tostring(err))
     return
@@ -594,7 +592,7 @@ function DebuggerScene:handleNoteKey(key)
     end
   elseif key == "escape" then
     self:closeNote()
-    self.transport:setStatus("Cut cancelled")
+    self.transport:setStatus("Cut canceled")
   end
   return true
 end
@@ -857,7 +855,7 @@ function DebuggerScene:describeResult(result, slot)
   return string.format("%s f%d", tostring(result.outcome), result.frame or 0)
 end
 
--- The status line under a slot's name and its colour
+-- The status line under a slot's name and its color
 ---@param slot DebuggerSlot
 ---@return string
 ---@return number[]
@@ -1041,7 +1039,7 @@ end
 ---@return number y
 ---@return number width
 ---@return number height
-local function cutOf(stack)
+local function getStackBox(stack)
   local theme = themes[config.theme]
   local frame = stack.assets.multibar.frameAbsolute
   local frameScale = theme.healthbar_frame_Scale * (stack.gfxScale / GAME_SCALE)
@@ -1060,7 +1058,7 @@ end
 ---@param rect DebuggerSlotRect
 ---@param stack table PlayerStack
 function DebuggerScene:drawStackCut(rect, stack)
-  local x, y, width, height = cutOf(stack)
+  local x, y, width, height = getStackBox(stack)
   local cut = self.cut or newDefaultCut()
   local index = rect.seat
   local stackX, stackY = stack.frameOriginX * GAME_SCALE - x, stack.frameOriginY * GAME_SCALE - y

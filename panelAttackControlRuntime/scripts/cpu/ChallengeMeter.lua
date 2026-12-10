@@ -4,29 +4,28 @@
 -- Read off the stacks after every frame and through the signals the client's own analytics listen to, so a game
 -- measured plays the same frames as a game that is not. The words are the game's docs/Glossary.md.
 
+local class = require("common.lib.class")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
-
-local challengeMeter = {}
 
 -- how many frames up to a death its snapshot shows
 local HISTORY = 30
 
 -- What holds a topped-out frame up, the first of these that applies, and the letter a death snapshot shows it as.
 -- A frame that is not topped out shows as a dot.
-challengeMeter.COVERS = {"stop", "shake", "active", "swap", "none"}
+local COVERS = {"stop", "shake", "active", "swap", "none"}
 local LETTERS = {stop = "S", shake = "K", active = "A", swap = "W", none = "!"}
 
 ---What holds a topped-out stack up, read after a frame, and how many more frames that is guaranteed for.
 ---
 ---Stop is stop time itself, the only stop the health drain reads. Pre-stop holds the stack up through the panels it
 ---is popping, so a frame in pre-stop counts as active, but it does guarantee its frames and the stop after them, so
----it counts towards cover. Active panels and a queued swap on their own promise nothing past the next frame.
+---it counts toward cover. Active panels and a queued swap on their own promise nothing past the next frame.
 ---
 ---Read after the frame, so it is what the next frame starts from: that frame counts its stop or shake down by one
 ---before it decides whether to drain health, and it takes its rise lock from the active panels and the queued swap
 ---as they stand here.
 ---@param stack table
----@return string by one of COVERS
+---@return string by one of ChallengeMeter.COVERS
 ---@return integer cover pre-stop and stop together, or shake, whichever is longer
 local function getCover(stack)
   local cover = math.max(stack.pre_stop_time + stack.stop_time, stack.shake_time)
@@ -43,7 +42,7 @@ local function getCover(stack)
   return "none", cover
 end
 
----The coloured panels on the board that can still be matched: garbage, and panels already matched and on their way
+---The colored panels on the board that can still be matched: garbage, and panels already matched and on their way
 ---out, are not stock.
 ---@param stack table
 ---@return integer
@@ -81,46 +80,49 @@ end
 ---@field received number lines the challenger's health took from that garbage
 ---@field wasted integer frames the challenger ran below the height it starts losing at
 ---@field history {by: string?, cover: integer}[] the last HISTORY frames, oldest first
+---@overload fun(stack: table, challenger: table, closeCover: integer): ChallengeMeter
+local ChallengeMeter = class(
+  ---Starts measuring a game. Make it after match:start(), before the first frame.
+  ---@param meter ChallengeMeter
+  ---@param stack table
+  ---@param challenger table
+  ---@param closeCover integer
+  function(meter, stack, challenger, closeCover)
+    meter.stack, meter.challenger, meter.closeCover = stack, challenger, closeCover
+    meter.frames, meter.toppedOut, meter.by, meter.thin, meter.closeCalls = 0, 0, {}, 0, 0
+    meter.stretch, meter.longestStretch, meter.stockMin, meter.stockSum = 0, 0, math.huge, 0
+    meter.sent, meter.received, meter.wasted, meter.history = 0, 0, 0, {}
+    for _, by in ipairs(COVERS) do
+      meter.by[by] = 0
+    end
 
----Starts measuring a game. Call it after match:start(), before the first frame.
----@param stack table
----@param challenger table
----@param closeCover integer
----@return ChallengeMeter
-function challengeMeter.new(stack, challenger, closeCover)
-  local meter = {stack = stack, challenger = challenger, closeCover = closeCover, frames = 0, toppedOut = 0, by = {},
-                 thin = 0, closeCalls = 0, stretch = 0, longestStretch = 0, stockMin = math.huge, stockSum = 0, sent = 0,
-                 received = 0, wasted = 0, history = {}}
-  for _, by in ipairs(challengeMeter.COVERS) do
-    meter.by[by] = 0
+    -- client/src/analytics.lua: a combo's pieces, a 3 wide one half a line; one line a metal piece; an xN chain N-1
+    -- lines when it ends
+    stack:connectSignal("matched", meter, function(_, _, _, _, comboSize, metalCount)
+      meter.sent = meter.sent + (comboSize > 3 and stack.getEstimatedGarbageLinesForCombo(comboSize) or 0)
+                   + math.max(0, metalCount - 2)
+    end)
+    stack.outgoingGarbage:connectSignal("chainEnded", meter, function(_, chain)
+      meter.sent = meter.sent + #chain.linkTimes
+    end)
+
+    -- The health engine takes its garbage in the middle of the challenger's frame, and the queue it takes it from is
+    -- empty again by the end of it, so what each piece added is read around the call instead. The wrapper hands the
+    -- call on unchanged.
+    local health = challenger.healthEngine
+    local receiveGarbage = health.receiveGarbage
+    health.receiveGarbage = function(self, frameToReceive, garbage)
+      local before = self.currentLines
+      receiveGarbage(self, frameToReceive, garbage)
+      meter.received = meter.received + self.currentLines - before
+    end
   end
+)
 
-  -- client/src/analytics.lua: a combo's pieces, a 3 wide one half a line; one line a metal piece; an xN chain N-1
-  -- lines when it ends
-  stack:connectSignal("matched", meter, function(_, _, _, _, comboSize, metalCount)
-    meter.sent = meter.sent + (comboSize > 3 and stack.getEstimatedGarbageLinesForCombo(comboSize) or 0)
-                 + math.max(0, metalCount - 2)
-  end)
-  stack.outgoingGarbage:connectSignal("chainEnded", meter, function(_, chain)
-    meter.sent = meter.sent + #chain.linkTimes
-  end)
-
-  -- The health engine takes its garbage in the middle of the challenger's frame, and the queue it takes it from is
-  -- empty again by the end of it, so what each piece added is read around the call instead. The wrapper hands the
-  -- call on unchanged.
-  local health = challenger.healthEngine
-  local receiveGarbage = health.receiveGarbage
-  health.receiveGarbage = function(self, frameToReceive, garbage)
-    local before = self.currentLines
-    receiveGarbage(self, frameToReceive, garbage)
-    meter.received = meter.received + self.currentLines - before
-  end
-
-  return setmetatable(meter, {__index = challengeMeter})
-end
+ChallengeMeter.COVERS = COVERS
 
 ---Reads one frame. Call it after every HeadlessMatch.runFrame.
-function challengeMeter:measure()
+function ChallengeMeter:measure()
   local stack = self.stack
   self.frames = self.frames + 1
   local stock = countPanelStock(stack)
@@ -159,7 +161,7 @@ end
 ---The last frames as one token each, oldest first: what held the stack up and the cover it had, or a dot for a
 ---frame it was not topped out.
 ---@return string
-function challengeMeter:describeProtection()
+function ChallengeMeter:describeProtection()
   local tokens = {}
   for index, frame in ipairs(self.history) do
     tokens[index] = frame.by and (LETTERS[frame.by] .. frame.cover) or "."
@@ -171,7 +173,7 @@ end
 ---What the game measured, for its line and the run's JSON. A death snapshot is only taken for a game the stack lost.
 ---@param died boolean
 ---@return table
-function challengeMeter:report(died)
+function ChallengeMeter:report(died)
   local stack, health = self.stack, self.challenger.healthEngine
   local stock = countPanelStock(stack)
   local report = {
@@ -198,4 +200,4 @@ function challengeMeter:report(died)
   return report
 end
 
-return challengeMeter
+return ChallengeMeter

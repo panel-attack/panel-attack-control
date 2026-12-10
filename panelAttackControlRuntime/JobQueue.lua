@@ -1,5 +1,6 @@
 local class = require("common.lib.class")
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- Claims queued script requests and writes their results for the panelAttackControl CLI.
 -- Moving a request from queue to jobs marks it as claimed.
@@ -7,11 +8,17 @@ local json = require("common.lib.dkjson")
 ---@field files JobFiles
 ---@field queueDir string
 ---@field jobsDir string
-local JobQueue = class(function(self, files, queueDir, jobsDir)
-  self.files = files
-  self.queueDir = queueDir
-  self.jobsDir = jobsDir
-end)
+---@overload fun(files: JobFiles, queueDir: string, jobsDir: string): JobQueue
+local JobQueue = class(
+  ---@param self JobQueue
+  ---@param files JobFiles
+  ---@param queueDir string
+  ---@param jobsDir string
+  function(self, files, queueDir, jobsDir)
+    self.files = files
+    self.queueDir = queueDir
+    self.jobsDir = jobsDir
+  end)
 
 ---@class JobFiles
 ---@field list fun(dir: string): string[]
@@ -27,14 +34,6 @@ end)
 ---@field logPath string
 ---@field shots string
 
----@param files JobFiles
----@param queueDir string
----@param jobsDir string
----@return JobQueue
-function JobQueue.new(files, queueDir, jobsDir)
-  return JobQueue(files, queueDir, jobsDir)
-end
-
 -- The files a running game shares with the tool. love.filesystem lists the queue folder through a
 -- mount, and plain io reads and writes there because love only writes inside its save directory.
 ---@param queueDir string
@@ -47,19 +46,9 @@ function JobQueue.mountQueueFiles(queueDir)
     list = function()
       return love.filesystem.getDirectoryItems(mountPoint)
     end,
-    read = function(path)
-      local file = io.open(path, "r")
-      if not file then
-        return nil
-      end
-      local text = file:read("*a")
-      file:close()
-      return text
-    end,
+    read = diskFiles.readFile,
     write = function(path, text)
-      local file = assert(io.open(path, "w"))
-      file:write(text)
-      file:close()
+      assert(diskFiles.writeFile(path, text), "cannot write " .. path)
     end,
     rename = function(from, to)
       return os.rename(from, to) ~= nil

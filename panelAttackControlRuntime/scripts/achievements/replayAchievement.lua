@@ -1,16 +1,10 @@
 --- Check that watching a replay of the player's own game to its end unlocks "Study a replay of one of your games"
 --- Plays Endless to game over to record a replay, then watches it fast-forwarded twice from the replay browser: first
 --- under another name, which must unlock nothing, then under the player's own name, which must unlock the row.
-local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local STUDY_REPLAY = "study-a-replay-of-one-of-your-games"
-
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
 
 ---@param bot ScriptBot
 local function recordReplay(bot)
@@ -58,10 +52,8 @@ local function watchToTheEnd(bot, shotName)
 end
 
 return function(bot)
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
-  menus.toMainMenu(bot)
+  achievements.forgetUnlocks()
+  menus.waitForMainMenu(bot)
   recordReplay(bot)
 
   local ownName = GAME.localPlayer.name
@@ -69,12 +61,12 @@ return function(bot)
   GAME.localPlayer.name = "Someone Else"
   watchToTheEnd(bot, "replay-of-someone-else")
   GAME.localPlayer.name = ownName
-  if readSavedUnlocks()[STUDY_REPLAY] then
+  if achievements.readSavedUnlocks()[STUDY_REPLAY] then
     bot:fail("watching the replay under another name unlocked " .. STUDY_REPLAY)
   end
 
   watchToTheEnd(bot, "replay-of-own-game")
-  if not readSavedUnlocks()[STUDY_REPLAY] then
+  if not achievements.readSavedUnlocks()[STUDY_REPLAY] then
     bot:fail("watching a replay of the player's own game to its end did not unlock " .. STUDY_REPLAY)
   end
   bot:log("unlocked " .. STUDY_REPLAY .. " only under the player's own name")

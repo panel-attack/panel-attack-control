@@ -7,17 +7,21 @@
 --- @arg out  An absolute JSON file to write, perf.json in the results folder by default
 --- @arg only  Run only the scenarios whose name contains this text
 --- @arg cpu  The computer player of the CPU match, DummyCpu by default
---- @arg repeats  How many times the replay, the CPU match and each Vs Self match are timed, 3 by default; the play with the median p99 is kept, and one more is sampled
+--- @arg repeats  How many times the replay, the CPU match and each Vs Self match are timed, 3 by default; the play with
+---   the median p99 is kept, and one more is sampled
 --- @arg matchFrames  How many frames each Vs Self match is measured for, 1200 by default
 local FrameTimeRecorder = require("tools.panelAttackControlRuntime.scripts.perf.FrameTimeRecorder")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
+local screenTour = require("tools.panelAttackControlRuntime.scripts.verify.screenTour")
+local computerPlayerModule = require("common.engine.computerPlayers.computerPlayer")
 local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local FORMAT_VERSION = 1
 local TEN_MINUTE_REPLAY = "common/tests/engine/replays/10min-v046-2022-07-25-00-23-46-Geminorum-L10-vs-Zyza-L10-Casual-P1wins.txt"
@@ -95,7 +99,7 @@ end
 ---@return PerfScenario
 local function measureScenario(name, kind, repeats, playOnce)
   local luaBefore = FrameTimeRecorder.measureSettledLuaHeapMB()
-  local recorder = FrameTimeRecorder.new()
+  local recorder = FrameTimeRecorder()
   local plays = {}
   for _ = 1, repeats do
     playOnce(recorder)
@@ -114,17 +118,6 @@ local function measureScenario(name, kind, repeats, playOnce)
   end)
 
   return buildScenarioEntry(name, kind, plays[math.ceil(#plays / 2)], recorder, luaBefore)
-end
-
----Plays a headless scenario with the log turned down, since a replay logs every frame.
----@param play fun(recorder: FrameTimeRecorder)
----@return fun(recorder: FrameTimeRecorder)
-local function wrapQuietly(play)
-  return function(recorder)
-    quietLogging.runQuietly(function()
-      play(recorder)
-    end)
-  end
 end
 
 ---@param recorder FrameTimeRecorder
@@ -149,8 +142,7 @@ end
 local function makeCpuMatchPlayer(cpu)
   return function(recorder)
     -- an older checkout's module sets the global instead of returning the class
-    local returned = require("common.engine.computerPlayers.computerPlayer")
-    local ComputerPlayer = type(returned) == "table" and returned or rawget(_G, "ComputerPlayer")
+    local ComputerPlayer = type(computerPlayerModule) == "table" and computerPlayerModule or rawget(_G, "ComputerPlayer")
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)
     local match = Match(GeneratorSource(SEED, true), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(CPU_LEVEL), false, "controller")
@@ -208,7 +200,6 @@ end
 ---Vs Self match it ends in and returns to the main menu.
 ---@param bot ScriptBot
 local function runScreenTour(bot)
-  local screenTour = require("tools.panelAttackControlRuntime.scripts.verify.screenTour")
   local tourBot = setmetatable({
     takeShot = function()
     end,
@@ -222,7 +213,7 @@ local function runScreenTour(bot)
   end
   menus.abortMatch(bot, "CharacterSelectVsSelfScene")
   menus.leaveSetup(bot, "CharacterSelectVsSelfScene")
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
 end
 
 ---Plays Vs Self on a stage with the panel seed fixed and nobody pressing anything, measures matchFrames frames of the
@@ -249,7 +240,7 @@ local function playVsSelf(bot, recorder, stageId, matchFrames)
   end)
   menus.abortMatch(bot, "CharacterSelectVsSelfScene")
   menus.leaveSetup(bot, "CharacterSelectVsSelfScene")
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
 end
 
 
@@ -287,14 +278,24 @@ return function(bot)
     logScenario(bot, scenario)
   end
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   -- the main menu is still settling when it opens, and the first scenario's heap before would count that
   bot:wait(STARTUP_SETTLE_FRAMES)
   run("replay10min", function()
-    return measureScenario("replay10min", "headless", repeats, wrapQuietly(playTenMinuteReplay))
+    -- the log is turned down for the headless scenarios, since a replay logs every frame
+    return measureScenario("replay10min", "headless", repeats, function(recorder)
+      quietLogging.runQuietly(function()
+        playTenMinuteReplay(recorder)
+      end)
+    end)
   end)
   run("cpuMatch-" .. cpu, function()
-    return measureScenario("cpuMatch-" .. cpu, "headless", repeats, wrapQuietly(makeCpuMatchPlayer(cpu)))
+    local playCpuMatch = makeCpuMatchPlayer(cpu)
+    return measureScenario("cpuMatch-" .. cpu, "headless", repeats, function(recorder)
+      quietLogging.runQuietly(function()
+        playCpuMatch(recorder)
+      end)
+    end)
   end)
   -- Each tour takes a minute, and its p99 held within 5% across passes when timed once.
   run("screenTour", function()
@@ -313,16 +314,14 @@ return function(bot)
     end)
   end
 
-  local file = assert(io.open(out, "w"))
-  file:write(json.encode({
+  assert(diskFiles.writeFile(out, json.encode({
     formatVersion = FORMAT_VERSION,
     jitVersion = jit and jit.version or nil,
     loveVersion = string.format("%d.%d", love.getVersion()),
     repeats = repeats,
     matchFrames = matchFrames,
     scenarios = scenarios,
-  }, {indent = true}))
-  file:close()
+  }, {indent = true})), "cannot write " .. out)
   bot:log("wrote " .. out)
   bot:quit()
 end

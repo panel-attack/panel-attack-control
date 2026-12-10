@@ -1,8 +1,16 @@
--- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play,
--- and the puzzles they score against
+-- What the CPU measurement commands share: reading their numbers, the seeds and patterns they play, the puzzles they
+-- score against, and starting the matches they play: a challenge stage, a puzzle and a saved replay
 
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
+local ChallengeMode = require("client.src.ChallengeMode")
+local GameModes = require("common.data.GameModes")
+local GeneratorSource = require("common.engine.GeneratorSource")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
-local PuzzleSet = require("client.src.PuzzleSet")
+local LevelPresets = require("common.data.LevelPresets")
+local Match = require("common.engine.Match")
+local ReplayV3 = require("common.data.ReplayV3")
+local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 -- The game's guard on what a player cannot see, in a checkout that has it: an older one plays without the check.
 local hasUnseenGuard, UnseenGuard = pcall(require, "client.tests.StateBasedCPUUnseenGuard")
 
@@ -67,42 +75,114 @@ function cpuRun.seatAttacker(match, stack, puzzle)
   end
 end
 
+---A puzzle's match at a level, started, its attack pattern seated: the way the game's mission runner plays it.
+---@param puzzle Puzzle
+---@param level integer
+---@return Match match
+---@return Stack stack the puzzle's stack
+function cpuRun.startPuzzleMatch(puzzle, level)
+  local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
+  local stack = match:createStackWithSettings(LevelPresets.getModern(level), true, "controller")
+  cpuRun.seatAttacker(match, stack, puzzle)
+  stack:setMaxRunsPerFrame(1)
+  match:start()
+
+  return match, stack
+end
+
+---A challenge stage's match on a seed, started, wired the way the client wires it: the stage's attack pattern sends at
+---the player's stack, and what the stack sends wears the stage's health down. No player is seated yet.
+---@param seed integer
+---@param stage table a stage as ChallengeMode builds it
+---@return Match match
+---@return Stack stack the player's stack
+---@return table challenger the stage's SimulatedStack
+function cpuRun.startChallengeMatch(seed, stage)
+  local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE).matchRules)
+  local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
+  stack:setMaxRunsPerFrame(1)
+  local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
+  match:addTarget(challenger, stack)
+  match:addTarget(stack, challenger)
+  match:start()
+
+  return match, stack, challenger
+end
+
+---A two-stack match on a seed, started: both stacks are dealt the same panels at the same level, each sends to the
+---other, and every stack runs one frame a run. No player is seated yet.
+---@param seed integer
+---@param level LevelData both stacks' level, LevelPresets.getModern's or one changed from it
+---@param modeId GameModeID? two player versus by default
+---@return Match match
+---@return Stack left
+---@return Stack right
+function cpuRun.startVersusMatch(seed, level, modeId)
+  local match = Match(GeneratorSource(seed, true), GameModes.getPreset(modeId or GameModes.IDs.TWO_PLAYER_VS).matchRules)
+  local left = match:createStackWithSettings(level, false, "controller")
+  local right = match:createStackWithSettings(level, false, "controller")
+  left:setMaxRunsPerFrame(1)
+  right:setMaxRunsPerFrame(1)
+  match:addTarget(left, right)
+  match:addTarget(right, left)
+  match:start()
+
+  return match, left, right
+end
+
+---The stage the command was given as --stage, of the challenge difficulty given as --difficulty, or the first stage of
+---the run's difficulty.
+---@param bot ScriptBot
+---@return table stage as ChallengeMode builds it
+function cpuRun.getStageArg(bot)
+  local difficulty = cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
+
+  return ChallengeMode.createStages(ChallengeMode, difficulty)[cpuRun.getNumberArg(bot, "stage", 1)]
+end
+
+---The text of a saved replay, from a path the process can open or one under the save directory; nil when neither has it.
+---@param path string
+---@return string?
+function cpuRun.readReplayText(path)
+  return diskFiles.readFile(path) or (love.filesystem.read(path))
+end
+
+---The saved replay at a path, read as cpuRun.readReplayText reads it; fails the command where it cannot be read or is
+---not a replay.
+---@param bot ScriptBot
+---@param path string
+---@return ReplayV3 replay
+function cpuRun.loadReplay(bot, path)
+  local text = cpuRun.readReplayText(path)
+  if not text then
+    bot:fail("cannot read " .. path)
+  end
+  local data = json.decode(text)
+  local replay = data and ReplayV3.createFromTable(data, true)
+  if not replay then
+    bot:fail(path .. " is not a replay")
+  end
+
+  return replay --[[@as ReplayV3]]
+end
+
+---A saved replay's match, built and started, every stack running one frame a run.
+---@param replay ReplayV3
+---@return Match
+function cpuRun.startReplayMatch(replay)
+  local match = Match.createFromReplay(replay)
+  for _, each in ipairs(match.stacks) do
+    if each.setMaxRunsPerFrame then
+      each:setMaxRunsPerFrame(1)
+    end
+  end
+  match:start()
+
+  return match
+end
 
 -- The frames a CPU may think, at its usual allowance a frame, before its first input on a mission that waits for one.
 cpuRun.THINK_ALLOWANCE_FRAMES = 60
-
----The level a set's name asks its missions to be played at, " at level 8" at its end; nil for the usual level.
----@param setName string
----@return integer?
-local function getLevelAskedBy(setName)
-  return tonumber(string.match(setName, " at level (%d+)$"))
-end
-
----Every puzzle of every set in a puzzle file, in the shape HeadlessMission.loadGameMissions gives the game's missions, with each
----set of the file as a tier the way each set of the mission set is one. HeadlessMission only reads the game's own file,
----and a helper added to it would leave these commands unable to load in a branch that predates it.
----@param file string a path the game's filesystem can read
----@return table[] missions
-local function loadMissionsFromFile(file)
-  if type(Localization.init) == "function" then
-    Localization:init()
-  end
-  local missions = {}
-  local function collect(set, tier)
-    for index, puzzle in ipairs(set.puzzles) do
-      missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle,
-                                 level = getLevelAskedBy(set.setName)}
-    end
-    for _, subset in ipairs(set.puzzleSets) do
-      collect(subset, tier == "" and subset.setName or tier)
-    end
-  end
-  for _, set in ipairs(PuzzleSet.loadFromFile(file) or {}) do
-    collect(set, set.setName)
-  end
-
-  return missions
-end
 
 ---The folder in the game checkout a CPU keeps missions of its own in.
 ---@param cpu string a folder under common/engine/computerPlayers
@@ -136,13 +216,11 @@ end
 
 ---The game's missions followed by the CPU's own.
 ---@param cpu string? a folder under common/engine/computerPlayers
----@return table[] missions
+---@return MissionPuzzle[] missions
 function cpuRun.loadEveryMission(cpu)
-  -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
-  -- and a script that only wants that should not be unable to load in a branch without the missions.
-  local missions = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission").loadGameMissions()
+  local missions = HeadlessMission.loadGameMissions()
   for _, file in ipairs(cpuRun.listMissionFiles(cpu)) do
-    for _, mission in ipairs(loadMissionsFromFile(file)) do
+    for _, mission in ipairs(HeadlessMission.loadMissionsFromFile(file)) do
       missions[#missions + 1] = mission
     end
   end
@@ -152,18 +230,37 @@ end
 
 ---Every puzzle a command plays: the file given as --file on its own, or every mission.
 ---@param bot ScriptBot
----@return table[] missions
+---@return MissionPuzzle[] missions
 function cpuRun.loadMissionsToPlay(bot)
   local file = bot:getArg("file")
   if not file then
     return cpuRun.loadEveryMission(bot:getArg("cpu"))
   end
-  local missions = loadMissionsFromFile(file)
+  local missions = HeadlessMission.loadMissionsFromFile(file)
   if #missions == 0 then
     bot:fail("no puzzles in " .. file)
   end
 
   return missions
+end
+
+---The first mission the command plays whose name contains the text; fails the command when none does.
+---@param bot ScriptBot
+---@param fragment string
+---@return MissionPuzzle
+function cpuRun.findMission(bot, fragment)
+  local found = nil
+  for _, mission in ipairs(cpuRun.loadMissionsToPlay(bot)) do
+    if string.find(mission.name, fragment, 1, true) then
+      found = mission
+      break
+    end
+  end
+  if not found then
+    bot:fail("no mission matches " .. fragment)
+  end
+
+  return found --[[@as MissionPuzzle]]
 end
 
 ---The missions a run plays: every one whose name, set or tier contains the filter, or all of them
@@ -172,7 +269,7 @@ end
 ---every mission.
 ---@param bot ScriptBot
 ---@param filter string?
----@return table[] missions
+---@return MissionPuzzle[] missions
 function cpuRun.loadMissionsMatching(bot, filter)
   local missions = cpuRun.loadMissionsToPlay(bot)
   if not filter then
@@ -249,6 +346,39 @@ function cpuRun.attachChecks(player, match, stack, checks)
   end
 
   return player
+end
+
+---The pass counter of a CPU built on the state-based CPU's board, nil for any other.
+---@param cpu string a folder under common/engine/computerPlayers
+---@return integer?
+function cpuRun.getBoardPasses(cpu)
+  local found, board = pcall(require, "common.engine.computerPlayers." .. cpu .. ".Board")
+  if found and type(board) == "table" and type(board.passes) == "number" then
+    return board.passes
+  end
+
+  return nil
+end
+
+---Logs each name's share of the total, a line each, the largest first.
+---@param bot ScriptBot
+---@param counts table<string, integer> how many each name counted
+---@param total integer what the shares are of
+---@param limit integer? the most lines logged, every name's by default
+function cpuRun.logShares(bot, counts, total, limit)
+  local rows = {}
+  for name, count in pairs(counts) do
+    rows[#rows + 1] = {name = name, count = count}
+  end
+  table.sort(rows, function(a, b)
+    return a.count > b.count
+  end)
+  for index, row in ipairs(rows) do
+    if limit and index > limit then
+      break
+    end
+    bot:log(string.format("  %5.1f%%  %s", row.count / math.max(total, 1) * 100, row.name))
+  end
 end
 
 ---A run's tally, a line per name in name order.

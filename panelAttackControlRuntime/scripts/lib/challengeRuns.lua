@@ -1,9 +1,9 @@
 -- Shares the Challenge Mode menu's saved runs between verification scripts.
----@class VerifyChallengeRuns
-local challengeRuns = {}
-
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+
+---@class VerifyChallengeRuns
+local challengeRuns = {}
 
 -- frames from a challenge stage's start to the end of its countdown
 local COUNTDOWN_FRAMES = 190
@@ -11,8 +11,7 @@ local COUNTDOWN_FRAMES = 190
 -- The Challenge Mode menu: the scene on top, or the scene owning the menu on top, such as a difficulty's Continue and New Game
 ---@return table
 local function getChallengeMenu()
-  local top = gameState.getTopScene()
-  return top.getOwner and top:getOwner() or top
+  return gameState.getOwningScene(gameState.getTopScene())
 end
 
 -- How many of the Challenge Mode menu's menus are open over its difficulty rows: its menus on scenes of their own above it, or on
@@ -167,16 +166,22 @@ function challengeRuns.winStage(challenge)
   challenge:recordStageResult(match)
 end
 
--- Ends the running challenge stage in the player's favour by emptying the simulated opponent's health
+-- Waits out the countdown of the challenge stage that just started
 ---@param bot ScriptBot
-function challengeRuns.defeatOpponent(bot)
+function challengeRuns.waitForCountdown(bot)
   if not bot:waitForState(function(state)
     return (state.matchClock or 0) > COUNTDOWN_FRAMES
   end, 600) then
     bot:fail("the challenge stage never got past its countdown: " .. bot:summarizeState())
   end
-  local scene = gameState.getTopScene()
-  for _, stack in ipairs(scene.match.stacks) do
+end
+
+-- Ends the running challenge stage in the player's favor by emptying the simulated opponent's health once its countdown
+-- is over
+---@param bot ScriptBot
+function challengeRuns.defeatOpponent(bot)
+  challengeRuns.waitForCountdown(bot)
+  for _, stack in ipairs(gameState.getCurrentMatch().stacks) do
     local health = stack.engine.healthEngine
     if health then
       health.framesToppedOutToLose = 0

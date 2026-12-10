@@ -1,5 +1,6 @@
 --- Report the connected controllers and which controller bindings a command can press
---- A binding naming a raw button index arrives as a button press a command can send; a hat or axis binding is polled from the hardware and cannot be sent. Also times what polling pads costs a frame.
+--- A binding naming a raw button index arrives as a button press a command can send; a hat or axis binding is polled from the hardware and
+--- cannot be sent. Also times what polling pads costs a frame.
 local inputManager = require("client.src.inputManager")
 local joystickManager = require("common.lib.joystickManager")
 local consts = require("common.engine.consts")

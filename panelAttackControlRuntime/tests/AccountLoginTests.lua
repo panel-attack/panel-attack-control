@@ -12,7 +12,8 @@ assert(AccountLogin.findNameProblem(string.rep("a", 17)) ~= nil, "seventeen char
 
 -- Logging in as another account changes only the ID and name the login sends, and restoring puts
 -- the profile's own back, so nothing of the other account is left behind in the profile
-local save = {read_user_id_file = function()
+-- the game reads the ID it logs in with for a server, which this stand-in ignores
+local save = {read_user_id_file = function(_)
   return "111"
 end}
 local configuration = {name = "ProfileName"}

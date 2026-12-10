@@ -1,3 +1,5 @@
+local class = require("common.lib.class")
+
 -- A sequential probability ratio test on a challenger's score, for stopping a series of games as soon as it has said
 -- whether the challenger is elo1 stronger than its opponent or no stronger than elo0.
 --
@@ -14,25 +16,23 @@
 ---@field beta number the chance of rejecting a challenger that is really at elo1
 ---@field lower number ln(beta / (1 - alpha)): at or below it the challenger is rejected
 ---@field upper number ln((1 - beta) / alpha): at or above it the challenger is accepted
-local Sprt = {}
-Sprt.__index = Sprt
+---@overload fun(settings: {elo0: number, elo1: number, alpha: number, beta: number}): Sprt
+local Sprt = class(
+  ---A test of elo0 against elo1 at the given error rates.
+  ---@param self Sprt
+  ---@param settings {elo0: number, elo1: number, alpha: number, beta: number}
+  function(self, settings)
+    self.elo0, self.elo1, self.alpha, self.beta = settings.elo0, settings.elo1, settings.alpha, settings.beta
+    self.lower = math.log(settings.beta / (1 - settings.alpha))
+    self.upper = math.log((1 - settings.beta) / settings.alpha)
+  end
+)
 
 ---The expected score of a player the given Elo stronger than its opponent.
 ---@param elo number
 ---@return number
 local function getExpectedScore(elo)
   return 1 / (1 + 10 ^ (-elo / 400))
-end
-
----A test of elo0 against elo1 at the given error rates.
----@param settings {elo0: number, elo1: number, alpha: number, beta: number}
----@return Sprt
-function Sprt.new(settings)
-  local test = setmetatable({elo0 = settings.elo0, elo1 = settings.elo1, alpha = settings.alpha, beta = settings.beta}, Sprt)
-  test.lower = math.log(settings.beta / (1 - settings.alpha))
-  test.upper = math.log((1 - settings.beta) / settings.alpha)
-
-  return test
 end
 
 ---The log likelihood ratio of elo1 over elo0 for a series.

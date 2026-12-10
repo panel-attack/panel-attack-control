@@ -9,6 +9,14 @@ local Champion = require("tools.panelAttackControlRuntime.cpu.debugger.Champion"
 
 local Setups = {}
 
+-- An unstarted engine match for one track of an item, and what it is played with
+---@class MatchSetup
+---@field match Match its stacks in seat order
+---@field puzzle Puzzle? the puzzle being played, for a puzzle item
+---@field seed integer? the panel seed, for a generated game
+---@field level integer? the level the stacks play at, 10 when not given
+---@field maxFrames integer? how long the game may run before it counts as over, the recorder's own cap when not given
+
 -- the level every CPU is measured at
 Setups.LEVEL = 10
 
@@ -54,7 +62,7 @@ function Setups.buildPuzzleMatch(puzzle)
 end
 
 -- A generated game on a seed: one stack per seat of the track, at the level given, in the mode's rules
----@param modeId integer a GameModes.IDs value
+---@param modeId GameModeID
 ---@param seed integer
 ---@param level integer
 ---@param spec TrackSpec

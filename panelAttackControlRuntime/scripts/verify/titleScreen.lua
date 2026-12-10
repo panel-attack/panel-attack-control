@@ -2,11 +2,8 @@
 --- Shoots at 30 frame steps across one fade in and out of the prompt, then checks a key press reaches the main menu, and
 --- that a click in the middle of a second title screen does too.
 local TitleScreenScene = require("client.src.scenes.TitleScreenScene")
+local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
 
-local function toWindow(x, y)
-  local canvasWidth, canvasHeight = GAME.globalCanvas:getDimensions()
-  return (x - canvasWidth / 2) * GAME.canvasXScale + GAME.canvasX, (y - canvasHeight / 2) * GAME.canvasYScale + GAME.canvasY
-end
 
 return function(bot)
   bot:waitForScene("MainMenuScene")
@@ -24,7 +21,7 @@ return function(bot)
   GAME.navigationStack:push(TitleScreenScene())
   bot:waitForScene("TitleScreenScene")
   bot:wait(30)
-  local windowX, windowY = toWindow(640, 360)
+  local windowX, windowY = mouse.toWindow(640, 360)
   love.event.push("mousepressed", windowX, windowY, 1, false, 1)
   bot:wait(2)
   love.event.push("mousereleased", windowX, windowY, 1, false, 1)

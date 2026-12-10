@@ -1,9 +1,8 @@
 local consts = require("common.engine.consts")
 local ui = require("client.src.ui")
-
 -- whether the checkout places ui elements with the layout solver, by their layoutRules, rather than by x, y, width and
--- height, as checkouts from before it do
-local placesByLayoutRules = love.filesystem.getInfo("client/src/ui/LayoutSolver.lua") ~= nil
+-- height, as checkouts from before it do; Layout came with the solver
+local placesByLayoutRules, Layout = pcall(require, "client.src.ui.Layout")
 
 -- The one element the debugger puts in the game's ui tree: it covers the canvas and hands every touch to the debugger,
 -- which draws and lays out its panes itself. It is where the debugger meets the game's ui, which places elements one
@@ -21,7 +20,6 @@ local DebuggerSurface = {}
 function DebuggerSurface.create(handlers)
   local surface
   if placesByLayoutRules then
-    local Layout = require("client.src.ui.Layout")
     surface = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
   else
     surface = ui.UiElement({x = 0, y = 0, width = consts.CANVAS_WIDTH, height = consts.CANVAS_HEIGHT})

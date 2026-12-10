@@ -4,19 +4,17 @@
 --- then leaves the tab for Settings > Mods with x and, reopened, with Escape. Where each row had a pane beside the list: checks
 --- up from the first row wraps to the last and down wraps back, enters the first row's pane with z and checks x leaves the pane
 --- but stays on the tab, then leaves the same two ways.
---- On the old flat main menu, where Mod Management has tabs above its rows: opens it from the options, checks up from the first row reaches the tabs and down
+--- On the old flat main menu, where Mod Management has tabs above its rows: opens it from the options, checks up from the first row
+--- reaches the tabs and down
 --- comes back, moves down to the Back row and shoots it, checks down stops there and up returns to the row above, then leaves
 --- for the options from the Back row with x (back), z (select) and Escape. Where Mod Management is a menu of tabs, each a grid
 --- of rows with a back button below: moves down onto the back button and shoots it, checks up returns to the last row and down
 --- from the button wraps to the first, then leaves the tab from the button with x, z and Escape.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
-local function getActiveScene()
-  return GAME.navigationStack:getActiveScene()
-end
-
 local function list()
-  return getActiveScene().menuScreen.listWithPreview
+  return gameState.getTopScene().menuScreen.listWithPreview
 end
 
 -- Fails unless Mod Management shows with the row selected and its pane entered or not
@@ -61,8 +59,8 @@ local function expectFocus(bot, what, row, focus)
   if bot:getSceneName() ~= "ModManagementScene" then
     bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:getSceneName()))
   end
-  local selected = getActiveScene().rowsMenu.selectedIndex
-  local shownFocus = getActiveScene().isTabsFocused and "tabs" or (getActiveScene().movingNode and "moving" or "rows")
+  local selected = gameState.getTopScene().rowsMenu.selectedIndex
+  local shownFocus = gameState.getTopScene().isTabsFocused and "tabs" or (gameState.getTopScene().movingNode and "moving" or "rows")
   if selected ~= row or shownFocus ~= focus then
     bot:fail(string.format("%s: expected row %d with %s taking presses, on row %d with %s", what, row, FOCUS_NAMES[focus], selected,
                            FOCUS_NAMES[shownFocus]))
@@ -124,7 +122,7 @@ local function expectMode(bot, mode, what)
   if bot:getState().modReceiveMode ~= mode then
     bot:fail(what .. ": expected " .. mode .. ", receiving " .. tostring(bot:getState().modReceiveMode))
   end
-  bot:log(what .. ": " .. mode .. ", cursor on row " .. getActiveScene().cursor.selectedGridPos.y)
+  bot:log(what .. ": " .. mode .. ", cursor on row " .. gameState.getTopScene().cursor.selectedGridPos.y)
 end
 
 -- Opens the Characters tab if the old Mod Management's menu shows, and moves down until the back button has the focus
@@ -150,17 +148,17 @@ local function checkBackButtonTab(bot)
   toBackButton(bot)
   bot:wait(10)
   bot:takeShot("back-button")
-  local lastRow = getActiveScene().cursor.target.gridHeight
+  local lastRow = gameState.getTopScene().cursor.target.gridHeight
   bot:tap("up", 6)
   expectMode(bot, "Grid", "up from the back button")
-  if getActiveScene().cursor.selectedGridPos.y ~= lastRow then
+  if gameState.getTopScene().cursor.selectedGridPos.y ~= lastRow then
     bot:fail("up did not return to the last row " .. lastRow)
   end
   bot:tap("down", 6)
   expectMode(bot, "Back", "down from the last row")
   bot:tap("down", 6)
   expectMode(bot, "Grid", "down from the back button")
-  if getActiveScene().cursor.selectedGridPos.y ~= 1 then
+  if gameState.getTopScene().cursor.selectedGridPos.y ~= 1 then
     bot:fail("down from the back button did not wrap to the first row")
   end
 
@@ -176,7 +174,7 @@ end
 ---@param what string what was just pressed
 ---@param row integer? the row expected selected, nil when the tabs are expected to have the presses
 local function expectRowOrTabs(bot, what, row)
-  local modManagement = getActiveScene()
+  local modManagement = gameState.getTopScene()
   if bot:getSceneName() ~= "ModManagementScene" then
     bot:fail(what .. ": expected Mod Management, on " .. tostring(bot:getSceneName()))
   end
@@ -198,7 +196,7 @@ end
 ---@param bot ScriptBot
 ---@return integer # the Back row's index
 local function toBackRow(bot)
-  local menu = getActiveScene().rowsMenu
+  local menu = gameState.getTopScene().rowsMenu
   for _ = 1, 200 do
     if menu.selectedIndex == #menu.menuItems then
       return menu.selectedIndex
@@ -206,6 +204,7 @@ local function toBackRow(bot)
     bot:tap("down", 4)
   end
   bot:fail("down never reached the back row")
+  return menu.selectedIndex
 end
 
 -- Leaves Mod Management with the key and fails unless that returned to the options
@@ -246,17 +245,17 @@ local function checkBackRow(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   if menus.isMainMenuNested() then
     menus.openModManagement(bot)
-    if getActiveScene().menuScreen then
+    if gameState.getTopScene().menuScreen then
       checkMenuScreenTab(bot)
     else
       checkTabsAboveRows(bot)
     end
   else
     menus.openModManagement(bot)
-    if getActiveScene().rowsMenu then
+    if gameState.getTopScene().rowsMenu then
       checkBackRow(bot)
     else
       checkBackButtonTab(bot)

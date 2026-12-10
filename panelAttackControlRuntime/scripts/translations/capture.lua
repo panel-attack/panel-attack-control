@@ -2,9 +2,11 @@
 --- Walks every menu and tab of the main menu and of the screens its rows open, opening each picker's list and each mission set,
 --- then the first-run screens, Online, Endless and Time Attack in each classic difficulty with an Endless game, the missions'
 --- puzzle games of each kind of goal, a challenge won to its recap and one left in progress, two local two player matches, the
---- settings that show more rows, the replays the capture saved and the shortcuts' notifications. A screen is photographed whenever it shows a translation not yet photographed on that scene. The shots and
+--- settings that show more rows, the replays the capture saved and the shortcuts' notifications. A screen is photographed whenever it
+--- shows a translation not yet photographed on that scene. The shots and
 --- index.json, which lists each shot's translations and where they are and the step of the walk it was taken at, go in the profile's
---- translations/<language> folder, replacing an earlier capture, where `panelAttackControl translationBuild` packs them. An area that fails is logged and the walk
+--- translations/<language> folder, replacing an earlier capture, where `panelAttackControl translationBuild` packs them. An area that
+--- fails is logged and the walk
 --- goes on with the next from the main menu.
 --- Another language also photographs each step English photographed, so capture English first.
 --- Needs a window: run with --window=1280x720. Puts the config, the challenge runs, the clipboard and the language back.
@@ -42,6 +44,7 @@ local NetworkProtocol = require("common.network.NetworkProtocol")
 local json = require("common.lib.dkjson")
 local socket = require("socket")
 local stagedFiles = require("tools.panelAttackControlRuntime.scripts.translations.stagedFiles")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 local serverMessages = require("tools.panelAttackControlRuntime.scripts.translations.serverMessages")
 
 -- the rows that open a scene without changing a setting, connecting, opening a link or leaving the game, by their title's key
@@ -87,23 +90,6 @@ local MAIN_MENU_ROWS_OPENING_MENUS = {
 -- the scenes whose rows that open a scene all open a menu of the scene's own: Challenge's difficulties and the warning before a
 -- new game, and a lobby player's challenges
 local SCENES_OPENING_ONLY_MENUS = {ChallengeModeMenuScene = true, LobbyScene = true}
-
--- Returns the scene whose menu the scene is, such as the main menu for Settings, or the scene itself when it is no other's menu
----@param scene Scene
----@return Scene
-local function getOwningScene(scene)
-  return scene.getOwner and scene:getOwner() or scene
-end
-
--- Returns the title key of the menu the scene shows: its page's, or on an older checkout its menu screen's current level's
----@param scene Scene
----@return string?
-local function getMenuTitle(scene)
-  if scene.menuScreen then
-    return scene.menuScreen:getCurrentLevel().title
-  end
-  return scene.page and scene.page.options.title
-end
 
 -- Returns the tabs of the menu the scene shows, nil for a menu without tabs
 ---@param scene Scene
@@ -172,7 +158,7 @@ end
 -- Returns whether the row opens one of the mission sets inside the set the puzzle menu shows: where each set is a menu of its own,
 -- every row opening a menu but the Options
 ---@param scene table the PuzzleMenuScene, or a menu of it
----@param row MenuRow
+---@param row table a row the menu shows, as getShownPage lists them
 ---@return boolean
 local function doesRowOpenPuzzleSet(scene, row)
   if not scene.menuScreen then
@@ -190,7 +176,7 @@ end
 
 -- Returns whether opening the row only opens a scene, a folder of the replay browser or a mission set, which the walk may do
 ---@param scene Scene
----@param row MenuRow
+---@param row table a row the menu shows, as getShownPage lists them
 ---@return boolean
 local function isSafeToOpen(scene, row)
   if not (row.open or row.opens) then
@@ -203,7 +189,7 @@ local function isSafeToOpen(scene, row)
     return doesRowOpenPuzzleSet(scene, row)
   end
   -- About's guides share the tabs' titles and open a link, so only Settings > Mods' rows count
-  if getMenuTitle(scene) == "menu_mods" then
+  if menus.getShownMenuTitle(scene) == "menu_mods" then
     for _, tab in ipairs(ModManagementScene.TABS) do
       if row.title == tab.title then
         return true
@@ -263,7 +249,7 @@ local walkMenu
 -- Returns whether the row opens a menu rather than a scene: the level it is marked with on an older checkout, or a menu scene of
 -- the main menu, of a scene whose rows open only menus, or the Options of a mission set
 ---@param scene Scene
----@param row MenuRow
+---@param row table a row the menu shows, as getShownPage lists them
 ---@return boolean
 local function doesRowOpenMenu(scene, row)
   if row.level then
@@ -279,7 +265,7 @@ end
 -- Returns whether the walk goes into the row's menu: one not walked yet on the scene, as each mission set's options are the same
 ---@param capture TranslationCapture
 ---@param scene Scene
----@param row MenuRow
+---@param row table a row the menu shows, as getShownPage lists them
 ---@return boolean
 local function isNewLevel(capture, scene, row)
   local name = tostring(sceneNames.getName(scene)) .. "/" .. tostring(row.level and row.level.title or row.title)
@@ -524,7 +510,7 @@ end
 local function shootWatchedRoom(capture)
   local bot = capture.bot
   local lobby = gameState.getTopScene()
-  serverMessages.receive(serverMessages.watchFirstRoom())
+  serverMessages.receive(serverMessages.buildWatchGrant())
   bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
   bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
@@ -1023,7 +1009,7 @@ local function shootPuzzleResults(capture, keys)
     return state.resultText ~= nil
   end, 600)
   shootIfNew(capture)
-  puzzleGames.toOfferedPuzzle(bot, keys)
+  puzzleGames.goToOfferedPuzzle(bot, keys)
   for _, swap in ipairs(SOLUTION_SWAPS) do
     puzzleGames.swapAndSettle(bot, keys, swap[1], swap[2])
   end
@@ -1031,7 +1017,7 @@ local function shootPuzzleResults(capture, keys)
     return state.resultText ~= nil
   end, 600)
   shootIfNew(capture)
-  puzzleGames.toOfferedPuzzle(bot, keys)
+  puzzleGames.goToOfferedPuzzle(bot, keys)
   leavePuzzleGame(capture)
 end
 
@@ -1129,7 +1115,7 @@ local function shootChallengeRunInProgress(capture)
   claimDevicesIfAsked(capture, gameState.getTopScene())
   challengeRuns.winStage(GAME.battleRoom)
   menus.leaveSetup(bot, "CharacterSelectChallengeScene")
-  capture.mainMenu = getOwningScene(gameState.getTopScene())
+  capture.mainMenu = gameState.getOwningScene(gameState.getTopScene())
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   -- the difficulties' menus were walked before the run started
   capture.walkedLevels = {}
@@ -1172,7 +1158,7 @@ local function shootChallenge(capture)
   bot:tap(menus.PLAYER_KEYS[1].swap, 10)
   bot:waitForScene("MainMenuScene", 120)
   bot:wait(30)
-  capture.mainMenu = getOwningScene(gameState.getTopScene())
+  capture.mainMenu = gameState.getOwningScene(gameState.getTopScene())
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.pickDifficulty(bot, 1)
   bot:wait(LEVEL_FRAMES)
@@ -1195,7 +1181,7 @@ local function findRowIndex(capture, scene, title)
       return index
     end
   end
-  capture.bot:fail("no row " .. title .. " in " .. tostring(getMenuTitle(scene)))
+  capture.bot:fail("no row " .. title .. " in " .. tostring(menus.getShownMenuTitle(scene)))
   return 1
 end
 
@@ -1474,8 +1460,8 @@ local function returnToMainMenu(capture)
     if sceneNames.getName(gameState.getTopScene()) == "MainMenuScene" then
       break
     end
-    local scene = gameState.getTopScene()
-    if scene.match and not scene.match.ended and not scene.match.isPaused then
+    local match = gameState.getCurrentMatch()
+    if match and not match.ended and not match.isPaused then
       bot:tap(menus.PLAYER_KEYS[1].start, 20)
     end
     bot:tap(({menus.PLAYER_KEYS[1].back, "escape", "backspace"})[attempt % 3 + 1], 30)
@@ -1520,7 +1506,8 @@ end
 local function emptyCaptureFolder(language)
   local profile = assert(DebugShot.shotsDirectory:match("^(.*)/jobs/"), "the shots folder is not in a profile's jobs")
   local directory = profile .. "/translations/" .. language
-  os.execute("rm -rf '" .. directory .. "' && mkdir -p '" .. directory .. "'")
+  os.execute("rm -rf " .. diskFiles.quoteForShell(directory))
+  diskFiles.makeDirectory(directory)
   return directory
 end
 
@@ -1530,10 +1517,9 @@ end
 ---@return table<integer, boolean>
 local function readEnglishSteps(directory, language)
   local steps = {}
-  local file = language ~= "EN" and io.open(directory:gsub("/[^/]*$", "/EN/index.json"), "r")
-  if file then
-    local index = json.decode(file:read("*a"))
-    file:close()
+  local text = language ~= "EN" and diskFiles.readFile((directory:gsub("/[^/]*$", "/EN/index.json")))
+  if text then
+    local index = json.decode(text)
     for _, shot in ipairs(type(index) == "table" and index.shots or {}) do
       if shot.step then
         steps[shot.step] = true
@@ -1586,6 +1572,8 @@ local function restoreState(state)
   else
     love.filesystem.remove(path)
   end
+  -- the checkouts this command runs on, the ones with ChallengeModeSave, declare the field; others' Game does not
+  ---@diagnostic disable-next-line: inject-field
   GAME.challengeModeSave = ChallengeModeSave.load("challengeMode")
   if state.scores then
     love.filesystem.write(SCORES_FILE, state.scores)
@@ -1600,7 +1588,7 @@ return function(bot)
   if not Localization.data[language] then
     bot:fail("no language " .. language .. ", the game has " .. table.concat(Localization:get_list_codes(), ", "))
   end
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local state = keepState()
   local startLanguage = config.language_code
   setLanguage(language)
@@ -1610,8 +1598,8 @@ return function(bot)
   local areaBot = setmetatable({fail = function(_, reason)
     error(reason, 0)
   end}, {__index = bot})
-  ---@type TranslationCapture
   local directory = emptyCaptureFolder(language)
+  ---@type TranslationCapture
   local capture = {bot = areaBot, directory = directory, language = language, shotCount = 0, photographed = {},
                    walkedLevels = {}, step = 0, englishSteps = readEnglishSteps(directory, language)}
   TranslationUses.start(capture.directory)

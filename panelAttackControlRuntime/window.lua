@@ -2,8 +2,7 @@
 -- Keeps the window visible for manual inspection during scripted runs.
 local window = {}
 
--- the game's 1x canvas (1280x720, common/engine/consts.lua) at 0.8, which is the left half of a
--- 2048x1152 desktop, at the top left of the screen
+-- the game's 1x canvas (1280x720, common/engine/consts.lua) at 0.8, at the top left of the screen
 window.DEFAULT = "1024x576@0,0"
 
 -- a run that opens no window: the game runs without drawing, see windowless.lua

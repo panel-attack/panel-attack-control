@@ -3,7 +3,7 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   config.show_fps = true
   menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
   menus.claimDevices(bot, {"z"})

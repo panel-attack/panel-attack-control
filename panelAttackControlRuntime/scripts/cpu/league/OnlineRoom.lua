@@ -5,6 +5,7 @@
 local LobbyScene = require("client.src.scenes.LobbyScene")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local OnlineRoom = {}
 
@@ -33,6 +34,13 @@ function OnlineRoom.abandonRoom(bot, reason)
       GAME.navigationStack:popToName(LobbyScene.name)
     end)
   end
+end
+
+---The other side of a league series.
+---@param side string left or right
+---@return string
+function OnlineRoom.getOppositeSide(side)
+  return side == "left" and "right" or "left"
 end
 
 -- Whether the scene is one where the room's players pick their characters
@@ -158,7 +166,7 @@ function OnlineRoom.readLocalMatchResult(bot, side)
   if localWon then
     return side
   end
-  return side == "left" and "right" or "left"
+  return OnlineRoom.getOppositeSide(side)
 end
 
 ---@param player table a room player
@@ -213,7 +221,7 @@ function OnlineRoom.reconcileWithRoom(bot, outcome, before, side)
     end
     if opponentGain == 1 and localGain == 0 then
       bot:log("the match could not be read locally; the room scored it for the opponent")
-      return side == "left" and "right" or "left"
+      return OnlineRoom.getOppositeSide(side)
     end
     bot:wait(1)
   end
@@ -300,9 +308,7 @@ function OnlineRoom.reportLogin(bot, login)
   end
   bot:log("login: " .. report)
   if path then
-    local file = assert(io.open(path, "w"))
-    file:write(report .. "\n")
-    file:close()
+    assert(diskFiles.writeFile(path, report .. "\n"), "cannot write " .. path)
   end
   if report ~= "logged in" then
     bot:fail(report)

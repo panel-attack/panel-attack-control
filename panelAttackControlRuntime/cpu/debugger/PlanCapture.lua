@@ -7,6 +7,59 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 
 local PlanCapture = {}
 
+-- One swap of a plan's route, or one place on its cursor's path
+---@class PlanSwap
+---@field row integer engine row, 1 at the bottom
+---@field col integer the swap's left column, or the cursor's column
+---@field at integer? the press of the route the swap goes out on, 0 for one pressed on the frame it was read
+---@field held boolean? the swap is one held back for the block on its way
+
+-- A block on a plan's board, its top row counted down from the board's top
+---@class PlanBlock
+---@field top integer
+---@field left integer
+---@field width integer
+---@field height integer
+---@field metal boolean
+
+-- One plan the CPU ranked, copied out of its pooled plans
+---@class PlanAlternative
+---@field name string the finder that produced it
+---@field moves integer
+---@field garbage integer garbage it sends, in panels
+---@field chain integer chain length, 0 for none
+---@field combo integer largest combo, 0 for none
+---@field picked boolean
+---@field reason string? why it won or lost the ranking
+---@field cut string? on a plan a rule took off the offer before the ranking, the rule's reason; cut plans follow the ranked ones
+---@field lasts integer? frames from its decision's start the plan leaves the stack at the least, its presses and the time in
+--- hand after them; nil where the health is not counting
+---@field diesOn integer? the frame that time runs out on, the frame its health starts to drain
+---@field diesPressing boolean? the stack tops out before the plan's last press; `diesOn` is that frame
+---@field detail string its moves as text
+---@field swaps {row: integer, col: integer}[] the swaps that make its moves
+---@field expectedBoard string? Board.snapshot string of the board it leads to
+---@field expectedBlocks PlanBlock[]? the blocks on that board
+
+-- What the CPU planned on one frame of one seat: kept for the frames it decided on and those its plan changed on
+---@class PlanFrame
+---@field frame integer the stack clock this plan was read on
+---@field seat integer
+---@field decided boolean true on the frame a new decision was made, false when the plan is carried over
+---@field route {swaps: PlanSwap[], cursorPath: PlanSwap[], raises: integer} swaps in press order, cursor places in walk order
+---@field noPlan boolean? nothing was picked and nothing is left to press, so the board the CPU holds is an older plan's
+---@field expectedBoard string? Board.snapshot string of the board the plan leads to, never a pooled board
+---@field expectedBlocks PlanBlock[]? the blocks on that board
+---@field alternatives PlanAlternative[] ranked best first, empty when nothing was ranked this frame
+---@field mode string the mode the state-based CPU's last decision ranked its plans in
+---@field modeWhy string? what on the board put it in that mode, and the frame the live board was read on
+---@field coming {width: integer, height: integer, col: integer, frames: integer, growing: boolean}? the block on its way
+---@field stopTime integer frames of stop time, pre-stop included
+---@field framesInHand integer? Priority.framesInHand at the decision
+---@field queued {description: string, left: integer}[] the plans waiting in the CPU's queue
+---@field readAt integer? decided frames: the frame the board the decision was made on was read
+---@field live boolean? decided frames: whether the plan was made on the live board, false past the queue
+
 -- How many ranked plans a decision keeps; the state-based CPU can offer dozens on a garbage-heavy board.
 PlanCapture.MOST_ALTERNATIVES = 12
 
@@ -122,7 +175,8 @@ local function copyRanking(ranked, picked, context, passedOver, cut, lasting)
     alternatives[index] = toAlternative(answer, index == pickedIndex, reason, lasting[answer])
   end
   if pickedIndex and pickedIndex > PlanCapture.MOST_ALTERNATIVES then
-    alternatives[#alternatives + 1] = toAlternative(ranked[pickedIndex], true, "picked at rank " .. pickedIndex, lasting[ranked[pickedIndex]])
+    local answer = ranked[pickedIndex]
+    alternatives[#alternatives + 1] = toAlternative(answer, true, "picked at rank " .. pickedIndex, lasting[answer])
   end
   for index = 1, math.min(#(cut or {}), PlanCapture.MOST_ALTERNATIVES) do
     local alternative = toAlternative(cut[index].answer, false, nil)
@@ -157,6 +211,8 @@ local function computeLasting(decision)
   if not (time and route and from) then
     return nil
   end
+  -- required here rather than at the top: only checkouts with the state-based CPU have these modules, and only its
+  -- observer hands over a decision with the time and route that reach this line
   local Board = require(CPU_MODULES .. "Board")
   local Health = require(CPU_MODULES .. "Health")
   local Priority = require(CPU_MODULES .. "Priority")
@@ -198,8 +254,8 @@ function PlanCapture.attach(cpu)
   cpu = getImplementation(cpu)
   local state = ensureCaptureState(cpu)
   local function onRanked(ranked, picked, context, passedOver, cut, lasting)
-    state.pending = {alternatives = copyRanking(ranked, picked, context or {}, passedOver, cut, lasting), framesInHand = context and context.inHand,
-                     readAt = context and context.readAt, live = context and context.live,
+    state.pending = {alternatives = copyRanking(ranked, picked, context or {}, passedOver, cut, lasting),
+                     framesInHand = context and context.inHand, readAt = context and context.readAt, live = context and context.live,
                      rankMode = context and context.rankMode, modeWhy = context and context.modeWhy}
   end
   if type(cpu.setObserver) ~= "function" then
@@ -234,7 +290,7 @@ function PlanCapture.toSnapshot(board)
     local cells = board.cells[row] or {}
     for col = 1, board.width do
       local cell = cells[col] or {}
-      -- a block's cells whose colours are shown as it turns into panels keep them
+      -- a block's cells whose colors are shown as it turns into panels keep them
       local hidden = cell.isGarbage and not (cell.color and cell.color >= 1 and cell.color <= 8)
       line[col] = hidden and "#" or tostring(cell.color or 0)
       marks[col] = (cell.matching or cell.clearing) and "c" or "."
@@ -248,7 +304,7 @@ end
 
 ---Each garbage block on a board as an outline in snapshot rows (1 at the top), so a ghost can draw it whole
 ---@param board table a state-based CPU board
----@return {top: integer, left: integer, width: integer, height: integer, metal: boolean}[]?
+---@return PlanBlock[]?
 function PlanCapture.listBlocks(board)
   if type(board) ~= "table" or type(board.cells) ~= "table" or not board.height or not board.width then
     return nil

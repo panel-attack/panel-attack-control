@@ -19,7 +19,7 @@ local function played(options)
   local pressed, watch = {}, nil
   CpuSituations.play(CPU, SITUATION, function(stack, player)
     if options and not watch then
-      watch = Watch.on(player.implementation, options)
+      watch = Watch(player.implementation, options)
     end
     if watch and watch.claims then
       watch:verify()

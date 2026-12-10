@@ -28,7 +28,7 @@ local function leaveWith(bot, key, returnScene)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local nested = menus.isMainMenuNested()
   local returnScene = nested and "MainMenuScene" or "OptionsMenuScene"
   if not nested then

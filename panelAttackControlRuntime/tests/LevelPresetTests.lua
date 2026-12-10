@@ -14,7 +14,7 @@ end
 local function testLevelDataOfAnotherLevelIsNamedAsTheWrongLevel()
   local wrong = LevelPresets.getModern(1)
   local mismatch = levelPreset.findMismatch(wrong, 10)
-  assert(mismatch and string.find(mismatch, "5 colours", 1, true) and string.find(mismatch, "6 colours", 1, true), tostring(mismatch))
+  assert(mismatch and string.find(mismatch, "5 colors", 1, true) and string.find(mismatch, "6 colors", 1, true), tostring(mismatch))
 end
 
 local function testALevelsOwnPresetIsNoMismatch()

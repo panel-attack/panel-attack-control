@@ -13,12 +13,12 @@ function CpuSeat.assign(name)
   return CpuProvider.setSelection(name, false) and CpuProvider.setPlays(CpuProvider.ALL, false)
 end
 
----Builds the CPU once on a stand-in stack playing the level, so one that does not load fails before a challenger sits
----down rather than in front of one. A CPU may read the level's data as it is built.
+---Builds the CPU once on a stand-in stack, so a name that does not load fails the run at startup rather than in front of
+---an opponent. A CPU may read the level's data as it is built.
 ---@param name string a folder under common/engine/computerPlayers
----@param level integer
+---@param level integer? the modern level the stand-in plays, none when left out
 function CpuSeat.build(name, level)
-  ComputerPlayer.load(name, {clock = 0, levelData = LevelPresets.getModern(level)})
+  ComputerPlayer.load(name, {clock = 0, levelData = level and LevelPresets.getModern(level)})
 end
 
 return CpuSeat

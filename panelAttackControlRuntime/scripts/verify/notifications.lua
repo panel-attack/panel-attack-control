@@ -15,7 +15,7 @@ local GONE_FRAMES = 60 * 12
 local function describeNotifications()
   local parts = {}
   for _, notification in ipairs(GAME.notificationCenter.notifications) do
-    parts[#parts + 1] = string.format("%q+%.0fpx", notification.label.text, notifications.slideOffsetOf(notification))
+    parts[#parts + 1] = string.format("%q+%.0fpx", notification.label.text, notifications.getSlideOffset(notification))
   end
   return "{" .. table.concat(parts, ", ") .. "} with " .. #GAME.notificationCenter.waiting .. " waiting"
 end
@@ -27,7 +27,7 @@ local function expectOneNotification(bot, expectedText, shotName)
   bot:wait(RISEN_FRAMES)
   bot:log(shotName .. " notifications: " .. describeNotifications())
   local shown = GAME.notificationCenter.notifications
-  if #shown ~= 1 or shown[1].label.text ~= expectedText or notifications.slideOffsetOf(shown[1]) ~= 0 then
+  if #shown ~= 1 or shown[1].label.text ~= expectedText or notifications.getSlideOffset(shown[1]) ~= 0 then
     bot:fail("expected one " .. expectedText .. " notification in its place, found " .. describeNotifications())
   end
   bot:takeShot(shotName)
@@ -66,7 +66,7 @@ local function countScreenshots()
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
 
   local before = countScreenshots()
   bot:tap("f2", 0)

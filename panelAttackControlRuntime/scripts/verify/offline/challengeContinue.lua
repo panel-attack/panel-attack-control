@@ -34,7 +34,7 @@ local function playStage(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)

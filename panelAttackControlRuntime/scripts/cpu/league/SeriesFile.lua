@@ -12,6 +12,8 @@
 -- the launcher and lives in the league's own copy beside it. What a client needs is here: reading
 -- the rounds it is resuming, counting them, and writing the marker that tells the launcher and the
 -- other client that the set is over.
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
+
 local SeriesFile = {}
 
 ---Every round recorded so far, in the order they were played.
@@ -60,13 +62,7 @@ end
 ---@param path string
 ---@return boolean
 function SeriesFile.isComplete(path)
-  local file = io.open(SeriesFile.getMarkerPath(path), "r")
-  if not file then
-    return false
-  end
-  file:close()
-
-  return true
+  return diskFiles.doesFileExist(SeriesFile.getMarkerPath(path))
 end
 
 ---Reports the set finished. Written once the rounds are on disk, because it is what the launcher

@@ -26,7 +26,7 @@ end
 ---Counts one claim against what the engine did with it.
 ---
 ---Two of the five need translating before they can be compared at all, and getting either wrong
----would make the audit lie in the version's favour or against it.
+---would make the audit lie in the version's favor or against it.
 ---
 ---The chain: this version counts a plan's own match and every clear after it, while the engine's
 ---chain counter reads zero for a match that starts no chain and the clears of the chain once one is

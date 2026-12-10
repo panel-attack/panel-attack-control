@@ -4,22 +4,17 @@
 --- @required replay  A replay file: an absolute path, or one under the save directory
 --- @arg min  The shortest stretch listed, in frames, 60 by default
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")
 local ToppedOutDetector = require("client.src.achievements.detectors.ToppedOutDetector")
 
 local function readReplay(bot, path)
-  local handle = io.open(path, "r")
-  if handle then
-    local text = handle:read("*a")
-    handle:close()
-    return text
-  end
-  return love.filesystem.read(path) or bot:fail("cannot read " .. path)
+  return diskFiles.readFile(path) or love.filesystem.read(path) or bot:fail("cannot read " .. path)
 end
 
--- what each top row column holds: . empty, c colour, g resting garbage, f falling garbage
+-- what each top row column holds: . empty, c color, g resting garbage, f falling garbage
 local function describeTopRow(stack)
   local cells = {}
   for col = 1, stack.width do

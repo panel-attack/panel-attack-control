@@ -159,7 +159,7 @@ end
 -- Confirms the script starts where every script does: the runtime boots the game, presses through
 -- the title screen and builds a fresh main menu before it starts one
 ---@param bot ScriptBot
-function menus.toMainMenu(bot)
+function menus.waitForMainMenu(bot)
   bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
 end
 
@@ -214,15 +214,16 @@ function menus.getActiveLevel(menuScreen)
   return menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
 end
 
--- The title key of the menu the player is in, such as op_audio: the shown page's, or on an older checkout the active level's of
--- the menu screen holding the menus
+-- The title key of the menu the player is in on the scene, such as op_audio: the shown page's, or on an older checkout the
+-- active level's of the menu screen holding the menus
+---@param scene table? the scene on top if not given
 ---@return string?
-function menus.getShownMenuTitle()
-  local top = gameState.getTopScene()
-  if top.menuScreen then
-    return menus.getActiveLevel(top.menuScreen).title
+function menus.getShownMenuTitle(scene)
+  scene = scene or gameState.getTopScene()
+  if scene.menuScreen then
+    return menus.getActiveLevel(scene.menuScreen).title
   end
-  return top.page and top.page.options.title
+  return scene.page and scene.page.options.title
 end
 
 -- Opens a row of Settings on the nested main menu from Home and checks the player is on its page of rows after, as General,
@@ -387,7 +388,8 @@ end
 ---@param exact boolean? the whole label must match
 function menus.chooseEntry(bot, entryText, exact)
   if not bot:selectEntry(entryText, {exact = exact}) then
-    bot:fail("no entry '" .. entryText .. "' in " .. tostring(bot:getSceneName()) .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
+    bot:fail("no entry '" .. entryText .. "' in " .. tostring(bot:getSceneName()) .. ", highlighted: "
+             .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 20)
 end
@@ -482,6 +484,13 @@ function menus.getClaimedKeyboardIndex(bot)
   bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
 
   return 1
+end
+
+-- The keys of the keyboard configuration the first player holds
+---@param bot ScriptBot
+---@return table keys one of PLAYER_KEYS
+function menus.getClaimedKeys(bot)
+  return menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
 end
 
 -- Moves the character select cursor with one key until it sits on the named grid element
@@ -717,7 +726,7 @@ end
 ---@param modeEntry string the local mode menu entry
 ---@param gameScene string
 function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local nested = menus.isMainMenuNested()
   menus.openLocalMode(bot, modeEntry)
   bot:waitForScene("CharacterSelect2pScene", 60)

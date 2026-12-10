@@ -17,7 +17,7 @@ local function logDevice(bot, label)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"j"})
   if logDevice(bot, "after holding j") ~= 2 then

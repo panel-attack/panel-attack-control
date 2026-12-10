@@ -5,6 +5,34 @@ local Versus = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.Ver
 local Solo = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.Solo")
 local OnlineReplays = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.OnlineReplays")
 
+---@alias DebuggerItemKind "puzzle"|"challenge"|"versus"|"solo"|"replay"
+
+-- Something the debugger opens: a game or puzzle, and the tracks it is played on
+---@class DebuggerItem
+---@field kind DebuggerItemKind
+---@field id string the id of its leaf in the tree
+---@field title string
+---@field tracks TrackSpec[] puzzle and solo: three one-seat tracks (player, champion, working); versus: one two-seat
+--- track; replay: one track of "recorded" seats
+---@field buildMatch (fun(spec: TrackSpec): MatchSetup)? builds a fresh, unstarted match for one track; nil for a replay
+---@field replayPath string? absolute path of the replay file, for kind "replay"
+---@field puzzle Puzzle? the puzzle a puzzle item plays, read by a cut for its type, timing and moves
+---@field source ItemSource where it came from, for PuzzleCut and PuzzleQueue to say where a cut came from
+
+-- Where an item came from, as a cut's draft records it
+---@class ItemSource
+---@field kind DebuggerItemKind
+---@field puzzleFile string? puzzle file the puzzle was loaded from
+---@field setPath string[]? names of the nested puzzle sets down to the puzzle's set
+---@field puzzleIndex integer?
+---@field seed integer?
+---@field difficulty integer? challenge mode
+---@field stage integer? challenge mode
+---@field mode string? solo: "vsSelf", "timeAttack" or "training"; versus: "keepTest" or "series"
+---@field series string? league results file, for a series game
+---@field gameIndex integer? index into that file's games
+---@field replayPath string?
+
 -- Everything the debugger can open, as a tree of nodes whose children are read when first expanded and kept after that
 local Catalog = {}
 
@@ -72,6 +100,7 @@ end
 ---@param id string
 ---@return TreeNode?
 function Catalog.find(id)
+  ---@type TreeNode[]?
   local nodes = Catalog.getRoots()
   while nodes do
     local deeper = nil

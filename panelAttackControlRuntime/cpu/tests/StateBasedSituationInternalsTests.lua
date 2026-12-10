@@ -27,6 +27,8 @@ local Outlook = require(CPU_MODULES .. "Outlook")
 
 local ThinkBudget = require("common.engine.computerPlayers.ThinkBudget")
 
+local Think = require(CPU_MODULES .. "Think")
+
 -- The key each PanelRoute step presses.
 local STEP_KEYS = {
   [PanelRoute.IDLE] = KeyDataEncoding.idle,
@@ -97,19 +99,19 @@ local function copied(original, changes)
   return copy
 end
 
----The rows with every colour 1 to 6 exchanged for another, the same shapes in other colours.
+---The rows with every color 1 to 6 exchanged for another, the same shapes in other colors.
 ---@param rows string[]?
----@param colours string the colour each of 1 to 6 becomes
+---@param colors string the color each of 1 to 6 becomes
 ---@param count integer? how many rows from the first to change, all of them when nil
 ---@return string[]?
-local function recolouredRows(rows, colours, count)
+local function recoloredRows(rows, colors, count)
   if not rows then
     return nil
   end
   local result = {}
   for index, row in ipairs(rows) do
     result[index] = (not count or index <= count) and string.gsub(row, "[1-6]", function(digit)
-      return string.sub(colours, tonumber(digit), tonumber(digit))
+      return string.sub(colors, tonumber(digit), tonumber(digit))
     end) or row
   end
 
@@ -132,21 +134,21 @@ local function mirroredRows(rows, count)
   return result
 end
 
----A copy of a situation in other colours: the board, the rows coming up, the rows a block turns into and the cells in
+---A copy of a situation in other colors: the board, the rows coming up, the rows a block turns into and the cells in
 ---motion alike, so every match it holds still lines up.
 ---@param situation CpuVersusSituation
----@param colours string the colour each of 1 to 6 becomes
----@param rising integer? how many of the rows coming up to recolour, all of them when nil
+---@param colors string the color each of 1 to 6 becomes
+---@param rising integer? how many of the rows coming up to recolor, all of them when nil
 ---@return CpuVersusSituation
-local function recoloured(situation, colours, rising)
+local function recolored(situation, colors, rising)
   local cells = {}
   for index, cell in ipairs(situation.cells or {}) do
-    local color = cell.color and cell.color >= 1 and cell.color <= 6 and tonumber(string.sub(colours, cell.color, cell.color))
+    local color = cell.color and cell.color >= 1 and cell.color <= 6 and tonumber(string.sub(colors, cell.color, cell.color))
     cells[index] = copied(cell, {color = color or cell.color})
   end
 
-  return copied(situation, {rows = recolouredRows(situation.rows, colours), rising = recolouredRows(situation.rising, colours, rising),
-                            revealed = recolouredRows(situation.revealed, colours), cells = situation.cells and cells})
+  return copied(situation, {rows = recoloredRows(situation.rows, colors), rising = recoloredRows(situation.rising, colors, rising),
+                            revealed = recoloredRows(situation.revealed, colors), cells = situation.cells and cells})
 end
 
 ---A copy of a situation left to right, a block as wide as the board staying where it is.
@@ -222,7 +224,7 @@ local function testALandingKeepsItsPlaceInTheQueueWhileTheHeadIsHeld()
   implementation.queuedPlans[1] = {left = 10, readAt = stack.clock, reliesOn = {notThere}}
   implementation.landings[3] = stack.clock + 10 + 20
   for _ = 1, 5 do
-    assert(implementation:headOfTheQueueIsHeld(), "the head waits for a colour the live board does not have")
+    assert(implementation:headOfTheQueueIsHeld(), "the head waits for a color the live board does not have")
     stack.clock = stack.clock + 1
   end
   local landsIn = implementation:landingsAfterTheQueue()
@@ -313,8 +315,22 @@ end
 ---@return boolean
 local function pausedInALookahead(implementation)
   local planning = implementation.planning
+  if planning == nil or coroutine.status(planning) ~= "suspended" then
+    return false
+  end
+  -- Found by the function rather than by its name in a traceback: the player tail-calls Think.hurried, and a tail call
+  -- leaves the frame named after its caller's call site.
+  local level = 0
+  local info = debug.getinfo(planning, level, "f")
+  while info do
+    if info.func == Think.hurried then
+      return true
+    end
+    level = level + 1
+    info = debug.getinfo(planning, level, "f")
+  end
 
-  return planning ~= nil and coroutine.status(planning) == "suspended" and debug.traceback(planning):find("hurried") ~= nil
+  return false
 end
 
 -- A game can end while the CPU is paused in a lookahead, and whoever played it drops it without telling the CPU. On
@@ -566,7 +582,8 @@ local function standingAnswersAgainstTheArena(situation, frames)
     local arena = most >= 0 and arenaPressesItWithin(player.inputBudget, stack.clock, planned, waits, inputs, most)
     asked = asked + 1
     if answer ~= arena then
-      disagreements[#disagreements + 1] = string.format("%d: The CPU %s, the arena %s", stack.clock - cut, tostring(answer), tostring(arena))
+      disagreements[#disagreements + 1] = string.format("%d: The CPU %s, the arena %s", stack.clock - cut, tostring(answer),
+                                                        tostring(arena))
     end
 
     return answer
@@ -579,7 +596,7 @@ end
 local function testTheStackStandsForAClearEachOfWhosePressesTheArenaAsksFor()
   local forms = {
     original = CLEAR_THE_STACK_STANDS_FOR,
-    recoloured = recoloured(CLEAR_THE_STACK_STANDS_FOR, "341265"),
+    recolored = recolored(CLEAR_THE_STACK_STANDS_FOR, "341265"),
     mirrored = mirrored(CLEAR_THE_STACK_STANDS_FOR),
     ["presses made 20 frames earlier"] = aged(CLEAR_THE_STACK_STANDS_FOR, 20),
     ["presses made 20 frames later"] = aged(CLEAR_THE_STACK_STANDS_FOR, -20),
@@ -603,7 +620,8 @@ local TOWERS_UNDER_A_COMING_CHAIN_BLOCK = {
   seed = 478745377, cursor = {9, 5},
   rows = {"000000", "000000", "000000", "000000", "200020", "600044", "300035", "100016", "230061", "110054", "560016", "500012"},
   rising = {"251623", "1c425B", "21Cf35", "f341E2"}, revealed = {"623162", "562621", "656412", "232161", "561542", "643231"},
-  fields = {rise_timer = 7.5, stop_time = 58, chain_counter = 3, has_risen = true, manual_raise_yet = true, n_active_panels = 3, n_prev_active_panels = 3, panels_cleared = 22, rise_lock = true, top_cur_row = 12},
+  fields = {rise_timer = 7.5, stop_time = 58, chain_counter = 3, has_risen = true, manual_raise_yet = true, n_active_panels = 3,
+            n_prev_active_panels = 3, panels_cleared = 22, rise_lock = true, top_cur_row = 12},
   speedUpIn = 210,
   dropColumns = {1, 1, 1, 1, 1, 1},
   cells = {
@@ -613,7 +631,8 @@ local TOWERS_UNDER_A_COMING_CHAIN_BLOCK = {
   },
   pieces = {{width = 6, height = 4, isChain = true, arrives = 36}, {width = 4, height = 1, arrives = 36}},
   sends = {{at = 23, link = true}, {at = 90, chainEnds = true}},
-  spent = {445, 426, 423, 419, 400, 397, 392, 374, 370, 367, 362, 359, 355, 352, 348, 345, 342, 338, 334, 331, 328, 325, 321, 318, 284, 279, 274, 270, 252, 249, 245, 240, 236, 233, 229, 224, 219, 214, 208, 203, 200, 195, 190, 185, 160, 140, 123},
+  spent = {445, 426, 423, 419, 400, 397, 392, 374, 370, 367, 362, 359, 355, 352, 348, 345, 342, 338, 334, 331, 328, 325, 321, 318, 284,
+           279, 274, 270, 252, 249, 245, 240, 236, 233, 229, 224, 219, 214, 208, 203, 200, 195, 190, 185, 160, 140, 123},
 }
 
 -- The same game 12 and 6 frames earlier: the chain's last clear popping, then the panel above it hovering.
@@ -622,7 +641,8 @@ local QUEUE_FORGOTTEN_UNDER_A_GROWING_CHAIN_EARLIER = {
   rows = {"000000", "000000", "600000", "300000", "100000", "300050", "400040", "600040", "100030", "300040", "820020", "655540"},
   rising = {"264323", "6D62c4", "E1e453", "354b4E"}, revealed = {"546452", "425213", "561425", "413636", "641564", "414613"},
   fields = {displacement = 5, rise_timer = 1, speed = 37, stop_time = 70, pre_stop_time = 6, chain_counter = 7, has_risen = true,
-            manual_raise_yet = true, metalPanelsQueued = 2, n_active_panels = 3, n_prev_active_panels = 3, panels_cleared = 131, rise_lock = true},
+            manual_raise_yet = true, metalPanelsQueued = 2, n_active_panels = 3, n_prev_active_panels = 3, panels_cleared = 131,
+            rise_lock = true},
   speedUpIn = 854,
   dropColumns = {1, 1, 2, 2, 2, 1},
   cells = {
@@ -646,16 +666,24 @@ local CONVERTING_WITH_NOTHING_TO_CLEAR_IT = {
   seed = 20263957, cursor = {5, 1},
   rows = {"000000", "cccccc", "bbbbbb", "041323", "aaaaaa", "aaaaaa", "000000", "060000", "055230", "634346", "311255", "215434"},
   rising = {"426383", "51eB42", "B5241e", "5A42f4"}, revealed = {"626316", "245152", "612643", "325312", "534243", "461415"},
-  fields = {rise_timer = 3.1875, speed = 35, pre_stop_time = 83, has_risen = true, highestGarbageIdMatched = 1, manual_raise_yet = true, metalPanelsQueued = 1, n_active_panels = 12, n_prev_active_panels = 12, panels_cleared = 94, rise_lock = true, top_cur_row = 12},
+  fields = {rise_timer = 3.1875, speed = 35, pre_stop_time = 83, has_risen = true, highestGarbageIdMatched = 1, manual_raise_yet = true,
+            metalPanelsQueued = 1, n_active_panels = 12, n_prev_active_panels = 12, panels_cleared = 94, rise_lock = true,
+            top_cur_row = 12},
   speedUpIn = 220,
   dropColumns = {1, 1, 1, 2, 1, 1},
   cells = {
-    {row = 7, col = 1, state = "matched", timer = 83, color = 1, height = 1, initial_time = 143, pop_index = 6, pop_time = 42, y_offset = -1},
-    {row = 7, col = 2, state = "matched", timer = 83, color = 3, height = 1, initial_time = 143, pop_index = 5, pop_time = 49, y_offset = -1},
-    {row = 7, col = 3, state = "matched", timer = 83, color = 2, height = 1, initial_time = 143, pop_index = 4, pop_time = 56, y_offset = -1},
-    {row = 7, col = 4, state = "matched", timer = 83, color = 1, height = 1, initial_time = 143, pop_index = 3, pop_time = 63, y_offset = -1},
-    {row = 7, col = 5, state = "matched", timer = 83, color = 6, height = 1, initial_time = 143, pop_index = 2, pop_time = 70, y_offset = -1},
-    {row = 7, col = 6, state = "matched", timer = 83, color = 1, height = 1, initial_time = 143, pop_index = 1, pop_time = 77, y_offset = -1},
+    {row = 7, col = 1, state = "matched", timer = 83, color = 1, height = 1, initial_time = 143, pop_index = 6, pop_time = 42,
+     y_offset = -1},
+    {row = 7, col = 2, state = "matched", timer = 83, color = 3, height = 1, initial_time = 143, pop_index = 5, pop_time = 49,
+     y_offset = -1},
+    {row = 7, col = 3, state = "matched", timer = 83, color = 2, height = 1, initial_time = 143, pop_index = 4, pop_time = 56,
+     y_offset = -1},
+    {row = 7, col = 4, state = "matched", timer = 83, color = 1, height = 1, initial_time = 143, pop_index = 3, pop_time = 63,
+     y_offset = -1},
+    {row = 7, col = 5, state = "matched", timer = 83, color = 6, height = 1, initial_time = 143, pop_index = 2, pop_time = 70,
+     y_offset = -1},
+    {row = 7, col = 6, state = "matched", timer = 83, color = 1, height = 1, initial_time = 143, pop_index = 1, pop_time = 77,
+     y_offset = -1},
     {row = 8, col = 1, state = "matched", timer = 83, height = 1, initial_time = 143, pop_index = 10, pop_time = 0, y_offset = 0},
     {row = 8, col = 2, state = "matched", timer = 83, height = 1, initial_time = 143, pop_index = 10, pop_time = 7, y_offset = 0},
     {row = 8, col = 3, state = "matched", timer = 83, height = 1, initial_time = 143, pop_index = 10, pop_time = 14, y_offset = 0},
@@ -663,9 +691,12 @@ local CONVERTING_WITH_NOTHING_TO_CLEAR_IT = {
     {row = 8, col = 5, state = "matched", timer = 83, height = 1, initial_time = 143, pop_index = 8, pop_time = 28, y_offset = 0},
     {row = 8, col = 6, state = "matched", timer = 83, height = 1, initial_time = 143, pop_index = 7, pop_time = 35, y_offset = 0},
   },
-  pieces = {{width = 5, height = 1, earned = -15}, {width = 3, height = 1, arrives = 27}, {width = 5, height = 1, waiting = true}, {width = 4, height = 1, waiting = true}, {width = 4, height = 1, waiting = true}, {width = 4, height = 1, waiting = true}, {width = 4, height = 1, waiting = true}},
+  pieces = {{width = 5, height = 1, earned = -15}, {width = 3, height = 1, arrives = 27}, {width = 5, height = 1, waiting = true},
+            {width = 4, height = 1, waiting = true}, {width = 4, height = 1, waiting = true}, {width = 4, height = 1, waiting = true},
+            {width = 4, height = 1, waiting = true}},
   sends = {},
-  spent = {595, 592, 588, 583, 578, 567, 562, 526, 513, 508, 503, 499, 488, 484, 481, 478, 475, 470, 466, 461, 394, 391, 388, 384, 375, 367, 344, 341, 337, 333, 328, 324, 298, 294, 289, 286, 283, 180, 163, 160, 155, 116, 112, 108, 104, 101, 96, 91, 88, 85, 80, 72},
+  spent = {595, 592, 588, 583, 578, 567, 562, 526, 513, 508, 503, 499, 488, 484, 481, 478, 475, 470, 466, 461, 394, 391, 388, 384, 375,
+           367, 344, 341, 337, 333, 328, 324, 298, 294, 289, 286, 283, 180, 163, 160, 155, 116, 112, 108, 104, 101, 96, 91, 88, 85, 80, 72},
 }
 
 ---Each time the CPU's queue ran out playing on from a situation, the time in hand it worked out the queue would leave

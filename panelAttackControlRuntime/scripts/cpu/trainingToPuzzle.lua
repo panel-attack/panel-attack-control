@@ -1,5 +1,6 @@
 --- Cut a board out of a CPU's training game as a clear puzzle
---- Plays the game headless to a frame and logs the puzzle the board makes: the stack with its block, the stop and shake time, the cursor, and the rows the block reveals next.
+--- Plays the game headless to a frame and logs the puzzle the board makes: the stack with its block, the stop and shake
+--- time, the cursor, and the rows the block reveals next.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required frame  The frame the board is cut at
 --- @arg seed  Which game to play, counted from 0, 0 by default

@@ -33,7 +33,7 @@ In `panelAttackControlRuntime/`, the runtime's own modules sit at the top, besid
   and catalog), `useCases/` (puzzle files the CPU is measured on) and `tests/` (the CPU tests `selfTest` runs).
 - `scripts/` - the commands and the helpers they require:
   - `lib/` - helpers shared across folders: menu navigation, Challenge Mode runs, filming a game and its clock,
-    putting a player on a level, running work with the log turned down.
+    putting a player on a level, running work with the log turned down, files and folders outside the save directory.
   - `verify/` - checks that drive the game through a feature and fail when it misbehaves, run again whenever that
     feature changes; `verify/offline/` covers every screen reachable without a server.
   - `cpu/` - measuring computer players: missions, challenge runs, tournaments, traces and films, and the headless

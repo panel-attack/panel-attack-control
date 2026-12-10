@@ -48,7 +48,7 @@ LOVE_SAVE_ROOT, PLAYER_SAVE_DIR = save_roots(sys.platform, os.environ, Path.home
 # the game's own canvas (common/engine/consts.lua), which --scale multiplies
 CANVAS_WIDTH, CANVAS_HEIGHT = 1280, 720
 POLL_SECONDS = 0.25
-# A game past this is closed: on 2026-10-09 one leaking probe grew to 189 GB and pushed the whole machine into swap
+# a game using more memory than this is closed, so one that leaks never pushes the whole machine into swap
 MEMORY_LIMIT_BYTES = 8 * 1024 ** 3
 LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib") if sys.platform == "darwin" else None
 # struct rusage_info_v2 from <libproc.h>: a 16-byte uuid, then uint64 fields with ri_phys_footprint the eighth
@@ -104,10 +104,12 @@ COMMANDS = {
                                "Prints one line per problem and the total. Exits 0 when there are none."},
     "translationBuild": {"group": CORE, "summary": "Build the translation build: the game with its translation table and screenshots",
                          "usage": "translationBuild [--languages=FR,ES]",
-                         "flags": [("--languages=CODES", "The languages whose screenshots go in, besides English (default: every one captured)")],
+                         "flags": [("--languages=CODES",
+                                    "The languages whose screenshots go in, besides English (default: every one captured)")],
                          "details": "Packs the checkout's game files as build.sh does, with the screenshots and index.json of each\n"
                                     "language's capture in the profile, made by `%s --window=1280x720 run translations/capture\n"
-                                    "--language=XX`. Without --profile, the profile is the branch's or one of its numbered ones, whichever\n"
+                                    "--language=XX`. Without --profile, the profile is the branch's or one of its numbered ones, "
+                                    "whichever\n"
                                     "captured English last. The game opens its translation table when it finds them. Prints the built\n"
                                     "game file's path. Exits 0 when it is built." % PROGRAM},
     "close": {"group": MANAGEMENT, "summary": "Close the profile's games and cancel the commands waiting for them",
@@ -119,13 +121,13 @@ COMMANDS = {
     "queue": {"group": MANAGEMENT, "summary": "Show the open games and the commands running and waiting in each",
               "usage": "queue", "details": "A running command is shown with its results folder."},
 }
-VERBS = tuple(COMMANDS)
 GLOBAL_FLAGS = [
     ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
     ("--scale=N", "Open games at N times 1280x720, at the top left"),
     ("--sound", "Play at the player's own volume instead of muted"),
     ("--timeout=SECONDS", "Fail a command that runs longer and close its game (default: no limit)"),
-    ("--window=WxH[@X,Y]|fit|none", "Open games at this size and position, as big as the screen holds, or with no window at all (default: 1024x576@0,0; fit for debugger)"),
+    ("--window=WxH[@X,Y]|fit|none", "Open games at this size and position, as big as the screen holds, or with no window at all "
+                                     "(default: 1024x576@0,0; fit for debugger)"),
 ]
 HELP_FLAG = [("--help", "Show help for command")]
 LEARN_MORE = "LEARN MORE\n  Use `%s <command> --help` for more information about a command." % PROGRAM
@@ -216,8 +218,7 @@ def diagnostics_config(root):
     return config
 
 
-# where the game mounts the runtime, and the runtime's folders that need a checkout with a computer player to load
-MOUNTED_RUNTIME = "tools/panelAttackControlRuntime"
+# the runtime's folders that need a checkout with a computer player to load
 RUNTIME_CPU_FOLDERS = ["cpu", "scripts/cpu"]
 
 
@@ -235,7 +236,7 @@ def runtime_diagnostics_config(root, without_cpu):
     return config
 
 
-SEVERITIES ={1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
+SEVERITIES = {1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
 
 
 def diagnostic_lines(results, root):
@@ -451,7 +452,7 @@ def linux_memory_from_status(status):
 
 def game_environment(environ, control_path, control_root):
     """The game's environment: this run's config, and the CPU league and hill climb seed log, which unless
-    set are the checkouts' neighbours, panel-attack-cpu-league and hillclimb beside this one."""
+    set are the checkouts' neighbors, panel-attack-cpu-league and hillclimb beside this one."""
     environment = dict(environ)
     environment[RUN_ENVIRONMENT] = str(control_path)
     environment.setdefault("CPU_LEAGUE", str(control_root.parent / "panel-attack-cpu-league"))
@@ -514,6 +515,7 @@ new_job_id.count = 0
 
 def parse_header(text):
     """Read a script's leading --- lines into its description and arguments.
+    A line of text after an argument's line continues that argument's help, so the description comes before them.
     Returns None for a file without a description, which is a helper rather than a script."""
     description, args = [], []
     for line in text.splitlines():
@@ -524,7 +526,12 @@ def parse_header(text):
         if match:
             args.append((match.group(2), match.group(1), match.group(3)))
         # other annotations such as ---@class are for the language server
-        elif content and not content.startswith("@"):
+        elif not content or content.startswith("@"):
+            continue
+        elif args:
+            name, kind, help_text = args[-1]
+            args[-1] = (name, kind, (help_text + " " + content).strip())
+        else:
             description.append(content)
     if not description:
         return None
@@ -589,7 +596,7 @@ def requested_help(verb, rest):
 
 
 def parse_script_args(header, argv, name):
-    """Turn --name=value and --flag into the values bot:arg reads, refusing anything the header does not name."""
+    """Turn --name=value and --flag into the values bot:getArg reads, refusing anything the header does not name."""
     kinds = {arg_name: kind for arg_name, kind, _ in header["args"]}
     values = {}
 
@@ -995,7 +1002,7 @@ class Instance:
             except FileNotFoundError:
                 continue
             job_dir.mkdir(parents=True, exist_ok=True)
-            write_json_atomically(job_dir / "result.json", {"status": 1, "frames": 0, "message": "cancelled by close"})
+            write_json_atomically(job_dir / "result.json", {"status": 1, "frames": 0, "message": "canceled by close"})
         run = self.load_run()
         stopped = self.stop_process(run) if run else False
         for running in self.running_jobs():
@@ -1195,7 +1202,7 @@ class Instance:
             run, stopped = instance.close_game()
             if run or waiting:
                 closed = True
-                print("-- %s: %s, %d waiting commands cancelled" % (
+                print("-- %s: %s, %d waiting commands canceled" % (
                     instance.identity, "closed pid %d" % run["pid"] if stopped else "was not open", waiting))
         if not closed:
             print("-- nothing to close for %s" % self.identity)

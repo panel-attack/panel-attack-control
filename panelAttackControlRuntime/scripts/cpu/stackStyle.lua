@@ -31,6 +31,41 @@ function stackStyle.countMostInAWindow(pressedAt, window)
   return most
 end
 
+---The highest row holding a panel or a block, 0 for an empty board.
+---@param stack table
+---@param highestRow integer? the highest row looked at, every row of the board's by default
+---@return integer
+function stackStyle.findTopRow(stack, highestRow)
+  for row = highestRow or #stack.panels, 1, -1 do
+    for col = 1, stack.width do
+      if stack.panels[row][col].color ~= 0 then
+        return row
+      end
+    end
+  end
+
+  return 0
+end
+
+---The keys the stack pressed on the frame it has just run that it did not hold the frame before, by their bit in
+---KeyDataEncoding's decoding, and whether it held raise. Keeps what it holds in held for the next frame.
+---@param held table<integer, boolean?> the keys the stack held the frame before, by bit
+---@param stack table
+---@return integer[] pressed
+---@return boolean raised
+function stackStyle.trackPresses(held, stack)
+  local keys = KeyDataEncoding.base64decode[stack.confirmedInput[stack.clock] or KeyDataEncoding.idle] or {}
+  local pressed = {}
+  for _, bit in ipairs(COUNTED_KEYS) do
+    if keys[bit] and not held[bit] then
+      pressed[#pressed + 1] = bit
+    end
+    held[bit] = keys[bit]
+  end
+
+  return pressed, keys[1] and true or false
+end
+
 ---Adds the frame the stack has just run to its tally.
 ---@param tally table
 ---@param stack table
@@ -43,25 +78,14 @@ function stackStyle.tallyFrame(tally, stack)
     end)
   end
   tally.frames = tally.frames + 1
-  local keys = KeyDataEncoding.base64decode[stack.confirmedInput[stack.clock] or KeyDataEncoding.idle] or {}
-  if keys[1] then
+  local pressed, raised = stackStyle.trackPresses(tally.held, stack)
+  if raised then
     tally.raises = tally.raises + 1
   end
-  for _, bit in ipairs(COUNTED_KEYS) do
-    if keys[bit] and not tally.held[bit] then
-      tally.pressedAt[#tally.pressedAt + 1] = stack.clock
-    end
-    tally.held[bit] = keys[bit]
+  for _ = 1, #pressed do
+    tally.pressedAt[#tally.pressedAt + 1] = stack.clock
   end
-  local height = 0
-  for row = 1, #stack.panels do
-    for col = 1, stack.width do
-      if stack.panels[row][col].color ~= 0 then
-        height = row
-      end
-    end
-  end
-  tally.rows = tally.rows + math.min(height, 12)
+  tally.rows = tally.rows + math.min(stackStyle.findTopRow(stack), 12)
   if stack.chain_counter > 0 then
     tally.chain = math.max(tally.chain, stack.chain_counter)
   elseif tally.chain > 0 then

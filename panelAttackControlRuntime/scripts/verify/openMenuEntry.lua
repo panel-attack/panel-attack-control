@@ -7,7 +7,7 @@ return function(bot)
   local entry = bot:getArg("entry")
   local scene = bot:getArg("scene")
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, entry, scene)
   bot:wait(30)
   bot:log("opened " .. tostring(bot:getSceneName()) .. " from '" .. entry .. "', highlighted: " .. tostring(bot:getSelectedEntryLabel()))

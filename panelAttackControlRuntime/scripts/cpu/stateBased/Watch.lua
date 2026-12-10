@@ -2,10 +2,10 @@
 -- it decided and why, written out as a trace prints it; what each finder offered; how long its plans took to start; and,
 -- where asked for, its claims held to the game (Claims) and its finders to the engine (Audit). Nothing here runs in a game
 -- nobody watches.
+local class = require("common.lib.class")
 local CPU_MODULES = "common.engine.computerPlayers.StateBasedCPU."
 local Priority = require(CPU_MODULES .. "Priority")
 local Health = require(CPU_MODULES .. "Health")
-local Runway = require(CPU_MODULES .. "Runway")
 local Shadow = require(CPU_MODULES .. "Shadow")
 local Survival = require(CPU_MODULES .. "Survival")
 local Claims = require("tools.panelAttackControlRuntime.scripts.cpu.stateBased.Claims")
@@ -15,11 +15,12 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 -- How long what was read off the stack each frame is kept: longer than any decision takes.
 local KEPT_FRAMES = 600
 
----What a board read off the stack on a frame knew: the colours a block had not shown, the blocks on the stack or on their
+---What a board read off the stack on a frame knew: the colors a block had not shown, the blocks on the stack or on their
 ---way to it, and the rows the stack had risen.
 ---@class SbReadFacts
----@field hidden table<integer, boolean> the engine ids of the block panels whose colours were not shown
+---@field hidden table<integer, boolean> the engine ids of the block panels whose colors were not shown
 ---@field blocks integer the id of the last block on the stack or on its way to it (Shadow.sent)
+---@field sent SbSentBlock[] the blocks on their way to the stack (Shadow.sent)
 ---@field rows integer the rows the stack had risen since the watch began
 
 ---@class StateBasedCPUWatchOptions
@@ -50,34 +51,44 @@ local KEPT_FRAMES = 600
 ---@field planned SbReadFacts? what the board the queue leads to knew
 ---@field askedAt integer? the frame the arena last asked on
 ---@field started table<table, boolean> the queued plans that have pressed; weak
-local Watch = {}
-Watch.__index = Watch
-
----Watches a player, as the only thing that does.
----@param cpu StateBasedCpu
----@param options StateBasedCPUWatchOptions?
----@return StateBasedCPUWatch
-function Watch.on(cpu, options)
-  options = options or {}
-  local watch = setmetatable({cpu = cpu, tracing = options.tracing == true, decisions = 0, rankings = 0, commits = 0, raises = 0,
-                              nothingFound = 0, found = setmetatable({}, {__index = function() return 0 end}),
-                              inputLatency = {started = 0, totalFrames = 0, worstFrames = 0}, asks = {skipped = 0, repeated = 0},
-                              refusals = 0, rowsRaised = 0, facts = {}, started = setmetatable({}, {__mode = "k"})}, Watch)
-  if options.claims then
-    watch.claims = Claims.new(watch, options.strict)
+---@overload fun(cpu: StateBasedCpu, options: StateBasedCPUWatchOptions?): StateBasedCPUWatch
+local Watch = class(
+  ---Watches a player, as the only thing that does.
+  ---@param self StateBasedCPUWatch
+  ---@param cpu StateBasedCpu
+  ---@param options StateBasedCPUWatchOptions?
+  function(self, cpu, options)
+    options = options or {}
+    self.cpu = cpu
+    self.tracing = options.tracing == true
+    self.decisions = 0
+    self.rankings = 0
+    self.commits = 0
+    self.raises = 0
+    self.nothingFound = 0
+    self.found = setmetatable({}, {__index = function()
+      return 0
+    end})
+    self.inputLatency = {started = 0, totalFrames = 0, worstFrames = 0}
+    self.asks = {skipped = 0, repeated = 0}
+    self.refusals = 0
+    self.rowsRaised = 0
+    self.facts = {}
+    self.started = setmetatable({}, {__mode = "k"})
+    if options.claims then
+      self.claims = Claims(self, options.strict)
+    end
+    if options.audit then
+      self.audit = Audit(self)
+    end
+    if cpu.stack.connectSignal then
+      cpu.stack:connectSignal("newRow", self, function(watch)
+        watch.rowsRaised = watch.rowsRaised + 1
+      end)
+    end
+    cpu:setObserver(self)
   end
-  if options.audit then
-    watch.audit = Audit.new(watch)
-  end
-  if cpu.stack.connectSignal then
-    cpu.stack:connectSignal("newRow", watch, function(self)
-      self.rowsRaised = self.rowsRaised + 1
-    end)
-  end
-  cpu:setObserver(watch)
-
-  return watch
-end
+)
 
 ---What the stack shows on a frame, read now where it is this frame's and not yet read.
 ---@param cpu StateBasedCpu
@@ -91,7 +102,8 @@ function Watch:readFactsAt(cpu, clock)
   local stack = cpu.stack
   local hidden = {}
   Claims.collectHiddenColors(stack, hidden)
-  facts = {hidden = hidden, blocks = stack.garbageCreatedCount + #Shadow.sent(stack, cpu.match), rows = self.rowsRaised}
+  local sent = Shadow.sent(stack, cpu.match)
+  facts = {hidden = hidden, blocks = stack.garbageCreatedCount + #sent, sent = sent, rows = self.rowsRaised}
   if clock == stack.clock then
     self.facts[clock] = facts
   end
@@ -112,12 +124,14 @@ function Watch:getReadingFacts(cpu, reading)
   return self:readFactsAt(cpu, cpu.readAt)
 end
 
+---Counts a plan a finder offered, by the finder.
 ---@param cpu StateBasedCpu
 ---@param source string
 function Watch:offered(cpu, source)
   self.found[source] = self.found[source] + 1
 end
 
+---Counts a decision that ranked plans, and audits them where asked.
 ---@param cpu StateBasedCpu
 ---@param decision SbDecision
 function Watch:ranked(cpu, decision)
@@ -133,10 +147,20 @@ end
 ---@return string[] into
 local function describeMovesInto(into, moves)
   for _, move in ipairs(moves) do
-    into[#into + 1] = string.format("(r%d c%d->%d)", move.row, move.fromCol, move.toCol)
+    into[#into + 1] = Audit.describeMove(move)
   end
 
   return into
+end
+
+---What a decision's runway read, as a trace prints it.
+---@param runway SbRunway
+---@return string
+local function describeRunway(runway)
+  return string.format("RUNWAY cover %s tier %d reserve %d wave %d rows blocks %d rows transit %d rows held %d pieces %d rows"
+                         .. " %d cells metering %s", tostring(runway.cover), runway.tier, runway.reserve, runway.waveRows,
+                       runway.blockRows, runway.transitRows or 0, runway.heldPieces, runway.heldRows, runway.heldCells,
+                       tostring(runway.metering))
 end
 
 ---The ranking a decision ended on as text.
@@ -149,9 +173,6 @@ local function describeDecision(cpu, decision)
   local runway = reading.runway
   local passedOver = decision.passedOver or {}
   local lines = {}
-  -- What each plan would spend of the tier, where there is a block to keep it for, and what it would do with the blocks the
-  -- stack holds, where it holds any.
-  local guarded = runway.blockRows > 0 or runway.waveRows > 0 or runway.heldCells > 0
   for index = 1, math.min(#ordered, 6) do
     local answer = ordered[index]
     local moves = describeMovesInto({}, answer.moves)
@@ -163,13 +184,6 @@ local function describeDecision(cpu, decision)
     lines[index] = string.format("  %s%s %s garbage=%s chain=%s combo=%s touching=%s", pick and pick.answer == answer and "*" or " ",
                                  tostring(answer.name), table.concat(moves, " "), tostring(worth.garbage), tostring(worth.chain),
                                  tostring(worth.combo), tostring(worth.touchingChain))
-    if guarded then
-      lines[index] = lines[index] .. " spendable=" .. tostring(Runway.spendable(runway, nil, answer))
-    end
-    if runway.heldCells > 0 then
-      lines[index] = lines[index] .. string.format(" untops=%s dumpTopsOut=%s", tostring(Runway.untops(runway, answer)),
-                                                   tostring(Runway.dumpTopsOut(runway, answer)))
-    end
     if passedOver[answer] then
       lines[index] = lines[index] .. " passedOver=\"" .. passedOver[answer] .. "\""
     end
@@ -190,7 +204,7 @@ local function describeDecision(cpu, decision)
                        cpu.readAt, cpu.stack.clock, reading.live and "live" or "projected", reading.rankMode, #ordered,
                        coming and (coming.height .. " rows in " .. coming.frames) or "none",
                        tostring(time and Health.framesOf(time)), tostring(pick and pick.inputs and #pick.inputs), tostring(dies),
-                       table.concat(timings, " "), Runway.described(runway) .. "\n" .. table.concat(lines, "\n"))
+                       table.concat(timings, " "), describeRunway(runway) .. "\n" .. table.concat(lines, "\n"))
 end
 
 ---A decision that found nothing to plan as text: a stretch of them is then read as the board offering nothing, not as a
@@ -204,9 +218,10 @@ local function describeEmptyDecision(cpu, reading)
   return string.format("DECISION read %d ended %d %s order %s, 0 ranked, nothing found, coming %s\n%s", cpu.readAt, cpu.stack.clock,
                        reading.live and "live" or "projected", tostring(reading.rankMode),
                        coming and (coming.height .. " rows in " .. coming.frames) or "none",
-                       reading.runway and Runway.described(reading.runway) or "RUNWAY unread")
+                       reading.runway and describeRunway(reading.runway) or "RUNWAY unread")
 end
 
+---Counts a decision that ended, and writes it out where tracing.
 ---@param cpu StateBasedCpu
 ---@param decision SbDecision
 function Watch:decided(cpu, decision)
@@ -224,6 +239,7 @@ function Watch:decided(cpu, decision)
   end
 end
 
+---Counts a plan or a raise put on the queue, and notes what the board the queue now leads to knew.
 ---@param cpu StateBasedCpu
 ---@param commit SbCommit
 function Watch:committed(cpu, commit)
@@ -234,24 +250,28 @@ function Watch:committed(cpu, commit)
   end
   if commit.plan then
     self.commits = self.commits + 1
-    self.planned = self:getReadingFacts(cpu, commit.reading)
-    self.planned = {hidden = self.planned.hidden, blocks = self.planned.blocks, rows = self.rowsRaised}
+    local facts = self:getReadingFacts(cpu, commit.reading)
+    self.planned = {hidden = facts.hidden, blocks = facts.blocks, sent = facts.sent, rows = self.rowsRaised}
   else
     self.raises = self.raises + 1
     if self.planned then
-      self.planned = {hidden = self.planned.hidden, blocks = self.planned.blocks, rows = self.rowsRaised}
+      self.planned = {hidden = self.planned.hidden, blocks = self.planned.blocks, sent = self.planned.sent,
+                      rows = self.rowsRaised}
     end
   end
 end
 
+---Notes what the board the queue leads to knew, once the CPU has worked it out from a frame's stack and the rows
+---risen since.
 ---@param cpu StateBasedCpu
 ---@param from integer
 ---@param risen integer
 function Watch:projected(cpu, from, risen)
   local facts = self:readFactsAt(cpu, from)
-  self.planned = {hidden = facts.hidden, blocks = facts.blocks, rows = facts.rows + risen}
+  self.planned = {hidden = facts.hidden, blocks = facts.blocks, sent = facts.sent, rows = facts.rows + risen}
 end
 
+---Tells the claims the queue was let go of.
 ---@param cpu StateBasedCpu
 function Watch:letGo(cpu)
   if self.claims then
@@ -259,6 +279,7 @@ function Watch:letGo(cpu)
   end
 end
 
+---Counts a swap the engine refused, and holds it to the claims where asked.
 ---@param cpu StateBasedCpu
 ---@param refusal string
 function Watch:refused(cpu, refusal)
@@ -309,7 +330,7 @@ end
 ---@return string? claimed
 ---@return string? actual
 ---@return string? plan
----@return SbShadowReading? shadow
+---@return StateBasedCPUShadowReading? shadow
 ---@return SbDifference[]? later
 function Watch:verify()
   if not self.claims then
@@ -340,8 +361,8 @@ function Watch:getStatistics()
   local audit = self.audit
   return {decisions = self.decisions, rankings = self.rankings, commits = self.commits, raises = self.raises, found = self.found,
           nothingFound = self.nothingFound, inputLatency = self.inputLatency, asks = self.asks, refusals = self.refusals,
-          mode = self.cpu.stance and self.cpu.stance.mode, audit = audit and audit.tallies or {}, auditExamples = audit and audit.examples or {},
-          auditOutranked = audit and audit.outranked or 0}
+          mode = self.cpu.stance and self.cpu.stance.mode, audit = audit and audit.tallies or {},
+          auditExamples = audit and audit.examples or {}, auditOutranked = audit and audit.outranked or 0}
 end
 
 return Watch

@@ -1,7 +1,7 @@
 local CpuPlanner = require("tools.panelAttackControlRuntime.scripts.session.CpuPlanner")
 
 -- Builds a grid from rows written top to bottom the way the stack is drawn, so a test reads like
--- the board it describes. "." is empty space, "#" is garbage, any letter is a colour.
+-- the board it describes. "." is empty space, "#" is garbage, any letter is a color.
 ---@param rows string[]
 ---@param options table? cursorRow, cursorCol, topRow and a states list of {row, col, state}
 ---@return CpuGrid
@@ -54,7 +54,7 @@ local function applySwaps(grid, swaps)
   end
 end
 
--- The length of the longest run of one colour anywhere in the row
+-- The length of the longest run of one color anywhere in the row
 ---@param grid CpuGrid
 ---@param row integer
 ---@return integer
@@ -75,7 +75,7 @@ local function longestRunInRow(grid, row)
   return longest
 end
 
--- The length of the longest run of one colour anywhere in the column
+-- The length of the longest run of one color anywhere in the column
 ---@param grid CpuGrid
 ---@param col integer
 ---@return integer
@@ -96,7 +96,7 @@ local function longestRunInColumn(grid, col)
   return longest
 end
 
--- Whether any column anywhere holds two of a colour on top of each other
+-- Whether any column anywhere holds two of a color on top of each other
 ---@param grid CpuGrid
 ---@return boolean
 local function hasVerticalPair(grid)
@@ -180,7 +180,7 @@ local function testARowTheCursorCannotReachIsNeverPlanned()
   assert(CpuPlanner.findMatchingSwap(grid) == nil, "planned a swap in a row above the cursor limit")
 end
 
-local function testASetupGathersThreeOfAColourInOneRow()
+local function testASetupGathersThreeOfAColorInOneRow()
   local grid = gridOf({"ABCADA"})
 
   local plan = CpuPlanner.plan(grid)
@@ -188,34 +188,34 @@ local function testASetupGathersThreeOfAColourInOneRow()
   assert(plan.kind == "setup", "expected a setup plan, got " .. tostring(plan.kind))
   assert(#plan.swaps > 0)
   applySwaps(grid, plan.swaps)
-  assert(longestRunInRow(grid, 1) >= 3, "the setup did not end up with three of a colour side by side")
+  assert(longestRunInRow(grid, 1) >= 3, "the setup did not end up with three of a color side by side")
 end
 
 local function testEverySetupSwapStaysInsideTheGrid()
-  -- both rows want to gather around a panel that has no room for a neighbour on one side of it
+  -- both rows want to gather around a panel that has no room for a neighbor on one side of it
   for _, row in ipairs({"ABCDAA", "AABCDA"}) do
     local grid = gridOf({row})
     local plan = CpuPlanner.plan(grid)
 
-    assert(plan.kind == "setup", row .. " has three of a colour but no setup was planned")
+    assert(plan.kind == "setup", row .. " has three of a color but no setup was planned")
     for _, swap in ipairs(plan.swaps) do
       assert(swap.col >= 1 and swap.col + 1 <= 6, "swap at column " .. swap.col .. " reaches outside the grid")
     end
     applySwaps(grid, plan.swaps)
-    assert(longestRunInRow(grid, 1) >= 3, row .. " did not end up with three of a colour side by side")
+    assert(longestRunInRow(grid, 1) >= 3, row .. " did not end up with three of a color side by side")
   end
 end
 
-local function testASetupIsFoundForASecondColourWhenTheFirstOneIsBlocked()
+local function testASetupIsFoundForASecondColorWhenTheFirstOneIsBlocked()
   -- the three A panels cannot be walked together across the hole, the three B panels can, and a
-  -- board where a bot only ever considers one colour per row is a board it mostly stands still on
+  -- board where a bot only ever considers one color per row is a board it mostly stands still on
   local grid = gridOf({"AA.ABCBB"})
 
   local swaps = CpuPlanner.findSetupSwaps(grid)
 
-  assert(#swaps > 0, "gave up on the row after the first colour in it could not be shuffled")
+  assert(#swaps > 0, "gave up on the row after the first color in it could not be shuffled")
   applySwaps(grid, swaps)
-  assert(longestRunInRow(grid, 1) >= 3, "the setup did not end up with three of a colour side by side")
+  assert(longestRunInRow(grid, 1) >= 3, "the setup did not end up with three of a color side by side")
 end
 
 local function testTheTripleThatTakesTheFewestSwapsIsTheOneChosen()
@@ -248,7 +248,7 @@ local function testAnImmediateMatchBeatsASetup()
   assert(#plan.swaps == 1)
 end
 
-local function testNothingIsPlannedWhenNoColourAppearsThreeTimes()
+local function testNothingIsPlannedWhenNoColorAppearsThreeTimes()
   local grid = gridOf({"ABCDEF"})
 
   local plan = CpuPlanner.plan(grid)
@@ -280,15 +280,15 @@ local function testTheSamePlanComesOutOfTheSameGridTwice()
   end
 end
 
-local function testEveryPlannedSwapRemembersTheColoursItExpectsToFind()
+local function testEveryPlannedSwapRemembersTheColorsItExpectsToFind()
   for _, row in ipairs({"ABAAB.", "ABCADA"}) do
     local grid = gridOf({row})
     local plan = CpuPlanner.plan(grid)
 
     assert(#plan.swaps > 0, row .. " produced no plan to check")
     for _, swap in ipairs(plan.swaps) do
-      assert(swap.leftColor == grid.rows[1][swap.col].color, "the plan expects a colour that is not there")
-      assert(swap.rightColor == grid.rows[1][swap.col + 1].color, "the plan expects a colour that is not there")
+      assert(swap.leftColor == grid.rows[1][swap.col].color, "the plan expects a color that is not there")
+      assert(swap.rightColor == grid.rows[1][swap.col + 1].color, "the plan expects a color that is not there")
       applySwaps(grid, {swap})
     end
   end
@@ -298,13 +298,13 @@ local function testASwapIsAbandonedOnceThePanelsHaveMoved()
   local grid = gridOf({"ABAAB."})
   local swap = CpuPlanner.plan(grid).swaps[1]
 
-  assert(CpuPlanner.swapIsStillOn(grid, swap) == true)
+  assert(CpuPlanner.isSwapStillOn(grid, swap) == true)
 
-  -- the stack rose or something fell while the cursor was travelling, so the row is not the row
+  -- the stack rose or something fell while the cursor was traveling, so the row is not the row
   -- the plan was made from any more
   grid.rows[1][swap.col].color = 5
 
-  assert(CpuPlanner.swapIsStillOn(grid, swap) == false, "pressed a swap whose panels had been replaced")
+  assert(CpuPlanner.isSwapStillOn(grid, swap) == false, "pressed a swap whose panels had been replaced")
 end
 
 -- The shape an engine Stack presents: panels indexed [row][column] with row 1 at the bottom and
@@ -351,7 +351,7 @@ end
 
 local function testTheRowStillRisingIntoViewIsNotPlayed()
   local stack = stackOf({"AB...."})
-  -- row 0 is a whole row of one colour, which would look like a free match if it were counted
+  -- row 0 is a whole row of one color, which would look like a free match if it were counted
   local grid = CpuPlanner.fromStack(stack)
 
   assert(grid.rows[0] == nil, "the dimmed row below the stack is not in play and must not be planned with")
@@ -401,7 +401,7 @@ local function testGarbageArrivesInTheGridAsGarbage()
   assert(CpuPlanner.fromStack(stack).rows[1][3].isGarbage == true)
 end
 
-local function testATallColumnIsPushedIntoAShortNeighbour()
+local function testATallColumnIsPushedIntoAShortNeighbor()
   local grid = gridOf({
     "A.....",
     "B.....",
@@ -416,7 +416,7 @@ local function testATallColumnIsPushedIntoAShortNeighbour()
          .. " col " .. plan.swaps[1].col)
 end
 
-local function testAColumnOneHigherThanItsNeighbourIsLeftAlone()
+local function testAColumnOneHigherThanItsNeighborIsLeftAlone()
   -- levelling a single step is a swap that can be undone by the next one, and a bot that does it
   -- shuffles the same panel back and forth for the whole match
   local grid = gridOf({
@@ -463,7 +463,7 @@ local function testAPanelIsWalkedAlongItsRowToFinishAVerticalPair()
 
   assert(plan.kind == "column", "expected a vertical setup, got " .. tostring(plan.kind))
   applySwaps(grid, plan.swaps)
-  assert(longestRunInColumn(grid, 1) >= 3, "the vertical setup did not end up with three of a colour in the column")
+  assert(longestRunInColumn(grid, 1) >= 3, "the vertical setup did not end up with three of a color in the column")
 end
 
 local function testAPanelIsWalkedAlongItsRowToFillAVerticalGap()
@@ -479,7 +479,7 @@ local function testAPanelIsWalkedAlongItsRowToFillAVerticalGap()
 
   assert(plan.kind == "column", "expected a vertical setup, got " .. tostring(plan.kind))
   applySwaps(grid, plan.swaps)
-  assert(longestRunInColumn(grid, 1) >= 3, "the vertical setup did not end up with three of a colour in the column")
+  assert(longestRunInColumn(grid, 1) >= 3, "the vertical setup did not end up with three of a color in the column")
 end
 
 local function testAVerticalSetupIsNotWalkedAcrossEmptySpace()
@@ -522,9 +522,9 @@ local function testTheCursorLimitAlsoBoundsAVerticalSetup()
   assert(#CpuPlanner.findVerticalSetupSwaps(grid) == 0, "planned a swap in a row the cursor cannot reach")
 end
 
-local function testTwoOfAColourInNeighbouringRowsAreStackedIntoAColumn()
-  -- no row has three of a colour and no column has two, so nothing can be gathered or finished.
-  -- What the board does have is pairs of a colour lying in neighbouring rows, and stacking one of
+local function testTwoOfAColorInNeighboringRowsAreStackedIntoAColumn()
+  -- no row has three of a color and no column has two, so nothing can be gathered or finished.
+  -- What the board does have is pairs of a color lying in neighboring rows, and stacking one of
   -- those into a single column is the move that makes a vertical match possible at all.
   local grid = gridOf({
     "CDEFAB",
@@ -538,23 +538,23 @@ local function testTwoOfAColourInNeighbouringRowsAreStackedIntoAColumn()
   assert(plan.kind == "pair", "expected a pair building plan, got " .. tostring(plan.kind))
   assert(#plan.swaps == 1, "expected the cheapest pair to take one swap, got " .. #plan.swaps)
   applySwaps(grid, plan.swaps)
-  assert(hasVerticalPair(grid), "the plan did not actually stack two of a colour into a column")
+  assert(hasVerticalPair(grid), "the plan did not actually stack two of a color into a column")
 end
 
-local function testAPairIsNotBuiltForAColourWithNoThirdPanelToFinishIt()
-  -- every colour here appears at most twice, so stacking any two of them builds towards a match
+local function testAPairIsNotBuiltForAColorWithNoThirdPanelToFinishIt()
+  -- every color here appears at most twice, so stacking any two of them builds towards a match
   -- that can never be made, and the bot would spend the match shuffling panels for nothing
   local grid = gridOf({
     "ABCDEF",
     "GHABCD",
   }, {topRow = 11})
 
-  assert(CpuPlanner.plan(grid).kind == "idle", "built a pair for a colour with no third panel to finish it")
+  assert(CpuPlanner.plan(grid).kind == "idle", "built a pair for a color with no third panel to finish it")
 end
 
 local function testTheRealBoardTheBotUsedToStandStillOnProducesAMove()
   -- captured from a live match, at a moment the bot pressed nothing: no row holds three of a
-  -- colour, no column holds two, and no two neighbouring columns differ in height by two, so every
+  -- color, no column holds two, and no two neighboring columns differ in height by two, so every
   -- search the bot had came back empty
   local grid = gridOf({
     "....AD",
@@ -591,7 +591,7 @@ local function testAPairIsFinishedFromTheRowBelowItAsWellAsAbove()
 end
 
 local function testAPairIsNotBuiltWhereNoThirdPanelCouldEverReachIt()
-  -- there are three A panels, so the colour is not the problem: the problem is that both rows that
+  -- there are three A panels, so the color is not the problem: the problem is that both rows that
   -- could finish the column are off the board, so stacking these two builds towards nothing
   local grid = gridOf({
     "ABCDEA",
@@ -659,16 +659,16 @@ testAHoveringPanelAboveBlocksTheSwap()
 testTwoEmptySpacesCannotBeSwapped()
 testASwapAtTheEdgeOfTheGridIsRefused()
 testARowTheCursorCannotReachIsNeverPlanned()
-testASetupGathersThreeOfAColourInOneRow()
+testASetupGathersThreeOfAColorInOneRow()
 testEverySetupSwapStaysInsideTheGrid()
-testASetupIsFoundForASecondColourWhenTheFirstOneIsBlocked()
+testASetupIsFoundForASecondColorWhenTheFirstOneIsBlocked()
 testTheTripleThatTakesTheFewestSwapsIsTheOneChosen()
 testASetupIsNotPlannedAcrossEmptySpace()
 testAnImmediateMatchBeatsASetup()
-testNothingIsPlannedWhenNoColourAppearsThreeTimes()
+testNothingIsPlannedWhenNoColorAppearsThreeTimes()
 testTheLowestRowIsPreferredSoThePlanStaysStable()
 testTheSamePlanComesOutOfTheSameGridTwice()
-testEveryPlannedSwapRemembersTheColoursItExpectsToFind()
+testEveryPlannedSwapRemembersTheColorsItExpectsToFind()
 testASwapIsAbandonedOnceThePanelsHaveMoved()
 testTheGridIsReadTheWayTheEngineIndexesIt()
 testTheRowStillRisingIntoViewIsNotPlayed()
@@ -677,8 +677,8 @@ testNoSwapIsPlannedWhileTheGameIsRefusingThemAll()
 testTheFirstFrameOfAMatchRefusesSwapsToo()
 testSwapsAreAllowedOnceTheMatchIsUnderway()
 testGarbageArrivesInTheGridAsGarbage()
-testTwoOfAColourInNeighbouringRowsAreStackedIntoAColumn()
-testAPairIsNotBuiltForAColourWithNoThirdPanelToFinishIt()
+testTwoOfAColorInNeighboringRowsAreStackedIntoAColumn()
+testAPairIsNotBuiltForAColorWithNoThirdPanelToFinishIt()
 testAPairIsFinishedFromTheRowBelowItAsWellAsAbove()
 testAPairIsNotBuiltWhereNoThirdPanelCouldEverReachIt()
 testTheRealBoardTheBotUsedToStandStillOnProducesAMove()
@@ -687,8 +687,8 @@ testAPanelIsWalkedAlongItsRowToFillAVerticalGap()
 testAVerticalSetupIsNotWalkedAcrossEmptySpace()
 testTheCheaperOfAHorizontalAndAVerticalSetupIsTaken()
 testTheCursorLimitAlsoBoundsAVerticalSetup()
-testATallColumnIsPushedIntoAShortNeighbour()
-testAColumnOneHigherThanItsNeighbourIsLeftAlone()
+testATallColumnIsPushedIntoAShortNeighbor()
+testAColumnOneHigherThanItsNeighborIsLeftAlone()
 testTheShorterSideOfThePairIsTheOneThatGrows()
 testFlatteningWaitsUntilThereIsNoMatchToMake()
 testRaisingIsWantedWhileTheStackIsShort()

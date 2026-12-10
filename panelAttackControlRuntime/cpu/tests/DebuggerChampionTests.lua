@@ -1,40 +1,29 @@
 local Champion = require("tools.panelAttackControlRuntime.cpu.debugger.Champion")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
--- The champion is seated the way seatChampion.sh seats it, once; the working copy reloads on its own.
+-- The champion is seated the way seatChampion.sh seats it, once; unloading the working copy's folder leaves the
+-- champion's loaded.
 
 local ROOT = love.filesystem.getSaveDirectory() .. "/debuggerChampionTests"
 -- the working copy's CPU folder, as the debugger command's --cpu names it
 local WORKING = "StateBasedCPU"
 
+-- Writes a file under ROOT, making its folder first
 ---@param path string
 ---@param text string
 local function write(path, text)
-  os.execute("mkdir -p '" .. string.match(path, "^(.*)/[^/]+$") .. "'")
-  local file = assert(io.open(path, "wb"))
-  file:write(text)
-  file:close()
-end
-
----@param path string
----@return string?
-local function read(path)
-  local file = io.open(path, "rb")
-  if not file then
-    return nil
-  end
-  local text = file:read("*a")
-  file:close()
-  return text
+  diskFiles.makeDirectory(string.match(path, "^(.*)/[^/]+$"))
+  assert(diskFiles.writeFile(path, text), "cannot write " .. path)
 end
 
 local function makeLeague()
-  os.execute("rm -rf '" .. ROOT .. "'")
+  os.execute("rm -rf " .. diskFiles.quoteForShell(ROOT))
   write(ROOT .. "/league/state.lua", 'return {champion = "Modem-99"}\n')
   local sealed = ROOT .. "/league/sealed/Modem-99/cpu/Modem"
   write(sealed .. "/Modem.lua", 'local Board = require("common.engine.computerPlayers.Modem.Board")\nreturn {}\n')
   write(sealed .. "/parts/Board.lua", 'return require("common.engine.computerPlayers.ModemX.Other")\n')
   write(sealed .. "/notes.txt", "common.engine.computerPlayers.Modem.Board\n")
-  os.execute("mkdir -p '" .. ROOT .. "/checkout/" .. Champion.PLAYERS .. "'")
+  diskFiles.makeDirectory(ROOT .. "/checkout/" .. Champion.PLAYERS)
 end
 
 local function testTheChampionIsReadFromTheLeagueState()
@@ -49,11 +38,11 @@ local function testSeatingRewritesOwnRequiresAndAddsTheShim()
   local folder, changed = Champion.installEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
   assert(folder == "Modem99" and changed)
   local seated = ROOT .. "/checkout/" .. Champion.PLAYERS .. "/Modem99"
-  assert(read(seated .. "/Modem.lua") == 'local Board = require("common.engine.computerPlayers.Modem99.Board")\nreturn {}\n')
-  assert(read(seated .. "/parts/Board.lua") == 'return require("common.engine.computerPlayers.ModemX.Other")\n',
+  assert(diskFiles.readFile(seated .. "/Modem.lua") == 'local Board = require("common.engine.computerPlayers.Modem99.Board")\nreturn {}\n')
+  assert(diskFiles.readFile(seated .. "/parts/Board.lua") == 'return require("common.engine.computerPlayers.ModemX.Other")\n',
          "only the CPU's own folder is pointed at the seat")
-  assert(read(seated .. "/notes.txt") == "common.engine.computerPlayers.Modem.Board\n", "only Lua is rewritten")
-  assert(read(seated .. "/Modem99.lua") == 'return require("common.engine.computerPlayers.Modem99.Modem")\n')
+  assert(diskFiles.readFile(seated .. "/notes.txt") == "common.engine.computerPlayers.Modem.Board\n", "only Lua is rewritten")
+  assert(diskFiles.readFile(seated .. "/Modem99.lua") == 'return require("common.engine.computerPlayers.Modem99.Modem")\n')
 end
 
 local function testAChampionAlreadySeatedIsLeftAlone()
@@ -76,17 +65,18 @@ local function testAnEntryIsSeatedFromTheFolderItsManifestNames()
   local folder = Champion.installEntry("Haste-5", ROOT .. "/league", ROOT .. "/checkout")
   assert(folder == "Haste5", "the seat is named after the entry, got " .. tostring(folder))
   local seated = ROOT .. "/checkout/" .. Champion.PLAYERS .. "/Haste5"
-  assert(read(seated .. "/StateBasedCPU.lua") == 'local Board = require("common.engine.computerPlayers.Haste5.Board")\nreturn {}\n',
+  assert(diskFiles.readFile(seated .. "/StateBasedCPU.lua")
+         == 'local Board = require("common.engine.computerPlayers.Haste5.Board")\nreturn {}\n',
          "its own requires point at the seat")
-  assert(read(seated .. "/Haste5.lua") == 'return require("common.engine.computerPlayers.Haste5.StateBasedCPU")\n',
+  assert(diskFiles.readFile(seated .. "/Haste5.lua") == 'return require("common.engine.computerPlayers.Haste5.StateBasedCPU")\n',
          "the shim loads the CPU's own file")
 end
 
-local function testReloadingDropsOnlyTheWorkingCopy()
+local function testUnloadingDropsOnlyThatFolder()
   package.loaded["common.engine.computerPlayers." .. WORKING .. ".DebuggerFake"] = {}
   package.loaded["common.engine.computerPlayers.Modem99.DebuggerFake"] = {}
   package.loaded["common.engine.computerPlayers." .. WORKING .. "X.DebuggerFake"] = {}
-  Champion.reloadWorkingCopy(WORKING)
+  Champion.unload(WORKING)
   assert(package.loaded["common.engine.computerPlayers." .. WORKING .. ".DebuggerFake"] == nil)
   assert(package.loaded["common.engine.computerPlayers.Modem99.DebuggerFake"] ~= nil, "the champion stays loaded")
   assert(package.loaded["common.engine.computerPlayers." .. WORKING .. "X.DebuggerFake"] ~= nil)
@@ -109,7 +99,7 @@ testTheChampionIsReadFromTheLeagueState()
 testSeatingRewritesOwnRequiresAndAddsTheShim()
 testAChampionAlreadySeatedIsLeftAlone()
 testAnEntryIsSeatedFromTheFolderItsManifestNames()
-testReloadingDropsOnlyTheWorkingCopy()
+testUnloadingDropsOnlyThatFolder()
 testOnlyCpuParticipantsGetAFolder()
 testTheWorkingCopyNeedsItsCpuNamed()
-os.execute("rm -rf '" .. ROOT .. "'")
+os.execute("rm -rf " .. diskFiles.quoteForShell(ROOT))

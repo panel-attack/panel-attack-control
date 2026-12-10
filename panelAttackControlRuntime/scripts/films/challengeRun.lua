@@ -9,13 +9,13 @@
 --- lastPlayedBefore (playing another difficulty before the game is closed), lastPlayedAfter (the menu after relaunching).
 --- @required out the absolute directory the frames go into
 --- @required clip menu, leave, quitBefore, quitAfter, nextStage, finish, lastPlayedBefore or lastPlayedAfter
+local ChallengeRun = require("client.src.ChallengeRun")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
-local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local DIFFICULTY = 1
 local LAST_PLAYED_DIFFICULTY = 3
-local COUNTDOWN_FRAMES = 190
 local GARBAGE_FRAMES = 10
 local LOOK_FRAMES = 150
 
@@ -28,7 +28,7 @@ local function formatClock(frames)
 end
 
 -- The run being played, or else the saved unfinished run of the difficulty
----@return table?
+---@return table? run a ChallengeRun
 local function getCurrentRun()
   local room = GAME.battleRoom
   if room and room.run then
@@ -44,11 +44,17 @@ local function describeRunRecords()
   if not run then
     return "Breezy: no unfinished run"
   end
-  local parts = {string.format("Breezy run: stage %d, %d continues", run.stageIndex, run.continues)}
+  local parts = {string.format("Breezy run: stage %d, %d continues", run.stageIndex, run:getContinues())}
   for index, stage in ipairs(run.stages) do
     if #stage.attempts > 0 then
-      parts[#parts + 1] = string.format("stage %d: %s, %d continues, %d attempts", index, formatClock(stage.expendedTime), stage.continues,
-                                        #stage.attempts)
+      local continues = 0
+      for _, attempt in ipairs(stage.attempts) do
+        if attempt.result == ChallengeRun.results.LOSS or attempt.result == ChallengeRun.results.ABANDONED then
+          continues = continues + 1
+        end
+      end
+      parts[#parts + 1] = string.format("stage %d: %s, %d continues, %d attempts", index, formatClock(run:getStageTime(index)),
+                                        continues, #stage.attempts)
     end
   end
   return table.concat(parts, "   |   ")
@@ -57,7 +63,7 @@ end
 -- Opens the Challenge Mode menu from the main menu
 ---@param bot ScriptBot
 local function openChallengeMenu(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
 end
 
@@ -72,33 +78,11 @@ local function continueRun(bot)
   menus.claimDevices(bot, {"z"})
 end
 
--- Waits out the countdown of the stage that just started
----@param bot ScriptBot
-local function waitForCountdown(bot)
-  if not bot:waitForState(function(state)
-    return (state.matchClock or 0) > COUNTDOWN_FRAMES
-  end, 600) then
-    bot:fail("the challenge stage never got past its countdown: " .. bot:summarizeState())
-  end
-end
-
 -- Pauses the match and presses the pause menu's back
 ---@param bot ScriptBot
 local function pauseAndPressLeave(bot)
   bot:tap(menus.PLAYER_KEYS[1].start, 20)
   menus.chooseEntry(bot, "leave", true)
-end
-
--- Ends the running stage in the player's favour by emptying the simulated opponent's health
-local function emptyOpponentsHealth()
-  local scene = gameState.getTopScene()
-  for _, stack in ipairs(scene.match.stacks) do
-    local health = stack.engine.healthEngine
-    if health then
-      health.framesToppedOutToLose = 0
-      health.currentLines = health.height
-    end
-  end
 end
 
 -- Starts a new run of the selected difficulty and its first stage
@@ -108,7 +92,7 @@ local function startNewRunsFirstStage(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   menus.claimDevices(bot, {"z"})
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
-  waitForCountdown(bot)
+  challengeRuns.waitForCountdown(bot)
 end
 
 local function filmMenu(bot, film)
@@ -143,7 +127,7 @@ local function filmLeave(bot, film)
   continueRun(bot)
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   film.caption = "Mid-stage: the continues and stage times in the middle come from the saved run"
-  waitForCountdown(bot)
+  challengeRuns.waitForCountdown(bot)
   bot:wait(LOOK_FRAMES)
   film.caption = "Pause offers Leave; picking it warns that leaving counts as a loss"
   pauseAndPressLeave(bot)
@@ -167,7 +151,7 @@ local function filmQuitBefore(bot, film)
   continueRun(bot)
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   film.caption = "Stage in progress: it costs no continue while it is played. The game is force quit next"
-  waitForCountdown(bot)
+  challengeRuns.waitForCountdown(bot)
   bot:wait(LOOK_FRAMES * 2)
 end
 
@@ -185,11 +169,11 @@ local function filmNextStage(bot, film)
   continueRun(bot)
   local stage = getCurrentRun().stageIndex
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
-  waitForCountdown(bot)
+  challengeRuns.waitForCountdown(bot)
   film.caption = "Playing the saved stage " .. stage
   bot:wait(LOOK_FRAMES)
   film.caption = "Test shortcut: the script empties the opponent's health so the stage is won quickly"
-  emptyOpponentsHealth()
+  challengeRuns.defeatOpponent(bot)
   menus.expectResult(bot, nil, "result")
   bot:wait(LOOK_FRAMES)
   film.caption = "Won: the run moves to stage " .. (stage + 1) .. " and records stage " .. stage .. "'s time"
@@ -197,7 +181,7 @@ local function filmNextStage(bot, film)
   bot:wait(LOOK_FRAMES)
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   film.caption = "Stage " .. (stage + 1) .. ": the times in the middle show the earlier stages' recorded times"
-  waitForCountdown(bot)
+  challengeRuns.waitForCountdown(bot)
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "Leaving stage " .. (stage + 1) .. " through the warning"
   pauseAndPressLeave(bot)
@@ -223,11 +207,11 @@ local function filmFinish(bot, film)
   for stage = 1, stageCount do
     if stage > 1 then
       menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
-      waitForCountdown(bot)
+      challengeRuns.waitForCountdown(bot)
     end
     film.caption = "Test shortcut: winning stage " .. stage .. " of " .. stageCount .. " by emptying the opponent's health"
     film.recording = stage == 1
-    emptyOpponentsHealth()
+    challengeRuns.defeatOpponent(bot)
     if stage < stageCount then
       menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
     end
@@ -286,7 +270,7 @@ return function(bot)
   if not clip then
     bot:fail("--clip must be menu, leave, quitBefore, quitAfter, nextStage, finish, lastPlayedBefore or lastPlayedAfter")
   end
-  os.execute("mkdir -p '" .. out .. "'")
+  diskFiles.makeDirectory(out)
   local tsv = io.open(out .. "/frames.tsv", "w")
 
   local film = {recording = true, frame = 0, caption = ""}

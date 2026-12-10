@@ -12,91 +12,81 @@ local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.O
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
+local checks = require("tools.panelAttackControlRuntime.scripts.lib.checks")
 
 local KEYS = menus.PLAYER_KEYS[1]
 -- how long either side waits for the other to arrive or answer
 local PARTNER_FRAMES = 60 * 120
 
-local function getLobbyScene()
-  return gameState.getTopScene()
-end
-
-local function expect(bot, condition, message)
-  if not condition then
-    bot:fail(message .. ": " .. bot:summarizeState())
-  end
-  bot:log("ok: " .. message)
-end
-
 -- On the older lobby arrow keys scroll the board while it has focus and the lobby list after it lets go
 local function checkLeaderboard(bot, closeKey)
-  local scene = getLobbyScene()
+  local scene = gameState.getTopScene()
   bot:selectEntry("lb_show_board")
   bot:tap("z", 30)
   bot:waitForState(function()
     return scene.leaderboard.data ~= nil
   end, 180)
-  expect(bot, scene.leaderboard.isVisible, "the leaderboard is shown")
-  expect(bot, scene.leaderboard:hasFocus(InputSource.anyPlayer), "the leaderboard has focus")
+  checks.expect(bot, scene.leaderboard.isVisible, "the leaderboard is shown")
+  checks.expect(bot, scene.leaderboard:hasFocus(InputSource.anyPlayer), "the leaderboard has focus")
   local selectedBefore = scene.lobbyMenu.selectedIndex
   bot:tap("down", 8)
-  expect(bot, scene.lobbyMenu.selectedIndex == selectedBefore, "down went to the leaderboard, not the lobby list")
+  checks.expect(bot, scene.lobbyMenu.selectedIndex == selectedBefore, "down went to the leaderboard, not the lobby list")
   bot:takeShot("leaderboard-" .. closeKey)
 
   bot:tap(closeKey, 30)
-  expect(bot, bot:getSceneName() == "LobbyScene", closeKey .. " on the leaderboard stayed in the lobby")
-  expect(bot, not scene.leaderboard.isVisible, closeKey .. " hid the leaderboard")
-  expect(bot, not scene.leaderboard:hasFocus(InputSource.anyPlayer), closeKey .. " released the leaderboard's focus")
-  expect(bot, scene.leaderboardToggleLabel.text == "lb_show_board", "the toggle reads show again")
+  checks.expect(bot, bot:getSceneName() == "LobbyScene", closeKey .. " on the leaderboard stayed in the lobby")
+  checks.expect(bot, not scene.leaderboard.isVisible, closeKey .. " hid the leaderboard")
+  checks.expect(bot, not scene.leaderboard:hasFocus(InputSource.anyPlayer), closeKey .. " released the leaderboard's focus")
+  checks.expect(bot, scene.leaderboardToggleLabel.text == "lb_show_board", "the toggle reads show again")
   bot:tap("down", 8)
-  expect(bot, scene.lobbyMenu.selectedIndex ~= selectedBefore, "down moves the lobby list again")
+  checks.expect(bot, scene.lobbyMenu.selectedIndex ~= selectedBefore, "down moves the lobby list again")
 end
 
 -- On the older lobby back closes a player's submenu and gives the lobby list its focus back
 local function checkSubmenuBack(bot)
-  local scene = getLobbyScene()
+  local scene = gameState.getTopScene()
   onlineLobby.openPlayer(bot)
-  expect(bot, scene.playerSubMenu.focusedFrom[InputSource.anyPlayer] ~= nil, "the submenu has focus")
+  checks.expect(bot, scene.playerSubMenu.focusedFrom[InputSource.anyPlayer] ~= nil, "the submenu has focus")
   bot:takeShot("submenu-open")
   local listIndex = scene.lobbyMenu.selectedIndex
   bot:selectEntry("back", {exact = true})
-  expect(bot, scene.lobbyMenu.selectedIndex == listIndex, "down moved the submenu, not the lobby list")
+  checks.expect(bot, scene.lobbyMenu.selectedIndex == listIndex, "down moved the submenu, not the lobby list")
   bot:tap("z", 30)
-  expect(bot, scene.playerSubMenu == nil, "back closed the submenu")
+  checks.expect(bot, scene.playerSubMenu == nil, "back closed the submenu")
   -- a list that keeps its selected item focused has its focus back on one of its own items
   local focused = scene.lobbyMenu.focusedChild[InputSource.anyPlayer]
-  expect(bot, focused == nil or focused.parent == scene.lobbyMenu, "the lobby list has its focus back")
+  checks.expect(bot, focused == nil or focused.parent == scene.lobbyMenu, "the lobby list has its focus back")
   bot:tap("down", 8)
-  expect(bot, scene.lobbyMenu.selectedIndex ~= listIndex, "down moves the lobby list again")
+  checks.expect(bot, scene.lobbyMenu.selectedIndex ~= listIndex, "down moves the lobby list again")
 end
 
 -- Returns the index of the selected row of the menu shown: the lobby of tabs' or the open player's challenges
 ---@return integer
 local function getSelectedIndex()
-  return menus.getShownPage(getLobbyScene()).menu.selectedIndex
+  return menus.getShownPage(gameState.getTopScene()).menu.selectedIndex
 end
 
 -- On the lobby of tabs the next tab key picks the leaderboard, whose lines take down, and the previous tab key goes back to
 -- Players, on the row it was on
 ---@param bot ScriptBot
 local function checkLeaderboardTab(bot)
-  local scene = getLobbyScene()
+  local scene = gameState.getTopScene()
   local playersIndex = getSelectedIndex()
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return scene.leaderboard ~= nil
   end, 180), "the leaderboard tab has the ranked players")
   local lineIndex = getSelectedIndex()
   bot:tap(KEYS.down, 8)
-  expect(bot, getSelectedIndex() == lineIndex + 1, "down moved to the next line of the leaderboard")
+  checks.expect(bot, getSelectedIndex() == lineIndex + 1, "down moved to the next line of the leaderboard")
   bot:takeShot("leaderboard-tab")
 
   for _ = 1, 2 do
     bot:tap(KEYS.raise, 20)
   end
-  expect(bot, onlineLobby.getPickedTabIndex() == onlineLobby.TABS.players, "the previous tab key went back to Players")
-  expect(bot, bot:getSceneName() == "LobbyScene", "the tab keys stayed in the lobby")
-  expect(bot, getSelectedIndex() == playersIndex, "Players is on the row it was on")
+  checks.expect(bot, onlineLobby.getPickedTabIndex() == onlineLobby.TABS.players, "the previous tab key went back to Players")
+  checks.expect(bot, bot:getSceneName() == "LobbyScene", "the tab keys stayed in the lobby")
+  checks.expect(bot, getSelectedIndex() == playersIndex, "Players is on the row it was on")
 end
 
 -- On the lobby of tabs escape leaves a player's challenges for Players, back on the player
@@ -105,12 +95,12 @@ local function checkChallengesBack(bot)
   onlineLobby.openPlayer(bot)
   bot:takeShot("challenges-open")
   bot:tap(KEYS.down, 8)
-  expect(bot, getSelectedIndex() == 2, "down moved to the player's second challenge")
+  checks.expect(bot, getSelectedIndex() == 2, "down moved to the player's second challenge")
   bot:tap("escape", 30)
-  expect(bot, onlineLobby.getScene().playerScene == nil and onlineLobby.getScene().playerLevel == nil,
+  checks.expect(bot, onlineLobby.getScene().playerScene == nil and onlineLobby.getScene().playerLevel == nil,
          "escape left the player's challenges")
-  expect(bot, onlineLobby.getPickedTabIndex() == onlineLobby.TABS.players, "the lobby is on Players")
-  expect(bot, onlineLobby.isPlayerRow(onlineLobby.getSelectedRow()), "Players is still on the player")
+  checks.expect(bot, onlineLobby.getPickedTabIndex() == onlineLobby.TABS.players, "the lobby is on Players")
+  checks.expect(bot, onlineLobby.isPlayerRow(onlineLobby.getSelectedRow()), "Players is still on the player")
 end
 
 local function moveToRankedSelection(bot)
@@ -141,10 +131,10 @@ local function checkRankedSelector(bot)
   bot:takeShot("ranked-toggle")
   bot:tap(KEYS.swap, 10)
   bot:log("wantsRanked " .. tostring(before) .. " -> " .. tostring(localPlayer.settings.wantsRanked))
-  expect(bot, localPlayer.settings.wantsRanked == not before, "the ranked toggle changed this player's setting")
-  expect(bot, remotePlayer.settings.wantsRanked == remoteBefore, "the opponent's setting is untouched")
+  checks.expect(bot, localPlayer.settings.wantsRanked == not before, "the ranked toggle changed this player's setting")
+  checks.expect(bot, remotePlayer.settings.wantsRanked == remoteBefore, "the opponent's setting is untouched")
   bot:tap("left", 8)
-  expect(bot, bot:getState().cursorElement ~= "rankedSelection", "the cursor left the ranked toggle")
+  checks.expect(bot, bot:getState().cursorElement ~= "rankedSelection", "the cursor left the ranked toggle")
   bot:takeShot("ranked-after")
 end
 
@@ -159,10 +149,10 @@ local function playAsHost(bot)
     checkSubmenuBack(bot)
   end
   onlineLobby.chooseVersus(bot)
-  expect(bot, bot:waitForState(function(state)
+  checks.expect(bot, bot:waitForState(function(state)
     return OnlineRoom.isInCharacterSelect(bot) or (state.outgoingChallenges or 0) > 0
   end, 300), "the vs challenge went out")
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInCharacterSelect(bot)
   end, PARTNER_FRAMES), "the guest accepted and the room opened")
   bot:waitSeconds(2)
@@ -170,12 +160,12 @@ local function playAsHost(bot)
 end
 
 local function playAsGuest(bot)
-  expect(bot, bot:waitForState(function(state)
+  checks.expect(bot, bot:waitForState(function(state)
     return (state.incomingChallenges or 0) > 0
   end, PARTNER_FRAMES * 2), "a challenge arrived")
   bot:waitSeconds(1)
   onlineLobby.chooseVersus(bot)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInCharacterSelect(bot)
   end, 600), "accepting opened the room")
   menus.claimDevices(bot, {KEYS.swap})
@@ -185,7 +175,7 @@ local function playAsGuest(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   config.name = bot:getArg("name")
   -- an online room finds this client's player by name
   GAME.localPlayer.name = config.name

@@ -1,8 +1,9 @@
 --- Trace a CPU through one variation of one situation
---- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game ends. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
+--- Logs every plan the CPU commits with the board it was read on, and the board when a block lands and when the game
+--- ends. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required name  The variation's whole name, as cpu/situations prints it
---- @arg boards  Set to log the board every time its colours move
+--- @arg boards  Set to log the board every time its colors move
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
@@ -22,7 +23,8 @@ return function(bot)
             for _, plan in ipairs(brain.queuedPlans or {}) do
               if not seen[plan] then
                 seen[plan] = true
-                bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
+                bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode),
+                                      plan.description))
               end
             end
             local last = cpuWatch.getLastDecision(brain)

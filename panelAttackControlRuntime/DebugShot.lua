@@ -1,8 +1,9 @@
 local logger = require("common.lib.logger")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- Saves the game canvas as a PNG for inspection outside the game.
 -- Reads the canvas directly so scripts can capture it without waiting for the frame to finish.
--- Uses io.open because the tool stores screenshots outside LÖVE's save directory.
+-- Written through io because the tool stores screenshots outside LÖVE's save directory.
 ---@class DebugShot
 ---@field shotsDirectory string the running job's evidence folder, set by the control runtime before its script starts
 local DebugShot = {}
@@ -29,21 +30,13 @@ end
 ---@param contents string
 ---@return boolean written
 local function write(path, contents)
-  local file = io.open(path, "wb")
-  if not file then
-    -- Direct callers may not have created the screenshot folder.
-    local dir = path:match("^(.*)/[^/]*$") or "."
-    os.execute("mkdir -p '" .. dir:gsub("'", "'\\''") .. "'")
-    file = io.open(path, "wb")
+  if diskFiles.writeFile(path, contents) then
+    return true
   end
-  if not file then
-    return false
-  end
-  -- Closing can fail while flushing buffered data, even if the write succeeded.
-  local written = file:write(contents)
-  local closed = file:close()
+  -- Direct callers may not have created the screenshot folder.
+  diskFiles.makeDirectory(path:match("^(.*)/[^/]*$") or ".")
 
-  return written ~= nil and closed ~= nil
+  return diskFiles.writeFile(path, contents)
 end
 
 ---Avoids redrawing inside another draw operation, which could disturb its render target.
@@ -68,8 +61,8 @@ end
 
 ---Returns the canvas as the window shows it: drawn over the window's background the way the game draws it there, so what the
 ---game leaves uncovered, such as around a message between scenes, is the background rather than see-through
----@param canvas love.Canvas
----@return love.Canvas
+---@param canvas love.graphics.Texture
+---@return love.graphics.Texture
 local function flattenOntoBackground(canvas)
   local width, height = canvas:getDimensions()
   local flattened = love.graphics.newCanvas(width, height, {dpiscale = canvas:getDPIScale()})

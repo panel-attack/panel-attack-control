@@ -69,7 +69,7 @@ local function swapFor(bot, keys, expected)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local held = menus.getClaimedKeyboardIndex(bot)

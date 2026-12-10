@@ -1,11 +1,9 @@
 -- Real engine matches between two computer players with no window, client scene, server or
 -- network involved, for measuring a CPU before it is ever queued to fight.
 require("client.src.globals")
-local GameModes = require("common.data.GameModes")
-local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
+local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local Match = require("common.engine.Match")
 
 local HeadlessMatch = {}
 
@@ -46,16 +44,7 @@ function HeadlessMatch.play(leftName, rightName, seed, maxFrames, levelNumber, o
   if leftName == rightName then
     error(string.format("%s cannot play itself: measure one CPU on its own in a vs self match instead", leftName), 0)
   end
-  local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
-  local match = Match(GeneratorSource(seed, true), mode.matchRules)
-  local level = LevelPresets.getModern(levelNumber or 10)
-  local left = match:createStackWithSettings(level, false, "controller")
-  local right = match:createStackWithSettings(level, false, "controller")
-  left:setMaxRunsPerFrame(1)
-  right:setMaxRunsPerFrame(1)
-  match:addTarget(left, right)
-  match:addTarget(right, left)
-  match:start()
+  local match, left, right = cpuRun.startVersusMatch(seed, LevelPresets.getModern(levelNumber or 10))
 
   match.computerPlayers[1] = ComputerPlayer.load(leftName, left, match)
   match.computerPlayers[2] = ComputerPlayer.load(rightName, right, match)

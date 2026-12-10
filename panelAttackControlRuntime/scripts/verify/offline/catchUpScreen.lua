@@ -6,7 +6,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")

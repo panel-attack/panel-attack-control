@@ -1,5 +1,6 @@
 -- The Online replays branch: the league's saved show matches and lobby sets, by pairing then date
 local loveSaveRoot = require("tools.panelAttackControlRuntime.loveSaveRoot")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local OnlineReplays = {}
 
@@ -26,7 +27,7 @@ local function listReplays(identities)
   local files, seen = {}, {}
   for _, identity in ipairs(identities) do
     local root = OnlineReplays.saveRoot() .. "/" .. identity .. "/replays"
-    local listing = io.popen('find "' .. root .. '" -name "*.json" 2>/dev/null')
+    local listing = io.popen("find " .. diskFiles.quoteForShell(root) .. ' -name "*.json" 2>/dev/null')
     if listing then
       for path in listing:lines() do
         local year, month, day, pairing, name = string.match(path, "/v%d+/(%d+)/(%d+)/(%d+)/([^/]+)/([^/]+)%.json$")

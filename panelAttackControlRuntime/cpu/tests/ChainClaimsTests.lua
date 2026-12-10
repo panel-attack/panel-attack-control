@@ -36,7 +36,7 @@ local function testAClaimTheGameMadeIsRight()
   assert(verdict == "right", verdict)
 end
 
-local function testPastTheClaimOnUnshownColoursIsUnseen()
+local function testPastTheClaimOnUnshownColorsIsUnseen()
   local verdict = ChainClaims.getVerdict(2, 4, 3, true)
   assert(verdict == "unseen", verdict)
 end
@@ -47,4 +47,4 @@ testAChainALaterPlanCutShortIsTheLaterPlans()
 testAClaimTheQueueAloneMissedIsShort()
 testAClaimNeitherTheGameNorTheQueueAloneMadeIsShort()
 testAClaimTheGameMadeIsRight()
-testPastTheClaimOnUnshownColoursIsUnseen()
+testPastTheClaimOnUnshownColorsIsUnseen()

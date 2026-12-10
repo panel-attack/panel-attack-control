@@ -41,7 +41,7 @@ local function playMatch(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
 
   selectPattern(bot)

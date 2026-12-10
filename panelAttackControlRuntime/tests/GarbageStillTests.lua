@@ -32,16 +32,8 @@ local function testTheStillsAreTheGuidesBlockSizes()
   assert(table.concat(names, ",") == "3x1,4x1,5x1,6x1,6x2,6x3,6x4", table.concat(names, ","))
 end
 
--- the site checkout's path goes to the shell, and a quote in it must not end the argument early
-local function testAPathIsQuotedForTheShellWithItsOwnQuotesEscaped()
-  local quoted = garbageStill.quoteForShell("/a b/it's")
-
-  assert(quoted == [['/a b/it'\''s']], quoted)
-end
-
 testANarrowBlockSitsInTheBottomLeftCorner()
 testAThickBlockIsOnePieceAcrossItsRows()
 testTheStillIsCroppedToTheBlocksCells()
 testABoardRaisedPartWayMovesTheBlockWithIt()
 testTheStillsAreTheGuidesBlockSizes()
-testAPathIsQuotedForTheShellWithItsOwnQuotesEscaped()

@@ -36,7 +36,7 @@ end
 local function slateFor(game, config)
   local deps = {events = {}, writes = 0, parks = 0}
   deps.config = config or {volume = 0}
-  deps.slate = CleanSlate.new({
+  deps.slate = CleanSlate({
     game = function() return game end,
     config = function() return deps.config end,
     writeConfig = function() deps.writes = deps.writes + 1 end,

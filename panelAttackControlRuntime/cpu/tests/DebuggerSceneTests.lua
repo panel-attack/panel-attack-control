@@ -389,7 +389,8 @@ local function testTouchesGoToThePaneTheyLandIn()
 end
 
 local function testTheSceneRefusesToOpenWithoutTheWorkingCopysCpu()
-  local ok = pcall(DebuggerScene, {roots = roots(puzzleItem()), treeStateFile = false})
+  local withoutCpu = {roots = roots(puzzleItem()), treeStateFile = false}
+  local ok = pcall(DebuggerScene, withoutCpu --[[@as DebuggerSceneOptions]])
   assert(not ok, "a debugger with no --cpu is refused rather than given a default working copy")
 end
 
@@ -410,7 +411,8 @@ local function testAStackIsDrawnWithItsCardsAndTheRouteOverThem()
   scene.findPreview = function() return nil end
   local drawRouteOn = PlanOverlay.drawRouteOn
   PlanOverlay.drawRouteOn = function() order[#order + 1] = "route" end
-  local ok, err = pcall(scene.drawStack, scene, {}, {seat = 1}, drawnStack(order), false)
+  local slot, rect = {}, {seat = 1}
+  local ok, err = pcall(scene.drawStack, scene, slot --[[@as DebuggerSlot]], rect --[[@as DebuggerSlotRect]], drawnStack(order), false)
   PlanOverlay.drawRouteOn = drawRouteOn
   assert(ok, err)
   local drawn = table.concat(order, ",")
@@ -418,7 +420,7 @@ local function testAStackIsDrawnWithItsCardsAndTheRouteOverThem()
   assert(order[#order] == "route", "the route is drawn over everything: " .. drawn)
 end
 
--- the text drawn over a route of one swap, each print with the colour and font size it was drawn in
+-- the text drawn over a route of one swap, each print with the color and font size it was drawn in
 local function routePrints()
   local prints = {}
   local graphics = love.graphics
@@ -455,7 +457,7 @@ local function testARouteNumberHasABlackBorderTwoPixelsThickAllRound()
       white = drawn
     end
   end
-  assert(white, "the number is drawn in the route's colour")
+  assert(white, "the number is drawn in the route's color")
   for _, drawn in ipairs(prints) do
     if drawn.color[1] == 0 and drawn.color[2] == 0 and drawn.color[3] == 0 then
       offsets[(drawn.x - white.x) .. "," .. (drawn.y - white.y)] = true

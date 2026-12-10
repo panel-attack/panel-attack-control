@@ -1,5 +1,6 @@
 --- Film a stretch of a CPU's game against one challenge stage, with the stop time bar and the inputs it has left
---- Plays it headless as cpu/challenge does, replays the inputs through the client's renderer against the same stage, and writes a PNG per frame under cpuFilm/challenge/.
+--- Plays it headless as cpu/challenge does, replays the inputs through the client's renderer against the same stage,
+--- and writes a PNG per frame under cpuFilm/challenge/.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required stage  Which stage of the difficulty to play
 --- @required seed  The seed the game is dealt from, as cpu/trace/challenge takes it
@@ -16,21 +17,12 @@ local ClientMatch = require("client.src.ClientMatch")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
-local LevelPresets = require("common.data.LevelPresets")
-local Match = require("common.engine.Match")
 
 ---Plays the game headless and returns every input pressed, and the board at the last frame.
 ---@return string[] inputs
 ---@return string board
 local function playHeadless(cpu, seed, stage, frames)
-  local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
-  local match = Match(GeneratorSource(seed, true), mode.matchRules)
-  local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
-  stack:setMaxRunsPerFrame(1)
-  local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
-  match:addTarget(challenger, stack)
-  match:addTarget(stack, challenger)
-  match:start()
+  local match, stack = cpuRun.startChallengeMatch(seed, stage)
   local player = ComputerPlayer.load(cpu, stack, match)
   player.strict = false
   match.computerPlayers[1] = player

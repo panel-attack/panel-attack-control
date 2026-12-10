@@ -8,6 +8,7 @@ local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Priority = require("common.engine.computerPlayers." .. CPU .. ".Priority")
+local Mode = require("common.engine.computerPlayers." .. CPU .. ".Mode")
 
 local BUILT_MISSIONS = "client/tests/StateBasedCPUMissions/BuiltMissions.json"
 
@@ -235,7 +236,8 @@ end
 
 local function previewingARankedPlanShowsItsSwapsAndBoard()
   local alternative = {name = "slide", swaps = {{row = 1, col = 1}}, expectedBoard = "1|.", expectedBlocks = {}}
-  local preview = PlanOverlay.toPreview(alternative, {frame = 189, seat = 1})
+  local decision = {frame = 189, seat = 1}
+  local preview = PlanOverlay.toPreview(alternative, decision --[[@as PlanFrame]])
   assert(preview.frame == 189 and preview.route.swaps[1].col == 1, "arrows of the previewed plan, from its decision's frame")
   assert(preview.expectedBoard == "1|." and preview.expectedBlocks == alternative.expectedBlocks, "the previewed plan's board")
 end
@@ -245,7 +247,8 @@ local function rankedLinesSayWhichPlanTheyBelongTo()
     {name = "chain plan", moves = 5, garbage = 12, chain = 2, combo = 0, picked = true},
     {name = "matches plan", moves = 2, garbage = 0, chain = 1, combo = 3, reason = "less garbage"},
   }}
-  local lines, owners = PlanOverlay.buildPanelLines({frame = 219, decided = false, route = {}}, decision)
+  local paused = {frame = 219, decided = false, route = {}}
+  local lines, owners = PlanOverlay.buildPanelLines(paused --[[@as PlanFrame]], decision)
   for index, line in ipairs(lines) do
     if string.find(line, "chain plan", 1, true) then
       assert(owners[index] == 1, "the first plan's line")
@@ -281,7 +284,7 @@ local function aPlanDecidedWhileTheQueueIsPressingKeepsItsBoard()
   assert(not plan.noPlan and plan.expectedBoard == "12|..", "the queue still pressing leads to its board")
 end
 
-local function revealedPanelsKeepTheirColours()
+local function revealedPanelsKeepTheirColors()
   local board = {height = 1, width = 3, cells = {{{isGarbage = true, color = 3, block = "a"}, {isGarbage = true, color = 9, block = "a"},
                                                    {isGarbage = true, color = 5, block = "a"}}}}
   assert(PlanCapture.toSnapshot(board) == "3#5|...", tostring(PlanCapture.toSnapshot(board)))
@@ -325,7 +328,6 @@ local function aHeldKeyMovesTheCursorAsTheEngineRepeatsIt()
 end
 
 local function aStateBasedCpuShowsTheModeItIsIn()
-  local Mode = require("common.engine.computerPlayers." .. CPU .. ".Mode")
   -- the modes are the names Mode declares, which change as the CPU does
   local modes = {}
   for key, name in pairs(Mode) do
@@ -378,7 +380,7 @@ local function plansCutBeforeTheRankingAreListedWithWhy()
     end
   end
   assert(heading and styles[heading] == "heading", "the cut plans have a heading of their own")
-  assert(reason and reason > heading and owners[reason] == 2 and styles[reason] == "cut", "each cut plan says why, in the cut colour")
+  assert(reason and reason > heading and owners[reason] == 2 and styles[reason] == "cut", "each cut plan says why, in the cut color")
 end
 
 -- The mode shown is the one the plans were ranked in, with why the board is in it and the frame the live board was read on
@@ -429,12 +431,20 @@ local function aProjectedBoardSaysStandingStillIsNotOffered()
 end
 
 -- Each ranked plan in a training game says how long it leaves the stack at the least and the frame that runs out on,
--- worked out on the side so the CPU plays the same frames with the capture on as off
+-- worked out on the side so the CPU plays the same frames with the capture on as off. Only a CPU that says which frame
+-- its decision's time counts from (decision.timedFrom) can be timed; on an older one the plans show no lasting.
 local function eachRankedPlanSaysHowLongItLasts()
+  local isTimed = false
   local function play(attached)
     local match, stack, cpu = seatCpuOnAMission("conserve")
     if attached then
       PlanCapture.attach(cpu)
+      local observer = cpu.implementation.observer
+      local ranked = observer.ranked
+      observer.ranked = function(self, implementation, decision)
+        isTimed = isTimed or decision.timedFrom ~= nil
+        return ranked(self, implementation, decision)
+      end
     end
     local plans, path = {}, {}
     for _ = 1, 900 do
@@ -453,6 +463,14 @@ local function eachRankedPlanSaysHowLongItLasts()
   local alone = play(false)
   local watched, plans = play(true)
   assert(watched == alone, "the capture leaves the CPU's play as it was")
+  if not isTimed then
+    for _, plan in ipairs(plans) do
+      for _, alternative in ipairs(plan.alternatives) do
+        assert(alternative.lasts == nil, "a CPU that does not time its decisions gets no lasting")
+      end
+    end
+    return
+  end
   local timed = 0
   for _, plan in ipairs(plans) do
     if plan.decided and plan.framesInHand then
@@ -497,7 +515,7 @@ previewingARankedPlanShowsItsSwapsAndBoard()
 rankedLinesSayWhichPlanTheyBelongTo()
 aDecisionThatPicksNothingHasNoPlanOrBoard()
 aPlanDecidedWhileTheQueueIsPressingKeepsItsBoard()
-revealedPanelsKeepTheirColours()
+revealedPanelsKeepTheirColors()
 aHeldKeyMovesTheCursorAsTheEngineRepeatsIt()
 aQueuedPlanSaysTheFramesItHadLeftOnItsFrame()
 aStateBasedCpuShowsTheModeItIsIn()

@@ -3,7 +3,7 @@
 --- shock panels that arrived, shock matches, shock panels taken, shock panels left standing at those matches
 --- (stranded), shock rows sent, and shock panels still on the board at the end.
 --- The file holds boards separated by blank lines: a name line, then the rows top row first, 0 for empty, 1 to 7 for
---- a colour, 8 for a shock panel, a letter for each cell of a block at rest.
+--- a color, 8 for a shock panel, a letter for each cell of a block at rest.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required file  An absolute file of boards
 --- @arg frames  How long each board is played, 900 by default
@@ -11,7 +11,7 @@
 --- @arg filter  A fragment of a board's name
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
-local shockTally = require("tools.panelAttackControlRuntime.scripts.cpu.shockTally")
+local ShockTally = require("tools.panelAttackControlRuntime.scripts.cpu.ShockTally")
 local CpuSituations = require("common.tests.engine.CpuSituations")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local GameModes = require("common.data.GameModes")
@@ -45,7 +45,7 @@ return function(bot)
   cpuRun.applySwitches(bot)
 
   bot:log(string.format("%s through %d boards at level %d for %d frames each", name, #boards, level, frames))
-  bot:log("board\t" .. shockTally.HEADER .. "\talive")
+  bot:log("board\t" .. ShockTally.HEADER .. "\talive")
   quietLogging.runQuietly(function()
     for _, board in ipairs(boards) do
       if string.find(board.name, filter, 1, true) then
@@ -60,16 +60,16 @@ return function(bot)
         CpuSituations.setBoard(stack, board.rows)
         match.computerPlayers[1] = ComputerPlayer.load(name, stack, match)
 
-        local tally = shockTally.new()
+        local tally = ShockTally()
         for _ = 1, frames do
           match:run()
-          shockTally.tallyFrame(tally, stack)
+          tally:tallyFrame(stack)
           if match:hasEnded() then
             break
           end
         end
-        shockTally.finish(tally, stack)
-        bot:log(string.format("%s\t%s\t%s", board.name, shockTally.formatLine(tally), stack:game_ended() and "died" or "alive"))
+        tally:finish(stack)
+        bot:log(string.format("%s\t%s\t%s", board.name, tally:formatLine(), stack:game_ended() and "died" or "alive"))
       end
     end
   end)

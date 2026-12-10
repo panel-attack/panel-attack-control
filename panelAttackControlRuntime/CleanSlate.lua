@@ -9,13 +9,17 @@ local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 ---@field rebuilt boolean whether this reset has built the main menu again
 ---@field titleFrames integer frames spent on the title screen, which paces the presses through it
 ---@field returnHeld boolean whether a title screen press of return still waits for its release
-local CleanSlate = class(function(self, deps)
-  self.deps = deps
-  self.snapshot = nil
-  self.rebuilt = false
-  self.titleFrames = 0
-  self.returnHeld = false
-end)
+---@overload fun(deps: CleanSlateDeps): CleanSlate
+local CleanSlate = class(
+  ---@param self CleanSlate
+  ---@param deps CleanSlateDeps
+  function(self, deps)
+    self.deps = deps
+    self.snapshot = nil
+    self.rebuilt = false
+    self.titleFrames = 0
+    self.returnHeld = false
+  end)
 
 ---@class CleanSlateDeps
 ---@field game fun(): table? GAME
@@ -27,12 +31,6 @@ end)
 -- frames between presses on the title screen, and how long each press is held
 local TITLE_PRESS_EVERY = 30
 local TITLE_PRESS_HOLD = 2
-
----@param deps CleanSlateDeps
----@return CleanSlate
-function CleanSlate.new(deps)
-  return CleanSlate(deps)
-end
 
 -- Restores the snapshot without replacing the outer table, which the game holds references to.
 ---@param target table

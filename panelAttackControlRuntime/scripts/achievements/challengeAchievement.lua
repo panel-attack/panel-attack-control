@@ -2,22 +2,14 @@
 --- Opens Challenge Mode from the main menu on the easiest difficulty and reaches its character select, then hands
 --- the run wins of every stage through ChallengeMode:recordStageResult, since playing all ten stages is out of reach for
 --- a script. Checks beat-breezy and its no-continues row were saved to achievements.json.
-local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
-
 return function(bot)
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
+  achievements.forgetUnlocks()
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   -- the menu remembers the difficulty last played, which an earlier command in the same profile may have changed
   challengeRuns.pickDifficulty(bot, 1)
@@ -37,13 +29,8 @@ return function(bot)
     bot:fail("winning the last stage did not complete the challenge: " .. bot:summarizeState())
   end
 
-  local unlocked = readSavedUnlocks()
-  local ids = {}
-  for id in pairs(unlocked) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  bot:log("unlocked: " .. table.concat(ids, ", "))
+  local unlocked = achievements.readSavedUnlocks()
+  bot:log("unlocked: " .. achievements.listUnlockedIds(unlocked))
   if not (unlocked["beat-breezy-challenge-mode"] and unlocked["beat-breezy-challenge-mode-with-no-continues"]) then
     bot:fail("the breezy rows were not unlocked")
   end

@@ -180,7 +180,9 @@ end
 ---@param counter table what install returned
 ---@param path string
 ---@param executable integer[]
----@return integer[] hit, integer[][] functions as {defined, last}, integer[] entered
+---@return integer[] hit
+---@return integer[][] functions each as {defined, last}
+---@return integer[] entered
 function blockCounter.findLinesRun(counter, path, executable)
   local blocks = counter.files[path]
   local hit, functions, entered = {}, {}, {}

@@ -50,7 +50,7 @@ local function recordReplay(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   recordReplay(bot)
 
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")

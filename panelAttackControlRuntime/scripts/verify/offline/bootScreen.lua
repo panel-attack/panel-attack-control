@@ -5,7 +5,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local BootScene = require("client.src.scenes.BootScene")
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local bootScene = BootScene({setupRoutine = function()
     while true do
       coroutine.yield(loc("ld_stages"))

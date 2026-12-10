@@ -36,7 +36,7 @@ local function fakes()
       return f.settled
     end,
   }
-  f.jobRunner = JobRunner.new({
+  f.jobRunner = JobRunner({
     queue = f.queue,
     runner = f.runner,
     slate = f.slate,

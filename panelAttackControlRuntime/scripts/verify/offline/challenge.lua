@@ -17,7 +17,7 @@ local function checkProgress(bot, continues, what)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
 
   -- the save keeps the last difficulty played, which may already be the top one

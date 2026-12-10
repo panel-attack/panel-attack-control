@@ -1,5 +1,7 @@
 --- Print the end of a saved replay as a timeline of one stack's boards
---- Plays a replay headless and logs, for the chosen stack, every board its colours move to over the last frames before the game ends: the picture, stop, pre-stop, shake, health, the blocks queued for it and the inputs pressed since the board before.
+--- Plays a replay headless and logs, for the chosen stack, every board its colors move to over the last frames before
+--- the game ends: the picture, stop, pre-stop, shake, health, the blocks queued for it and the inputs pressed since the
+--- board before.
 --- @required replay  A replay file: an absolute path, or one under the save directory
 --- @arg player  Which of the replay's stacks is traced, 1 by default
 --- @arg last  How many frames before the end the timeline starts, 600 by default
@@ -7,38 +9,11 @@
 --- @arg to  A clock to stop at instead of the game's end
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
+local stackStatus = require("tools.panelAttackControlRuntime.scripts.cpu.trace.stackStatus")
+local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
-local ReplayV3 = require("common.data.ReplayV3")
-local Match = require("common.engine.Match")
-local json = require("common.lib.dkjson")
 
-local function readReplay(bot, path)
-  local handle = io.open(path, "r")
-  if handle then
-    local text = handle:read("*a")
-    handle:close()
-    return text
-  end
-  local text = love.filesystem.read(path)
-  if not text then
-    bot:fail("cannot read " .. path)
-  end
-
-  return text
-end
-
-local function startReplayMatch(replay)
-  local match = Match.createFromReplay(replay)
-  for _, each in ipairs(match.stacks) do
-    if each.setMaxRunsPerFrame then
-      each:setMaxRunsPerFrame(1)
-    end
-  end
-  match:start()
-
-  return match
-end
-
+-- Every cell's color, a block's as #, as one string that changes whenever a color moves.
 local function formatColors(stack)
   local cells = {}
   for row = 1, stack.height do
@@ -68,23 +43,11 @@ local function formatInputsBetween(stack, first, last)
   return table.concat(parts)
 end
 
-local function findTopRow(stack)
-  for row = #stack.panels, 1, -1 do
-    for col = 1, stack.width do
-      if stack.panels[row][col].color ~= 0 then
-        return row
-      end
-    end
-  end
-
-  return 0
-end
-
+-- The stack's status line, with its top row and the garbage queued for it.
 local function describe(stack)
-  local queued = stack.incomingGarbage and stack.incomingGarbage:len() > 0 and stack.incomingGarbage:toString():gsub("\n", " ") or "-"
-  return string.format("clock %d  stop %d  pre-stop %d  shake %d  health %d  chain %d  cursor r%d c%d  rows %d  queued %s",
-    stack.clock, stack.stop_time, stack.pre_stop_time or 0, stack.shake_time, stack.health or 0, stack.chain_counter or 0,
-    stack.cur_row, stack.cur_col, findTopRow(stack), queued)
+  local incoming = stack.incomingGarbage
+  local queued = incoming and incoming:len() > 0 and incoming:toString():gsub("\n", " ") or "-"
+  return stackStatus.describe(stack) .. string.format("  rows %d  queued %s", stackStyle.findTopRow(stack), queued)
 end
 
 return function(bot)
@@ -96,15 +59,11 @@ return function(bot)
   local last = cpuRun.getNumberArg(bot, "last", 600)
 
   quietLogging.runQuietly(function()
-    local data = json.decode(readReplay(bot, path))
-    local replay = data and ReplayV3.createFromTable(data, true)
-    if not replay then
-      bot:fail(path .. " is not a replay")
-    end
+    local replay = cpuRun.loadReplay(bot, path)
 
     -- A game played to a frame cap never ends on its own: --to stops the first pass there.
     local cap = bot:getArg("to") and tonumber(bot:getArg("to")) or math.huge
-    local match = startReplayMatch(replay)
+    local match = cpuRun.startReplayMatch(replay)
     while not match:hasEnded() and match.stacks[index].clock < cap do
       match:run()
     end
@@ -117,7 +76,7 @@ return function(bot)
 
     local from = cpuRun.getNumberArg(bot, "from", math.max(0, endClock - last))
     local to = cpuRun.getNumberArg(bot, "to", endClock)
-    match = startReplayMatch(replay)
+    match = cpuRun.startReplayMatch(replay)
     local stack = match.stacks[index]
     while stack.clock < from and not match:hasEnded() do
       match:run()
@@ -127,7 +86,8 @@ return function(bot)
       local now = formatColors(stack)
       if now ~= seen then
         seen = now
-        bot:log(describe(stack) .. "\n  inputs " .. formatInputsBetween(stack, pressedFrom, stack.clock) .. "\n" .. picture(stack, {rowDigits = 2}))
+        bot:log(describe(stack) .. "\n  inputs " .. formatInputsBetween(stack, pressedFrom, stack.clock) .. "\n"
+                .. picture(stack, {rowDigits = 2}))
         pressedFrom = stack.clock + 1
       end
       if match:hasEnded() then

@@ -7,6 +7,7 @@
 --- @arg scale  canvas scale the run has to be at, fails otherwise; any scale if left out
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
+local uiTree = require("tools.panelAttackControlRuntime.scripts.lib.uiTree")
 
 local KEYS = menus.PLAYER_KEYS[1]
 
@@ -14,19 +15,8 @@ local function describe(name, texture)
   if not texture then
     return name .. ": none"
   end
-  return string.format("%s: %s, %dx%d pixels at dpi scale %g", name, texture:getFilter(), texture:getPixelWidth(), texture:getPixelHeight(), texture:getDPIScale())
-end
-
-local function findElement(element, predicate)
-  if predicate(element) then
-    return element
-  end
-  for _, child in ipairs(element.children or {}) do
-    local found = findElement(child, predicate)
-    if found then
-      return found
-    end
-  end
+  return string.format("%s: %s, %dx%d pixels at dpi scale %g", name, texture:getFilter(), texture:getPixelWidth(),
+                       texture:getPixelHeight(), texture:getDPIScale())
 end
 
 local function logRect(bot, name, element)
@@ -57,7 +47,7 @@ return function(bot)
   local characterId = bot:getArg("character")
   local stageId = bot:getArg("stage")
   local scale = tonumber(bot:getArg("scale"))
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   bot:log("canvas scale " .. GAME.canvasXScale)
   if scale and GAME.canvasXScale ~= scale then
     bot:fail("the canvas is at " .. GAME.canvasXScale .. "x, not " .. scale .. "x")
@@ -75,8 +65,8 @@ return function(bot)
   bot:log(describe("theme random stage", theme.images.IMG_random_stage))
 
   local root = gameState.getTopScene().uiRoot
-  logRect(bot, "character-bundle", findElement(root, function(e) return e.characterId == characterId end))
-  logRect(bot, "stage-bundle", findElement(root, function(e) return e.image == stages[stageId].images.thumbnail end))
+  logRect(bot, "character-bundle", uiTree.findElement(root, function(e) return e.characterId == characterId end))
+  logRect(bot, "stage-bundle", uiTree.findElement(root, function(e) return e.image == stages[stageId].images.thumbnail end))
   bot:log(bot:summarizeState())
   bot:takeShot("character-select")
   bot:quit()

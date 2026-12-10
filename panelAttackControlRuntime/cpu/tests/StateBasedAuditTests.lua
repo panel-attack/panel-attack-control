@@ -29,7 +29,7 @@ local function firstClaimNotBorneOut(name)
   HeadlessMission.attempt(puzzle, function(match, stack)
     local player = HeadlessMission.loadPlayer(CPU, match, stack)
     local modem = player.implementation
-    local watch = Watch.on(modem, {claims = true, strict = true})
+    local watch = Watch(modem, {claims = true, strict = true})
     local getInput = modem.getInput
     modem.getInput = function(self)
       local differences, claimed, actual, plan = watch:verify()
@@ -80,7 +80,7 @@ local function testTheAuditPressesAPlanWhenRealPlayWould()
     local player = HeadlessMission.loadPlayer(CPU, match, stack)
     player.thinkBudget = ThinkBudget.new(math.huge)
     player.strict = false
-    audit = Watch.on(player.implementation, {audit = true}).audit.tallies
+    audit = Watch(player.implementation, {audit = true}).audit.tallies
 
     return player
   end, MAX_FRAMES)
@@ -105,7 +105,7 @@ local function testTheAuditLeavesThePlayAsItWas()
       player.thinkBudget = ThinkBudget.new(math.huge)
       player.strict = false
       if audited then
-        watch = Watch.on(player.implementation, {audit = true, claims = true})
+        watch = Watch(player.implementation, {audit = true, claims = true})
       end
       stackPlayed = stack
 

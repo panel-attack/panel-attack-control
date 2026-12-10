@@ -1,6 +1,7 @@
 --- Check Challenge Mode still works after finishing a challenge
 --- Beats every stage of the easiest challenge, leaves the recap, opens Challenge Mode again and fails unless
---- the finished challenge and its scenes were released and the player's own input still moves through the menu, picks the difficulty, starts a new challenge and
+--- the finished challenge and its scenes were released and the player's own input still moves through the menu, picks the difficulty,
+--- starts a new challenge and
 --- readies into its first stage. Each stage is won by running the opponent's health out once the countdown
 --- ends, so the game ends the match and records the win itself.
 --- @arg keyboard  Which default keyboard the player claims the challenge with, 1 or 2 (default 1)
@@ -8,6 +9,7 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
+local Scene = require("client.src.scenes.Scene")
 
 local CLAIM_FRAMES = 25
 
@@ -58,7 +60,8 @@ local function makeControls(bot)
     claim = function()
       bot:hold(keys.swap, 0.4)
     end,
-    swap = makeKeyPress("swap"), down = makeKeyPress("down"), right = makeKeyPress("right"), left = makeKeyPress("left"), backKey = keys.back,
+    swap = makeKeyPress("swap"), down = makeKeyPress("down"), right = makeKeyPress("right"), left = makeKeyPress("left"),
+    backKey = keys.back,
   }, "keyboard " .. keyboard
 end
 
@@ -134,7 +137,7 @@ local function beatChallenge(bot, controls)
   for _, scene in ipairs(GAME.navigationStack.scenes) do
     ignore[scene] = true
   end
-  local leaks = LeakCheck.find({BattleRoom = BattleRoom, Scene = require("client.src.scenes.Scene")}, ignore)
+  local leaks = LeakCheck.find({BattleRoom = BattleRoom, Scene = Scene}, ignore)
   for _, leak in ipairs(leaks) do
     bot:log("the finished challenge leaks a " .. leak.class .. " through " .. leak.path)
   end
@@ -173,7 +176,7 @@ end
 
 return function(bot)
   local controls, name = makeControls(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   bot:log("before the challenge: " .. describeLeftovers())
   local released = beatChallenge(bot, controls)
 

@@ -1,5 +1,6 @@
 --- Play Vs Self matches back to back, swapping constantly, until the game is closed
---- Playing badly is the point: panels clear and chains happen, so a match's analytics have real content. Start is never pressed during a match, since it pauses.
+--- Playing badly is the point: panels clear and chains happen, so a match's analytics have real content. Start is never pressed during a
+--- match, since it pauses.
 --- @arg input  keyboard or pad, keyboard by default
 --- @arg play  random to mash, or cpu to read the grid and swap on purpose through CpuPlanner, random by default
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
@@ -8,7 +9,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   local driver = inputDrivers.create(bot, bot:getArg("input", "keyboard") == "pad")
-  local takeTurn = bot:getArg("play", "random") == "cpu" and cpuPlay.turn or cpuPlay.takeMashingTurn
+  local takeTurn = bot:getArg("play", "random") == "cpu" and cpuPlay.takePlannedTurn or cpuPlay.takeMashingTurn
   bot:log("driving with the " .. driver.kind .. " playing " .. bot:getArg("play", "random"))
 
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")

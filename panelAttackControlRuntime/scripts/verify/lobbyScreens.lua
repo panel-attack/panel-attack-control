@@ -9,7 +9,7 @@ local NetClient = require("client.src.network.NetClient")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   config.name = bot:getArg("name") or "LobbyScreens"
   GAME.navigationStack:push(LobbyScene({serverIp = bot:getArg("server"), serverPort = tonumber(bot:getArg("port"))}))
   bot:waitForScene("LobbyScene", 120)

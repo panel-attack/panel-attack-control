@@ -6,8 +6,6 @@ local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local ChallengeMode = require("client.src.ChallengeMode")
-local GameModes = require("common.data.GameModes")
-local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local PuzzleSet = require("client.src.PuzzleSet")
@@ -40,10 +38,7 @@ end
 ---@param mission table
 ---@return table track
 local function missionTrack(mission)
-  local match = Match(mission.puzzle:toPanelSource(false), mission.puzzle:toGameMode().matchRules)
-  local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
-  stack:setMaxRunsPerFrame(1)
-  match:start()
+  local match, stack = cpuRun.startPuzzleMatch(mission.puzzle, 10)
   local player = HeadlessMission.loadPlayer(CPU, match, stack)
   player.strict = false
   match.computerPlayers[1] = player
@@ -119,10 +114,10 @@ local function testACutPuzzleStartsOnTheBoardItWasCutFrom()
   assert(started.stop_time == stack.stop_time and started.shake_time == stack.shake_time, "stop or shake changed")
 end
 
--- The colours of the rows clearing blocks are turning into, bottom row first, "" where none is
+-- The colors of the rows clearing blocks are turning into, bottom row first, "" where none is
 ---@param stack table
 ---@return string
-local function convertingColours(stack)
+local function convertingColors(stack)
   local text = {}
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -142,10 +137,10 @@ end
 local function firstClearingFrame(mission)
   local track = missionTrack(mission)
   local stack = track:getStacks()[1]
-  while convertingColours(stack) == "" and stack.clock < CLEARED_BY and not track:getEngineMatch():hasEnded() do
+  while convertingColors(stack) == "" and stack.clock < CLEARED_BY and not track:getEngineMatch():hasEnded() do
     track:seek(stack.clock + 1)
   end
-  return convertingColours(stack) ~= "" and stack.clock or nil
+  return convertingColors(stack) ~= "" and stack.clock or nil
 end
 
 local function testAPuzzleCutMidClearRevealsWhatTheGameRevealed()
@@ -153,19 +148,19 @@ local function testAPuzzleCutMidClearRevealsWhatTheGameRevealed()
   local clearing = assert(firstClearingFrame(mission), "nothing was clearing by clock " .. CLEARED_BY)
   local track = missionTrack(mission)
   local draft = PuzzleCut.cut(missionItem(mission), track, clearing, 1, "")
-  local game = convertingColours(track:getStacks()[1])
+  local game = convertingColors(track:getStacks()[1])
   local puzzle = assert(PuzzleSet.readPuzzle(draft.puzzle, "cut", 1, 3), "the draft's puzzle does not load")
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   stack:setMaxRunsPerFrame(1)
   match:start()
   match.computerPlayers[1] = IDLE_PLAYER
-  while convertingColours(stack) == "" and stack.clock < 10 do
+  while convertingColors(stack) == "" and stack.clock < 10 do
     match:run()
   end
 
   assert(game ~= "", "nothing was clearing at clock " .. clearing)
-  assert(convertingColours(stack) == game, "the puzzle revealed " .. convertingColours(stack) .. ", the game " .. game)
+  assert(convertingColors(stack) == game, "the puzzle revealed " .. convertingColors(stack) .. ", the game " .. game)
 end
 
 local function testACutSaysWhereItCameFrom()
@@ -220,13 +215,7 @@ end
 ---@return table stack
 local function challengeWithAChainGrowing()
   local stage = ChallengeMode.createStages(ChallengeMode, 6)[3]
-  local match = Match(GeneratorSource(cpuRun.getSeed(1), true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE).matchRules)
-  local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
-  stack:setMaxRunsPerFrame(1)
-  local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
-  match:addTarget(challenger, stack)
-  match:addTarget(stack, challenger)
-  match:start()
+  local match, stack, challenger = cpuRun.startChallengeMatch(cpuRun.getSeed(1), stage)
   local player = ComputerPlayer.load(CPU, stack, match)
   player.strict = false
   match.computerPlayers[1] = player

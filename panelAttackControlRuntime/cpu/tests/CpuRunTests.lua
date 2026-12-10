@@ -90,7 +90,7 @@ local function testAFirstInputOnTheAllowancesLastFrameIsNotLate()
   assert(not checks.late and checks.thought == cpuRun.THINK_ALLOWANCE_FRAMES, tostring(checks.thought))
 end
 
--- A CPU that reads the colours its blocks will turn into while it thinks is caught at it.
+-- A CPU that reads the colors its blocks will turn into while it thinks is caught at it.
 local function testAReadOfTheUnseenWhileThinkingIsCounted()
   local player = pressingFrom(1, KeyDataEncoding.idle)
   local stack

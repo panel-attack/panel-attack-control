@@ -4,6 +4,7 @@
 --- and is logged with the path that holds it.
 --- @arg only  Run only the offline scripts whose name contains this text
 local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
+local Scene = require("client.src.scenes.Scene")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the offline scripts that open a mode or a menu; fullscreen only toggles the window
@@ -19,6 +20,7 @@ local QUIT = {}
 ---@param name string
 ---@return boolean passed
 local function runScript(bot, name)
+  -- required by name here, since which of SCRIPTS run is up to --only
   local script = require("tools.panelAttackControlRuntime.scripts.verify.offline." .. name)
   local scriptBot = setmetatable({
     quit = function(_, status)
@@ -44,7 +46,7 @@ local function reportLeaks(bot, name)
   for _, scene in ipairs(GAME.navigationStack.scenes) do
     ignore[scene] = true
   end
-  local findings = LeakCheck.find({BattleRoom = BattleRoom, Scene = require("client.src.scenes.Scene")}, ignore)
+  local findings = LeakCheck.find({BattleRoom = BattleRoom, Scene = Scene}, ignore)
   for _, finding in ipairs(findings) do
     bot:log(name .. " leaks a " .. finding.class .. " (" .. tostring(finding.object.name or "") .. ") through "
             .. finding.path)
@@ -57,9 +59,9 @@ return function(bot)
   local failures = {}
   for _, name in ipairs(SCRIPTS) do
     if not only or name:find(only, 1, true) then
-      menus.toMainMenu(bot)
+      menus.waitForMainMenu(bot)
       local passed = runScript(bot, name)
-      menus.toMainMenu(bot)
+      menus.waitForMainMenu(bot)
       bot:wait(SETTLE_FRAMES)
       local leaks = reportLeaks(bot, name)
       bot:log(name .. ": " .. (passed and "played" or "did not finish") .. ", " .. leaks .. " leaked")

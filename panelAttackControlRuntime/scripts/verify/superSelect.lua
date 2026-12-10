@@ -4,21 +4,10 @@
 --- for most of a second picks the character's stage as well.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local uiTree = require("tools.panelAttackControlRuntime.scripts.lib.uiTree")
 
 local CHARACTER = "PA_Magellan"
 local KEYS = menus.PLAYER_KEYS[1]
-
-local function findDescendant(element, predicate)
-  if predicate(element) then
-    return element
-  end
-  for _, child in ipairs(element.children or {}) do
-    local found = findDescendant(child, predicate)
-    if found then
-      return found
-    end
-  end
-end
 
 -- a stage that is not a bundle and not the one the player has picked
 local function findOtherStage(player)
@@ -45,7 +34,7 @@ local function putCursorOn(bot, scene, button)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local player = GAME.localPlayer
   local stage = findOtherStage(player)
   if not stage or not characters[CHARACTER] then
@@ -57,7 +46,7 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   local scene = gameState.getTopScene()
-  local button = findDescendant(scene.ui.characterGrid, function(element)
+  local button = uiTree.findElement(scene.ui.characterGrid, function(element)
     return element.characterId == CHARACTER
   end)
   if not button or not button.superSelectImage then

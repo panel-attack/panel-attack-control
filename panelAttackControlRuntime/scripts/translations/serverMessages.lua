@@ -131,6 +131,8 @@ end
 ---@param ownName string
 ---@return {messageType: table, messageText: table}
 function serverMessages.buildIncomingChallenge(ownId, ownName)
+  -- the message reads no more of a ServerPlayer than the publicPlayerID and name a made up player has
+  ---@diagnostic disable-next-line: param-type-mismatch, missing-fields
   return ServerProtocol.sendChallengeUpdate(PLAYERS[1], {publicPlayerID = ownId, name = ownName}, GameModes.IDs.TWO_PLAYER_VS,
                                             true)
 end
@@ -159,7 +161,7 @@ end
 
 -- Returns the grant to watch the first room, in character select, of the two made up players in it
 ---@return {messageType: table, messageText: table}
-function serverMessages.watchFirstRoom()
+function serverMessages.buildWatchGrant()
   local players = {}
   for number, playerIndex in ipairs(ROOMS[1].players) do
     local player = PLAYERS[playerIndex]
@@ -180,6 +182,8 @@ end
 -- Returns the abort of the game the first made up player left for an unstable connection, as the server judges it
 ---@return {messageType: table, messageText: table}
 function serverMessages.buildUnstableAbort()
+  -- the message reads no more of a ServerPlayer than the name a made up player has
+  ---@diagnostic disable-next-line: param-type-mismatch
   return ServerProtocol.sendGameAbort(PLAYERS[1], "latency_error")
 end
 

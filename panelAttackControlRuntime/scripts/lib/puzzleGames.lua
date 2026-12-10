@@ -6,8 +6,8 @@ local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 
 local puzzleGames = {}
 
--- The engine stack of the puzzle being played
----@return table?
+-- The engine stack of the first player of the match on screen: the puzzle's, while a puzzle is played
+---@return Stack?
 function puzzleGames.getEngineStack()
   local match = gameState.getCurrentMatch()
   local stack = match and match.stacks and match.stacks[1]
@@ -38,7 +38,7 @@ end
 -- Leaves the result screen with the player's own swap key and waits for the puzzle it offers
 ---@param bot ScriptBot
 ---@param keys table the player's keys
-function puzzleGames.toOfferedPuzzle(bot, keys)
+function puzzleGames.goToOfferedPuzzle(bot, keys)
   -- the result screen ignores presses for its first second and only reads the player's own keys
   bot:wait(menus.RESULT_LOCK_FRAMES)
   bot:tap(keys.swap, 10)

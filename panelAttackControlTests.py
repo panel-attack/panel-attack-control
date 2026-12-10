@@ -44,6 +44,13 @@ class HeaderTests(unittest.TestCase):
         self.assertEqual(header["args"], [("filter", "arg", "run only test files whose name contains this text"),
                                           ("debug", "flag", "log at debug level")])
 
+    def test_a_line_after_an_argument_continues_its_help(self):
+        header = tool.parse_header("--- Does a thing.\n--- @arg out  where it goes, written\n---   whole at the end\n"
+                                   "--- @flag quiet  log less\nreturn function(bot) end\n")
+        self.assertEqual(header["description"], ["Does a thing."])
+        self.assertEqual(header["args"], [("out", "arg", "where it goes, written whole at the end"),
+                                          ("quiet", "flag", "log less")])
+
     def test_a_file_without_a_description_is_not_a_script(self):
         self.assertIsNone(tool.parse_header("-- Shares menu navigation.\nlocal menus = {}\n"))
 
@@ -262,7 +269,7 @@ class ScriptFolderTests(unittest.TestCase):
         self.assertIn("use: panelAttackControl launch", str(caught.exception))
 
     def test_every_command_has_help(self):
-        for name in tool.VERBS:
+        for name in tool.COMMANDS:
             text = tool.command_help(name, self.scripts)
             self.assertIn("USAGE\n  panelAttackControl %s" % name, text)
 
@@ -274,7 +281,7 @@ class ScriptFolderTests(unittest.TestCase):
 
     # a command's page is already the "more", and its flags are one list whatever they apply to
     def test_a_command_page_lists_help_with_its_flags_and_points_nowhere_else(self):
-        for name in list(tool.VERBS) + ["test", "verify/vsSelfMatch"]:
+        for name in list(tool.COMMANDS) + ["test", "verify/vsSelfMatch"]:
             text = tool.command_help(name, self.scripts)
             self.assertNotIn("LEARN MORE", text)
             self.assertNotIn("INHERITED", text)
@@ -294,7 +301,7 @@ class ScriptFolderTests(unittest.TestCase):
 
     def test_the_command_list_has_every_command(self):
         names = [name for name, _ in tool.list_commands(self.scripts)]
-        self.assertEqual(names, list(tool.VERBS) + ["test", "verify/vsSelfMatch"])
+        self.assertEqual(names, list(tool.COMMANDS) + ["test", "verify/vsSelfMatch"])
 
     def test_a_missing_script_names_the_list_command(self):
         with self.assertRaises(tool.ToolError) as caught:
@@ -492,7 +499,7 @@ class ToolOptionTests(unittest.TestCase):
 
     # the help is for people running commands, who need neither how the tool is built nor its internal names
     def test_the_help_does_not_describe_how_the_tool_works_inside(self):
-        texts = [tool.overview_help()] + [tool.command_help(name) for name in tool.VERBS]
+        texts = [tool.overview_help()] + [tool.command_help(name) for name in tool.COMMANDS]
         for text in texts:
             for word in ("identity", "job", "script", "Lua", "LÖVE", "love", "function(bot)", "---", "/tmp"):
                 self.assertNotIn(word, text)
@@ -588,7 +595,7 @@ class SeedTests(unittest.TestCase):
         self.assertNotIn("theme", settings)
 
     def test_a_profile_takes_the_players_chosen_panel_set_from_wherever_it_is_filed(self):
-        self.add_player_panels("JamBox/pacci simple", "pacci")
+        self.add_player_panels("someone/pacci simple", "pacci")
         self.add_player_panels("other", "other")
         panels = self.seed() / "panels"
         self.assertEqual((panels / "pacci simple" / "panel-1@2x.png").read_text(), "art")
@@ -769,7 +776,7 @@ class SiblingTests(unittest.TestCase):
         lock.close()
 
     # a run that was killed leaves its scripts behind, and nobody is waiting for them any more
-    def test_scripts_left_by_a_killed_run_are_cancelled(self):
+    def test_scripts_left_by_a_killed_run_are_canceled(self):
         queue = self.state / "panel-attack-testing-x-2" / "queue"
         queue.mkdir(parents=True)
         (queue / "20260913-1.json").write_text(json.dumps({"script": "a.lua", "scriptArgs": {}}))

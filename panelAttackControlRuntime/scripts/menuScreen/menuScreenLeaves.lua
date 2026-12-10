@@ -38,7 +38,7 @@ local function checkLeaf(bot, path, sceneName, leave)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   checkLeaf(bot, {"menu_single_player", "menu_endless"}, "EndlessMenuScene", function()
     menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
     menus.leaveSetup(bot, "EndlessMenuScene")

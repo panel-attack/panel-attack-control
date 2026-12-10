@@ -59,10 +59,10 @@ end
 -- The runner that takes queued scripts
 ---@return JobRunner
 local function createJobRunner()
-  return JobRunner.new({
-    queue = JobQueue.new(JobQueue.mountQueueFiles(run.queue), run.queue, run.jobs),
+  return JobRunner({
+    queue = JobQueue(JobQueue.mountQueueFiles(run.queue), run.queue, run.jobs),
     runner = ScriptRunner,
-    slate = CleanSlate.new({
+    slate = CleanSlate({
       game = function()
         return GAME
       end,

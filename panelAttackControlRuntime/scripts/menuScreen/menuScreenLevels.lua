@@ -3,24 +3,15 @@
 --- the row that was opened, then moves the mouse onto Multiplayer, checking that leaves the selection alone, clicks it
 --- and photographs the menu it opens, then backs out to Home and checks a back there selects Quit. Needs a checkout whose main
 --- menu is nested menus.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
 
 -- Returns the middle of the second row of the menu shown, Home's Multiplayer, on the canvas
----@return {x: number, y: number}
-local function getSecondRowCenter()
-  local scenes = GAME.navigationStack.scenes
-  local row = menus.getShownRows(scenes[#scenes]).menuItems[2]
-  local x, y = row:getScreenPos()
-  return {x = x + row.layoutRect.width / 2, y = y + row.layoutRect.height / 2}
-end
-
--- the window position of a canvas point, the inverse of Game:transform_coordinates
----@param point {x: number, y: number}
 ---@return number x
 ---@return number y
-local function toWindow(point)
-  local canvasWidth, canvasHeight = GAME.globalCanvas:getDimensions()
-  return (point.x - canvasWidth / 2) * GAME.canvasXScale + GAME.canvasX, (point.y - canvasHeight / 2) * GAME.canvasYScale + GAME.canvasY
+local function getSecondRowCenter()
+  return mouse.getCenter(menus.getShownRows(gameState.getTopScene()).menuItems[2])
 end
 
 ---@param bot ScriptBot
@@ -33,7 +24,7 @@ local function openRow(bot, entry)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   if not menus.isMainMenuNested() then
     bot:fail("this checkout's main menu isn't nested menus")
   end
@@ -58,7 +49,7 @@ return function(bot)
   end
 
   bot:tap("up", 10)
-  local rowX, rowY = toWindow(getSecondRowCenter())
+  local rowX, rowY = mouse.toWindow(getSecondRowCenter())
   love.event.push("mousemoved", rowX, rowY, 1, 1, false)
   bot:wait(10)
   bot:log("after moving the mouse onto Multiplayer, highlighted: " .. tostring(bot:getSelectedEntryLabel()))

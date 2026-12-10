@@ -15,6 +15,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 ---@field press string[]? buttons held down together: up, down, left, right, swap, raise
 ---@field frames integer? how many frames a press is held, 1 by default
 ---@field frame integer? the frame the step starts on; as soon as it can if absent
+---@field input string? a press's input character, which the driver works out from its buttons
 
 -- An even pace a viewer can follow; a frame trick that needs faster hands sets its own, 1 at the fastest
 local DEFAULT_PACE = 10
@@ -39,22 +40,29 @@ end
 ---@field held integer how many frames the current press has been held
 ---@field previous string the input given last frame
 ---@field problems string[] every step made on a later frame than the demo asked for
----@field pace integer the fewest frames from one move, swap or press to the next move or swap; a press itself is never held up by it, so a timed trick like a stealth keeps its frames
+---@field pace integer the fewest frames from one move, swap or press to the next move or swap; a press itself is never held
+--- up by it, so a timed trick like a stealth keeps its frames
 ---@field lastPress integer? the frame of the last move or swap, or the last frame of the last press
 ---@field heldByPace boolean? whether the pace kept the current swap waiting past its frame
-local DemoDriver = class(function(self, steps, pace)
-  self.steps = steps
-  self.pace = pace or DEFAULT_PACE
-  for _, step in ipairs(steps) do
-    if step.press then
-      step.input = pressInput(step.press)
+---@overload fun(steps: DemoStep[], pace: integer?): DemoDriver
+local DemoDriver = class(
+  ---@param self DemoDriver
+  ---@param steps DemoStep[]
+  ---@param pace integer? the fewest frames from one move, swap or press to the next move or swap, DEFAULT_PACE if not given
+  function(self, steps, pace)
+    self.steps = steps
+    self.pace = pace or DEFAULT_PACE
+    for _, step in ipairs(steps) do
+      if step.press then
+        step.input = pressInput(step.press)
+      end
     end
+    self.next = 1
+    self.held = 0
+    self.previous = KeyDataEncoding.idle
+    self.problems = {}
   end
-  self.next = 1
-  self.held = 0
-  self.previous = KeyDataEncoding.idle
-  self.problems = {}
-end)
+)
 
 ---@return boolean
 function DemoDriver:isDone()
@@ -116,11 +124,13 @@ function DemoDriver:getInput(stack)
       end
     elseif self.previous ~= KeyDataEncoding.swap and (swap.frame == nil or stack.clock >= swap.frame) then
       if swap.frame and stack.clock > swap.frame and self.heldByPace then
-        self.problems[#self.problems + 1] = string.format("swap %d at row %d column %d asked for frame %d but the pace of %d frames held it until frame %d",
-                                                          self.next, swap.row, swap.column, swap.frame, self.pace, stack.clock)
+        self.problems[#self.problems + 1] = string.format(
+          "swap %d at row %d column %d asked for frame %d but the pace of %d frames held it until frame %d",
+          self.next, swap.row, swap.column, swap.frame, self.pace, stack.clock)
       elseif swap.frame and stack.clock > swap.frame then
-        self.problems[#self.problems + 1] = string.format("swap %d at row %d column %d asked for frame %d but the cursor got there on frame %d",
-                                                          self.next, swap.row, swap.column, swap.frame, stack.clock)
+        self.problems[#self.problems + 1] = string.format(
+          "swap %d at row %d column %d asked for frame %d but the cursor got there on frame %d",
+          self.next, swap.row, swap.column, swap.frame, stack.clock)
       end
       self.heldByPace = nil
       input = KeyDataEncoding.swap

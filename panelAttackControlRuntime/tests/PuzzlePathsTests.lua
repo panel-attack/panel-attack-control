@@ -9,20 +9,20 @@ end
 -- "Classic Set 1" sits inside a category already called "Classic", and a path that repeated it
 -- would read classic/classic-set-1.
 local function testASetNamedAfterItsParentIsNotNamedTwice()
-  local path = puzzlePaths.setPath({"Classic", "Classic Set 1"})
+  local path = puzzlePaths.toSetPath({"Classic", "Classic Set 1"})
 
   assert(path == "classic/set-1", path)
 end
 
 local function testASetThatDoesNotRepeatItsParentKeepsItsWholeName()
-  local path = puzzlePaths.setPath({"Missions", "Advanced Techniques"})
+  local path = puzzlePaths.toSetPath({"Missions", "Advanced Techniques"})
 
   assert(path == "missions/advanced-techniques", path)
 end
 
 -- The parent's name is matched literally, so punctuation in it is not read as pattern syntax.
 local function testAParentWithPunctuationInItsNameIsStillTrimmedOff()
-  local path = puzzlePaths.setPath({"Classic (v2)", "Classic (v2) Set 1"})
+  local path = puzzlePaths.toSetPath({"Classic (v2)", "Classic (v2) Set 1"})
 
   assert(path == "classic-v2/set-1", path)
 end

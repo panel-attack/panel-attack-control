@@ -63,7 +63,7 @@ end
 
 return function(bot)
   local settle = tonumber(bot:getArg("settle", "45"))
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   fixSelections(bot)
   bot:wait(settle)
   bot:takeShot("00-MainMenuScene")

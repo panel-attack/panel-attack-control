@@ -42,7 +42,7 @@ end
 
 return function(bot)
   local entries = splitPathEntries(bot:getArg("path"))
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {"z"})
   for i = 1, #entries - 1 do

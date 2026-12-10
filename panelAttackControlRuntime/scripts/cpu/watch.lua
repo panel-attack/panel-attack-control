@@ -9,7 +9,7 @@
 --- @arg width  How wide training's blocks are, 6 by default
 --- @arg height  How tall training's blocks are, 12 by default
 --- @arg difficulty  Which challenge difficulty to play, 1 to 8, 6 by default: the first played at level 10
---- @arg strength  How strongly it plays, a name from Difficulty.NAMES, or two separated by a comma for a seat each; full strength by default
+--- @arg strength  How strongly it plays, a name from Difficulty.NAMES, or two, comma separated, for a seat each; full by default
 --- @arg shot  Seconds into the first match to take a screenshot and end the watch there
 --- @arg continues  How many continues a challenge run may spend before the watch ends, 10 by default
 --- @flag solution  Play the first puzzle's recorded solution through the client instead of the CPU
@@ -45,7 +45,7 @@ local function readyUp(bot, sceneName)
 end
 
 -- Starts a puzzle set from the menu rather than walking the cursor onto it. The set entries are
--- labelled with their localized names, so a script that navigated by text would find them in
+-- labeled with their localized names, so a script that navigated by text would find them in
 -- English and nowhere else.
 ---@param bot ScriptBot
 ---@param setName string
@@ -101,7 +101,7 @@ local function startChallenge(bot, sceneName)
 end
 
 -- Ends the watch when a stack is not playing the level it was put on, so a match is never watched
--- with its number right and its colours, speed and health from another level.
+-- with its number right and its colors, speed and health from another level.
 ---@param bot ScriptBot
 local function checkLevel(bot)
   local level = cpuRun.getNumberArg(bot, "level", STANDARD_LEVEL)
@@ -162,7 +162,8 @@ local MODES = {
               game = menus.getTrainingGameSceneName(), start = startTraining},
   challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenuScene", rematch = "CharacterSelectChallengeScene",
                game = "Game1pChallengeScene", start = startChallenge, over = findChallengeEnd},
-  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2pScene", game = "GameBaseScene", start = startLocalVersus},
+  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2pScene", game = "GameBaseScene",
+               start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",
     setup = "PuzzleMenuScene",

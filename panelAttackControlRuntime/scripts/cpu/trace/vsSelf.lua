@@ -1,12 +1,14 @@
 --- Trace a CPU through one vs self game, plan by plan
---- Logs every plan the CPU commits with the frames of input it queues and the allowance left when it was queued, every chain it ends, and the board at each plan from a chosen frame on. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
+--- Logs every plan the CPU commits with the frames of input it queues and the allowance left when it was queued, every
+--- chain it ends, and the board at each plan from a chosen frame on. STATE_BASED_CPU_TRACE has the state-based CPU
+--- print every ranking.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @required seed  The seed the game is dealt from, as cpu/vsSelf prints it
 --- @arg frames  How long to play at most, 7200 by default
 --- @arg level  The level it plays at, 10 by default
 --- @arg from  The frame from which the board is logged at every plan, never by default
 --- @arg detail  A frame range, such as 2270-2360, over which the queue and the press are logged every frame
---- @arg cell  A row,col such as 7,1 whose neighbourhood is logged with the detail, with the cursor
+--- @arg cell  A row,col such as 7,1 whose neighborhood is logged with the detail, with the cursor
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")

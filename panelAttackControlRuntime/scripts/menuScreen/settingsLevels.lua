@@ -21,7 +21,7 @@ local function openRow(bot, entry)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local language = bot:getArg("language")
   if language then
     GAME:setLanguage(language)

@@ -82,7 +82,7 @@ local function watchPuzzle(bot, entry, index)
   scene = gameState.getTopScene()
 
   return tostring(scene and scene.text or "no verdict"),
-         table.concat(solutionReplay.toGoals(scene.match.stacks[1].engine.tally), ", ")
+         table.concat(solutionReplay.toGoals(gameState.getCurrentMatch().stacks[1].engine.tally), ", ")
 end
 
 return function(bot)

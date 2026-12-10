@@ -42,6 +42,7 @@ return function(bot)
       worst[#worst + 1] = {densest, name}
     end
     table.sort(worst, function(a, b) return a[1] > b[1] end)
-    bot:log(string.format("densest windows of %d frames: %d (%s), %d (%s), %d (%s)", window, worst[1][1], worst[1][2], worst[2][1], worst[2][2], worst[3][1], worst[3][2]))
+    bot:log(string.format("densest windows of %d frames: %d (%s), %d (%s), %d (%s)", window, worst[1][1], worst[1][2], worst[2][1],
+                          worst[2][2], worst[3][1], worst[3][2]))
   end)
 end

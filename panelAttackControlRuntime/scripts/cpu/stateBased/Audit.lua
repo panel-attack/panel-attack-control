@@ -6,6 +6,7 @@
 -- plan is played and its claims counted, and nothing about the play changes: no pass is charged and the frame is never
 -- handed back, the routes it works out draw from a generator that is put back afterwards, and it plays on a shadow of its
 -- own. It spends far more of a frame than any decision may, so the harness lifts the thinking limit for it.
+local class = require("common.lib.class")
 local CPU_MODULES = "common.engine.computerPlayers.StateBasedCPU."
 local Board = require(CPU_MODULES .. "Board")
 local Chains = require(CPU_MODULES .. "Chains")
@@ -32,6 +33,13 @@ local RUNNING_EXAMPLES = 6
 -- What standing still is pressed with.
 local NO_PRESSES = {}
 
+-- What a plan held for the live board waits with: an idle a frame, one more than the wait may run, so a wait past
+-- PROJECTION_FRAMES is told apart from one that ends on its last frame.
+local HELD_IDLES = {}
+for index = 1, PROJECTION_FRAMES + 2 do
+  HELD_IDLES[index] = KeyDataEncoding.idle
+end
+
 -- What each of PanelRoute's words is in the engine's own encoding.
 local ENCODED = {
   [PanelRoute.IDLE] = KeyDataEncoding.idle,
@@ -50,15 +58,27 @@ local ENCODED = {
 ---showed outranking the first it played, written out
 ---@field outranked integer plans the engine showed beating the highest ranked one it played, for no more swaps
 ---@field shadow SbShadow?
-local Audit = {}
-Audit.__index = Audit
-
----@param watch StateBasedCPUWatch
----@return StateBasedCPUAudit
-function Audit.new(watch)
-  return setmetatable({watch = watch, tallies = {}, examples = {}, outranked = 0, copy = {}, primed = {}, queued = {}, encoded = {},
-                       held = {}}, Audit)
-end
+---@field copy table a rollback copy of the game's board at the ranking
+---@field primed table that copy run on to the board the queue leads to
+---@field queued string[] the queue's presses the copy is run on with
+---@field encoded string[] the presses of the plan being played, in the engine's encoding
+---@field held table the copy a plan held for the live board is pressed from
+---@overload fun(watch: StateBasedCPUWatch): StateBasedCPUAudit
+local Audit = class(
+  ---@param self StateBasedCPUAudit
+  ---@param watch StateBasedCPUWatch
+  function(self, watch)
+    self.watch = watch
+    self.tallies = {}
+    self.examples = {}
+    self.outranked = 0
+    self.copy = {}
+    self.primed = {}
+    self.queued = {}
+    self.encoded = {}
+    self.held = {}
+  end
+)
 
 ---@param into table
 ---@param from table
@@ -97,13 +117,20 @@ local function getClaimedWithTheRise(answer, board, inputs, pressedAt, stack)
   return claimed
 end
 
+---One swap written out the way the audit's report and a trace print it.
+---@param move SbMove
+---@return string
+function Audit.describeMove(move)
+  return string.format("(r%d c%d->%d)", move.row, move.fromCol, move.toCol)
+end
+
 ---A plan's swaps written out for the report.
 ---@param answer SbMoveSequence
 ---@return string
 local function describeMoves(answer)
   local moves = {}
   for _, move in ipairs(answer.moves) do
-    moves[#moves + 1] = string.format("(r%d c%d->%d)", move.row, move.fromCol, move.toCol)
+    moves[#moves + 1] = Audit.describeMove(move)
   end
 
   return table.concat(moves)
@@ -125,16 +152,23 @@ function Audit:holdUntilPressed(cpu, board, answer, primed, at)
   if not cpu:liveBoardHolds(relied) then
     return primed, nil, nil
   end
-  local pressedOn, quiet = Shadow.holdUntil(self.shadow, primed, at, self.held, PROJECTION_FRAMES, function(stack)
+  -- The board is run on with idles from the primed copy, and the run is stopped on the first frame the board holds what
+  -- the plan relies on. Stopped, Shadow.prime keeps nothing, and the shadow's stack stands on that frame.
+  local stack = self.shadow.stack
+  local holds = false
+  Shadow.prime(self.shadow, primed, at, HELD_IDLES, self.held, function()
     local engine = Board.fromStack(stack)
-    local holds = Board.holdsAtThePress(stack, engine, relied)
+    holds = Board.holdsAtThePress(stack, engine, relied)
     Board.release(engine)
-    return holds
-  end, function()
-    return true
+    return not holds
   end)
+  if not holds then
+    return primed, nil, nil
+  end
+  Shadow.keep(self.shadow, self.held)
+  local quiet = not stack:hasActivePanels() and (stack.chain_counter or 0) == 0 and Board.standsRead(stack)
 
-  return self.held, pressedOn, quiet
+  return self.held, stack.clock, quiet
 end
 
 ---The engine's chain counter peak with nothing pressed from a copy, which is what a running chain reaches alone.
@@ -194,7 +228,7 @@ end
 ---@param from table the copy it is pressed from
 ---@param at integer the frame that copy stands on
 ---@param quiet boolean? whether the board is standing still then
----@param hidden table<integer, boolean> the colours not shown
+---@param hidden table<integer, boolean> the colors not shown
 ---@param cursorAgrees boolean whether the routes are aimed from where the engine leaves the cursor
 ---@return SbWorth? actual what the engine made of it, where it was played from a standing board
 ---@return integer? pressedOn the frame it was pressed on
@@ -228,10 +262,8 @@ function Audit:playOne(cpu, decision, answer, index, from, at, quiet, hidden, cu
   end
   ---@cast pressedOn -nil
   copyInto(self.encoded, inputs, ENCODED)
-  local unbounded = function()
-    return true
-  end
-  local actual = Shadow.replayWorth(self.shadow, from, pressedOn, self.encoded, answer.swaps, unbounded, hidden)
+  local actual = Shadow.replayWorth(self.shadow, from, pressedOn, self.encoded, answer.swaps, Claims.shouldContinueReplay,
+                                    hidden)
   if not actual then
     return nil
   end
@@ -242,7 +274,7 @@ function Audit:playOne(cpu, decision, answer, index, from, at, quiet, hidden, cu
   else
     tally.cursorWrong = tally.cursorWrong + 1
   end
-  local alone = not pressedQuiet and self:measurePeakAlone(from, pressedOn, unbounded, hidden)
+  local alone = not pressedQuiet and self:measurePeakAlone(from, pressedOn, Claims.shouldContinueReplay, hidden)
   ClaimAudit.count(tally, answer, claimed, actual, pressedQuiet == true, reading.live, alone or nil)
   if alone then
     self:keepRunningMiss(answer, claimed, actual, alone, index, pressedOn)
@@ -269,7 +301,7 @@ function Audit:onRanked(cpu, decision)
   self.shadow = self.shadow or Shadow.build(cpu.match, cpu.stack)
   local seed, passes = cpu.pacing.seed, Board.passes
   Shadow.save(cpu.match, cpu.stack, self.copy)
-  -- A block's revealed panels are colourless to every plan made here until shown, so none of them is counted standing:
+  -- A block's revealed panels are colorless to every plan made here until shown, so none of them is counted standing:
   -- those not shown when the board was read, frames before this copy, and those of a block that came down since.
   local hidden = {}
   Claims.collectHiddenColors(cpu.stack, hidden)
@@ -279,9 +311,7 @@ function Audit:onRanked(cpu, decision)
   -- A live plan is made with the cursor where it stands, and is audited from there: while the head of the queue is held
   -- its presses are not going out, and replayed first they put the plan a queue's length late and the cursor elsewhere.
   copyInto(self.queued, reading.live and NO_PRESSES or cpu.plannedInputs)
-  local at, quiet = Shadow.prime(self.shadow, self.copy, cpu.stack.clock, self.queued, self.primed, function()
-    return true
-  end)
+  local at, quiet = Shadow.prime(self.shadow, self.copy, cpu.stack.clock, self.queued, self.primed, Claims.shouldContinueReplay)
   if at then
     -- Routes aimed from a cursor other than the one the engine leaves would have every swap aimed a cell out.
     local cursorAgrees = self.shadow.stack.cur_row == reading.cursor.row and self.shadow.stack.cur_col == reading.cursor.col

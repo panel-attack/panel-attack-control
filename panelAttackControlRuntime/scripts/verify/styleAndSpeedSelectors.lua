@@ -28,7 +28,7 @@ local function switchStyle(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {KEYS.swap})
 

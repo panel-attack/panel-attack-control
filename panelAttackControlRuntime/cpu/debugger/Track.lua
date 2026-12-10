@@ -7,6 +7,26 @@ local ChallengeModePlayer = require("client.src.ChallengeModePlayer")
 local GameModes = require("common.data.GameModes")
 local Recorder = require("tools.panelAttackControlRuntime.cpu.debugger.Recorder")
 
+-- Who plays a seat. player: a person, played live in the debugger; champion: the league's sealed champion; entry: a
+-- league entry named by the track; working: the checkout's folder the debugger's --cpu names; recorded: a seat of a
+-- replay file, whoever played it
+---@alias DebuggerParticipant "player"|"champion"|"entry"|"working"|"recorded"
+
+-- One column of the open item: who plays each stack of its match
+---@class TrackSpec
+---@field name string the column's header, e.g. "You", "Modem-36", "Working copy"
+---@field seats DebuggerParticipant[] one per stack of the match, in seat order
+---@field entries table<integer, string>? the league entry each "entry" or "recorded" seat plays as, by seat
+
+-- live: the player is playing it; failed: recording raised an error, the track's failure says what
+---@alias TrackStatus "waiting"|"recording"|"live"|"ready"|"failed"
+
+-- How a recorded game ended
+---@class TrackResult
+---@field outcome "solved"|"lost"|"won"|"draw"|"timeout"
+---@field frame integer the frame the result was decided on
+---@field winnerSeat integer? the winning seat, for a game of more than one seat
+
 -- One run of the open item by one participant: records while it is new, then plays its recorded inputs
 -- back to any frame. Seeking restores the nearest keyframe and simulates forward, so rewind is not
 -- limited to the rollback ring.

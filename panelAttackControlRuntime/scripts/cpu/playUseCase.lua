@@ -1,5 +1,7 @@
 --- Open a use case puzzle for a person to play, and log what they pressed as a Solution
---- Walks to the puzzle menu and waits there for a device to be claimed - press a button on the controller you want. The puzzle then opens as it would from the menu. Every attempt is logged as won or lost with its inputs compressed the way a puzzle file's Solution is. Close the game to end.
+--- Walks to the puzzle menu and waits there for a device to be claimed - press a button on the controller you want. The
+--- puzzle then opens as it would from the menu. Every attempt is logged as won or lost with its inputs compressed the
+--- way a puzzle file's Solution is. Close the game to end.
 --- @arg file  The puzzle file, tools/panelAttackControlRuntime/cpu/useCases/ModemBlockStagedUseCases.json by default
 --- @arg puzzle  Which puzzle of its first set, 1 by default
 --- @arg level  The level it is played at, 10 by default

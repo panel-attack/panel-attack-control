@@ -1,8 +1,10 @@
 --- Open the CPU debugger: watch any CPU game or puzzle frame by frame, read its plans, cut puzzles
---- Picks a mission, challenge stage, vs battle, solo game or online replay from a tree and plays you, the league champion and the working copy side by side. The command runs until the debugger is left with escape.
+--- Picks a mission, challenge stage, vs battle, solo game or online replay from a tree and plays you, the league
+--- champion and the working copy side by side. The command runs until the debugger is left with escape.
 --- @arg open  A tree id to open straight away, e.g. missions/cpu/bridge/1
 --- @required cpu  The folder under common/engine/computerPlayers the working copy plays
---- @arg marks  A file of missions or games to badge in the tree, one per line: the set name and index as cpu/missions prints them ("puzzle_set_name_novice_clear_puzzles_1#9") or a tree id ("challenge/8/3/20"), a tab, then the badge
+--- @arg marks  A file of missions or games to badge in the tree, one per line: the set name and index as cpu/missions
+---   prints them ("puzzle_set_name_novice_clear_puzzles_1#9") or a tree id ("challenge/8/3/20"), a tab, then the badge
 --- @arg shotAfter  How many frames --shot waits once the debugger is shown, 60 by default
 --- @flag shot  Screenshot the debugger once it has been shown for a while and leave it, for automated checks
 local DebuggerScene = require("tools.panelAttackControlRuntime.cpu.debugger.DebuggerScene")

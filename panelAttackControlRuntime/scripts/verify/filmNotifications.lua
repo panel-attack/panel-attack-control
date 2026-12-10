@@ -6,6 +6,7 @@
 --- @required clip screenshot, copy, stack or sceneChange
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local LEAD_FRAMES = 40
 local TAIL_FRAMES = 40
@@ -30,7 +31,7 @@ local function copyStack(bot)
 end
 
 local function filmScreenshot(bot, film)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   film:start("Main menu")
   bot:wait(LEAD_FRAMES)
   film.caption = "F2 takes a screenshot: the notification slides in from the right, holds and slides back out"
@@ -39,7 +40,7 @@ local function filmScreenshot(bot, film)
 end
 
 local function filmCopy(bot, film)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
@@ -51,7 +52,7 @@ local function filmCopy(bot, film)
 end
 
 local function filmStack(bot, film)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   film:start("Main menu")
   bot:wait(LEAD_FRAMES)
   film.caption = "F2 pressed five times: three notifications slide in one after another, the other two wait their turn"
@@ -64,7 +65,7 @@ local function filmStack(bot, film)
 end
 
 local function filmSceneChange(bot, film)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   -- the replays entry is highlighted before filming, as the main menu does not move along its rows on the film's clock
   local entry = "mm_replay_browser"
   if menus.isMainMenuNested() then
@@ -100,7 +101,7 @@ return function(bot)
   if not clip then
     bot:fail("--clip must be screenshot, copy, stack or sceneChange")
   end
-  os.execute("mkdir -p '" .. out .. "'")
+  diskFiles.makeDirectory(out)
   local tsv = io.open(out .. "/frames.tsv", "w")
   local film = {recording = false, frame = 0, caption = ""}
   -- holding the clock from the start would keep the game from claiming a device in character select

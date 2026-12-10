@@ -9,6 +9,7 @@ local Puzzle = require("common.engine.Puzzle")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local json = require("common.lib.dkjson")
 local logger = require("common.lib.logger")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local PuzzleQueue = {}
 
@@ -18,7 +19,8 @@ PuzzleQueue.BUILT_MISSIONS = cpuRun.BUILT_MISSIONS
 -- where a file about to be written is loaded with the game's loader first, in the save directory
 PuzzleQueue.CHECK_FILE = "debuggerPuzzleQueueCheck.json"
 PuzzleQueue.README = "A puzzle cut in the CPU debugger. Agree the puzzle and its set with the reviewer, then "
-  .. "PuzzleQueue.finish(path, set, help description) puts it in client/tests/StateBasedCPUMissions/BuiltMissions.json and removes this file; "
+  .. "PuzzleQueue.finish(path, set, help description) puts it in client/tests/StateBasedCPUMissions/BuiltMissions.json "
+  .. "and removes this file; "
   .. "see 'Working the queue' in debugger/DESIGN.md."
 
 -- the order an entry's keys are written in, as the file's own entries read
@@ -46,9 +48,7 @@ function PuzzleQueue.findRealPath(lovePath)
   end
   for _, relative in ipairs({lovePath, (lovePath:gsub("^tools/", "")), (lovePath:gsub("^tools/panelAttackControlRuntime/", ""))}) do
     local path = directory .. "/" .. relative
-    local handle = io.open(path, "r")
-    if handle then
-      handle:close()
+    if diskFiles.doesFileExist(path) then
       return path
     end
   end
@@ -69,69 +69,25 @@ function PuzzleQueue.queueDirectory()
   return assert(PuzzleQueue.findRealPath(useCases), "cannot find " .. useCases .. " on disk") .. "/queue"
 end
 
----@param path string
----@return string? text
-local function readFile(path)
-  local handle = io.open(path, "r")
-  if not handle then
-    return nil
-  end
-  local text = handle:read("*a")
-  handle:close()
-
-  return text
-end
-
----@param path string
----@param text string
----@return boolean written
-local function writeFile(path, text)
-  local handle = io.open(path, "w")
-  if not handle then
-    return false
-  end
-  handle:write(text)
-  handle:close()
-
-  return true
-end
-
----@param path string
----@return boolean
-local function exists(path)
-  local handle = io.open(path, "r")
-  if handle then
-    handle:close()
-  end
-
-  return handle ~= nil
-end
-
----@param path string
----@return string
-local function quote(path)
-  return "'" .. path:gsub("'", "'\\''") .. "'"
-end
-
--- Writes a draft as <yyyymmdd-hhmmss>-<slug>.json in the queue folder
+-- Writes a draft as <yyyymmdd-hhmmss>-<slug>.json in the queue folder, "cut" standing in for a missing or empty slug
 ---@param draft table PuzzleDraft
 ---@param directory string? the folder on disk, the queue folder by default
 ---@return string? path nil when it could not be written
 function PuzzleQueue.writeDraft(draft, directory)
   directory = directory or PuzzleQueue.queueDirectory()
-  if not exists(directory) then
-    os.execute("mkdir -p " .. quote(directory))
+  if not diskFiles.doesFileExist(directory) then
+    diskFiles.makeDirectory(directory)
   end
-  local stem = directory .. "/" .. os.date("%Y%m%d-%H%M%S") .. "-" .. (draft.slug or "cut")
+  local stem = directory .. "/" .. os.date("%Y%m%d-%H%M%S") .. "-" .. ((draft.slug or "") ~= "" and draft.slug or "cut")
   local path = stem .. ".json"
   local copy = 2
-  while exists(path) do
+  while diskFiles.doesFileExist(path) do
     path = stem .. "-" .. copy .. ".json"
     copy = copy + 1
   end
   draft.readme = PuzzleQueue.README
   local text = json.encode(draft, {indent = true, keyorder = DRAFT_KEYS})
-  if not writeFile(path, text .. "\n") then
+  if not diskFiles.writeFile(path, text .. "\n") then
     logger.warn("cannot write the puzzle draft " .. path)
     return nil
   end
@@ -143,7 +99,7 @@ end
 ---@param path string
 ---@return table? draft
 function PuzzleQueue.readDraft(path)
-  local text = readFile(path)
+  local text = diskFiles.readFile(path)
   local draft = text and json.decode(text)
 
   return type(draft) == "table" and draft or nil
@@ -155,19 +111,7 @@ end
 function PuzzleQueue.listDrafts(directory)
   directory = directory or PuzzleQueue.queueDirectory()
   local drafts = {}
-  local listing = io.popen("ls -1 " .. quote(directory) .. " 2>/dev/null")
-  if not listing then
-    return drafts
-  end
-  local names = {}
-  for name in listing:lines() do
-    if name:match("%.json$") then
-      names[#names + 1] = name
-    end
-  end
-  listing:close()
-  table.sort(names)
-  for _, name in ipairs(names) do
+  for _, name in ipairs(diskFiles.listFileNames(directory, "%.json$")) do
     local draft = PuzzleQueue.readDraft(directory .. "/" .. name)
     if draft then
       drafts[#drafts + 1] = {path = directory .. "/" .. name, draft = draft}
@@ -596,7 +540,7 @@ function PuzzleQueue.appendToSet(puzzle, setName, file, setDescription, allowUnr
       .. " (Missions > CPU and cpu/missions); take the keys out of the draft, or allow it with --allowUnread", {}
   end
   file = file or PuzzleQueue.getBuiltMissionsFile()
-  local text = readFile(file)
+  local text = diskFiles.readFile(file)
   if not text then
     return nil, "cannot read " .. file
   end
@@ -611,7 +555,7 @@ function PuzzleQueue.appendToSet(puzzle, setName, file, setDescription, allowUnr
   if loaded.stack ~= (puzzle.Stack:gsub("%s+", "")) then
     return nil, "the loaded puzzle's stack is not the one added", warnings
   end
-  if not writeFile(file, updated) then
+  if not diskFiles.writeFile(file, updated) then
     return nil, "cannot write " .. file, warnings
   end
 
@@ -670,7 +614,7 @@ end
 ---@return string? problem
 function PuzzleQueue.setSolution(setName, index, solution, file)
   file = file or PuzzleQueue.getBuiltMissionsFile()
-  local text = readFile(file)
+  local text = diskFiles.readFile(file)
   if not text then
     return false, "cannot read " .. file
   end
@@ -689,7 +633,7 @@ function PuzzleQueue.setSolution(setName, index, solution, file)
   if unsolved then
     return false, unsolved
   end
-  if not writeFile(file, updated) then
+  if not diskFiles.writeFile(file, updated) then
     return false, "cannot write " .. file
   end
 

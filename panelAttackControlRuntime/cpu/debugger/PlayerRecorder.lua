@@ -72,9 +72,8 @@ function PlayerRecorder:isLive()
 end
 
 -- Plays and records one live frame
----@param dt number
 ---@return boolean done
-function PlayerRecorder:update(dt)
+function PlayerRecorder:update()
   if not self:isLive() then
     return self.done
   end

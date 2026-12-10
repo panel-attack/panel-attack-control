@@ -7,7 +7,9 @@
 --- @arg board verticalInsert (the default), horizontalInsert, slide, holeSlide (the horizontal insert's board with the
 --- panel swapped into the bottom of the hole), stealth, catch, groundedCatch, tornado or shogun
 local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local puzzleGames = require("tools.panelAttackControlRuntime.scripts.lib.puzzleGames")
 
 local SET_NAME = "Achievement Frame Trick Check"
 -- the plans' waits are timed to this level's pop and hover times
@@ -117,27 +119,6 @@ local function writePuzzleSet(board, swaps)
   love.filesystem.write("puzzles/AchievementFrameTrickCheck.json", json.encode(file))
 end
 
--- Which keyboard configuration the puzzle's player holds
----@param bot ScriptBot
----@return table keys
-local function getClaimedKeys(bot)
-  local player = GAME.battleRoom and GAME.battleRoom.players[1]
-  for index, configuration in ipairs(GAME.input.inputConfigurations) do
-    if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
-      return menus.PLAYER_KEYS[index]
-    end
-  end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
-  return menus.PLAYER_KEYS[1]
-end
-
----@return Stack?
-local function getEngineStack()
-  local scenes = GAME.navigationStack.scenes
-  local match = scenes[#scenes].match
-  return match and match.stacks[1] and match.stacks[1].engine
-end
-
 -- Presses each of the plan's keys for one frame, on the frame before the stack reads input for its clock
 ---@param bot ScriptBot
 ---@param keys table
@@ -179,12 +160,6 @@ local function choosePuzzleLevel(bot, keys)
   bot:fail("the puzzle level stayed " .. tostring(bot:getConfig("puzzle_level")) .. " instead of " .. PUZZLE_LEVEL)
 end
 
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
-
 return function(bot)
   local boardName = bot:getArg("board") or "verticalInsert"
   local board = BOARDS[boardName]
@@ -192,22 +167,20 @@ return function(bot)
     bot:fail("no board " .. boardName)
   end
   local presses, swaps = toPresses(board.plan)
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
+  achievements.forgetUnlocks()
   writePuzzleSet(board, swaps)
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = getClaimedKeys(bot)
+  local keys = menus.getClaimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   -- the set's level slider only reads the Left and Right of a keyboard no player holds
   choosePuzzleLevel(bot, menus.PLAYER_KEYS[3 - menus.getClaimedKeyboardIndex(bot)])
   menus.chooseEntry(bot, loc("start"), true)
   -- waiting for the scene's name returned as late as clock 10, past a plan's first press, so wait for the stack itself
-  bot:waitForState(function() return getEngineStack() ~= nil end, menus.SCENE_FRAMES)
-  local stack = getEngineStack()
+  bot:waitForState(function() return puzzleGames.getEngineStack() ~= nil end, menus.SCENE_FRAMES)
+  local stack = puzzleGames.getEngineStack()
   bot:log("puzzle stack found at clock " .. tostring(stack and stack.clock) .. " in " .. tostring(bot:getSceneName()))
   if not stack then
     bot:fail("the puzzle has no stack: " .. bot:summarizeState())
@@ -221,7 +194,7 @@ return function(bot)
   playPresses(bot, keys, stack, presses)
   bot:takeShot(boardName .. "-played")
   bot:log("swaps at clocks " .. table.concat(swapClocks, ", ") .. " after the plan")
-  if readSavedUnlocks()[board.achievements[1]] then
+  if achievements.readSavedUnlocks()[board.achievements[1]] then
     bot:fail(board.achievements[1] .. " was saved before the puzzle ended")
   end
 
@@ -231,14 +204,9 @@ return function(bot)
     bot:fail("the puzzle never ended: " .. bot:summarizeState())
   end
   bot:takeShot(boardName .. "-result")
-  local unlocked = readSavedUnlocks()
-  local ids = {}
-  for id in pairs(unlocked) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
+  local unlocked = achievements.readSavedUnlocks()
   bot:log("swaps at clocks " .. table.concat(swapClocks, ", ") .. "; result " .. tostring(bot:getState().resultText)
-          .. ", unlocked: " .. table.concat(ids, ", "))
+          .. ", unlocked: " .. achievements.listUnlockedIds(unlocked))
   local expected = {}
   for _, id in ipairs(board.achievements) do
     expected[id] = true

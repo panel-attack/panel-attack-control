@@ -7,8 +7,8 @@
 --- @arg start  How many seeds to skip first, 0 by default
 --- @arg level  The level both play at, 10 by default
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
---- @arg stacks  An absolute file to write one tab separated line per stack to, how each side played, and the mean rows each
----               side held to the log
+--- @arg stacks  An absolute file to write one tab separated line per stack to, how each side played, and the mean rows
+---   each side held to the log
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")

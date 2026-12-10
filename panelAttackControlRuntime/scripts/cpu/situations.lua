@@ -22,9 +22,11 @@ return function(bot)
           for index, at in ipairs(result.landings) do
             landings[index] = at .. "+" .. tostring(result.answeredIn[index] or "never")
           end
-          bot:log("         score " .. result.score .. ", first break took " .. tostring(result.firstBreakTook) .. ", landings " .. table.concat(landings, " "))
-          bot:log(string.format("  %-6s %-5s %5d frames  block=%4d landed=%s broke=%s  %s", result.passed and "pass" or "FAIL", result.alive and "lived" or "died", result.frames,
-                                result.garbageCleared, tostring(result.landedAt), tostring(result.brokeAt), variation.name))
+          bot:log("         score " .. result.score .. ", first break took " .. tostring(result.firstBreakTook) .. ", landings "
+                  .. table.concat(landings, " "))
+          bot:log(string.format("  %-6s %-5s %5d frames  block=%4d landed=%s broke=%s  %s", result.passed and "pass" or "FAIL",
+                                result.alive and "lived" or "died", result.frames, result.garbageCleared, tostring(result.landedAt),
+                                tostring(result.brokeAt), variation.name))
         end
         bot:log(string.format("%s: %s passed %d of %d", situation.name, name, lived, played))
       end

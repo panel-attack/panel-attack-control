@@ -14,7 +14,7 @@ local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local HINT_FRAMES = 60 * 10
 local SETTLE_FRAMES = 30
 
--- Starts the puzzle from the menu by its set's index path; set entries are labelled with localized names
+-- Starts the puzzle from the menu by its set's index path; set entries are labeled with localized names
 ---@param bot ScriptBot
 ---@param setName string
 ---@param puzzleIndex integer
@@ -35,7 +35,7 @@ return function(bot)
   local row = tonumber(bot:getArg("row", "1"))
   local column = tonumber(bot:getArg("column", "1"))
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   startPuzzle(bot, setName, puzzleIndex)

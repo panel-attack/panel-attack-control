@@ -3,13 +3,13 @@
 -- presses the buttons, this decides where the cursor should go, which is the only part worth
 -- testing and the only part that is hard to get right.
 -- It plays the way a beginner does. Take a match that is one swap away; otherwise walk three of a
--- colour together along a row, or up into one column. A board that has been played for a while has
+-- color together along a row, or up into one column. A board that has been played for a while has
 -- none of the first kind left - the bot eats those as they appear - so most of its game is the
 -- column work: a panel can never change row, but it can change column, so a column match is built
 -- out of panels that each arrive along their own row.
 -- Chains and combos happen out of that by accident rather than by design.
 ---@class CpuGridCell
----@field color integer 0 is empty, 1-8 are matchable colours, 9 is colourless garbage
+---@field color integer 0 is empty, 1-8 are matchable colors, 9 is colorless garbage
 ---@field state string the panel state, see Panel.lua
 ---@field isGarbage boolean? garbage panels can never be swapped
 
@@ -25,13 +25,13 @@
 ---@class CpuSwap
 ---@field row integer the row to swap in
 ---@field col integer the left of the two columns to swap, so the cursor sits exactly here
----@field leftColor integer the colour that has to be at col for this swap to still be the planned one
----@field rightColor integer the colour that has to be at col + 1
+---@field leftColor integer the color that has to be at col for this swap to still be the planned one
+---@field rightColor integer the color that has to be at col + 1
 
 ---@class CpuPlan
 ---@field kind string "match" for a swap that clears panels now, "setup" and "column" for ones that
 --- work towards clearing them later along a row and up a column, "pair" for one that stacks two of
---- a colour so a column can be built at all, "flatten" for one that levels the columns so setups
+--- a color so a column can be built at all, "flatten" for one that levels the columns so setups
 --- become possible again, "idle" when there is nothing worth doing
 ---@field swaps CpuSwap[] the swaps to perform in order, empty when idle
 
@@ -42,7 +42,7 @@ local CpuPlanner = {}
 local MATCH_LENGTH = 3
 -- how many rows the bot leaves free above the stack before it stops pulling new rows up
 local RAISE_HEADROOM_ROWS = 3
--- colours 1 to 7 are the regular panels and 8 is shock, see Panel.allPossibleColorsArray
+-- colors 1 to 7 are the regular panels and 8 is shock, see Panel.allPossibleColorsArray
 local MAX_MATCHABLE_COLOR = 8
 -- Panel states in which a panel sits still and counts towards a match, see checkMatches.canMatch.
 -- Everything else is mid animation: it is either about to move somewhere else or about to vanish,
@@ -59,7 +59,7 @@ function CpuPlanner.getCell(grid, row, col)
   return cells and cells[col]
 end
 
--- Whether a panel is sitting still, has a colour and would count towards a match right now
+-- Whether a panel is sitting still, has a color and would count towards a match right now
 ---@param cell CpuGridCell?
 ---@return boolean
 function CpuPlanner.isSettled(cell)
@@ -106,7 +106,7 @@ function CpuPlanner.canSwap(grid, row, col)
   return true
 end
 
--- Reads a colour out of the grid as it would be after the given swap, which is how a candidate
+-- Reads a color out of the grid as it would be after the given swap, which is how a candidate
 -- swap is judged without copying the whole grid for every one of the thirty odd candidates
 ---@param grid CpuGrid
 ---@param swap CpuSwap
@@ -123,7 +123,7 @@ local function getCellAfterSwap(grid, swap, row, col)
   return CpuPlanner.getCell(grid, row, col)
 end
 
--- Counts how many settled panels of the same colour meet at a position, walking both ways along
+-- Counts how many settled panels of the same color meet at a position, walking both ways along
 -- one axis the way the engine's own match check does
 ---@param grid CpuGrid
 ---@param swap CpuSwap
@@ -154,7 +154,7 @@ local function runLength(grid, swap, row, col, rowStep, colStep)
   return length
 end
 
--- Whether a swap would put three of a colour in a line, horizontally or vertically.
+-- Whether a swap would put three of a color in a line, horizontally or vertically.
 -- Only the two panels the swap moves need looking at: nothing else on the grid changed.
 ---@param grid CpuGrid
 ---@param swap CpuSwap
@@ -212,13 +212,13 @@ local function planGatheringSwaps(row, columns, target)
       local to = targets[index]
       if from ~= to then
         local step = to > from and 1 or -1
-        local neighbour = from + step
+        local neighbor = from + step
         -- two of the triple never swap with each other: that would undo the gathering it is doing
-        if neighbour == positions[index - 1] or neighbour == positions[index + 1] then
+        if neighbor == positions[index - 1] or neighbor == positions[index + 1] then
           return swaps
         end
-        swaps[#swaps + 1] = {row = row, col = math.min(from, neighbour), leftColor = 0, rightColor = 0}
-        positions[index] = neighbour
+        swaps[#swaps + 1] = {row = row, col = math.min(from, neighbor), leftColor = 0, rightColor = 0}
+        positions[index] = neighbor
         moved = true
       end
     end
@@ -227,8 +227,8 @@ local function planGatheringSwaps(row, columns, target)
   return swaps
 end
 
--- Where each colour sits in a row, indexed by colour so the search over them keeps a fixed order.
--- Iterating a colour keyed table instead would let the same board produce a different plan from
+-- Where each color sits in a row, indexed by color so the search over them keeps a fixed order.
+-- Iterating a color keyed table instead would let the same board produce a different plan from
 -- one look to the next, and a bot that changes its mind every frame never finishes anything.
 ---@param grid CpuGrid
 ---@param row integer
@@ -265,9 +265,9 @@ local function isRowShufflable(grid, row, fromColumn, toColumn)
   return true
 end
 
--- The shortest sequence of swaps that brings three of one colour together somewhere in a row.
--- Every colour and every run of three of it is tried, not just the first three panels that happen
--- to share a colour: on a ragged board most candidates are unreachable across a gap, and giving up
+-- The shortest sequence of swaps that brings three of one color together somewhere in a row.
+-- Every color and every run of three of it is tried, not just the first three panels that happen
+-- to share a color: on a ragged board most candidates are unreachable across a gap, and giving up
 -- on the row at the first one leaves the bot standing still on a row it could have played.
 ---@param grid CpuGrid
 ---@param row integer
@@ -334,7 +334,7 @@ local function recordExpectedColors(grid, row, swaps)
   end
 end
 
--- Finds the cheapest row in which three panels of one colour can be walked together.
+-- Finds the cheapest row in which three panels of one color can be walked together.
 -- Lower rows win ties because they are the least likely to be disturbed by panels falling from
 -- above, and because a plan that keeps being chosen is a plan that gets finished.
 ---@param grid CpuGrid
@@ -433,7 +433,7 @@ end
 ---@param grid CpuGrid the grid as it is now
 ---@param swap CpuSwap a swap planned from an earlier look at the grid
 ---@return boolean
-function CpuPlanner.swapIsStillOn(grid, swap)
+function CpuPlanner.isSwapStillOn(grid, swap)
   if not CpuPlanner.canSwap(grid, swap.row, swap.col) then
     return false
   end
@@ -444,7 +444,7 @@ function CpuPlanner.swapIsStillOn(grid, swap)
   return left.color == swap.leftColor and right.color == swap.rightColor
 end
 
--- The nearest panel of a colour in a row that could be walked to a column, ignoring the column
+-- The nearest panel of a color in a row that could be walked to a column, ignoring the column
 -- itself and any panel that cannot be shuffled the whole way there
 ---@param grid CpuGrid
 ---@param row integer
@@ -465,9 +465,9 @@ local function findNearestSourceInRow(grid, row, col, color)
   return nil
 end
 
--- Whether a row is one a third panel of the colour could be walked along to finish a column: it
--- has to be on the board, reachable by the cursor, and hold a settled panel of some other colour.
--- A panel of the same colour there would mean the column is already three long, which is a match
+-- Whether a row is one a third panel of the color could be walked along to finish a column: it
+-- has to be on the board, reachable by the cursor, and hold a settled panel of some other color.
+-- A panel of the same color there would mean the column is already three long, which is a match
 -- the board would have cleared rather than a setup to plan.
 ---@param grid CpuGrid
 ---@param col integer
@@ -484,8 +484,8 @@ local function isCompletionRow(grid, col, row, color)
   return CpuPlanner.isSettled(cell) and cell.color ~= color
 end
 
--- Every row a single panel could be walked along to turn part of a column into three of a colour:
--- over a pair, under a pair, or into the gap between two of a colour.
+-- Every row a single panel could be walked along to turn part of a column into three of a color:
+-- over a pair, under a pair, or into the gap between two of a color.
 ---@param grid CpuGrid
 ---@param col integer
 ---@param row integer the lowest of the rows being looked at
@@ -515,9 +515,9 @@ local function findVerticalCandidate(grid, col, row)
 end
 
 -- Walks a panel along a row into the column where it finishes a vertical three.
--- This is what a board the bot has been playing for a while actually offers. Three of a colour
+-- This is what a board the bot has been playing for a while actually offers. Three of a color
 -- side by side in one row is material the bot eats the moment it appears, so what is left over is
--- pairs of a colour sitting in different rows, and a panel can never change row. It can change
+-- pairs of a color sitting in different rows, and a panel can never change row. It can change
 -- column though, and a column match is built out of panels that each arrive along their own row.
 ---@param grid CpuGrid
 ---@return CpuSwap[] swaps empty when no column can be finished
@@ -546,7 +546,7 @@ function CpuPlanner.findVerticalSetupSwaps(grid)
   return best
 end
 
--- Whether two panels of a colour stacked in rows row and row + 1 of a column could later be
+-- Whether two panels of a color stacked in rows row and row + 1 of a column could later be
 -- finished by a third walked in along the row above or below them.
 -- This is the difference between building something and shuffling: a pair nothing can ever reach
 -- gets rebuilt somewhere else on the next turn, and the turn after that, forever.
@@ -566,7 +566,7 @@ local function canPairBeFinished(grid, col, row, color)
   return false
 end
 
--- The cheaper of the two ways to stack two panels of a colour into one column: walk the lower one
+-- The cheaper of the two ways to stack two panels of a color into one column: walk the lower one
 -- along its row to the upper one's column, or the upper one along its row to the lower one's
 ---@param grid CpuGrid
 ---@param row integer the lower of the two rows
@@ -592,9 +592,9 @@ local function planStackingSwaps(grid, row, lowerColumn, upperColumn, color)
   return nil, nil
 end
 
--- Stacks two panels of a colour into one column so that a vertical match becomes possible.
+-- Stacks two panels of a color into one column so that a vertical match becomes possible.
 -- On a board the bot has already picked clean this is the only progress left to make: three of a
--- colour in one row is gone, no column holds two of a colour yet, and the pairs that are left lie
+-- color in one row is gone, no column holds two of a color yet, and the pairs that are left lie
 -- in different rows where nothing can reach them. One of them walked into the other's column turns
 -- that dead pair into a column the next plan can finish.
 ---@param grid CpuGrid
@@ -642,11 +642,11 @@ function CpuPlanner.getColumnHeight(grid, col)
   return 0
 end
 
--- Finds a panel to push off the top of a tall column into a shorter neighbour, where it falls.
+-- Finds a panel to push off the top of a tall column into a shorter neighbor, where it falls.
 -- Without this the bot gets stuck on a ragged board: rows near the top are full of gaps, a gap
 -- cannot be shuffled through, and so every setup it can see is one it is not allowed to make.
 -- Levelling the columns is also what a person does with a board they have nothing better to do
--- with, and it keeps producing new neighbours for panels that had none.
+-- with, and it keeps producing new neighbors for panels that had none.
 -- Only a difference of two or more is worth touching. Levelling a single step swaps a panel into a
 -- column that is then the taller one, which the next plan would swap straight back.
 ---@param grid CpuGrid

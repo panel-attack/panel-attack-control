@@ -1,4 +1,6 @@
 -- Times frames and samples where they spend it, for one scenario of a performance run.
+local class = require("common.lib.class")
+local ffi = require("ffi")
 local profiler = require("jit.profile")
 
 local MILLIS = 1000
@@ -13,8 +15,17 @@ local VM_STATES = {N = "compiled", I = "interpreted", C = "C function", G = "gar
 ---@field stateSamples table<string, integer> samples by what the VM was doing, as VM_STATES names it
 ---@field sampleCount integer
 ---@field isMeasuring boolean whether a frame is being measured, so samples outside one are dropped
-local FrameTimeRecorder = {}
-FrameTimeRecorder.__index = FrameTimeRecorder
+---@overload fun(): FrameTimeRecorder
+local FrameTimeRecorder = class(
+  ---@param self FrameTimeRecorder
+  function(self)
+    self.frameMillis = {}
+    self.functionSamples = {}
+    self.stateSamples = {}
+    self.sampleCount = 0
+    self.isMeasuring = false
+  end
+)
 
 ---The value at or below which a share q of a sorted list lies, by nearest rank. 0 for an empty list.
 ---@param sorted number[]
@@ -26,12 +37,6 @@ function FrameTimeRecorder.getQuantile(sorted, q)
   end
 
   return sorted[math.max(1, math.ceil(q * #sorted))]
-end
-
----@return FrameTimeRecorder
-function FrameTimeRecorder.new()
-  return setmetatable({frameMillis = {}, functionSamples = {}, stateSamples = {}, sampleCount = 0, isMeasuring = false},
-                      FrameTimeRecorder)
 end
 
 ---Starts jit.profile, which keeps only the samples taken inside a measured frame. One recorder samples at a time.
@@ -49,6 +54,7 @@ function FrameTimeRecorder:startSampling(intervalMillis)
   end)
 end
 
+---Stops jit.profile, ending the sampling startSampling began.
 function FrameTimeRecorder:stopSampling()
   profiler.stop()
 end
@@ -143,7 +149,6 @@ local footprintBuffer
 ---The process's physical footprint in MB, as Activity Monitor counts it, or nil off macOS.
 ---@return number?
 function FrameTimeRecorder.measureFootprintMB()
-  local ffi = require("ffi")
   if ffi.os ~= "OSX" then
     return nil
   end

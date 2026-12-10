@@ -16,7 +16,7 @@
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
-local Sprt = require("tools.panelAttackControlRuntime.scripts.cpu.sprt")
+local Sprt = require("tools.panelAttackControlRuntime.scripts.cpu.Sprt")
 
 local SEED_STEP = 101
 -- A game's score for the contender, by who won it.
@@ -38,8 +38,8 @@ return function(bot)
   local contender = bot:getArg("contender")
   local out = bot:getArg("out")
   local firstSeed = cpuRun.getNumberArg(bot, "seed", 0)
-  local test = Sprt.new({elo0 = cpuRun.getNumberArg(bot, "elo0", 0), elo1 = cpuRun.getNumberArg(bot, "elo1", 50),
-                        alpha = cpuRun.getNumberArg(bot, "alpha", 0.05), beta = cpuRun.getNumberArg(bot, "beta", 0.05)})
+  local test = Sprt({elo0 = cpuRun.getNumberArg(bot, "elo0", 0), elo1 = cpuRun.getNumberArg(bot, "elo1", 50),
+                    alpha = cpuRun.getNumberArg(bot, "alpha", 0.05), beta = cpuRun.getNumberArg(bot, "beta", 0.05)})
   local maxGames = cpuRun.getNumberArg(bot, "games", 400)
   local maxFrames = cpuRun.getNumberArg(bot, "frames", 36000)
   local level = cpuRun.getNumberArg(bot, "level", 10)

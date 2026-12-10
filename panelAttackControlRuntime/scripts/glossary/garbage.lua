@@ -1,8 +1,10 @@
 --- Draw a still of each size of garbage block the guide shows
---- Each block alone on a board, drawn by the game's own renderer in Esme's garbage, cropped to the block's cells and written to images/guide/garbage/<width>x<height>.png in the site.
+--- Each block alone on a board, drawn by the game's own renderer in Esme's garbage, cropped to the block's cells and written to
+--- images/guide/garbage/<width>x<height>.png in the site.
 --- @required site  The website checkout, the folder guide.html is in
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Puzzle = require("common.engine.Puzzle")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
 local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
 local garbageStill = require("tools.panelAttackControlRuntime.scripts.glossary.garbageStill")
@@ -62,13 +64,11 @@ return function(bot)
   local site = bot:getArg("site")
   love.filesystem.createDirectory(DIRECTORY)
   local folder = site .. "/images/guide/garbage"
-  os.execute("mkdir -p " .. garbageStill.quoteForShell(folder))
+  diskFiles.makeDirectory(folder)
 
   for _, size in ipairs(garbageStill.SIZES) do
     local path = folder .. "/" .. garbageStill.getStillName(size[1], size[2]) .. ".png"
-    local file = assert(io.open(path, "wb"), "cannot write " .. path)
-    file:write(captureStill(size[1], size[2]):encode("png"):getString())
-    file:close()
+    assert(diskFiles.writeFile(path, captureStill(size[1], size[2]):encode("png"):getString()), "cannot write " .. path)
     bot:log(path)
   end
 end

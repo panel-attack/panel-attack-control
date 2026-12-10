@@ -15,7 +15,7 @@ for _, mission in ipairs(missions) do
 end
 
 ---@param name string
----@return Mission
+---@return MissionPuzzle
 local function missionNamed(name)
   for _, mission in ipairs(missions) do
     if mission.name == name then

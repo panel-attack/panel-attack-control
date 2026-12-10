@@ -57,19 +57,19 @@ local function copied(original, changes)
   return copy
 end
 
----The rows with every colour 1 to 6 exchanged for another, the same shapes in other colours.
+---The rows with every color 1 to 6 exchanged for another, the same shapes in other colors.
 ---@param rows string[]?
----@param colours string the colour each of 1 to 6 becomes
+---@param colors string the color each of 1 to 6 becomes
 ---@param count integer? how many rows from the first to change, all of them when nil
 ---@return string[]?
-local function recolouredRows(rows, colours, count)
+local function recoloredRows(rows, colors, count)
   if not rows then
     return nil
   end
   local result = {}
   for index, row in ipairs(rows) do
     result[index] = (not count or index <= count) and string.gsub(row, "[1-6]", function(digit)
-      return string.sub(colours, tonumber(digit), tonumber(digit))
+      return string.sub(colors, tonumber(digit), tonumber(digit))
     end) or row
   end
 
@@ -92,24 +92,24 @@ local function mirroredRows(rows, count)
   return result
 end
 
--- Every colour moved on one.
-local NEXT_COLOURS = "234561"
+-- Every color moved on one.
+local NEXT_COLORS = "234561"
 
----A copy of a situation in other colours: the board, the rows coming up, the rows a block turns into and the cells in
+---A copy of a situation in other colors: the board, the rows coming up, the rows a block turns into and the cells in
 ---motion alike, so every match it holds still lines up.
 ---@param situation CpuVersusSituation
----@param colours string the colour each of 1 to 6 becomes
----@param rising integer? how many of the rows coming up to recolour, all of them when nil
+---@param colors string the color each of 1 to 6 becomes
+---@param rising integer? how many of the rows coming up to recolor, all of them when nil
 ---@return CpuVersusSituation
-local function recoloured(situation, colours, rising)
+local function recolored(situation, colors, rising)
   local cells = {}
   for index, cell in ipairs(situation.cells or {}) do
-    local color = cell.color and cell.color >= 1 and cell.color <= 6 and tonumber(string.sub(colours, cell.color, cell.color))
+    local color = cell.color and cell.color >= 1 and cell.color <= 6 and tonumber(string.sub(colors, cell.color, cell.color))
     cells[index] = copied(cell, {color = color or cell.color})
   end
 
-  return copied(situation, {rows = recolouredRows(situation.rows, colours), rising = recolouredRows(situation.rising, colours, rising),
-                            revealed = recolouredRows(situation.revealed, colours), cells = situation.cells and cells})
+  return copied(situation, {rows = recoloredRows(situation.rows, colors), rising = recoloredRows(situation.rising, colors, rising),
+                            revealed = recoloredRows(situation.revealed, colors), cells = situation.cells and cells})
 end
 
 ---A copy of a situation left to right, a block as wide as the board staying where it is.
@@ -136,7 +136,7 @@ end
 ---@return any[]
 local function answersFrom(situation, frames, read)
   local match, stack, player = seatedOn(situation, true)
-  local watch = Watch.on(player.implementation, {claims = true, strict = true})
+  local watch = Watch(player.implementation, {claims = true, strict = true})
   local answered = {}
   playOn(match, stack, frames, function()
     answered[#answered + 1] = read(watch)
@@ -186,12 +186,12 @@ local CHAIN_AFTER_A_LINK_HAS_ENDED = {
 }
 
 local function testAChainIsClaimedAsTheCounterReachesIt()
-  local recolours = "341265"
+  local recolors = "341265"
   local forms = {
     original = CHAIN_AFTER_A_LINK_HAS_ENDED,
-    recoloured = recoloured(CHAIN_AFTER_A_LINK_HAS_ENDED, recolours),
+    recolored = recolored(CHAIN_AFTER_A_LINK_HAS_ENDED, recolors),
     mirrored = mirrored(CHAIN_AFTER_A_LINK_HAS_ENDED),
-    ["mirrored and recoloured"] = recoloured(mirrored(CHAIN_AFTER_A_LINK_HAS_ENDED), recolours),
+    ["mirrored and recolored"] = recolored(mirrored(CHAIN_AFTER_A_LINK_HAS_ENDED), recolors),
   }
   local failed = {}
   for name, situation in pairs(forms) do
@@ -238,12 +238,12 @@ local A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF = {
 }
 
 local function testAChainPressedOutIsAnsweredWhenTheQueueBehindItIsLetGoOf()
-  local recolours = "341265"
+  local recolors = "341265"
   local forms = {
     {"original", A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF},
-    {"recoloured", recoloured(A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF, recolours)},
+    {"recolored", recolored(A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF, recolors)},
     {"mirrored", mirrored(A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF)},
-    {"mirrored and recoloured", recoloured(mirrored(A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF), recolours)},
+    {"mirrored and recolored", recolored(mirrored(A_CHAIN_PRESSED_OUT_BEFORE_THE_QUEUE_IS_LET_GO_OF), recolors)},
   }
   local failed = {}
   for _, form in ipairs(forms) do
@@ -303,7 +303,7 @@ local function testABlockHeldWhileTheStackIsBusyIsNotClaimedDown()
   -- The stack is busy for 130 frames from the cut; the block is held wherever in that it is handed over.
   local forms = {
     situation,
-    copied(situation, {rows = recolouredRows(situation.rows, NEXT_COLOURS)}),
+    copied(situation, {rows = recoloredRows(situation.rows, NEXT_COLORS)}),
     copied(situation, {pieces = {{width = 6, height = 1, arrives = 30}}}),
     copied(situation, {pieces = {{width = 6, height = 1, arrives = 70}}}),
   }
@@ -406,7 +406,7 @@ testABlockDroppedOnAStillStackIsClaimedDown()
   -- match and says it survives.
   local function testTheTraceWalksThePickWithItsMatch()
     local match, stack, player = seatedOn(MATCH_AS_THE_STOP_RUNS_OUT, true)
-    local watch = Watch.on(player.implementation, {tracing = true})
+    local watch = Watch(player.implementation, {tracing = true})
     playOn(match, stack, 10, function()
       return watch.lastDecision ~= nil
     end)
@@ -420,7 +420,7 @@ testABlockDroppedOnAStillStackIsClaimedDown()
 end)()
 
 ;(function()
-  -- A row with no colour three times on it under a block, on stop time so it does not rise: nothing is on offer. The trace
+  -- A row with no color three times on it under a block, on stop time so it does not rise: nothing is on offer. The trace
   -- says so each time, so a stretch of decisions that find nothing reads as that and not as a gap in the trace.
   local NOTHING_ON_OFFER = {
     seed = 1, cursor = {1, 3},
@@ -430,7 +430,7 @@ end)()
 
   local function testADecisionThatFindsNothingIsTraced()
     local match, stack, player = seatedOn(NOTHING_ON_OFFER, true)
-    local watch = Watch.on(player.implementation, {tracing = true})
+    local watch = Watch(player.implementation, {tracing = true})
     playOn(match, stack, 30, function()
       return watch.lastDecision ~= nil
     end)

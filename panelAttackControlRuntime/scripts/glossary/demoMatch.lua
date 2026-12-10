@@ -2,6 +2,7 @@
 local ClientMatch = require("client.src.ClientMatch")
 local GameModes = require("common.data.GameModes")
 local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
+local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 local demoMatch = {}
 
@@ -34,7 +35,7 @@ function demoMatch.start(puzzle, clip)
     end
     player.settings.attackEngineSettings = attacks
   end
-  -- A demo board is mostly grey panels that never match, and the game calls a board with nothing
+  -- A demo board is mostly gray panels that never match, and the game calls a board with nothing
   -- left to match won - which would end the match, and the film, while the chain it is showing is
   -- still popping. A demo ends when its inputs do, or when its board loses the way a game's does.
   mode.matchRules.stackWinConditions = {}
@@ -68,7 +69,7 @@ end
 ---Taken off the engine's own signals, the moment a swap is made or a match pops, so a caption timed
 ---to one lands on the frame the player sees it.
 ---@param engine Stack
----@return {events: {frame: integer, event: string}[], made: fun(): string[], matches: fun(): integer}
+---@return {events: {frame: integer, event: string}[], getGoalsMade: fun(): string[], countMatches: fun(): integer}
 function demoMatch.watch(engine)
   local watcher = {events = {}}
   local function note(event)
@@ -100,33 +101,27 @@ function demoMatch.watch(engine)
   ---Every chain by the size it reached and every combo by its size, as goals are written: chains
   ---first, each kind in size order.
   function watcher.getGoalsMade()
-    local chains, combos = {}, {}
+    local tally = {chains = {}, combos = {}}
+    local function count(counts, size)
+      counts[size] = (counts[size] or 0) + 1
+    end
     local chain = 0
     for _, noted in ipairs(watcher.events) do
       local kind, size = noted.event:sub(1, 1), tonumber(noted.event:sub(2))
       if kind == "x" and size then
         -- a link no longer than the last one is the start of another chain
         if size <= chain then
-          chains[#chains + 1] = chain
+          count(tally.chains, chain)
         end
         chain = size
       elseif kind == "+" and size then
-        combos[#combos + 1] = size
+        count(tally.combos, size)
       end
     end
     if chain > 0 then
-      chains[#chains + 1] = chain
+      count(tally.chains, chain)
     end
-    table.sort(chains)
-    table.sort(combos)
-    local made = {}
-    for _, size in ipairs(chains) do
-      made[#made + 1] = "x" .. size
-    end
-    for _, size in ipairs(combos) do
-      made[#made + 1] = "+" .. size
-    end
-    return made
+    return solutionReplay.toGoals(tally)
   end
 
   ---How many matches were made, of any kind.

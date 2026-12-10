@@ -2,26 +2,21 @@
 --- Plays every swap of the board the match starts with headlessly, picks one that makes a x2 chain or a +4,
 --- walks the cursor there with the player's keys and swaps, aborts from the pause menu, then checks the
 --- game logged the unlock, saved it to achievements.json in the save directory and showed its notification.
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local puzzleGames = require("tools.panelAttackControlRuntime.scripts.lib.puzzleGames")
 local Puzzle = require("common.engine.Puzzle")
 local LevelPresets = require("common.data.LevelPresets")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
 local AchievementChainDetector = require("client.src.achievements.detectors.AchievementChainDetector")
 local AchievementComboDetector = require("client.src.achievements.detectors.AchievementComboDetector")
-local json = require("common.lib.dkjson")
 local notifications = require("tools.panelAttackControlRuntime.scripts.lib.notifications")
 
 -- the trial match is a moves puzzle that settles well inside this
 local TRIAL_FRAMES = 400
 local RAISE_ATTEMPTS = 6
 local MATCH_ATTEMPTS = 5
-
----@return Stack
-local function getEngineStack()
-  local scenes = GAME.navigationStack.scenes
-  return scenes[#scenes].match.stacks[1].engine
-end
 
 -- Plays the swap at row, column on a copy of the board and returns the longest chain and biggest combo it makes
 local function trySwap(boardString, row, column)
@@ -93,7 +88,7 @@ end
 -- Returns the player's stack and, when one was found, the swap's left panel, the row it unlocks and the board searched
 local function startMatchWithUnlockingSwap(bot)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
-  local stack = getEngineStack()
+  local stack = puzzleGames.getEngineStack()
   if not bot:waitForState(function()
     return stack.stopWatchIsRunning
   end, 600) then
@@ -113,10 +108,8 @@ local function startMatchWithUnlockingSwap(bot)
 end
 
 return function(bot)
-  love.filesystem.remove("achievements.json")
-  -- rows unlocked by earlier runs in this profile were loaded at startup and would not be announced again
-  GAME.achievements.progress.unlocked = {}
-  menus.toMainMenu(bot)
+  achievements.forgetUnlocks()
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
   menus.moveCursorTo(bot, "levelSelection", "left")
@@ -168,14 +161,7 @@ return function(bot)
   end
 
   menus.abortMatch(bot, "CharacterSelectVsSelfScene")
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}")
-  local ids = {}
-  for id in pairs(saved.unlocked or {}) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  bot:log("unlocked after abort: " .. table.concat(ids, ", "))
-  if not (saved.unlocked and saved.unlocked[expectedId]) then
+  if not achievements.logUnlocks(bot, "after abort")[expectedId] then
     bot:fail(expectedId .. " was not unlocked")
   end
 
@@ -183,7 +169,7 @@ return function(bot)
   local shown
   bot:waitForState(function()
     for _, notification in ipairs(GAME.notificationCenter.notifications) do
-      if notification.label.text == expectedText and notifications.slideOffsetOf(notification) == 0 then
+      if notification.label.text == expectedText and notifications.getSlideOffset(notification) == 0 then
         shown = notification
         return true
       end

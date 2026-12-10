@@ -31,7 +31,7 @@ local function toggleTo(bot, wanted)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   if bot:getState().fullscreen then
     bot:fail("the game starts in fullscreen, which the tool's window size should prevent")
   end

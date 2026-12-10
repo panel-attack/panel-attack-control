@@ -105,7 +105,7 @@ return function(bot)
     return evaluate(achievements, measurements, context, mode)
   end
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, setup.entry, setup.mode == "training" and "TrainingMenuScene" or setup.setup)
   if setup.mode == "training" then
     chooseTraining(bot, setup)

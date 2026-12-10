@@ -2,18 +2,20 @@ local PuzzleQueue = require("tools.panelAttackControlRuntime.cpu.debugger.Puzzle
 local PuzzleSet = require("client.src.PuzzleSet")
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local SCRATCH = "debuggerPuzzleQueueTests"
 local MISSIONS_COPY = SCRATCH .. "/BuiltMissions.json"
 
--- one swap under the cursor matches three under the block and wins
+-- one swap under the cursor matches three under the blocks and wins: a clear puzzle is won once its blocks draw past the
+-- garbage buffer, so the two blocks clearing together reveal a row more than the buffer holds
 local PUZZLE = {
   ["Puzzle Type"] = "clear",
   StartTiming = "Immediately",
   Moves = 0,
   Stop = 12,
   Shake = 0,
-  Stack = "[====]\n112100",
+  Stack = "[====]\n[====]\n112100",
   PanelBuffer = "123456",
   GarbagePanelBuffer = "654321",
   CursorStartLeft = {Column = 3, Row = 1},
@@ -40,24 +42,11 @@ end
 ---@return string path on disk
 ---@return string text the original's text
 local function missionsCopy()
-  local handle = assert(io.open(PuzzleQueue.getBuiltMissionsFile(), "r"))
-  local text = handle:read("*a")
-  handle:close()
+  local text = assert(diskFiles.readFile(PuzzleQueue.getBuiltMissionsFile()))
   local path = scratchDirectory() .. "/BuiltMissions.json"
-  handle = assert(io.open(path, "w"))
-  handle:write(text)
-  handle:close()
+  assert(diskFiles.writeFile(path, text), "cannot write " .. path)
 
   return path, text
-end
-
----@param path string
----@return string
-local function read(path)
-  local handle = assert(io.open(path, "r"))
-  local text = handle:read("*a")
-  handle:close()
-  return text
 end
 
 ---@param setName string
@@ -99,7 +88,7 @@ local function testAFinishedDraftIsTheLastPuzzleOfItsSet()
   local set = loadedSet("bridge")
   local puzzle = set.puzzles[#set.puzzles]
   assert(#set.puzzles == bridgeCount + 1, #set.puzzles .. " puzzles")
-  assert(puzzle.stack == "[====]112100" and puzzle.helpDescription == "Clear the block.", puzzle.stack)
+  assert(puzzle.stack == "[====][====]112100" and puzzle.helpDescription == "Clear the block.", puzzle.stack)
   assert(puzzle.panelBuffer == "123456" and puzzle.garbageBuffer == "654321" and puzzle.stopTime == 12)
   assert(puzzle.cursorStartLeft.row == 1 and puzzle.cursorStartLeft.column == 3)
 end
@@ -108,7 +97,7 @@ end
 local function testFinishingLeavesTheRestOfTheFileAsItWas()
   local path, original = missionsCopy()
   PuzzleQueue.finish(queuedDraft(), "bridge", "Clear the block.", path)
-  local updated = read(path)
+  local updated = assert(diskFiles.readFile(path))
 
   local prefix = 0
   while original:sub(prefix + 1, prefix + 1) == updated:sub(prefix + 1, prefix + 1) do
@@ -130,7 +119,7 @@ local function testAFinishedDraftLeavesTheQueue()
   PuzzleQueue.finish(draft, "bridge", "Clear the block.", scratchDirectory() .. "/BuiltMissions.json")
 
   assert(listed, "the draft was not listed")
-  assert(io.open(draft, "r") == nil, "the draft is still in the queue")
+  assert(not diskFiles.doesFileExist(draft), "the draft is still in the queue")
 end
 
 local function testASetThatIsNotThereIsMadeForThePuzzle()
@@ -169,16 +158,17 @@ end
 local function testASolutionThatDoesNotSolveThePuzzleIsNotWritten()
   local path = missionsCopy()
   local index = PuzzleQueue.finish(queuedDraft(), "bridge", "Clear the block.", path)
-  local before = read(path)
+  local before = assert(diskFiles.readFile(path))
 
   local saved, problem = PuzzleQueue.setSolution("bridge", index, InputCompression.compressInputTable({KeyDataEncoding.idle}), path)
 
   assert(not saved and problem and string.find(problem, "not solve", 1, true), tostring(problem))
-  assert(read(path) == before, "the file changed")
+  assert(assert(diskFiles.readFile(path)) == before, "the file changed")
 end
 
 local function testSavingASolutionOfTheGamesOwnPuzzleSaysWhy()
-  local saved, problem = PuzzleQueue.saveSolution({puzzleFile = "puzzles/x.json", setPath = {"a"}, puzzleIndex = 1}, "Q1A300")
+  local source = {kind = "puzzle", puzzleFile = "puzzles/x.json", setPath = {"a"}, puzzleIndex = 1}
+  local saved, problem = PuzzleQueue.saveSolution(source, "Q1A300")
   assert(not saved and problem and string.find(problem, "BuiltMissions", 1, true), tostring(problem))
 end
 
@@ -190,8 +180,8 @@ local function testAPuzzleWithKeysTheLoaderDoesNotReadIsRefused()
   local index, problem = PuzzleQueue.finish(draft, "bridge", "Clear the block.", path)
 
   assert(index == nil and problem and string.find(problem, "KeyFromAnotherBranch", 1, true), tostring(problem))
-  assert(read(path) == original, "the file changed")
-  assert(io.open(draft, "r") ~= nil, "the draft left the queue")
+  assert(assert(diskFiles.readFile(path)) == original, "the file changed")
+  assert(diskFiles.doesFileExist(draft), "the draft left the queue")
 end
 
 local function testAPuzzleWithKeysTheLoaderDoesNotReadIsAddedWhenAskedFor()
@@ -209,7 +199,7 @@ local function testASolutionForAPuzzleThatIsNotThereIsNotWritten()
 
   local saved = PuzzleQueue.setSolution("bridge", 99, "Q1A300", path)
 
-  assert(not saved and read(path) == original)
+  assert(not saved and assert(diskFiles.readFile(path)) == original)
 end
 
 testAFinishedDraftIsTheLastPuzzleOfItsSet()

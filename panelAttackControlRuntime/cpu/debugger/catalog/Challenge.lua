@@ -9,14 +9,6 @@ local Challenge = {}
 -- how many games each stage lists at least, so cpu/challenge --seeds=N --start=S games past the climb's reach open too
 Challenge.GAMES_LISTED = 40
 
--- The seed of a run's nth game: cpu/challenge plays its nth game on cpuRun.getSeed(n), in the climb (a lost stage is
--- played again on the next game's seed) and in seeds mode (every stage on games start+1..start+N) alike
----@param game integer
----@return integer
-function Challenge.getSeed(game)
-  return cpuRun.getSeed(game)
-end
-
 -- How many games a stage lists: every game number the league's climb can reach it on, the stages before it each
 -- lost up to every continue, and at least GAMES_LISTED
 ---@param stageCount integer
@@ -55,7 +47,9 @@ end
 ---@return TreeNode
 local function newGameLeaf(difficulty, stage, game)
   local id = string.format("challenge/%d/%d/%d", difficulty, stage.index, game)
-  local seed = Challenge.getSeed(game)
+  -- cpu/challenge plays its nth game on cpuRun.getSeed(n), in the climb (a lost stage is played again on the next
+  -- game's seed) and in seeds mode (every stage on games start+1..start+N) alike
+  local seed = cpuRun.getSeed(game)
   local item = {
     kind = "challenge",
     id = id,

@@ -16,6 +16,7 @@ local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local LevelPresets = require("common.data.LevelPresets")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
+local checks = require("tools.panelAttackControlRuntime.scripts.lib.checks")
 
 local PARTNER_FRAMES = 60 * 120
 local GAMES = 14
@@ -35,13 +36,6 @@ local EXPECTED = {
 local UNEVEN_GAMES = 5
 local UNEVEN_EXPECTED = {[5] = {[FIVE_NIL] = false, [GAME_9] = false, [AGAINST_A_PLAYER] = false}}
 
-local function expect(bot, condition, message)
-  if not condition then
-    bot:fail(message .. ": " .. bot:summarizeState())
-  end
-  bot:log("ok: " .. message)
-end
-
 local function isUnlocked(id)
   return GAME.achievements.progress:isUnlocked(id)
 end
@@ -56,15 +50,15 @@ end
 
 local function openRoom(bot, role)
   if role == "host" then
-    expect(bot, bot:waitForState(onlineLobby.hasListedPlayer, PARTNER_FRAMES), "the guest is in the lobby")
+    checks.expect(bot, bot:waitForState(onlineLobby.hasListedPlayer, PARTNER_FRAMES), "the guest is in the lobby")
   else
-    expect(bot, bot:waitForState(function(state)
+    checks.expect(bot, bot:waitForState(function(state)
       return (state.incomingChallenges or 0) > 0
     end, PARTNER_FRAMES * 2), "a challenge arrived")
     bot:waitSeconds(1)
   end
   onlineLobby.chooseVersus(bot)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInCharacterSelect(bot)
   end, PARTNER_FRAMES), "the room opened")
   -- a press before character select has settled is lost and leaves the seat without a device
@@ -74,7 +68,7 @@ end
 -- Plays one game, holding raise until this side tops out when it is the one to lose
 local function playGame(bot, driver, loses)
   OnlineRoom.pressReady(bot, driver)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInOnlineMatch(bot)
   end, PARTNER_FRAMES), "the match started")
   if loses then
@@ -106,13 +100,13 @@ local function checkHost(bot, game, expected)
                         game, describeRoomWins(), describeRoomLevels(), tostring(isUnlocked(GAME_9)), tostring(isUnlocked(FIVE_NIL)),
                         tostring(isUnlocked(RATED)), tostring(GAME.localPlayer.rating), tostring(GAME.localPlayer.league)))
   for id, unlocked in pairs(expected[game] or {}) do
-    expect(bot, isUnlocked(id) == unlocked, string.format("after game %d %s is %s", game, id,
+    checks.expect(bot, isUnlocked(id) == unlocked, string.format("after game %d %s is %s", game, id,
                                                           unlocked and "unlocked" or "locked"))
   end
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   config.name = bot:getArg("name")
   -- the room finds its local player by this name, so a profile that booted with another name gets no seat to claim
   GAME.localPlayer.name = config.name
@@ -129,7 +123,7 @@ return function(bot)
   local driver = inputDrivers.create(bot, false)
   if role == "host" then
     for _, id in ipairs({GAME_9, FIVE_NIL, AGAINST_A_PLAYER}) do
-      expect(bot, not isUnlocked(id), id .. " starts locked")
+      checks.expect(bot, not isUnlocked(id), id .. " starts locked")
     end
   end
   openRoom(bot, role)

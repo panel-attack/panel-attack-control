@@ -2,19 +2,14 @@
 --- Selecting it releases every local player's device in the middle of the frame's cursor loop, so the
 --- cursors after player 1's run that frame with no device. Checks the overlay opens, both players can
 --- claim again and player 1's cursor still moves afterwards.
-local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local selectCursors = require("tools.panelAttackControlRuntime.scripts.lib.selectCursors")
 
 local KEYS = menus.PLAYER_KEYS
 
 -- the grid element under player 1's cursor; the state snapshot reads whichever local cursor comes first
 local function getDescriptionUnderPlayer1()
-  for _, cursor in ipairs(gameState.getTopScene().ui.cursors) do
-    if cursor.player.playerNumber == 1 then
-      local element = cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x)
-      return element and element.description
-    end
-  end
+  return selectCursors.getDescriptionUnder(selectCursors.findCursor(1))
 end
 
 -- player 1's back key jumps the cursor to leave, and change input device sits left of it
@@ -27,7 +22,7 @@ local function moveToChangeInput(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openLocalMode(bot, "vs")
   bot:waitForScene("CharacterSelect2pScene", 60)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})

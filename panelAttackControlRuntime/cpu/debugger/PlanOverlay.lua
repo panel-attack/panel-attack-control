@@ -13,7 +13,7 @@ local ROUTE_TEXT_SIZE = 14
 local BORDER = 2
 local LINE = 14
 
--- Panel colours by engine colour number, for the ghost board
+-- Panel colors by engine color number, for the ghost board
 local PANEL_COLORS = {
   [1] = {0.93, 0.25, 0.25},
   [2] = {0.30, 0.80, 0.30},
@@ -30,7 +30,7 @@ local ROUTE_COLOR = {1, 1, 1}
 local HELD_COLOR = {1, 0.6, 0.2}
 local PREVIEW_COLOR = {0.45, 0.85, 1, 1}
 
----Screen position of a cell's centre on a stack drawn with its frame's top left at x, y
+---Screen position of a cell's center on a stack drawn with its frame's top left at x, y
 ---@param stack table engine stack, for its height and how far it has risen into the next row
 ---@param row integer engine row, 1 at the bottom
 ---@param col number
@@ -167,7 +167,7 @@ function PlanOverlay.drawBlocks(blocks, x, y, cell, panelSet, character)
 end
 
 -- The plan's expected board as a ghost stack, a cell 8 * scale pixels square, its top left at x, y.
--- Panels are drawn from panelSet and garbage blocks from character when they are given, otherwise as coloured squares.
+-- Panels are drawn from panelSet and garbage blocks from character when they are given, otherwise as colored squares.
 ---@param plan PlanFrame
 ---@param x number
 ---@param y number
@@ -232,7 +232,7 @@ function PlanOverlay.toPreview(alternative, decision)
   }
 end
 
--- The colour of each kind of line the panel draws, by the style linesOf gives it
+-- The color of each kind of line the panel draws, by the style linesOf gives it
 local STYLE_COLORS = {
   title = {1, 1, 1},
   fact = {0.78, 0.80, 0.84},
@@ -285,7 +285,8 @@ function PlanOverlay.buildPanelLines(plan, decision, ranks)
     add("No plan: nothing was picked, so the CPU stands still and reads the board again", "note")
   end
   local route = plan.route or {}
-  add(string.format("Route: %s, %s%s", formatCount(#(route.swaps or {}), "swap"), formatCount(math.max(#(route.cursorPath or {}) - 1, 0), "cursor step"),
+  add(string.format("Route: %s, %s%s", formatCount(#(route.swaps or {}), "swap"),
+                    formatCount(math.max(#(route.cursorPath or {}) - 1, 0), "cursor step"),
                     (route.raises or 0) > 0 and (", " .. formatCount(route.raises, "raise press")) or ""), "fact")
   for _, queued in ipairs(plan.queued or {}) do
     add(string.format("  queued (%d frames left at frame %d): %s", queued.left or 0, plan.frame, queued.description), "detail")
@@ -390,7 +391,7 @@ function PlanOverlay.placeLines(lines, styles, x, y, width, height, inset, wrap)
 end
 
 -- The plan's situation, its ranked plans and the ones cut before the ranking as text in a box, each kind of line in its
--- colour, the picked plan and the one previewed on a bar
+-- color, the picked plan and the one previewed on a bar
 ---@param plan PlanFrame
 ---@param x number
 ---@param y number

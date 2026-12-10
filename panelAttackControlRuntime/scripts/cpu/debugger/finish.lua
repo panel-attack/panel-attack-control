@@ -1,5 +1,7 @@
 --- Add a cut puzzle from the debugger's queue to a set of BuiltMissions.json
---- Inserts the draft's puzzle at the end of the set (a new set at the end of the file when the name is new), checks the file still loads with the game's puzzle loader, and removes the draft. Logs the puzzle's tree id, missions/cpu/<set>/<index>.
+--- Inserts the draft's puzzle at the end of the set (a new set at the end of the file when the name is new), checks
+--- the file still loads with the game's puzzle loader, and removes the draft. Logs the puzzle's tree id,
+--- missions/cpu/<set>/<index>.
 --- @required draft  The draft's path, absolute or under useCases/queue/
 --- @required set  The set to add it to, a CPU category
 --- @required description  The puzzle's Help Description
@@ -20,8 +22,9 @@ end
 ---@param bot ScriptBot
 return function(bot)
   local set = bot:getArg("set")
-  local index, problem, warnings = PuzzleQueue.finish(resolveDraftPath(bot:getArg("draft")), set, bot:getArg("description"), bot:getArg("file"),
-                                                      bot:getArg("setDescription"), bot:getArg("allowUnread") and true or false)
+  local index, problem, warnings = PuzzleQueue.finish(resolveDraftPath(bot:getArg("draft")), set, bot:getArg("description"),
+                                                      bot:getArg("file"), bot:getArg("setDescription"),
+                                                      bot:getArg("allowUnread") and true or false)
   for _, warning in ipairs(warnings or {}) do
     bot:log("warning: " .. tostring(warning))
   end

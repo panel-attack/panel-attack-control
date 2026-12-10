@@ -6,12 +6,16 @@ local class = require("common.lib.class")
 ---@field state "idle"|"preparing"|"running"
 ---@field job Job? the job being prepared or run
 ---@field idleFrames integer frames since the queue was last looked at
-local JobRunner = class(function(self, deps)
-  self.deps = deps
-  self.state = "idle"
-  self.job = nil
-  self.idleFrames = deps.pollFrames
-end)
+---@overload fun(deps: JobRunnerDeps): JobRunner
+local JobRunner = class(
+  ---@param self JobRunner
+  ---@param deps JobRunnerDeps
+  function(self, deps)
+    self.deps = deps
+    self.state = "idle"
+    self.job = nil
+    self.idleFrames = deps.pollFrames
+  end)
 
 ---@class JobRunnerDeps
 ---@field queue JobQueue
@@ -21,12 +25,6 @@ end)
 ---@field setShots fun(dir: string)
 ---@field log fun(path: string, message: string)
 ---@field pollFrames integer how often an idle game looks for a script
-
----@param deps JobRunnerDeps
----@return JobRunner
-function JobRunner.new(deps)
-  return JobRunner(deps)
-end
 
 -- Ends the current job with a result and goes back to waiting
 ---@param result ScriptResult

@@ -3,17 +3,11 @@
 --- out, and checks the match end reported its insert swaps to the run. Winning a level 10 stage is out of reach for a
 --- script, so the earlier stages and the run's last win are recorded through stand-in matches, as
 --- achievements/challengeAchievement does. Checks forbidden-tech and beat-whirlwind were saved to achievements.json.
-local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local WHIRLWIND = 6
-
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
 
 ---@param bot ScriptBot
 local function chooseWhirlwind(bot)
@@ -24,20 +18,18 @@ local function chooseWhirlwind(bot)
 end
 
 return function(bot)
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
+  achievements.forgetUnlocks()
 
   local stageMeasurements
   local evaluate = GAME.achievements.evaluate
-  GAME.achievements.evaluate = function(achievements, measurements, context, mode)
+  GAME.achievements.evaluate = function(gameAchievements, measurements, context, mode)
     if context.event == nil and context.mode == "challenge" then
       stageMeasurements = measurements
     end
-    return evaluate(achievements, measurements, context, mode)
+    return evaluate(gameAchievements, measurements, context, mode)
   end
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   chooseWhirlwind(bot)
   menus.claimDevices(bot, {"z"})
@@ -70,13 +62,8 @@ return function(bot)
   if not challenge.run.complete then
     bot:fail("winning the last stage did not complete the challenge: " .. bot:summarizeState())
   end
-  local unlocked = readSavedUnlocks()
-  local ids = {}
-  for id in pairs(unlocked) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  bot:log("unlocked: " .. table.concat(ids, ", "))
+  local unlocked = achievements.readSavedUnlocks()
+  bot:log("unlocked: " .. achievements.listUnlockedIds(unlocked))
   if not (unlocked["forbidden-tech"] and unlocked["beat-whirlwind-challenge-mode"]) then
     bot:fail("forbidden-tech and the whirlwind row were not unlocked")
   end

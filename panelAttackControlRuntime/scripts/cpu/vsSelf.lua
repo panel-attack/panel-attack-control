@@ -1,5 +1,6 @@
 --- Measure how much garbage a CPU sends a minute in vs self
---- One stack with its garbage sent back to itself. The same seed plays the same game every run, so two runs that differ are a determinism bug.
+--- One stack with its garbage sent back to itself. The same seed plays the same game every run, so two runs that differ
+--- are a determinism bug.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg seeds  How many games to play, 5 by default
 --- @arg frames  The longest a game may run, 7200 by default
@@ -28,7 +29,7 @@ assert(garbageLinesForCombo, "this checkout's Stack has no getEstimatedGarbageLi
 -- Below this many rows the board is one the CPU could afford to raise on.
 local LOW_ROWS = 8
 
----The highest row holding a panel or a block.
+---How many rows hold a panel or a block.
 ---@param stack Stack
 ---@return integer
 local function countOccupiedRows(stack)
@@ -173,7 +174,8 @@ return function(bot)
       end
       totalLines, totalFrames = totalLines + result.lines, totalFrames + result.frames
       worst = math.max(worst, result.worstMillis)
-      bot:log(string.format("seed %d: %d frames, lines=%.1f gpm=%.1f chains=%d meanRows=%.1f under%d=%.0f%% raising=%d toppedOut=%d worst=%.1fms",
+      bot:log(string.format("seed %d: %d frames, lines=%.1f gpm=%.1f chains=%d meanRows=%.1f under%d=%.0f%% raising=%d "
+                            .. "toppedOut=%d worst=%.1fms",
                             seed, result.frames, result.lines, result.lines / (result.frames / 3600), result.chains,
                             result.meanRows, LOW_ROWS, 100 * result.lowShare, result.raising, result.toppedOut,
                             result.worstMillis))

@@ -28,6 +28,7 @@ local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.O
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- the champion always reads itself as the left side, so a game it won is "left"
 local CHAMPION = "left"
@@ -55,16 +56,10 @@ local UNRANKED_RIVAL_SECONDS = 60 * 60
 ---@field rivalId string? the rival's public id, for a ranked room against a rival, which leaves no tally line
 ---@field rankedGamesLeft integer? ranked games left this window against the rival of a rival's room
 
----@param path string?
----@return boolean
-local function doesFileExist(path)
-  local file = path and io.open(path, "r")
-  if file then
-    file:close()
-    return true
-  end
-
-  return false
+---The time now in UTC, as the tally and the ranked log write it, such as 2026-11-30T07:15:00Z.
+---@return string
+local function getUtcTime()
+  return os.date("!%Y-%m-%dT%H:%M:%SZ")
 end
 
 ---Who the host plays ranked while nobody else is waiting, and what it has played them.
@@ -98,14 +93,14 @@ local function countRankedGamesThisWindow(rivals)
     file:close()
   end
 
-  return Challengers.countRankedGames(lines, Challengers.getRankedWindow(os.date("!%Y-%m-%dT%H:%M:%SZ")))
+  return Challengers.countRankedGames(lines, Challengers.getRankedWindow(getUtcTime()))
 end
 
 ---@param rivals Rivals
 ---@param publicId string
 local function logRankedGame(rivals, publicId)
   local file = assert(io.open(assert(rivals.logPath, "playing rivals ranked needs --rankedLog=<path>"), "a"))
-  file:write(Challengers.formatRankedLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), publicId) .. "\n")
+  file:write(Challengers.formatRankedLine(getUtcTime(), publicId) .. "\n")
   file:close()
 end
 
@@ -130,7 +125,7 @@ local function recordSet(bot, set, finished, rivals)
 
   local path = assert(bot:getArg("tallyFile"), "hosting challenges needs --tallyFile=<path>")
   local file = assert(io.open(path, "a"))
-  file:write(Challengers.formatTallyLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), bot:getArg("entry", "unknown"), set.challenger,
+  file:write(Challengers.formatTallyLine(getUtcTime(), bot:getArg("entry", "unknown"), set.challenger,
                                    set.championWins, set.challengerWins, finished,
                                    Challengers.formatLevels(set.championLevels),
                                    Challengers.formatLevels(set.challengerLevels)) .. "\n")
@@ -333,7 +328,7 @@ local function playChallengers(bot)
         return GAME.netClient.state == NetClient.STATES.ONLINE
       end, LOBBY_RETURN_FRAMES)
       local offline = GAME.netClient.state == NetClient.STATES.OFFLINE
-      local step = Challengers.decideLobbyStep(inLobby, doesFileExist(stopFile), offline and relogins < RELOGINS)
+      local step = Challengers.decideLobbyStep(inLobby, diskFiles.doesFileExist(stopFile), offline and relogins < RELOGINS)
       if step == "stop" then
         bot:log("asked to stop; leaving the lobby")
         bot:quit()
@@ -376,7 +371,7 @@ local function playChallengers(bot)
       playGame(bot, set, rivals)
       local rivalRoomOver = set.rivalId ~= nil
                             and Challengers.isRivalRoomOver(set.championWins, set.challengerWins, set.rankedGamesLeft)
-      if rivalRoomOver or Challengers.setOver(firstTo, set.championWins, set.challengerWins) then
+      if rivalRoomOver or Challengers.isSetOver(firstTo, set.championWins, set.challengerWins) then
         recordSet(bot, set, true, rivals)
         set = nil
         OnlineRoom.leaveResultScreen(bot, driver)

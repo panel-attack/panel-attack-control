@@ -1,5 +1,6 @@
 --- Replay saved versus games headless and describe how their players play
---- Reads replays from a folder anywhere on disk without writing to it, plays each through the engine and prints, over every stack, how fast it presses, how hard it bursts, how tall it stands, how it chains and how long it lasts.
+--- Reads replays from a folder anywhere on disk without writing to it, plays each through the engine and prints, over
+--- every stack, how fast it presses, how hard it bursts, how tall it stands, how it chains and how long it lasts.
 --- @required dir  An absolute folder of replays, such as one rank of the main save's replays/by_rank
 --- @arg games  How many replays to play, 100 by default
 --- @arg match  Only replays whose file name contains this text, L10-.*-L10-VS by default (a Lua pattern)
@@ -11,7 +12,6 @@ local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackSty
 local quantile = require("tools.panelAttackControlRuntime.scripts.perf.FrameTimeRecorder").getQuantile
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local json = require("common.lib.dkjson")
-local Match = require("common.engine.Match")
 local ReplayV3 = require("common.data.ReplayV3")
 
 local MOUNT = "replayProfile"
@@ -31,14 +31,10 @@ local function playReplay(path)
   if not ok or not replay then
     return nil, "unreadable"
   end
-  local built, match = pcall(Match.createFromReplay, replay)
+  local built, match = pcall(cpuRun.startReplayMatch, replay)
   if not built or not match or #match.stacks ~= 2 then
     return nil, "unreadable"
   end
-  for _, stack in ipairs(match.stacks) do
-    stack:setMaxRunsPerFrame(1)
-  end
-  match:start()
   local tallies = {stackStyle.newTally(), stackStyle.newTally()}
   local frames = 0
   while not match:hasEnded() and frames < MAX_FRAMES do

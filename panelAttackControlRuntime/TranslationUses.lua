@@ -1,5 +1,7 @@
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
+local windowless = require("tools.panelAttackControlRuntime.windowless")
 
 -- Records which localization keys each screenshot shows and where, for the translation audit. While recording, every loc call
 -- is remembered with the text it returned. A shot then lists the visible labels that translate a key, the visible labels whose
@@ -98,31 +100,14 @@ function TranslationUses.rememberTranslation(key, text)
   remember(key, text)
 end
 
--- Returns the text love.graphics.print or printf was given, joining the strings of a colored text
----@param text string|table
----@return string?
-local function toPlainText(text)
-  if type(text) == "string" then
-    return text
-  elseif type(text) == "table" then
-    local parts = {}
-    for _, part in ipairs(text) do
-      if type(part) == "string" then
-        parts[#parts + 1] = part
-      end
-    end
-    return table.concat(parts)
-  end
-end
-
 -- Remembers the text drawn for the shot being drawn and the frame being watched
----@param text string|table
+---@param text string|number|table
 local function rememberDrawnText(text)
   if not drawnTexts and not watchedTexts then
     return
   end
-  local plain = toPlainText(text)
-  if plain and plain ~= "" then
+  local plain = windowless.toPlainText(text)
+  if plain ~= "" then
     if drawnTexts then
       drawnTexts[plain] = true
     end
@@ -276,7 +261,10 @@ function TranslationUses.listVisibleUses()
   local uses = {}
   local root = GAME and GAME.uiRoot
   if root and isShown(root) then
-    root:layOut()
+    -- a checkout from before the layout engine has no layOut, and its labels keep no shownText, so none is listed there
+    if root.layOut then
+      root:layOut()
+    end
     local canvasWidth, canvasHeight = GAME.globalCanvas:getDimensions()
     addLabelUses(root, uses, canvasWidth, canvasHeight)
   end
@@ -382,9 +370,8 @@ end
 ---@param language string
 function TranslationUses.writeIndex(directory, language)
   local canvasWidth, canvasHeight = GAME.globalCanvas:getDimensions()
-  local file = assert(io.open(directory .. "/index.json", "w"))
-  file:write(json.encode({language = language, canvas = {width = canvasWidth, height = canvasHeight}, shots = shots}))
-  file:close()
+  local index = json.encode({language = language, canvas = {width = canvasWidth, height = canvasHeight}, shots = shots})
+  assert(diskFiles.writeFile(directory .. "/index.json", index), "cannot write " .. directory .. "/index.json")
 end
 
 return TranslationUses

@@ -77,6 +77,8 @@ end
 local function hasGlyph(face, codepoint)
   local had = face.glyphsHad[codepoint]
   if had == nil then
+    -- older LÖVE annotations require a second glyph, which Rasterizer:hasGlyphs takes as optional
+    ---@diagnostic disable-next-line: missing-parameter
     had = face.rasterizer:hasGlyphs(codepoint)
     face.glyphsHad[codepoint] = had
   end

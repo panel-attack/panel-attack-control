@@ -112,7 +112,8 @@ function stagedFiles.findVersusReplay()
 end
 
 -- Writes copies of the replay, a versus replay, saved on the mornings of the first seven days of January and at noon on the
--- first of each other month: each weekday and month name, and the days written as an ordinal. A folder of its own holds a ranked copy played
+-- first of each other month: each weekday and month name, and the days written as an ordinal. A folder of its own holds a ranked copy
+-- played
 -- by the player of the name, whom the browser calls You, a copy of a newer version and a file that isn't a replay, as a
 -- versus pair's folder of every day is walked once; another folder holds nothing.
 ---@param replay table a versus replay file's contents

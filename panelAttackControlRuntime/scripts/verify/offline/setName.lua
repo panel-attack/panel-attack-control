@@ -27,7 +27,7 @@ local function restoreName(original)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local original = bot:getConfig("name") or ""
 
   enterName(bot, NEW_NAME)

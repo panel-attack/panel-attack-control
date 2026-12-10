@@ -10,9 +10,18 @@ local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
--- A replay's name: the version and the time it was saved, the two players with their levels, the mode and which side won.
-local REPLAY_NAME = "^v%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-(.-)%-L%d+%-(.-)%-L%d+%-.-%-P(%d)wins%.json$"
+-- A replay's name: the version and the time it was saved, the two players with their levels, the mode and how it ended
+-- (ReplayV3's filename), sometimes followed by a number that keeps the name unique
+local REPLAY_PLAYERS = "^v%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-(.-)%-L%d+%-(.-)%-L%d+%-"
+
+-- How the game a replay's name records ended: "P1wins", "P2wins" or "draw"
+---@param name string
+---@return string?
+local function getEnding(name)
+  return string.match(name, "%-(P[12]wins)[%-%.]") or string.match(name, "%-(draw)[%-%.]")
+end
 
 ---@param text string NAME=FOLDER separated by commas
 ---@return table<string, string>
@@ -26,28 +35,11 @@ local function parseFolders(text)
   return byName
 end
 
----@param dir string
----@return string[] the replay file names, oldest first
-local function listReplays(dir)
-  local names = {}
-  local listing = io.popen('ls "' .. dir .. '"')
-  for name in listing:lines() do
-    if string.match(name, "%.json$") then
-      names[#names + 1] = name
-    end
-  end
-  listing:close()
-  table.sort(names)
-
-  return names
-end
-
 ---@param path string
 ---@return integer seed
 local function readSeed(path)
-  local file = assert(io.open(path, "r"))
-  local replay = json.decode(file:read("*a"))
-  file:close()
+  local text = assert(cpuRun.readReplayText(path), "cannot read " .. path)
+  local replay = json.decode(text)
 
   return replay.panelSource.seed
 end
@@ -62,12 +54,14 @@ return function(bot)
   quietLogging.runQuietly(function()
     local agreed, played = 0, 0
     local offlineWins = {}
-    for _, name in ipairs(listReplays(dir)) do
-      local leftName, rightName, winnerSide = string.match(name, REPLAY_NAME)
+    -- a replay's name starts with the time it was saved, so in name order the oldest comes first
+    for _, name in ipairs(diskFiles.listFileNames(dir, "%.json$")) do
+      local leftName, rightName = string.match(name, REPLAY_PLAYERS)
+      local ending = getEnding(name)
       local left, right = byName[leftName], byName[rightName]
       assert(left and right, "no CPU folder given for " .. tostring(leftName) .. " or " .. tostring(rightName))
       local seed = readSeed(dir .. "/" .. name)
-      local leagueWinner = winnerSide == "1" and left or right
+      local leagueWinner = ending == "P1wins" and left or ending == "P2wins" and right or "draw"
       local results = {}
       for _ = 1, repeats do
         local outcome = HeadlessMatch.play(left, right, seed, maxFrames, level)

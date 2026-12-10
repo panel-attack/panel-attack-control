@@ -14,12 +14,12 @@ assert(cpuFilm.toSlug("!leading and trailing!") == "leading-and-trailing", "a na
 -- Only the frames the swap button was down on are decisions; everything else is the cursor
 -- travelling, and a film of a version standing still is what those frames look like.
 local idle, swap = KeyDataEncoding.idle, KeyDataEncoding.swap
-assert(#cpuFilm.swapFrames(idle .. idle .. idle) == 0, "a line that never swaps has no decisions")
-local frames = cpuFilm.swapFrames(idle .. swap .. idle .. swap)
+assert(#cpuFilm.listSwapFrames(idle .. idle .. idle) == 0, "a line that never swaps has no decisions")
+local frames = cpuFilm.listSwapFrames(idle .. swap .. idle .. swap)
 assert(#frames == 2 and frames[1] == 2 and frames[2] == 4, "the swap frames are counted from one")
 
 -- A swap pressed on the same frame as a direction is a single encoded value with both bits set, and
 -- is still a decision: missing it drops exactly the frames where the version was doing two things.
 local both = KeyDataEncoding.base64encode[1 + 2 + 16]
-local combined = cpuFilm.swapFrames(idle .. both)
+local combined = cpuFilm.listSwapFrames(idle .. both)
 assert(#combined == 1 and combined[1] == 2, "a swap that moves at the same time is a decision")

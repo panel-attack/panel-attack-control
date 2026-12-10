@@ -44,16 +44,13 @@ local function logRect(bot, name, stack, x, y, width, height)
   bot:log(string.format("rect %s %d %d %d %d", name, x * scale, y * scale, width * scale, height * scale))
 end
 
-local function getCurrentMatch()
-  return gameState.getTopScene().match
-end
-
 local function logTextures(bot)
-  local player = getCurrentMatch().players[1]
+  local player = gameState.getCurrentMatch().players[1]
   local panelSet = panels[player.settings.panelId]
   local character = characters[player.settings.characterId]
-  local stage = stages[getCurrentMatch().stageId]
-  bot:log("panels " .. panelSet.id .. ", character " .. character.id .. ", stage " .. tostring(stage and stage.id) .. ", theme " .. config.theme)
+  local stage = stages[gameState.getCurrentMatch().stageId]
+  bot:log("panels " .. panelSet.id .. ", character " .. character.id .. ", stage " .. tostring(stage and stage.id) .. ", theme "
+    .. config.theme)
   bot:log(describe("panel sheet", panelSet.sheets[1]))
   bot:log(describe("metal end", panelSet.images.metals.left))
   bot:log(describe("metal middle", panelSet.images.metals.mid))
@@ -84,7 +81,8 @@ local function findShownTelegraph(sender, isMetal)
     return
   end
   for _, garbage in ipairs(sender.engine.outgoingGarbage.stagedGarbage) do
-    if sender.engine.stopWatch - garbage.frameEarned >= TELEGRAPH_SHOWN_FRAME and not garbage.isChain and (garbage.isMetal or false) == isMetal then
+    if sender.engine.stopWatch - garbage.frameEarned >= TELEGRAPH_SHOWN_FRAME and not garbage.isChain
+        and (garbage.isMetal or false) == isMetal then
       return garbage
     end
   end
@@ -111,13 +109,15 @@ local MOMENTS = {
   {name = "chain-card", check = function(stack)
     local card = findRisenCard(stack, true)
     if card then
-      return stack.panelOriginX + (card.x - 1) * PANEL, stack.panelOriginY + (11 - card.y) * PANEL + stack.engine.displacement - 10, PANEL, PANEL
+      return stack.panelOriginX + (card.x - 1) * PANEL, stack.panelOriginY + (11 - card.y) * PANEL + stack.engine.displacement - 10,
+             PANEL, PANEL
     end
   end},
   {name = "combo-card", check = function(stack)
     local card = findRisenCard(stack, false)
     if card then
-      return stack.panelOriginX + (card.x - 1) * PANEL, stack.panelOriginY + (11 - card.y) * PANEL + stack.engine.displacement - 10, PANEL, PANEL
+      return stack.panelOriginX + (card.x - 1) * PANEL, stack.panelOriginY + (11 - card.y) * PANEL + stack.engine.displacement - 10,
+             PANEL, PANEL
     end
   end},
   {name = "telegraph", check = function(stack)
@@ -285,7 +285,7 @@ return function(bot)
   if not source then
     bot:fail("--source has to be replay, training or puzzle")
   end
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   bot:log("canvas scale " .. GAME.canvasXScale)
   local scale = tonumber(bot:getArg("scale"))
   if scale and GAME.canvasXScale ~= scale then
@@ -295,7 +295,7 @@ return function(bot)
   source.start(bot)
   menus.checkClockRuns(bot)
   logTextures(bot)
-  local stack = getCurrentMatch().stacks[1]
+  local stack = gameState.getCurrentMatch().stacks[1]
   logRect(bot, "board", stack, stack.frameOriginX, stack.frameOriginY, stack:canvasWidth() / stack.gfxScale, stack.baseHeight)
   bot:takeShot("board")
 
@@ -318,7 +318,7 @@ return function(bot)
       framesAfterEnd = framesAfterEnd + 1
     end
     for _, moment in ipairs(MOMENTS) do
-      for _, matchStack in ipairs(getCurrentMatch().stacks) do
+      for _, matchStack in ipairs(gameState.getCurrentMatch().stacks) do
         if wanted[moment.name] then
           local x, y, width, height = moment.check(matchStack)
           if x then

@@ -23,7 +23,6 @@
 -- only run never touches.
 local GameModes = require("common.data.GameModes")
 local SessionLog = require("client.src.debug.SessionLog")
-local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
 local CpuProvider = require("client.src.debug.CpuProvider")
 local CpuSeat = require("tools.panelAttackControlRuntime.scripts.cpu.league.CpuSeat")
 local SeriesFile = require("tools.panelAttackControlRuntime.scripts.cpu.league.SeriesFile")
@@ -31,6 +30,7 @@ local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- how long a readied-up room may go without starting a match before the bot decides the other side
 -- is not coming and leaves
@@ -66,6 +66,8 @@ end
 -- badly it backed up in between. Only a per frame watermark sees it at all.
 local queueWatermark = {span = 0, held = 0, empties = 0, frames = 0, backedUpFrames = 0}
 
+---Takes this frame's reading of the server queue into the watermark.
+---Takes this frame's reading of the server queue into the watermark.
 local function sampleQueue()
   local netClient = GAME and GAME.netClient
   local queue = netClient and netClient.tcpClient and netClient.tcpClient.receivedMessageQueue
@@ -116,6 +118,8 @@ local function describeAsks(player)
                        asks.dropped, statistics.refusals or 0)
 end
 
+---Starts the watermark over, for the next match.
+---Starts the watermark over, for the next match.
 local function resetQueueWatermark()
   queueWatermark.span = 0
   queueWatermark.held = 0
@@ -131,8 +135,10 @@ local function describeHeap()
   return string.format("heap=%.1fMB", collectgarbage("count") / 1024)
 end
 
+---The watermark as the match lines print it.
+---The watermark as the match lines print it.
 ---@return string
-local function queueReport()
+local function describeQueue()
   return string.format("queue worst span=%d held=%d empties=%d, backed up on %d of %d frames",
                        queueWatermark.span, queueWatermark.held, queueWatermark.empties,
                        queueWatermark.backedUpFrames, queueWatermark.frames)
@@ -151,9 +157,7 @@ local function prepareCpu(bot)
   -- series looked perfectly healthy.
   local name = bot:getArg("cpu")
   assert(name, "a league client must be given --cpu=<a folder under common/engine/computerPlayers>")
-  -- Built once here on a throwaway stack so a name that does not load fails the run at startup
-  -- rather than on the first frame of the first match, twenty minutes into a series.
-  ComputerPlayer.load(name, {clock = 0})
+  CpuSeat.build(name)
   assert(CpuSeat.assign(name), "the game has no CPU named " .. name .. " to seat")
   -- The only record of which CPU actually played. Two clients are launched with different names,
   -- and without this the logs could not tell you whether each loaded the one it was given.
@@ -190,7 +194,7 @@ local function isServerSeriesComplete(firstTo, wins, resumedWins, side)
   if math.max(wins.left, wins.right) < firstTo - 1 then
     return false
   end
-  local opposite = side == "left" and "right" or "left"
+  local opposite = OnlineRoom.getOppositeSide(side)
   for _, player in ipairs(room.players) do
     local carried = player.isLocal and resumedWins[side] or resumedWins[opposite]
     if OnlineRoom.getWins(player) + carried >= firstTo then
@@ -208,21 +212,35 @@ local function doesSeriesMarkerExist(bot)
   return resultPath ~= nil and SeriesFile.isComplete(resultPath)
 end
 
+---Whether this client writes the results and decides when the series is over.
+---@param bot ScriptBot
+---@return boolean
+local function isReporter(bot)
+  return bot:getArg("reporter", "false") == "true"
+end
+
+---The file the reporter appends each round to and writes the marker beside.
+---@param bot ScriptBot
+---@return string
+local function getResultPath(bot)
+  return assert(bot:getArg("resultFile"), "a league client needs --resultFile=<path>")
+end
+
+---Adds a round to the series, and to the result file where this client is the reporter.
 ---@param bot ScriptBot
 ---@param outcome string
 ---@param outcomes table
 local function recordLeagueOutcome(bot, outcome, outcomes)
   outcomes[#outcomes + 1] = outcome
-  if bot:getArg("reporter", "false") == "true" then
-    local resultPath = bot:getArg("resultFile")
-    assert(resultPath, "a league client needs --resultFile=<path>")
-    local file = assert(io.open(resultPath, "a"))
+  if isReporter(bot) then
+    local file = assert(io.open(getResultPath(bot), "a"))
     file:write(outcome .. "\n")
     file:flush()
     file:close()
   end
 end
 
+---Ends the series: copies the session log out, has the reporter write the marker, and quits.
 ---@param bot ScriptBot
 local function finishLeagueSeries(bot)
   SessionLog.flush("league game complete")
@@ -230,18 +248,14 @@ local function finishLeagueSeries(bot)
   if logPath and SessionLog.sessionFile then
     local contents = love.filesystem.read("SessionLogs/" .. SessionLog.sessionFile)
     if contents then
-      local logFile = assert(io.open(logPath, "w"))
-      logFile:write(contents)
-      logFile:close()
+      assert(diskFiles.writeFile(logPath, contents), "cannot write " .. logPath)
     end
   end
-  if bot:getArg("reporter", "false") == "true" then
-    local resultPath = bot:getArg("resultFile")
-    assert(resultPath, "a league client needs --resultFile=<path>")
+  if isReporter(bot) then
     -- Each round was appended as it ended and none of them is rewritten here: rewriting made a late
     -- quit race with the launcher and could leave the file empty after a set the windows visibly
     -- completed. Only the marker is written.
-    SeriesFile.complete(resultPath)
+    SeriesFile.complete(getResultPath(bot))
   end
   bot:quit()
 end
@@ -257,7 +271,7 @@ end
 ---@return string outcome the league result of the match
 local function playOneMatch(bot, driver, cpuName, side, matchNumber)
   bot:log(string.format("match %d started on frame %d | %s | %s", matchNumber, bot:getFrame(), describeHeap(),
-                        queueReport()))
+                        describeQueue()))
   resetQueueWatermark()
   -- The game plays the seated CPU itself: on the match's first frame CpuProvider builds a fresh one
   -- for its stack, under the game's own budgets, and every frame hands what it decided straight to
@@ -280,7 +294,7 @@ local function playOneMatch(bot, driver, cpuName, side, matchNumber)
   local actions, stalled, matchOutcome = OnlineRoom.playUntilTheMatchEnds(bot, act, side)
   local played = cpuName and ("played by " .. cpuName) or string.format("after %d presses", actions)
   bot:log(string.format("match %d ended on frame %d %s | %s | %s | %s | %s", matchNumber, bot:getFrame(), played,
-                        describeThinking(player), describeAsks(player), describeHeap(), queueReport()))
+                        describeThinking(player), describeAsks(player), describeHeap(), describeQueue()))
   if stalled then
     OnlineRoom.abandonRoom(bot, "the match clock stopped advancing")
     bot:waitSeconds(3)
@@ -302,7 +316,6 @@ local function play(bot)
   local firstTo = tonumber(bot:getArg("firstTo", ""))
   local maxGames = tonumber(bot:getArg("maxGames", "")) or math.huge
   local side = bot:getArg("side", "left")
-  local isReporter = bot:getArg("reporter", "false") == "true"
   -- A previous attempt at this series may have played most of it already. Those rounds were played
   -- on a public server against a live opponent and there is no way to play them again, so this
   -- client finishes the set rather than starting the count over. The launcher has already decided
@@ -383,7 +396,7 @@ local function play(bot)
         -- reading - and if that was the client not writing the result, the reporter was left alone
         -- in a room challenging somebody who had gone home, so a set that had been played out
         -- reported nothing and was replayed from the beginning.
-        if isReporter and (wins.left >= firstTo or wins.right >= firstTo or #outcomes >= maxGames
+        if isReporter(bot) and (wins.left >= firstTo or wins.right >= firstTo or #outcomes >= maxGames
             or isServerSeriesComplete(firstTo, wins, resumedWins, side)) then
           finishLeagueSeries(bot)
           return

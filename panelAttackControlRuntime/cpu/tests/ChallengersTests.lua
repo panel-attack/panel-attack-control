@@ -37,9 +37,9 @@ assert(Challengers.pick({waiting[1]}, "Alice").name == "Alice", "the last challe
 assert(Challengers.pick({}, "Alice") == nil, "nobody waiting is nobody to play")
 
 -- A set is first to ten.
-assert(not Challengers.setOver(10, 9, 9), "nine all is still going")
-assert(Challengers.setOver(10, 10, 4), "the champion reaching ten ends it")
-assert(Challengers.setOver(10, 7, 10), "so does the challenger")
+assert(not Challengers.isSetOver(10, 9, 9), "nine all is still going")
+assert(Challengers.isSetOver(10, 10, 4), "the champion reaching ten ends it")
+assert(Challengers.isSetOver(10, 7, 10), "so does the challenger")
 
 -- A player's level as the tally records it: the modern level, or the classic difficulty, which has
 -- no level.
@@ -71,7 +71,7 @@ assert(Challengers.formatTallyLine("t", "Modem-15", "Bad\tName\n", 0, 0, false, 
 -- lobby scene does that by itself only for a drop it was showing when it came, and a drop mid-set
 -- comes in a room. One still in a room, or offline again after its logins, can never be waited for,
 -- so it gives up rather than polling for good; the league starts a fresh host. A stop request is
--- honoured before either.
+-- honored before either.
 assert(Challengers.decideLobbyStep(true, false, false) == "accept", "a host in the lobby with no stop request takes challengers")
 assert(Challengers.decideLobbyStep(true, true, false) == "stop", "a stop request ends the hosting")
 assert(Challengers.decideLobbyStep(false, false, true) == "reconnect", "a host the server dropped logs in again")

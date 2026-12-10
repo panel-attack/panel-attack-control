@@ -3,6 +3,7 @@
 local PanelGenerator = require("common.engine.PanelGenerator")
 local PuzzleSource = require("common.engine.PuzzleSource")
 local Puzzle = require("common.engine.Puzzle")
+local puzzlePaths = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzlePaths")
 
 local PuzzleCut = {}
 
@@ -14,10 +15,10 @@ PuzzleCut.ATTACK_REPEAT = 3600
 -- how far past the cut the attacks a sender's attack engine goes on to send are written out
 PuzzleCut.ATTACK_HORIZON = 3600
 
--- Every panel that is not at rest, as "row,col state", for the draft's warnings
+-- Every panel on the board that is not at rest, as "row,col state", for the draft's warnings
 ---@param stack table
 ---@return string[]
-local function listUnsettledPanels(stack)
+function PuzzleCut.listUnsettledPanels(stack)
   local found = {}
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -51,7 +52,7 @@ function PuzzleCut.toStackRows(stack)
   return lines
 end
 
--- A generator row as colours, its shock markers read as the colour they stand for
+-- A generator row as colors, its shock markers read as the color they stand for
 ---@param row string
 ---@return string
 local function toPlainColors(row)
@@ -66,11 +67,11 @@ end
 ---@return string
 function PuzzleCut.getRisingRows(stack, count)
   local rows = {}
-  local colours = {}
+  local colors = {}
   for col = 1, stack.width do
-    colours[col] = tostring(stack.panels[0][col].color)
+    colors[col] = tostring(stack.panels[0][col].color)
   end
-  rows[1] = table.concat(colours)
+  rows[1] = table.concat(colors)
 
   local source = stack.panelSource
   if source.TYPE == PuzzleSource.TYPE then
@@ -103,7 +104,7 @@ end
 -- had its bottom row dealt and counts only the rows above it
 ---@param stack table
 ---@return integer
-local function blockRows(stack)
+local function countBlockRows(stack)
   local seen, rows = {}, 0
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -437,7 +438,7 @@ function PuzzleCut.buildPuzzle(stack, match, sourcePuzzle)
   local warnings = {}
   local pieces = PuzzleCut.listIncoming(stack, match)
   local lines = PuzzleCut.toStackRows(stack)
-  local revealCount = blockRows(stack)
+  local revealCount = countBlockRows(stack)
   if revealCount == 0 and #listDealtRows(stack) == 0 and #pieces > 0 then
     revealCount = 1
   end
@@ -489,7 +490,7 @@ function PuzzleCut.buildPuzzle(stack, match, sourcePuzzle)
   end
   puzzle.GarbageDropColumns = PuzzleCut.dropColumns(stack)
 
-  local unsettled = listUnsettledPanels(stack)
+  local unsettled = PuzzleCut.listUnsettledPanels(stack)
   if #unsettled > 0 then
     warnings[#warnings + 1] = "panels not at rest are cut as if they were: " .. table.concat(unsettled, "; ")
   end
@@ -538,15 +539,6 @@ local function buildProvenance(item, track, frame, seat, stack)
 end
 
 
--- A slug of the item's id for the draft's file name
----@param item DebuggerItem
----@return string
-function PuzzleCut.toSlug(item)
-  local slug = tostring(item.id or item.kind or "cut"):lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
-
-  return slug ~= "" and slug or "cut"
-end
-
 -- A draft of the puzzle at frame on one seat of a track, ready for PuzzleQueue.writeDraft.
 -- The track is moved to frame; its engine match, when it offers one, gives the garbage the other seats are sending.
 ---@param item DebuggerItem
@@ -558,13 +550,13 @@ end
 function PuzzleCut.cut(item, track, frame, seat, note)
   track:seek(frame)
   local stack = assert(track:getStacks()[seat], "the track has no stack in seat " .. tostring(seat))
-  local match = track.getEngineMatch and track:getEngineMatch() or nil
+  local match = track:getEngineMatch()
   local puzzle, incoming, warnings = PuzzleCut.buildPuzzle(stack, match, item.kind == "puzzle" and item.puzzle or nil)
 
   return {
     Version = PuzzleCut.DRAFT_VERSION,
     createdAt = os.date("%Y-%m-%dT%H:%M:%S"),
-    slug = PuzzleCut.toSlug(item),
+    slug = puzzlePaths.toSlug(tostring(item.id or item.kind)),
     note = note or "",
     status = "draft",
     source = buildProvenance(item, track, frame, seat, stack),

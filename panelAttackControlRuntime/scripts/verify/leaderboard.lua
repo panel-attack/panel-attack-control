@@ -12,17 +12,10 @@ local NetClient = require("client.src.network.NetClient")
 local InputSource = require("client.src.input.InputSource")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 
 local KEYS = menus.PLAYER_KEYS[1]
-
-local originalIsDown = love.mouse.isDown
-local isMouseDown = false
-
-local function toWindow(x, y)
-  local canvasWidth, canvasHeight = GAME.globalCanvas:getDimensions()
-  return (x - canvasWidth / 2) * GAME.canvasXScale + GAME.canvasX, (y - canvasHeight / 2) * GAME.canvasYScale + GAME.canvasY
-end
 
 -- Drags the mouse from the point straight up or down by the canvas pixels
 ---@param bot ScriptBot
@@ -30,18 +23,12 @@ end
 ---@param y number
 ---@param pixels number
 local function dragVertically(bot, x, y, pixels)
-  local windowX, windowY = toWindow(x, y)
-  isMouseDown = true
-  love.event.push("mousepressed", windowX, windowY, 1, false, 1)
-  bot:wait(3)
-  for step = 1, 6 do
-    windowX, windowY = toWindow(x, y + pixels * step / 6)
-    love.event.push("mousemoved", windowX, windowY, 0, 0, false)
-    bot:wait(2)
-  end
-  isMouseDown = false
-  love.event.push("mousereleased", windowX, windowY, 1, false, 1)
-  bot:wait(5)
+  mouse.useDrivenButton()
+  mouse.sendMouseDown(bot, x, y)
+  mouse.moveMouse(bot, x, y, x, y + pixels, 6)
+  mouse.sendMouseUp(bot, x, y + pixels)
+  bot:wait(2)
+  mouse.restoreMouse()
 end
 
 -- Opens the older lobby's board over its menu, scrolls it with the keys and a drag, and closes it with back
@@ -58,7 +45,8 @@ local function checkBoardOverLobby(bot, lobby)
     bot:fail("the open leaderboard does not have the focus")
   end
   local rowCount = #leaderboard.data
-  bot:log("the leaderboard opened with " .. rowCount .. " rows, showing " .. leaderboard.firstVisibleIndex .. " to " .. leaderboard.lastVisibleIndex)
+  bot:log("the leaderboard opened with " .. rowCount .. " rows, showing " .. leaderboard.firstVisibleIndex .. " to "
+    .. leaderboard.lastVisibleIndex)
   if rowCount <= leaderboard.visibleEntries then
     bot:fail("the server has too few ranked players to scroll the leaderboard")
   end
@@ -82,17 +70,9 @@ local function checkBoardOverLobby(bot, lobby)
   end
   bot:log("right paged to rows " .. leaderboard.firstVisibleIndex .. " to " .. leaderboard.lastVisibleIndex)
 
-  love.mouse.isDown = function(button, ...)
-    if button == 1 then
-      return isMouseDown
-    end
-    return originalIsDown(button, ...)
-  end
-  local x, y = leaderboard:getScreenPos()
-  x, y = x + leaderboard.layoutRect.width / 2, y + leaderboard.layoutRect.height / 2
+  local x, y = mouse.getCenter(leaderboard)
   first = leaderboard.firstVisibleIndex
   dragVertically(bot, x, y, 90)
-  love.mouse.isDown = originalIsDown
   if leaderboard.firstVisibleIndex == first then
     bot:fail("a drag of 90 canvas pixels down did not scroll the leaderboard from row " .. first)
   end
@@ -161,17 +141,9 @@ local function checkLeaderboardTab(bot, lobby)
   bot:log("twelve downs moved to line " .. getSelectedRank(lobby) .. ", scrolling the lines from " .. scroll .. " to " .. menu.scrollY)
   bot:takeShot("leaderboard-scrolled")
 
-  love.mouse.isDown = function(button, ...)
-    if button == 1 then
-      return isMouseDown
-    end
-    return originalIsDown(button, ...)
-  end
-  local x, y = menu:getScreenPos()
-  x, y = x + menu.layoutRect.width / 2, y + menu.layoutRect.height / 2
+  local x, y = mouse.getCenter(menu)
   scroll = menu.scrollY
   dragVertically(bot, x, y, 90)
-  love.mouse.isDown = originalIsDown
   if menu.scrollY == scroll then
     bot:fail("a drag of 90 canvas pixels down did not scroll the leaderboard from " .. scroll)
   end
@@ -188,7 +160,7 @@ local function checkLeaderboardTab(bot, lobby)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   config.name = bot:getArg("name") or "BoardReader"
   GAME.navigationStack:push(LobbyScene({serverIp = bot:getArg("server"), serverPort = tonumber(bot:getArg("port"))}))
   bot:waitForScene("LobbyScene", 120)

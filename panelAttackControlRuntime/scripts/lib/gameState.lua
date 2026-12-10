@@ -15,6 +15,14 @@ function gameState.getTopScene()
   return scenes and scenes[#scenes]
 end
 
+---The scene whose menu the scene is, such as the main menu for a page of Settings, or the scene itself when it is no
+---other's menu.
+---@param scene table
+---@return table
+function gameState.getOwningScene(scene)
+  return scene.getOwner and scene:getOwner() or scene
+end
+
 ---The match the scene on top is showing, as the client holds it.
 ---@return table? match
 function gameState.getCurrentMatch()

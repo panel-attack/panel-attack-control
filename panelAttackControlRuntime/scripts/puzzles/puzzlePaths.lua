@@ -1,20 +1,23 @@
--- Where a puzzle lives, said the same way everywhere.
+-- Where a puzzle lives, said the same way everywhere: by the sets it sits in and its number inside the last of them,
+-- missions/advanced/shogun puzzle 3, so inserting a puzzle into one set renames nothing in any other.
 --
--- A puzzle used to be known by its position in the whole collection - puzzle 132 - which meant
--- inserting one into a set somewhere in the middle renamed every capture directory, every
--- animation and every note after it, silently and without complaint. So a puzzle is named by the
--- sets it sits in and its number inside the last of them: missions/advanced/shogun, puzzle 3.
---
--- It lives here rather than in the game because it is only the control tool that needs it, and a
--- game branch that never carried it would otherwise leave the capture unable to run at all.
+-- It lives here rather than in the game because only the control tool needs it, and a game branch that never carried
+-- it would otherwise leave the capture unable to run at all.
 local puzzlePaths = {}
 
----One path segment: lowercase, spaces and punctuation folded to single hyphens.
+---A name as a file or directory name: each run of anything but letters and digits folded to one hyphen, none at
+---either end, the letters' case kept.
+---@param name string
+---@return string
+function puzzlePaths.toHyphenated(name)
+  return (name:gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", ""))
+end
+
+---One path segment: the name lowercase and hyphenated.
 ---@param name string
 ---@return string
 function puzzlePaths.toSlug(name)
-  local out = name:lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
-  return out
+  return puzzlePaths.toHyphenated(name:lower())
 end
 
 ---The directory path for a set, from the set names leading to it.
@@ -23,7 +26,7 @@ end
 ---category's name is dropped off the front of its own children rather than repeated in the path.
 ---@param path string[] the set names from the root down to the set holding the puzzle
 ---@return string
-function puzzlePaths.setPath(path)
+function puzzlePaths.toSetPath(path)
   local parts = {}
   for i, name in ipairs(path) do
     local piece = name
@@ -49,7 +52,7 @@ end
 function puzzlePaths.locate(collected)
   local counts, located = {}, {}
   for _, entry in ipairs(collected) do
-    local setPath = puzzlePaths.setPath(entry.path)
+    local setPath = puzzlePaths.toSetPath(entry.path)
     counts[setPath] = (counts[setPath] or 0) + 1
     located[#located + 1] = {
       puzzle = entry.puzzle,

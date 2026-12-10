@@ -9,7 +9,7 @@ local hasFade = love.filesystem.getInfo(FADE_MODULE:gsub("%.", "/") .. ".lua") ~
 local BlackFadeTransition = hasFade and require(FADE_MODULE) or nil
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   if not BlackFadeTransition then
     bot:log("this checkout changes scenes at once, with no fade to photograph")
     bot:quit()

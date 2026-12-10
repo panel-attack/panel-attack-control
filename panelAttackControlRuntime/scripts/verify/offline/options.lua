@@ -184,7 +184,7 @@ local function walkNestedOptions(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   if menus.isMainMenuNested() then
     walkNestedOptions(bot)
     return

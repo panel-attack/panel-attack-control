@@ -18,6 +18,8 @@ local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")
+local checks = require("tools.panelAttackControlRuntime.scripts.lib.checks")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- how long either side waits for the other to arrive or answer
 local PARTNER_FRAMES = 60 * 120
@@ -31,13 +33,6 @@ local TAIL_FRAMES = 40
 -- each shot leaves an 8 MB image the collector cannot see the size of
 local GARBAGE_FRAMES = 10
 
-local function expect(bot, condition, message)
-  if not condition then
-    bot:fail(message .. ": " .. bot:summarizeState())
-  end
-  bot:log("ok: " .. message)
-end
-
 -- Films the host into out from when start is called until stop is, captioned, holding the clock from holdClock on
 ---@param bot ScriptBot
 ---@param out string?
@@ -50,7 +45,7 @@ local function createFilm(bot, out)
     function film.stop() end
     return film
   end
-  os.execute("mkdir -p '" .. out .. "'")
+  diskFiles.makeDirectory(out)
   local tsv = io.open(out .. "/frames.tsv", "w")
   function film.start()
     film.recording = true
@@ -85,7 +80,7 @@ end
 ---@param driver table
 local function playMatch(bot, driver)
   OnlineRoom.pressReady(bot, driver)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInOnlineMatch(bot)
   end, PARTNER_FRAMES), "the match started")
 end
@@ -101,7 +96,7 @@ end
 local function playAsHost(bot, driver)
   bot:waitForState(onlineLobby.hasListedPlayer, PARTNER_FRAMES)
   onlineLobby.chooseVersus(bot)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInCharacterSelect(bot)
   end, PARTNER_FRAMES), "the guest accepted and the room opened")
   bot:takeShot("host-room")
@@ -118,7 +113,7 @@ local function playAsHost(bot, driver)
   film.start()
 
   local leftOnFrame
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     if not leftOnFrame and GAME.battleRoom == nil then
       leftOnFrame = bot:getFrame()
       film.holdClock()
@@ -129,17 +124,18 @@ local function playAsHost(bot, driver)
   end, PARTNER_FRAMES), "the host is back in the lobby after the guest left")
   local backOnFrame = bot:getFrame()
   bot:log("room closed on frame " .. tostring(leftOnFrame) .. ", lobby on screen with no transition on frame " .. backOnFrame)
-  expect(bot, backOnFrame - (leftOnFrame or backOnFrame) <= 30, "the lobby came up within half a second of the room closing")
+  checks.expect(bot, backOnFrame - (leftOnFrame or backOnFrame) <= 30, "the lobby came up within half a second of the room closing")
 
   local texts = listNotificationTexts()
   bot:log("notifications: " .. table.concat(texts, " | "))
   local guestName = bot:getArg("guestName", "guest")
   -- the server's reason: "<name> left", or "<name> logged out" when the guest quit
-  expect(bot, #texts == 1 and texts[1]:sub(1, #guestName + 1) == guestName .. " ", "one notification names the guest and why the room closed")
+  checks.expect(bot, #texts == 1 and texts[1]:sub(1, #guestName + 1) == guestName .. " ",
+                "one notification names the guest and why the room closed")
   bot:wait(30)
   bot:takeShot("host-lobby-notification")
 
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return #GAME.notificationCenter.notifications == 0
   end, 60 * 6), "the notification left on its own")
   bot:wait(TAIL_FRAMES)
@@ -148,12 +144,12 @@ local function playAsHost(bot, driver)
 end
 
 local function playAsGuest(bot, driver)
-  expect(bot, bot:waitForState(function(state)
+  checks.expect(bot, bot:waitForState(function(state)
     return (state.incomingChallenges or 0) > 0
   end, PARTNER_FRAMES * 2), "a challenge arrived")
   bot:waitSeconds(1)
   onlineLobby.chooseVersus(bot)
-  expect(bot, bot:waitForState(function()
+  checks.expect(bot, bot:waitForState(function()
     return OnlineRoom.isInCharacterSelect(bot)
   end, 600), "accepting opened the room")
   if driver then
@@ -170,7 +166,7 @@ local function playAsGuest(bot, driver)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   config.name = bot:getArg("name")
   OnlineRoom.enterLobby(bot)
   local driver

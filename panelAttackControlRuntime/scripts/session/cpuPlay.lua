@@ -76,7 +76,7 @@ local function performSwap(bot, driver, swap)
 
     local step = CpuPlanner.getCursorStep(grid.cursorRow, grid.cursorCol, swap.row, swap.col)
     if not step then
-      if not CpuPlanner.swapIsStillOn(grid, swap) then
+      if not CpuPlanner.isSwapStillOn(grid, swap) then
         return false
       end
       driver.press("Swap1", 2)
@@ -94,12 +94,12 @@ end
 -- Takes one turn: plan, then press the first swap of the plan.
 -- Only the first, because the rest of the plan is made from a grid that this swap has just changed
 -- and that the stack keeps changing anyway. Replanning every time costs nothing next to the frames
--- the cursor spends travelling, and it is what lets the bot pick a setup back up after a rise
+-- the cursor spends traveling, and it is what lets the bot pick a setup back up after a rise
 -- moved it a row.
 ---@param bot ScriptBot
 ---@param driver table
 ---@return integer swaps how many swaps were pressed, for the caller's match statistics
-function cpuPlay.turn(bot, driver)
+function cpuPlay.takePlannedTurn(bot, driver)
   local grid = cpuPlay.readGrid()
   -- no readable grid means no match to play, and a match that refuses every swap - the countdown -
   -- is not worth pressing into either

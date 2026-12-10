@@ -367,7 +367,8 @@ local function testBuildingTheActionsOfAnOpeningAllocatesWhatItHandsBack()
   end)
   Board.CHECKS_RELEASED = true
   PotentialMatchLines.giveBackAll(carried)
-  assert(building < 40000, string.format("building the actions of an opening allocates what it hands back, not %.0fKB a thousand", building))
+  assert(building < 40000,
+         string.format("building the actions of an opening allocates what it hands back, not %.0fKB a thousand", building))
 end
 
 testAPlanWithNoSwapInTheTwoLowestRowsIsHeldToTheRiseWithoutWalkingItsSwaps()

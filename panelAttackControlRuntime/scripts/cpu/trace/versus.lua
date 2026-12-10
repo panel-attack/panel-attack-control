@@ -1,12 +1,13 @@
 --- Trace a CPU through one two-sided match against another CPU
---- Logs every plan the traced CPU commits with its mode, every chain it ends with its length, and at the end the frames it spent in each mode and its chains by length. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
+--- Logs every plan the traced CPU commits with its mode, every chain it ends with its length, and at the end the frames
+--- it spent in each mode and its chains by length. STATE_BASED_CPU_TRACE has the state-based CPU print every ranking.
 --- @arg restartAt  A frame to build the traced CPU again on, as a seat does when its CPU fails a frame
 --- @required cpu  The traced CPU, on the left: a folder under common/engine/computerPlayers
 --- @required opponent  The CPU on the right
 --- @required seed  The seed the game is dealt from
 --- @arg frames  How long to play at most, 7200 by default
 --- @arg level  The level both play at, 10 by default
---- @arg boards  Set to log the board every time its colours move
+--- @arg boards  Set to log the board every time its colors move
 --- @arg replay  Set to save the game as a replay under replays/trace, to watch with replays/watch
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
@@ -185,7 +186,8 @@ return function(bot)
       end
       local now = picture(stack, {converting = true, rowDigits = 2})
       if (boards and now ~= previous) or match:hasEnded() then
-        bot:log(string.format("clock %d  chain %d  stop %d  pre %d", stack.clock, stack.chain_counter, stack.stop_time or 0, stack.pre_stop_time or 0))
+        bot:log(string.format("clock %d  chain %d  stop %d  pre %d", stack.clock, stack.chain_counter, stack.stop_time or 0,
+                              stack.pre_stop_time or 0))
         bot:log(now)
       end
       previous = now
@@ -198,7 +200,8 @@ return function(bot)
       replay:setDuration(match.clock)
       replay.metadata.stacks = {
         {stackIndex = 1, renderIndex = 1, wins = 0, name = name, level = levelNumber, characterId = "PA_MadamQ", panelId = "pdp_ta_common"},
-        {stackIndex = 2, renderIndex = 2, wins = 0, name = opponent, level = levelNumber, characterId = "PA_MadamQ", panelId = "pdp_ta_common"},
+        {stackIndex = 2, renderIndex = 2, wins = 0, name = opponent, level = levelNumber, characterId = "PA_MadamQ",
+         panelId = "pdp_ta_common"},
       }
       ReplayV3.finalizeReplay(match, replay)
       local path = string.format("replays/trace/%s-vs-%s-seed%d.json", name, opponent, seed)
@@ -206,7 +209,8 @@ return function(bot)
       love.filesystem.write(path, json.encode(replay))
       bot:log("REPLAY saved to " .. love.filesystem.getSaveDirectory() .. "/" .. path)
     end
-    bot:log(string.format("ended at %d, %s", stack.clock, #winners == 1 and (winners[1] == stack and name .. " won" or opponent .. " won") or "no winner"))
+    local winner = winners[1] == stack and name or opponent
+    bot:log(string.format("ended at %d, %s", stack.clock, #winners == 1 and winner .. " won" or "no winner"))
     for modeName, at in pairs(byMode) do
       bot:log(string.format("MODE %-15s %5d frames, %5d with nothing queued", modeName, at.frames, at.idle))
     end

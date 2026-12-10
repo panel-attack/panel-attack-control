@@ -15,15 +15,16 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local PuzzleSet = require("client.src.PuzzleSet")
 
----@class Mission
+---@class MissionPuzzle
 ---@field set string the name of the innermost puzzle set the puzzle sits in
 ---@field tier string the name of the mission group that set belongs to: beginner, novice and so on
 ---@field index integer the puzzle's position within its set
 ---@field name string set and position, which is how a puzzle is referred to in a report
 ---@field puzzle Puzzle
----@field level integer? the level the mission is played at, the level the puzzles were recorded at when not given
+---@field level integer? the level the mission is played at, as its set's name asks (" at level 8"); the level the
+---puzzles were recorded at when not given
 
----@class MissionAttempt
+---@class PuzzleAttempt
 ---@field solved boolean
 ---@field frames integer how many frames the stack ran for
 ---@field reason string "solved", "failed" when the puzzle ended in defeat, "crashed" when the CPU threw, "timeout" when
@@ -49,18 +50,25 @@ local DEFAULT_MAX_FRAMES = 3600
 ---@type PuzzleSet?
 local missionSet = nil
 
--- Finds the mission set in the game's own puzzle file. Loading is deferred rather than done when
--- this file is required because reading it needs the localization table, which the standalone
--- entry point only has after it has mounted the repository.
----@return PuzzleSet
-local function loadMissionSet()
+-- Reads the puzzle sets of a puzzle file. Reading is deferred rather than done when this file is
+-- required because it needs the localization table, which the standalone entry point only has
+-- after it has mounted the repository.
+---@param file string a path the game's filesystem can read
+---@return PuzzleSet[]
+local function loadPuzzleSets(file)
   -- Localization.init is the loader until it has run and the flag true afterwards, so asking
   -- whether it is still callable is the same question as asking whether the table is loaded.
   if type(Localization.init) == "function" then
     Localization:init()
   end
 
-  for _, set in ipairs(PuzzleSet.loadFromFile(HeadlessMission.PUZZLE_FILE)) do
+  return PuzzleSet.loadFromFile(file) or {}
+end
+
+-- Finds the mission set in the game's own puzzle file.
+---@return PuzzleSet
+local function loadMissionSet()
+  for _, set in ipairs(loadPuzzleSets(HeadlessMission.PUZZLE_FILE)) do
     if set.setName == HeadlessMission.MISSION_SET then
       return set
     end
@@ -69,16 +77,23 @@ local function loadMissionSet()
   error("no puzzle set named " .. HeadlessMission.MISSION_SET .. " in " .. HeadlessMission.PUZZLE_FILE)
 end
 
+---The level a set's name asks its missions to be played at, " at level 8" at its end; nil for the usual level.
+---@param setName string
+---@return integer?
+local function getLevelAskedBy(setName)
+  return tonumber(string.match(setName, " at level (%d+)$"))
+end
+
 -- Flattens the mission tree into the puzzles it holds, keeping the name of the set each came from.
 -- The set names are the whole point of the mission set: they say which technique the puzzle is
 -- teaching, so a failure list of set names is a list of the things a CPU cannot do.
 ---@param set PuzzleSet
 ---@param tier string
----@param missions Mission[]
+---@param missions MissionPuzzle[]
 local function collect(set, tier, missions)
   for index, puzzle in ipairs(set.puzzles) do
     missions[#missions + 1] = {set = set.setName, tier = tier, index = index,
-                               name = set.setName .. "#" .. index, puzzle = puzzle}
+                               name = set.setName .. "#" .. index, puzzle = puzzle, level = getLevelAskedBy(set.setName)}
   end
 
   for _, subset in ipairs(set.puzzleSets) do
@@ -87,11 +102,24 @@ local function collect(set, tier, missions)
 end
 
 ---Every puzzle of the game's mission set, in the order the game presents them.
----@return Mission[]
+---@return MissionPuzzle[]
 function HeadlessMission.loadGameMissions()
   missionSet = missionSet or loadMissionSet()
   local missions = {}
   collect(missionSet, "", missions)
+
+  return missions
+end
+
+---Every puzzle of every set in a puzzle file, with each set of the file as a tier the way each set of the mission set
+---is one.
+---@param file string a path the game's filesystem can read
+---@return MissionPuzzle[]
+function HeadlessMission.loadMissionsFromFile(file)
+  local missions = {}
+  for _, set in ipairs(loadPuzzleSets(file)) do
+    collect(set, set.setName, missions)
+  end
 
   return missions
 end
@@ -111,13 +139,13 @@ local function countRowsRevealed(stack, puzzle)
   return math.ceil((given - math.min(given, left)) / stack.width)
 end
 
--- What the board still had on it when the puzzle ended. A failure that leaves a full board of
--- garbage was not planned at all; one that leaves a single block ran out of time or panels, and the
--- two want opposite fixes.
+---What the board still had on it when the puzzle ended. A failure that leaves a full board of
+---garbage was not planned at all; one that leaves a single block ran out of time or panels, and the
+---two want opposite fixes.
 ---@param stack table
 ---@return integer garbage
 ---@return integer panels
-local function countGarbageAndPanelsLeft(stack)
+function HeadlessMission.countGarbageAndPanelsLeft(stack)
   local garbage, panels = 0, 0
   for row = 1, stack.height do
     for col = 1, stack.width do
@@ -133,15 +161,15 @@ local function countGarbageAndPanelsLeft(stack)
   return garbage, panels
 end
 
----@class MissionOptions
+---@class PuzzleAttemptOptions
 ---@field level integer? the level to play it at, the level the puzzles were recorded at when not given
 
 ---Plays one puzzle, building its driver once the match exists.
 ---@param puzzle Puzzle
 ---@param makeDriver fun(match: table, stack: table): table builds the computer player, once the match it plays exists
 ---@param maxFrames integer?
----@param options MissionOptions?
----@return MissionAttempt
+---@param options PuzzleAttemptOptions?
+---@return PuzzleAttempt
 function HeadlessMission.attempt(puzzle, makeDriver, maxFrames, options)
   options = options or {}
   local mode = puzzle:toGameMode()
@@ -162,7 +190,7 @@ function HeadlessMission.attempt(puzzle, makeDriver, maxFrames, options)
       -- a puzzle stack that never went game over ended by fulfilling its win condition, which is
       -- the same test the puzzle scene applies when it decides whether to advance to the next one
       local solved = not match.aborted and stack.game_over_clock <= 0
-      local garbage, panels = countGarbageAndPanelsLeft(stack)
+      local garbage, panels = HeadlessMission.countGarbageAndPanelsLeft(stack)
       local reason = "solved"
       if not solved then
         reason = "failed"
@@ -173,7 +201,7 @@ function HeadlessMission.attempt(puzzle, makeDriver, maxFrames, options)
     end
   end
 
-  local garbage, panels = countGarbageAndPanelsLeft(stack)
+  local garbage, panels = HeadlessMission.countGarbageAndPanelsLeft(stack)
 
   return {solved = false, frames = stack.clock, reason = "timeout", garbageLeft = garbage,
           panelsLeft = panels, rowsRevealed = countRowsRevealed(stack, puzzle)}
@@ -228,7 +256,7 @@ function HeadlessMission.loadPlayer(name, match, stack)
   return player
 end
 
----@class MissionScore
+---@class MissionPuzzleScore
 ---@field solved integer
 ---@field attempted integer
 ---@field bySet table<string, {solved: integer, attempted: integer}>
@@ -236,11 +264,11 @@ end
 ---@field failures string[] the names of the missions that were not solved
 
 ---Plays every mission, building a fresh driver for each one.
----@param missions Mission[]
----@param driverFor fun(mission: Mission, match: table, stack: table): table
+---@param missions MissionPuzzle[]
+---@param driverFor fun(mission: MissionPuzzle, match: table, stack: table): table
 ---@param maxFrames integer?
----@param onAttempt fun(mission: Mission, attempt: MissionAttempt)? called as each puzzle finishes
----@return MissionScore
+---@param onAttempt fun(mission: MissionPuzzle, attempt: PuzzleAttempt)? called as each puzzle finishes
+---@return MissionPuzzleScore
 function HeadlessMission.playMissions(missions, driverFor, maxFrames, onAttempt)
   local score = {solved = 0, attempted = 0, bySet = {}, byTier = {}, failures = {}}
 

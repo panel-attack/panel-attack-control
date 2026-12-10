@@ -13,11 +13,8 @@
 --- @arg allocs Functions to count allocations of, Module.function separated by commas (Board.copy,Reach.find)
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
-local GameModes = require("common.data.GameModes")
-local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local Match = require("common.engine.Match")
 local profiler = require("jit.profile")
 
 local SAMPLE_MILLIS = 1
@@ -58,16 +55,7 @@ local function wrapAllocations(cpu, names)
 end
 
 local function play(cpu, opponent, seed, maxFrames, level)
-  local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
-  local match = Match(GeneratorSource(seed, true), mode.matchRules)
-  local preset = LevelPresets.getModern(level)
-  local left = match:createStackWithSettings(preset, false, "controller")
-  local right = match:createStackWithSettings(preset, false, "controller")
-  left:setMaxRunsPerFrame(1)
-  right:setMaxRunsPerFrame(1)
-  match:addTarget(left, right)
-  match:addTarget(right, left)
-  match:start()
+  local match, left, right = cpuRun.startVersusMatch(seed, LevelPresets.getModern(level))
   match.computerPlayers[1] = ComputerPlayer.load(cpu, left, match)
   match.computerPlayers[2] = ComputerPlayer.load(opponent, right, match)
   for _ = 1, maxFrames do
@@ -76,18 +64,6 @@ local function play(cpu, opponent, seed, maxFrames, level)
       break
     end
   end
-end
-
-local function sortByCount(counts)
-  local rows = {}
-  for name, count in pairs(counts) do
-    rows[#rows + 1] = {name = name, count = count}
-  end
-  table.sort(rows, function(a, b)
-    return a.count > b.count
-  end)
-
-  return rows
 end
 
 return function(bot)
@@ -138,19 +114,9 @@ return function(bot)
 
   bot:log(string.format("%d samples, %d inside %s (%.0f%%)", total, inside, folder, inside / math.max(total, 1) * 100))
   bot:log("self time, innermost line of the CPU's own code:")
-  for index, row in ipairs(sortByCount(selfCounts)) do
-    if index > top then
-      break
-    end
-    bot:log(string.format("  %5.1f%%  %s", row.count / math.max(inside, 1) * 100, row.name))
-  end
+  cpuRun.logShares(bot, selfCounts, inside, top)
   bot:log("inclusive time, by line of the CPU's own code on the stack:")
-  for index, row in ipairs(sortByCount(inclusiveCounts)) do
-    if index > top then
-      break
-    end
-    bot:log(string.format("  %5.1f%%  %s", row.count / math.max(inside, 1) * 100, row.name))
-  end
+  cpuRun.logShares(bot, inclusiveCounts, inside, top)
   for name, counter in pairs(counters) do
     if counter.missing then
       bot:log(string.format("allocs %s: no such function", name))

@@ -7,32 +7,16 @@
 --- @required case  characterSelect, twoPlayer, pause or editor
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
 local touchHandler = require("client.src.ui.touchHandler")
+local selectCursors = require("tools.panelAttackControlRuntime.scripts.lib.selectCursors")
+local uiTree = require("tools.panelAttackControlRuntime.scripts.lib.uiTree")
 
 local KEYS = menus.PLAYER_KEYS[1]
 
--- whether an element has focus, on the per input source API or the older boolean field
-local function isFocused(element, inputSource)
-  if type(element.hasFocus) == "function" then
-    return element:hasFocus(inputSource)
-  end
-  return element.hasFocus == true
-end
-
 -- what a cursor has handed its player's inputs to, on either API
 local function describeCursorFocus(cursor)
-  local child
-  local inputSource = cursor.player.inputSource
-  if cursor.focusedChild and inputSource then
-    child = cursor.focusedChild[inputSource]
-    -- a cursor that focuses the cell it is on, or its content, has handed them to what that focuses
-    local content = cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).content
-    if child and (child.TYPE == "GridElement" or child == content) then
-      child = child.focusedChild[inputSource]
-    end
-  else
-    child = cursor.focused
-  end
+  local child = selectCursors.getFocusedChild(cursor)
   return child and tostring(child.TYPE) or "nothing"
 end
 
@@ -44,8 +28,7 @@ local function clickAt(bot, x, y)
 end
 
 local function clickElement(bot, element)
-  local x, y = element:getScreenPos()
-  clickAt(bot, x + element.layoutRect.width / 2, y + element.layoutRect.height / 2)
+  clickAt(bot, mouse.getCenter(element))
 end
 
 -- the screen x of a level's tick on a level slider
@@ -58,18 +41,6 @@ end
 local function clickLevel(bot, slider, level)
   local _, y = slider:getScreenPos()
   clickAt(bot, getLevelTickX(slider, level), y + slider.layoutRect.height / 2)
-end
-
-local function findDescendant(element, predicate)
-  if predicate(element) then
-    return element
-  end
-  for _, child in ipairs(element.children or {}) do
-    local found = findDescendant(child, predicate)
-    if found then
-      return found
-    end
-  end
 end
 
 -- the scene on top once it has built the named field, since a pushed scene sits on the stack before it loads
@@ -86,7 +57,7 @@ local function waitForSceneWithField(bot, field)
 end
 
 local function findGridContent(scene, description)
-  local gridElement = findDescendant(scene.ui.grid, function(element)
+  local gridElement = uiTree.findElement(scene.ui.grid, function(element)
     return element.description == description
   end)
   return gridElement and gridElement.content
@@ -98,7 +69,7 @@ local function checkCharacterSelect(bot)
   local scene = waitForSceneWithField(bot, "ui")
   local cursor = scene.ui.cursors[1]
   local player = cursor.player
-  local slider = findDescendant(findGridContent(scene, "levelSelection"), function(element)
+  local slider = uiTree.findElement(findGridContent(scene, "levelSelection"), function(element)
     return element.setValueFromPos ~= nil
   end)
   local panels = findGridContent(scene, "panelSelection")
@@ -137,7 +108,7 @@ local function checkCharacterSelect(bot)
   bot:takeShot("character-select-mixed")
 end
 
-local function pause(bot)
+local function checkPause(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
@@ -149,12 +120,12 @@ local function pause(bot)
   local function observe(step)
     bot:log(string.format("obs %s: paused=%s menuVisible=%s menuFocused=%s selected=%s",
       step, tostring(bot:getState().matchPaused), tostring(scene.pauseMenu.isVisible),
-      tostring(isFocused(scene.pauseMenu, anyPlayer)), tostring(bot:getSelectedEntryLabel())))
+      tostring(uiTree.isFocused(scene.pauseMenu, anyPlayer)), tostring(bot:getSelectedEntryLabel())))
   end
 
   local function resumeEntry()
     for _, item in ipairs(scene.pauseMenu.menuItems) do
-      if findDescendant(item, function(element) return element.text == "pause_resume" end) then
+      if uiTree.findElement(item, function(element) return element.text == "pause_resume" end) then
         return item
       end
     end
@@ -238,28 +209,25 @@ local function checkTwoPlayer(bot)
     bot:fail("two players with a level slider and panel carousel each were not found: " .. bot:summarizeState())
   end
 
-  local function getDescriptionUnder(cursor)
-    return cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).description
-  end
-
   local function observe(step)
     local parts = {}
     for number = 1, 2 do
       local settings = cursors[number].player.settings
       parts[number] = string.format("p%d slider=%s level=%s panels=%s on=%s focus=%s", number, tostring(sliders[number].value),
-        tostring(settings.level), tostring(settings.panelId), tostring(getDescriptionUnder(cursors[number])), describeCursorFocus(cursors[number]))
+        tostring(settings.level), tostring(settings.panelId), tostring(selectCursors.getDescriptionUnder(cursors[number])),
+        describeCursorFocus(cursors[number]))
     end
     bot:log("obs " .. step .. ": " .. table.concat(parts, " | "))
   end
 
   local function moveOnto(number, description)
     for _ = 1, 12 do
-      if getDescriptionUnder(cursors[number]) == description then
+      if selectCursors.getDescriptionUnder(cursors[number]) == description then
         return
       end
       bot:tap(keys[number].left, 8)
     end
-    bot:fail("player " .. number .. " never reached " .. description .. ", on " .. getDescriptionUnder(cursors[number]))
+    bot:fail("player " .. number .. " never reached " .. description .. ", on " .. selectCursors.getDescriptionUnder(cursors[number]))
   end
 
   moveOnto(1, "levelSelection")
@@ -290,14 +258,14 @@ local function checkTwoPlayer(bot)
   observe("both keyboards left once free")
 end
 
-local CASES = {characterSelect = checkCharacterSelect, twoPlayer = checkTwoPlayer, pause = pause, editor = checkEditor}
+local CASES = {characterSelect = checkCharacterSelect, twoPlayer = checkTwoPlayer, pause = checkPause, editor = checkEditor}
 
 return function(bot)
   local case = CASES[bot:getArg("case") or ""]
   if not case then
     bot:fail("--case must be characterSelect, twoPlayer, pause or editor")
   end
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   case(bot)
   bot:log(bot:summarizeState())
   bot:quit()

@@ -13,8 +13,11 @@
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
+local puzzleGames = require("tools.panelAttackControlRuntime.scripts.lib.puzzleGames")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local HINT_FRAMES = 60 * 8
 local STILL_FRAMES = 20
@@ -24,59 +27,6 @@ local END_FRAMES = 60 * 6
 local TOUCH_CLAIM_FRAMES = 90
 local TOUCH_STEP_FRAMES = 8
 local GARBAGE_FRAMES = 10
-
----@type {down: boolean, x: number, y: number}
-local finger = {down = false, x = 0, y = 0}
-local originalIsDown, originalGetPosition = love.mouse.isDown, love.mouse.getPosition
-
--- The window position GAME:transform_coordinates turns into this canvas position
----@param x number
----@param y number
----@return number, number
-local function toWindow(x, y)
-  return (x - GAME.globalCanvas:getWidth() / 2) * GAME.canvasXScale + GAME.canvasX,
-         (y - GAME.globalCanvas:getHeight() / 2) * GAME.canvasYScale + GAME.canvasY
-end
-
--- Lets the finger stand in for the mouse the touch detector polls, so the real one cannot interfere
-local function useFinger()
-  love.mouse.isDown = function(button)
-    return button == 1 and finger.down
-  end
-  love.mouse.getPosition = function()
-    return toWindow(finger.x, finger.y)
-  end
-end
-
-local function releaseFinger()
-  love.mouse.isDown, love.mouse.getPosition = originalIsDown, originalGetPosition
-end
-
----@param bot ScriptBot
----@param x number canvas position
----@param y number
-local function moveFingerTo(bot, x, y)
-  finger.x, finger.y = x, y
-  local windowX, windowY = toWindow(x, y)
-  love.event.push("mousemoved", windowX, windowY, 0, 0, true)
-  bot:wait(1)
-end
-
----@param bot ScriptBot
-local function sendFingerDown(bot)
-  finger.down = true
-  local windowX, windowY = toWindow(finger.x, finger.y)
-  love.event.push("mousepressed", windowX, windowY, 1, true, 1)
-  bot:wait(1)
-end
-
----@param bot ScriptBot
-local function sendFingerUp(bot)
-  finger.down = false
-  local windowX, windowY = toWindow(finger.x, finger.y)
-  love.event.push("mousereleased", windowX, windowY, 1, true, 1)
-  bot:wait(1)
-end
 
 ---@param text string
 ---@return {row: integer, column: integer}[]
@@ -96,10 +46,10 @@ local function getPuzzleGameScene()
   end
 end
 
+-- The puzzle's engine stack while the puzzle game is on top
 ---@return Stack?
 local function getEngineStack()
-  local scene = getPuzzleGameScene()
-  return scene and scene.playerStack and scene.playerStack.engine
+  return getPuzzleGameScene() and puzzleGames.getEngineStack()
 end
 
 -- The swaps the hint system has counted: the helper keeps them on this build, the display did before
@@ -128,7 +78,7 @@ local function formatReadout()
   return text
 end
 
--- Starts the puzzle from the menu by its set's index path; set entries are labelled with localized names
+-- Starts the puzzle from the menu by its set's index path; set entries are labeled with localized names
 ---@param bot ScriptBot
 ---@param setName string
 ---@param puzzleIndex integer
@@ -185,7 +135,8 @@ local function pressHintKey(bot, film, keys, index, expected)
   local verdict = ""
   if expected then
     local right = stack.cur_row == expected.row and stack.cur_col == expected.column
-    verdict = right and "  -  RIGHT CELL" or ("  -  WRONG CELL, the solution swaps on row " .. expected.row .. " column " .. expected.column)
+    verdict = right and "  -  RIGHT CELL"
+      or ("  -  WRONG CELL, the solution swaps on row " .. expected.row .. " column " .. expected.column)
   end
   film.caption = "Hint " .. index .. " put the cursor on " .. describeCursor(stack) .. verdict
   bot:log(film.caption)
@@ -277,7 +228,7 @@ local function pressRefusedSwap(bot, film, keys)
   bot:wait(LOOK_FRAMES * 2)
 end
 
--- The canvas position of a cell's centre on the player's stack, as TouchInputDetector reads it: rows count up
+-- The canvas position of a cell's center on the player's stack, as TouchInputDetector reads it: rows count up
 -- from the bottom edge shifted by the stack's displacement
 ---@param row integer
 ---@param column integer
@@ -300,13 +251,12 @@ local function claimTouch(bot, film)
     bot:fail("the input device overlay did not open: " .. bot:summarizeState())
   end
   local slot = gameState.getTopScene().inputDeviceOverlay.playerSlots[1]
-  local x, y = slot:getScreenPos()
   film.caption = "Claiming the player with a touch: holding a finger on the player's slot"
-  moveFingerTo(bot, x + slot.layoutRect.width / 2, y + slot.layoutRect.height / 2)
-  sendFingerDown(bot)
+  mouse.moveFingerTo(bot, mouse.getCenter(slot))
+  mouse.sendFingerDown(bot)
   bot:wait(TOUCH_CLAIM_FRAMES)
-  sendFingerUp(bot)
-  moveFingerTo(bot, 0, 0)
+  mouse.sendFingerUp(bot)
+  mouse.moveFingerTo(bot, 0, 0)
   bot:waitForState(function(state)
     return state.overlayActive ~= true
   end, 120)
@@ -326,17 +276,17 @@ local function performTouchSwaps(bot, film, swaps)
       return
     end
     film.caption = "Touch " .. index .. ": dragging the panel on row " .. target.row .. " column " .. target.column .. " one column right"
-    moveFingerTo(bot, getCellCenter(target.row, target.column))
-    sendFingerDown(bot)
+    mouse.moveFingerTo(bot, getCellCenter(target.row, target.column))
+    mouse.sendFingerDown(bot)
     bot:wait(TOUCH_STEP_FRAMES)
     local x, y = getCellCenter(target.row, target.column + 1)
     for step = 1, TOUCH_STEP_FRAMES do
       local startX = getCellCenter(target.row, target.column)
-      moveFingerTo(bot, startX + (x - startX) * step / TOUCH_STEP_FRAMES, y)
+      mouse.moveFingerTo(bot, startX + (x - startX) * step / TOUCH_STEP_FRAMES, y)
     end
     bot:wait(TOUCH_STEP_FRAMES)
-    sendFingerUp(bot)
-    moveFingerTo(bot, 0, 0)
+    mouse.sendFingerUp(bot)
+    mouse.moveFingerTo(bot, 0, 0)
     bot:wait(SWAP_FRAMES)
     bot:log("after touch " .. index .. ": " .. formatReadout())
   end
@@ -353,7 +303,7 @@ return function(bot)
   local title = bot:getArg("title", setName .. " #" .. puzzleIndex)
   local swaps = parseSwaps(bot:getArg("expect", ""))
   local level = bot:getArg("level")
-  os.execute("mkdir -p '" .. out .. "'")
+  diskFiles.makeDirectory(out)
   local tsv = io.open(out .. "/frames.tsv", "w")
 
   local film = {recording = false, frame = 0, caption = ""}
@@ -374,10 +324,10 @@ return function(bot)
     config.puzzle_level = tonumber(level)
     GAME.localPlayer:setLevel(tonumber(level))
   end
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   if scenario == "touch" then
-    useFinger()
+    mouse.useFinger()
     film.recording = true
     claimTouch(bot, film)
   else
@@ -390,7 +340,7 @@ return function(bot)
 
   if scenario == "touch" then
     performTouchSwaps(bot, film, swaps)
-    releaseFinger()
+    mouse.restoreMouse()
   else
     local keys = menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
     if scenario == "refused" then

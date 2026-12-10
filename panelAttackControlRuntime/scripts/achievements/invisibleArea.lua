@@ -63,7 +63,7 @@ return function(bot)
     return evaluate(achievements, measurements, context, mode)
   end
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
   menus.chooseEntry(bot, "achievement_category_special_missions", true)
   local level = GAME.navigationStack:getActiveScene().menuScreen:getCurrentLevel()
@@ -104,7 +104,7 @@ return function(bot)
   -- out of Special Missions, then out of Training
   bot:tap("escape", 20)
   bot:tap("escape", 20)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
 
   -- straight after Invisible Area, while the player still holds its training settings
   for _, mode in ipairs(LATER_MODES) do

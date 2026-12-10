@@ -29,9 +29,12 @@ package.loaded["common.engine.computerPlayers.LevelReader.LevelReader"] = setmet
   getConfigs = function() return {only = {}} end,
   setConfig = function() end,
 }, {__call = function(class, stack)
-  builtOn = stack.levelData.frameConstants and stack.levelData
+  builtOn = stack.levelData
   return setmetatable({}, {__index = class})
 end})
 CpuSeat.build("LevelReader", 10)
 assert(builtOn == LevelPresets.getModern(10), "a CPU is built on a stack playing the host's level")
+-- A series client plays whatever level its profile says, so its CPU is built on a stack with no level.
+CpuSeat.build("LevelReader")
+assert(builtOn == nil, "a CPU built for no level is built on a stack without level data")
 package.loaded["common.engine.computerPlayers.LevelReader.LevelReader"] = nil

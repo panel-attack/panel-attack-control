@@ -33,7 +33,7 @@ local function startTwoPlayer(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local mode = bot:getArg("mode") or "vsSelf"
   if mode == "puzzle" then
     startPuzzle(bot)

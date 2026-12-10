@@ -21,7 +21,7 @@ return function(bot)
     bot:fail("the server would refuse the name " .. name .. ": " .. problem)
   end
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local login = {}
   GAME.netClient:connectSignal("loginFinished", login, function(_, result)
     login.result = result

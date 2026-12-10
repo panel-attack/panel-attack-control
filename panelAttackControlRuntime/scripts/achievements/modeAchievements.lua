@@ -5,33 +5,14 @@
 --- alive was measured and the preset's survival rows it falls short of stayed locked.
 --- @arg mode timeattack (the default) or training
 --- @arg preset for training: factory (the default), armageddon (the first attack file) or custom (4 wide, 2 high)
-local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
-
----@param bot ScriptBot
----@return table<string, boolean> unlocked
-local function logUnlocks(bot, when)
-  local unlocked = readSavedUnlocks()
-  local ids = {}
-  for id in pairs(unlocked) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  bot:log("unlocked " .. when .. ": " .. table.concat(ids, ", "))
-  return unlocked
-end
 
 -- The seat the achievements watch in the match being played
 ---@return table seat
 local function getWatchedSeat(bot)
-  local match = gameState.getTopScene().match
+  local match = gameState.getCurrentMatch()
   local seat = GAME.achievements.watchedSeat
   if not seat or seat.match ~= match then
     bot:fail("the achievements watch no seat of the match: " .. bot:summarizeState())
@@ -48,7 +29,7 @@ local function checkTimeAttack(bot)
   menus.checkClockRuns(bot)
   bot:wait(60)
   menus.abortMatch(bot, "TimeAttackMenuScene")
-  if logUnlocks(bot, "after the abort")["play-a-game-of-time-attack"] then
+  if achievements.logUnlocks(bot, "after the abort")["play-a-game-of-time-attack"] then
     bot:fail("an aborted time attack unlocked play-a-game-of-time-attack")
   end
 
@@ -57,7 +38,7 @@ local function checkTimeAttack(bot)
   menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
   bot:log("game over with score " .. tostring(result.score))
-  local unlocked = logUnlocks(bot, "after the game over")
+  local unlocked = achievements.logUnlocks(bot, "after the game over")
   if not unlocked["play-a-game-of-time-attack"] then
     bot:fail("a time attack played to game over did not unlock play-a-game-of-time-attack")
   end
@@ -125,7 +106,7 @@ local function checkTraining(bot)
   menus.raiseToTopOut(bot, {"c"})
   bot:log("time alive " .. tostring(seat.player.stack.engine.stopWatch) .. " frames")
   menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
-  local unlocked = logUnlocks(bot, "after the game over")
+  local unlocked = achievements.logUnlocks(bot, "after the game over")
   for _, id in ipairs(preset.lockedRows) do
     if unlocked[id] then
       bot:fail("a short game over unlocked " .. id)
@@ -134,10 +115,8 @@ local function checkTraining(bot)
 end
 
 return function(bot)
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
-  menus.toMainMenu(bot)
+  achievements.forgetUnlocks()
+  menus.waitForMainMenu(bot)
   local mode = bot:getArg("mode") or "timeattack"
   if mode == "timeattack" then
     checkTimeAttack(bot)

@@ -1,5 +1,6 @@
 --- Play Vs Self matches back to back with no input, until the game is closed
---- The stack tops out on its own, which ends each match. For reproducing a long session; the game's --heartbeat=30 through launch shows frame cost drifting.
+--- The stack tops out on its own, which ends each match. For reproducing a long session; the game's --heartbeat=30 through launch shows
+--- frame cost drifting.
 return function(bot)
   local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")

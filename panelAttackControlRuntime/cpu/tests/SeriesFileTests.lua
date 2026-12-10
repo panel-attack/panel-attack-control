@@ -1,16 +1,12 @@
 local SeriesFile = require("tools.panelAttackControlRuntime.scripts.cpu.league.SeriesFile")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local root = assert(os.tmpname()):gsub("%.tmp$", "")
 os.remove(root)
-assert(os.execute("mkdir -p '" .. root .. "'"))
+diskFiles.makeDirectory(root)
 local resultPath = root .. "/current-series.txt"
 
-local function write(path, text)
-  local file = assert(io.open(path, "w"))
-  file:write(text)
-  file:close()
-end
-
+---Removes the rounds and the marker.
 local function clear()
   os.remove(resultPath)
   os.remove(SeriesFile.getMarkerPath(resultPath))
@@ -22,7 +18,7 @@ assert(#SeriesFile.read(resultPath) == 0, "a missing result file reads as no rou
 
 -- Rounds are read in the order they were appended, blank lines and stray whitespace ignored, and
 -- counted so that a draw moves nobody.
-write(resultPath, "left\nright\n\ndraw\n  left  \n")
+assert(diskFiles.writeFile(resultPath, "left\nright\n\ndraw\n  left  \n"))
 local outcomes = SeriesFile.read(resultPath)
 assert(#outcomes == 4, "four rounds were recorded")
 assert(outcomes[1] == "left" and outcomes[3] == "draw" and outcomes[4] == "left", "rounds keep their order")
@@ -39,8 +35,8 @@ assert(SeriesFile.isComplete(resultPath), "a reported series is complete")
 
 -- The marker says the set is over on its own. A set decided by the server's score rather than the
 -- local tally comes back with rounds that add up to nobody having won it.
-write(resultPath, "left\nright\n")
+assert(diskFiles.writeFile(resultPath, "left\nright\n"))
 assert(SeriesFile.isComplete(resultPath), "the marker completes a set whatever the rounds say")
 assert(#SeriesFile.read(resultPath) == 2, "and completing a set does not disturb its rounds")
 
-os.execute("rm -rf '" .. root .. "'")
+os.execute("rm -rf " .. diskFiles.quoteForShell(root))

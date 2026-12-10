@@ -79,7 +79,7 @@ end
 
 ---The ranked games played against each rival in one window, read from the ranked log's lines.
 ---@param lines string[]
----@param window string as rankedWindow names it
+---@param window string as getRankedWindow names it
 ---@return table<string, integer> games by public id
 function Challengers.countRankedGames(lines, window)
   local games = {}
@@ -227,11 +227,12 @@ function Challengers.decideLobbyStep(inLobby, stopRequested, canReconnect)
   return "accept"
 end
 
+---Whether a first-to set is decided.
 ---@param firstTo integer
 ---@param championWins integer
 ---@param challengerWins integer
 ---@return boolean
-function Challengers.setOver(firstTo, championWins, challengerWins)
+function Challengers.isSetOver(firstTo, championWins, challengerWins)
   return championWins >= firstTo or challengerWins >= firstTo
 end
 
@@ -246,7 +247,7 @@ local RIVAL_FIRST_TO = 5
 ---@param rankedGamesLeft integer
 ---@return boolean
 function Challengers.isRivalRoomOver(championWins, rivalWins, rankedGamesLeft)
-  return Challengers.setOver(RIVAL_FIRST_TO, championWins, rivalWins) or rankedGamesLeft <= 0
+  return Challengers.isSetOver(RIVAL_FIRST_TO, championWins, rivalWins) or rankedGamesLeft <= 0
 end
 
 -- the style a level preset belongs to; classic presets have a difficulty and no level
@@ -278,6 +279,7 @@ function Challengers.addLevel(levels, level)
   levels[#levels + 1] = level
 end
 
+---The levels a side played a set at, as the tally records them.
 ---@param levels string[]
 ---@return string
 function Challengers.formatLevels(levels)

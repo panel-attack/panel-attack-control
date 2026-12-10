@@ -1,10 +1,10 @@
-local challengeMeter = require("tools.panelAttackControlRuntime.scripts.cpu.challengeMeter")
+local ChallengeMeter = require("tools.panelAttackControlRuntime.scripts.cpu.ChallengeMeter")
 
 local function ignoreSignals()
   return {connectSignal = function() end}
 end
 
--- a stack standing as a test sets it, one coloured panel on a 1x1 board that is topped out unless told otherwise
+-- a stack standing as a test sets it, one colored panel on a 1x1 board that is topped out unless told otherwise
 local function fakeStack(fields)
   local stack = {pre_stop_time = 0, stop_time = 0, shake_time = 0, active = false, swap = false, toppedOut = true,
                  height = 1, width = 1, panels = {{{color = 1, state = "normal"}}}, outgoingGarbage = ignoreSignals(),
@@ -25,7 +25,7 @@ end
 
 ---@return ChallengeMeter
 local function measured(...)
-  local meter = challengeMeter.new(fakeStack({}), fakeChallenger(), 10)
+  local meter = ChallengeMeter(fakeStack({}), fakeChallenger(), 10)
   for _, fields in ipairs({...}) do
     meter.stack = fakeStack(fields)
     meter:measure()

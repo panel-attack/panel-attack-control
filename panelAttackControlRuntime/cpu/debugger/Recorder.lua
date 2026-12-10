@@ -6,11 +6,27 @@ local Match = require("common.engine.Match")
 local ReplayV3 = require("common.data.ReplayV3")
 local Champion = require("tools.panelAttackControlRuntime.cpu.debugger.Champion")
 local PlanCapture = require("tools.panelAttackControlRuntime.cpu.debugger.PlanCapture")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- the frame cap of a puzzle, as HeadlessMission plays them
 local PUZZLE_MAX_FRAMES = 4000
 -- the frame cap of every other game: ten minutes
 local MAX_FRAMES = 36000
+
+-- Engine state saved during a recording, for seeking without simulating from the start
+---@class Keyframe
+---@field frame integer
+---@field state table made by Recorder.capture, read only by Recorder.restore
+
+-- What a recorder has recorded so far
+---@class Recording
+---@field replay table? the match's replay, inputs for every seat; set once the match is built or loaded
+---@field keyframes Keyframe[] ascending by frame, one every Recorder.KEYFRAME_INTERVAL frames
+---@field plans table<integer, PlanFrame[]> per seat, ascending by frame
+---@field frames integer frames recorded so far
+---@field inputs table<integer, string[]> the inputs each stack was given, by seat
+---@field result TrackResult? set when the match ended
+---@field failure string? set when recording raised an error
 
 -- Records one CPU track headless, a slice of frames per update so the window stays live: the match's
 -- inputs, the plan of every CPU seat on every frame, and keyframes of engine state for seeking.
@@ -65,9 +81,7 @@ end
 ---@param path string
 ---@return ReplayV3
 function Recorder.loadReplay(path)
-  local file = assert(io.open(path, "rb"), "cannot read " .. path)
-  local text = file:read("*a")
-  file:close()
+  local text = assert(diskFiles.readFile(path), "cannot read " .. path)
   local data = assert(json.decode(text), "not a replay: " .. path)
   return assert(ReplayV3.createFromTable(data, true), "not a replay: " .. path)
 end

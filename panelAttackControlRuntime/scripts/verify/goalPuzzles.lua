@@ -17,7 +17,7 @@ local CHAIN_COMBO_SECOND_SWAP_FRAMES = 70
 return function(bot)
   local puzzleLevel = config.puzzle_level
   config.puzzle_level = SOLUTION_LEVEL
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   local keys = menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
@@ -30,7 +30,7 @@ return function(bot)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_lose"), "combo-lost")
   bot:log("a match of three left the +5 out of reach and the puzzle was lost with no swap limit")
-  puzzleGames.toOfferedPuzzle(bot, keys)
+  puzzleGames.goToOfferedPuzzle(bot, keys)
 
   for _, swap in ipairs({{3, 1}, {3, 2}, {2, 3}, {1, 4}}) do
     puzzleGames.swapAndSettle(bot, keys, swap[1], swap[2])
@@ -39,7 +39,7 @@ return function(bot)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_win"), "combo-won")
   bot:log("the solution's five swaps made the +5 and won the puzzle")
-  puzzleGames.toOfferedPuzzle(bot, keys)
+  puzzleGames.goToOfferedPuzzle(bot, keys)
   menus.abortMatch(bot, "PuzzleMenuScene")
 
   puzzleGames.startPuzzle(bot, CHAIN_COMBO_SET, 1)
@@ -57,7 +57,7 @@ return function(bot)
   bot:takeShot("chain-combo-half-pop")
   menus.expectResult(bot, loc("pl_you_lose"), "chain-combo-half-lost")
   bot:log("the x2 alone completed half the goal box and left the +5 out of reach")
-  puzzleGames.toOfferedPuzzle(bot, keys)
+  puzzleGames.goToOfferedPuzzle(bot, keys)
 
   -- the engine clock of each swap the stack makes, to time the second swap from the first as the solution does
   local swapClocks = {}

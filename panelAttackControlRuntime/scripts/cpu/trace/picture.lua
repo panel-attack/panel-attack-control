@@ -1,10 +1,10 @@
--- The stack drawn as text, top row first, each cell's colour beside the first letter of its state.
+-- The stack drawn as text, top row first, each cell's color beside the first letter of its state.
 --
 -- Every trace command draws the board this way, and the command that explains a run drawing it
 -- differently to the command that measured the run is worse than no picture at all.
 ---@param stack table
 ---@param options {converting: boolean?, rowDigits: integer?}? converting shows a block's cells as
----the colour they turn into once past their flash, rather than as a block; rowDigits pads the row
+---the color they turn into once past their flash, rather than as a block; rowDigits pads the row
 ---number, for a board tall enough to reach two digits
 ---@return string
 return function(stack, options)

@@ -15,7 +15,8 @@ local function describe(name, texture)
     return name .. ": none"
   end
   local filter = texture:getFilter()
-  return string.format("%s: %s, %dx%d pixels at dpi scale %g", name, filter, texture:getPixelWidth(), texture:getPixelHeight(), texture:getDPIScale())
+  return string.format("%s: %s, %dx%d pixels at dpi scale %g", name, filter, texture:getPixelWidth(), texture:getPixelHeight(),
+                       texture:getDPIScale())
 end
 
 local function pickPanels(bot, panelId)
@@ -49,7 +50,7 @@ end
 return function(bot)
   local panelId = bot:getArg("panels")
   local scale = tonumber(bot:getArg("scale"))
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   bot:log("canvas scale " .. GAME.canvasXScale)
   if scale and GAME.canvasXScale ~= scale then
     bot:fail("the canvas is at " .. GAME.canvasXScale .. "x, not " .. scale .. "x")

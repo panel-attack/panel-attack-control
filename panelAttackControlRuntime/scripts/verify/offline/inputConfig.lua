@@ -2,6 +2,7 @@
 --- Picks a keyboard configuration, on the row of configurations above the key rows or on an older menu's slider, rebinds its
 --- raise2 key to another key, checks the configuration took it, binds the original key back and leaves. Clear All Inputs and
 --- Reset Keys To Default are left out: leaving the menu saves the bindings, which would wipe the profile's own.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 
@@ -20,16 +21,11 @@ local function findKeyboardConfiguration()
   end
 end
 
----@return table scene the input configuration
-local function getActiveScene()
-  return GAME.navigationStack:getActiveScene()
-end
-
 -- Whether the input configuration shows its configurations as a row of buttons above its key rows, each part taking the presses
 -- in turn, rather than as an older menu's slider
 ---@return boolean
 local function hasRowOfConfigurations()
-  return getActiveScene().configurationRow ~= nil
+  return gameState.getTopScene().configurationRow ~= nil
 end
 
 -- Moves the presses up to the row of configurations and picks the configuration on it
@@ -37,29 +33,29 @@ end
 ---@param index integer
 local function pickOnRowOfConfigurations(bot, index)
   for _ = 1, 4 do
-    if getActiveScene():getPart(getActiveScene().focusedPart) == getActiveScene().configurationRow then
+    if gameState.getTopScene():getPart(gameState.getTopScene().focusedPart) == gameState.getTopScene().configurationRow then
       break
     end
     bot:tap("up", 8)
   end
-  if getActiveScene():getPart(getActiveScene().focusedPart) ~= getActiveScene().configurationRow then
+  if gameState.getTopScene():getPart(gameState.getTopScene().focusedPart) ~= gameState.getTopScene().configurationRow then
     bot:fail("up never reached the row of configurations")
   end
   for _ = 1, 8 do
-    if getActiveScene().configIndex == index then
+    if gameState.getTopScene().configIndex == index then
       return
     end
-    bot:tap(getActiveScene().configIndex < index and "right" or "left", 10)
+    bot:tap(gameState.getTopScene().configIndex < index and "right" or "left", 10)
   end
-  bot:fail("the row of configurations never reached " .. index .. ", it is on " .. tostring(getActiveScene().configIndex))
+  bot:fail("the row of configurations never reached " .. index .. ", it is on " .. tostring(gameState.getTopScene().configIndex))
 end
 
 -- Moves the presses down to the key rows and onto the raise2 row
 ---@param bot ScriptBot
 local function selectKeyRow(bot)
   for _ = 1, 40 do
-    local keys = getActiveScene().keysMenu
-    if getActiveScene():getPart(getActiveScene().focusedPart) == keys
+    local keys = gameState.getTopScene().keysMenu
+    if gameState.getTopScene():getPart(gameState.getTopScene().focusedPart) == keys
         and ScriptRunner.getEntryLabel(keys.menuItems[keys.selectedIndex]) == string.lower(KEY) then
       return
     end
@@ -113,7 +109,7 @@ local function bind(bot, index, key)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   local index, original = findKeyboardConfiguration()
   if not index then
     bot:fail("no configuration binds " .. KEY .. " to a keyboard key")

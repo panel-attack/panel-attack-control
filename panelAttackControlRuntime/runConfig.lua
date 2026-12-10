@@ -1,4 +1,5 @@
 local json = require("common.lib.dkjson")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 -- Reads the save identity, window settings, and queue paths from control.json.
 local runConfig = {}
@@ -42,12 +43,10 @@ function runConfig.read(path)
   if not path or #path == 0 then
     error(runConfig.ENVIRONMENT .. " is not set: start this folder with panelAttackControl, not with love")
   end
-  local file = io.open(path, "r")
-  if not file then
+  local text = diskFiles.readFile(path)
+  if not text then
     error("no control run at " .. path)
   end
-  local text = file:read("*a")
-  file:close()
 
   return runConfig.decode(text)
 end

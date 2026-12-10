@@ -5,7 +5,9 @@
 --- @arg board chain (a chain off garbage, the default), secondTier, thirdTier, twoHeights (one garbage clear whose panels
 --- land at two heights), threeHeights or sameHeight (its panels land together, one link)
 local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local puzzleGames = require("tools.panelAttackControlRuntime.scripts.lib.puzzleGames")
 
 local SET_NAME = "Achievement Garbage Check"
 
@@ -64,72 +66,30 @@ local function writePuzzleSet(board)
   love.filesystem.write("puzzles/AchievementGarbageCheck.json", json.encode(file))
 end
 
--- Which keyboard configuration the puzzle's player holds
----@param bot ScriptBot
----@return table keys
-local function getClaimedKeys(bot)
-  local player = GAME.battleRoom and GAME.battleRoom.players[1]
-  for index, configuration in ipairs(GAME.input.inputConfigurations) do
-    if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
-      return menus.PLAYER_KEYS[index]
-    end
-  end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
-  return menus.PLAYER_KEYS[1]
-end
-
--- Moves the puzzle cursor until its left half is on the row and column
----@param bot ScriptBot
----@param keys table
----@param row integer
----@param column integer
-local function movePuzzleCursorTo(bot, keys, row, column)
-  for _ = 1, 24 do
-    local state = bot:getState()
-    if state.cursorRow == row and state.cursorColumn == column then
-      return
-    end
-    if state.cursorRow ~= row then
-      bot:tap(state.cursorRow > row and keys.down or keys.up, 6)
-    else
-      bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
-    end
-  end
-  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:summarizeState())
-end
-
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
-
 return function(bot)
   local boardName = bot:getArg("board") or "chain"
   local board = BOARDS[boardName]
   if not board then
     bot:fail("no board " .. boardName)
   end
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
+  achievements.forgetUnlocks()
   writePuzzleSet(board)
 
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = getClaimedKeys(bot)
+  local keys = menus.getClaimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   menus.chooseEntry(bot, loc("start"), true)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
   bot:takeShot(boardName .. "-start")
 
-  movePuzzleCursorTo(bot, keys, board.swap.row, board.swap.column)
+  puzzleGames.movePuzzleCursorTo(bot, keys, board.swap.row, board.swap.column)
   bot:tap(keys.swap, 4)
   bot:wait(40)
   bot:takeShot(boardName .. "-clearing")
-  if readSavedUnlocks()[board.achievement] then
+  if achievements.readSavedUnlocks()[board.achievement] then
     bot:fail(board.achievement .. " was saved before the puzzle ended")
   end
 
@@ -139,16 +99,12 @@ return function(bot)
     bot:fail("the puzzle never ended: " .. bot:summarizeState())
   end
   bot:takeShot(boardName .. "-result")
-  local ids = {}
-  for id in pairs(readSavedUnlocks()) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  bot:log("result " .. tostring(bot:getState().resultText) .. ", unlocked: " .. table.concat(ids, ", "))
-  if not readSavedUnlocks()[board.achievement] then
+  bot:log("result " .. tostring(bot:getState().resultText) .. ", unlocked: "
+          .. achievements.listUnlockedIds(achievements.readSavedUnlocks()))
+  if not achievements.readSavedUnlocks()[board.achievement] then
     bot:fail(board.achievement .. " was not unlocked")
   end
-  if board.withheld and readSavedUnlocks()[board.withheld] then
+  if board.withheld and achievements.readSavedUnlocks()[board.withheld] then
     bot:fail(board.withheld .. " was unlocked")
   end
   bot:quit()

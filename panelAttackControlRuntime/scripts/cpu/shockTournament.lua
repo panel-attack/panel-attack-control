@@ -11,7 +11,7 @@
 --- @arg level  The level both play at, 10 by default
 --- @arg shockFrequency  Pops per shock panel queued for both, the level's own by default (12 at level 1, 41 at level 10)
 --- @arg shockCap  The most shock panels queued at once, the level's own by default (21 at level 1, 3 at level 10); a
----                 row that rises takes one from the queue, two while more than three are queued
+---   row that rises takes one from the queue, two while more than three are queued
 --- @arg raiseEvery  Frames between rows pushed up on both sides, 0 by default: no rise but the level's own
 --- @arg raiseRows  How many rows each push lifts a stack, 2 by default; a stack over row 8 is not pushed
 --- @arg out  An absolute file to write one tab separated line per stack to
@@ -19,13 +19,11 @@
 --- @arg boardShock  How many shock panels a board needs standing to be written, 3 by default
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
-local shockTally = require("tools.panelAttackControlRuntime.scripts.cpu.shockTally")
+local ShockTally = require("tools.panelAttackControlRuntime.scripts.cpu.ShockTally")
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
+local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local GameModes = require("common.data.GameModes")
-local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
-local Match = require("common.engine.Match")
 
 -- the longest a raise waits for its rows, through the rise locks of the player's own clears
 local RAISE_WINDOW = 300
@@ -46,19 +44,6 @@ local function isQuietEnoughToRise(stack)
   end
 
   return true
-end
-
-local function findTopRow(stack)
-  local top = 0
-  for row = 1, 12 do
-    for col = 1, stack.width do
-      if stack.panels[row][col].color ~= 0 then
-        top = row
-      end
-    end
-  end
-
-  return top
 end
 
 -- A settled board as rows top row first, or nil while anything on it moves or a block stands on it.
@@ -91,7 +76,7 @@ local function countShockStanding(stack)
   for row = 1, 12 do
     for col = 1, stack.width do
       local panel = stack.panels[row][col]
-      if panel.color == 8 and not panel.isGarbage then
+      if panel.color == ShockTally.SHOCK_COLOR and not panel.isGarbage then
         count = count + 1
       end
     end
@@ -120,39 +105,31 @@ return function(bot)
                         champion, level, shockFrequency and tostring(shockFrequency) or "the level's own",
                         shockCap and tostring(shockCap) or "the level's own",
                         raiseEvery > 0 and string.format("%d rows raised every %d frames", raiseRows, raiseEvery) or "no raise held"))
-  bot:log("seed\tside\tresult\tframes\trose\t" .. shockTally.HEADER)
+  bot:log("seed\tside\tresult\tframes\trose\t" .. ShockTally.HEADER)
   local out = outPath and assert(io.open(outPath, "w"))
   if out then
-    out:write("seed\tside\tresult\tframes\trose\t" .. shockTally.HEADER .. "\n")
+    out:write("seed\tside\tresult\tframes\trose\t" .. ShockTally.HEADER .. "\n")
   end
   local boards = boardsPath and assert(io.open(boardsPath, "w"))
   local boardsWritten = 0
 
   quietLogging.runQuietly(function()
     local wins, losses, draws = 0, 0, 0
-    local sums = {shockTally.new(), shockTally.new()}
+    local sums = {ShockTally(), ShockTally()}
     for offset = 1, seedCount do
       local seed = cpuRun.getSeed(startIndex + offset)
       local names = {challenger, champion}
-      local tallies = {shockTally.new(), shockTally.new()}
+      local tallies = {ShockTally(), ShockTally()}
 
-      local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
-      local match = Match(GeneratorSource(seed, true), mode.matchRules)
-      local stacks = {}
-      for side = 1, 2 do
-        local levelData = LevelPresets.getModern(level)
-        if shockFrequency then
-          levelData:setShockFrequency(shockFrequency)
-        end
-        if shockCap then
-          levelData:setShockCap(shockCap)
-        end
-        stacks[side] = match:createStackWithSettings(levelData, false, "controller")
-        stacks[side]:setMaxRunsPerFrame(1)
+      local levelData = LevelPresets.getModern(level)
+      if shockFrequency then
+        levelData:setShockFrequency(shockFrequency)
       end
-      match:addTarget(stacks[1], stacks[2])
-      match:addTarget(stacks[2], stacks[1])
-      match:start()
+      if shockCap then
+        levelData:setShockCap(shockCap)
+      end
+      local match, left, right = cpuRun.startVersusMatch(seed, levelData)
+      local stacks = {left, right}
       for side = 1, 2 do
         match.computerPlayers[side] = ComputerPlayer.load(names[side], stacks[side], match)
       end
@@ -180,7 +157,7 @@ return function(bot)
           if raising[side] and (frame > raising[side].until_ or rowsMade[side] >= raising[side].rows or stack:game_ended()) then
             raising[side] = nil
           end
-          if raising[side] and isQuietEnoughToRise(stack) and findTopRow(stack) <= RAISE_CEILING then
+          if raising[side] and isQuietEnoughToRise(stack) and stackStyle.findTopRow(stack, 12) <= RAISE_CEILING then
             stack.stop_time = 0
             stack:new_row()
           end
@@ -188,7 +165,7 @@ return function(bot)
         HeadlessMatch.runFrame(match)
         frames = frames + 1
         for side, stack in ipairs(stacks) do
-          shockTally.tallyFrame(tallies[side], stack)
+          tallies[side]:tallyFrame(stack)
           if boards and not stack:game_ended() and stack.clock - lastBoardAt[side] >= 300 and countShockStanding(stack) >= boardShock then
             local rows = getSettledRows(stack)
             if rows then
@@ -217,9 +194,9 @@ return function(bot)
         losses = losses + 1
       end
       for side, name in ipairs(names) do
-        shockTally.finish(tallies[side], stacks[side])
+        tallies[side]:finish(stacks[side])
         local line = string.format("%d\t%s\t%s\t%d\t%d\t%s", seed, name, side == 1 and result or "-", frames, rowsMade[side],
-                                   shockTally.formatLine(tallies[side]))
+                                   tallies[side]:formatLine())
         bot:log(line)
         if out then
           out:write(line .. "\n")
@@ -231,7 +208,7 @@ return function(bot)
       end
     end
     for side, name in ipairs({challenger, champion}) do
-      bot:log(string.format("total\t%s\t-\t-\t-\t%s", name, shockTally.formatLine(sums[side])))
+      bot:log(string.format("total\t%s\t-\t-\t-\t%s", name, sums[side]:formatLine()))
     end
     bot:log(string.format("%s vs %s over %d games: %d wins, %d losses, %d draws", challenger, champion, seedCount, wins,
                           losses, draws))

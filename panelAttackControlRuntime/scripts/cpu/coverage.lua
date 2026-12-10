@@ -1,5 +1,10 @@
 --- Record which lines of a CPU's code a mix of games executes
---- Loads the CPU's own folder (verification excluded) with a counter at the head of every block, then plays the missions, challenge seeds and versus games asked for, the way cpu/missions, cpu/challenge and cpu/fingerprint play them. Writes coverage.json to the results folder: per file, the lines LuaJIT's bytecode can execute, the lines that ran, the functions defined and the functions entered. A line counts as run when the innermost block holding it ran. cpu/coverageReport.py reads it, and merges several. Play is unchanged and nearly as fast: each challenge-dN.json beside it carries the same input hashes a plain sweep does.
+--- Loads the CPU's own folder (verification excluded) with a counter at the head of every block, then plays the
+--- missions, challenge seeds and versus games asked for, the way cpu/missions, cpu/challenge and cpu/fingerprint play
+--- them. Writes coverage.json to the results folder: per file, the lines LuaJIT's bytecode can execute, the lines that
+--- ran, the functions defined and the functions entered. A line counts as run when the innermost block holding it ran.
+--- cpu/coverageReport.py reads it, and merges several. Play is unchanged and nearly as fast: each challenge-dN.json
+--- beside it carries the same input hashes a plain sweep does.
 --- @required cpu  A folder under common/engine/computerPlayers
 --- @arg missions  Which missions to play: all, none, or text a mission's name, set or tier contains; all by default
 --- @arg difficulties  Challenge difficulties to play, separated by commas, or none; 1,2,3,4,5,6,7,8 by default
@@ -13,6 +18,7 @@ local blockCounter = require("tools.panelAttackControlRuntime.scripts.cpu.blockC
 local challenge = require("tools.panelAttackControlRuntime.scripts.cpu.challenge")
 local fingerprint = require("tools.panelAttackControlRuntime.scripts.cpu.fingerprint")
 local missions = require("tools.panelAttackControlRuntime.scripts.cpu.missions")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local PLAYERS = "common/engine/computerPlayers/"
 
@@ -148,7 +154,8 @@ local function play(bot, cpu)
   end
   local opponent = bot:getArg("opponent")
   if opponent then
-    runTimed(bot, "versus", fingerprint, newCommandBot(bot, {cpu = cpu, set = switches, opponent = opponent, seeds = bot:getArg("versus", "2")}))
+    runTimed(bot, "versus", fingerprint,
+             newCommandBot(bot, {cpu = cpu, set = switches, opponent = opponent, seeds = bot:getArg("versus", "2")}))
   else
     bot:log("no --opponent, so no versus games")
   end
@@ -181,9 +188,7 @@ return function(bot)
                         love.timer.getTime() - started))
   local path = bot:getResultsPath("coverage.json")
   if path then
-    local file = assert(io.open(path, "w"))
-    file:write(json.encode({cpu = cpu, folder = folder, files = files}, {indent = true}))
-    file:close()
+    assert(diskFiles.writeFile(path, json.encode({cpu = cpu, folder = folder, files = files}, {indent = true})), "cannot write " .. path)
     bot:log("wrote " .. path)
   end
 end

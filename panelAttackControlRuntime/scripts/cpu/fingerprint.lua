@@ -18,18 +18,6 @@ local Match = require("common.engine.Match")
 
 local KILOBYTES = 1024
 
----The pass counter of a CPU built on the state-based CPU's board, nil for any other.
----@param name string
----@return integer?
-local function getBoardPasses(name)
-  local found, board = pcall(require, "common.engine.computerPlayers." .. name .. ".Board")
-  if found and type(board) == "table" and type(board.passes) == "number" then
-    return board.passes
-  end
-
-  return nil
-end
-
 ---Wraps a player's getInput to count what it allocates. ComputerPlayer stops the collector around the call, so the
 ---heap's growth across it is what the call allocated.
 ---@param player ComputerPlayer
@@ -55,7 +43,7 @@ end
 local function play(challenger, opponent, seed, maxFrames, level)
   collectgarbage("collect")
   local heapBefore = collectgarbage("count")
-  local passesBefore = getBoardPasses(challenger)
+  local passesBefore = cpuRun.getBoardPasses(challenger)
   local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local preset = LevelPresets.getModern(level)
@@ -84,12 +72,12 @@ local function play(challenger, opponent, seed, maxFrames, level)
     end
   end
 
-  local fingerprint = love.data.encode("string", "hex", love.data.hash("md5",
+  local fingerprint = love.data.encode("string", "hex", love.data.hash("string", "md5",
     table.concat(left.confirmedInput) .. "|" .. table.concat(right.confirmedInput)))
   costs.think = player.thinkBudget.totalCharged
   costs.worstThink = player.thinkBudget.worstCharge
   costs.overruns = player.thinkBudget.overrunCount
-  costs.passes = passesBefore and (getBoardPasses(challenger) - passesBefore)
+  costs.passes = passesBefore and (cpuRun.getBoardPasses(challenger) - passesBefore)
   -- what the game still holds once it is over and collected, with the match alive
   collectgarbage("collect")
   costs.retained = collectgarbage("count") - heapBefore
@@ -126,7 +114,8 @@ return function(bot)
       total.worstAllocated = math.max(total.worstAllocated, costs.worstAllocated)
       total.retained = math.max(total.retained, costs.retained)
     end
-    bot:log(string.format("total over %d games: think %.1fs worst %.2fms overruns %d passes %d alloc %.1fMB worst frame %.0fKB most retained %.0fKB",
+    bot:log(string.format("total over %d games: think %.1fs worst %.2fms overruns %d passes %d alloc %.1fMB worst frame %.0fKB "
+                          .. "most retained %.0fKB",
       seedCount, total.think, total.worstThink * 1000, total.overruns, total.passes, total.allocated / KILOBYTES,
       total.worstAllocated, total.retained))
   end)

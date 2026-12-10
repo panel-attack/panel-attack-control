@@ -6,7 +6,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local SETTLE_FRAMES = 240
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   bot:takeShot("vs-self-character-select")
 

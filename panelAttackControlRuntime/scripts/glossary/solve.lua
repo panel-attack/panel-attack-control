@@ -1,8 +1,12 @@
 --- Work out each glossary demo's Solution from its steps, and write it into the glossary's puzzle file
---- Plays the steps each term's clip lists in guide/glossary.js on its board in guide/glossary-puzzles.json and writes the inputs as the puzzle's Solution. A step's frame may be a range, [first, last], and each frame in it is tried in that order - backwards when first is the later one - until the clip's expect is met. A clip with an expect has the chains and combos made checked against it, and with matches the number of matches of any kind; one that makes something else is reported and its Solution left alone.
+--- Plays the steps each term's clip lists in guide/glossary.js on its board in guide/glossary-puzzles.json and writes the inputs as the
+--- puzzle's Solution. A step's frame may be a range, [first, last], and each frame in it is tried in that order - backwards when first is
+--- the later one - until the clip's expect is met. A clip with an expect has the chains and combos made checked against it, and with
+--- matches the number of matches of any kind; one that makes something else is reported and its Solution left alone.
 --- @required site  The website checkout, the folder guide.html is in
 --- @arg term  Only the term with this id
---- @arg page  glossary, the default, howToPlay for the How to Play steps in guide/howToPlay.js and their boards in guide/howToPlay-puzzles.json, or lessons for the examples of the guide's lessons in guide/lessons.js
+--- @arg page  glossary, the default, howToPlay for the How to Play steps in guide/howToPlay.js and their boards in
+---   guide/howToPlay-puzzles.json, or lessons for the examples of the guide's lessons in guide/lessons.js
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local DemoDriver = require("tools.panelAttackControlRuntime.scripts.glossary.DemoDriver")
@@ -132,7 +136,7 @@ return function(bot)
           inputs, made, problems, found = solveDemo(puzzle, clip)
         end)
         if #problems == 0 then
-          glossaryData.setData(data, term.id)["Puzzles"][1]["Solution"] = InputCompression.compressInputString(inputs)
+          glossaryData.findSetData(data, term.id)["Puzzles"][1]["Solution"] = InputCompression.compressInputString(inputs)
           bot:log(string.format("%s: %d frames, made %s%s", term.id, #inputs, table.concat(made, " "),
                                 found and (", " .. found) or ""))
           solved = solved + 1

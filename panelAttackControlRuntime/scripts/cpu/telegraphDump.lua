@@ -1,5 +1,8 @@
---- Replay saved versus games headless and write how each stack stood while the other's garbage grew, travelled and landed
---- Plays replays from a folder anywhere on disk without writing to it and writes one tab separated line per stack whenever the sender's telegraph, the stack's incoming queue, its garbage on the board or its chain changes, and every tenth frame between: column heights, garbage panels, chain, telegraph, queue, stop, presses, swaps by side and raises since the line before.
+--- Replay saved versus games headless and write how each stack stood while the other's garbage grew, traveled and landed
+--- Plays replays from a folder anywhere on disk without writing to it and writes one tab separated line per stack
+--- whenever the sender's telegraph, the stack's incoming queue, its garbage on the board or its chain changes, and
+--- every tenth frame between: column heights, garbage panels, chain, telegraph, queue, stop, presses, swaps by side and
+--- raises since the line before.
 --- @required dir  An absolute folder of replays
 --- @required out  An absolute file to write the lines to
 --- @arg games  How many replays to play, 100 by default
@@ -8,15 +11,16 @@
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local json = require("common.lib.dkjson")
-local Match = require("common.engine.Match")
 local ReplayV3 = require("common.data.ReplayV3")
-local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")
 
 local MOUNT = "telegraphDump"
 local MAX_FRAMES = 60 * 60 * 60
 local EVERY = 10
+-- the swap key's bit in KeyDataEncoding's decoding
+local SWAP_BIT = 2
 
----Column heights of the coloured panels, the garbage panels on the board, the highest row holding garbage and how many rows hold it.
+---Column heights of the colored panels, the garbage panels on the board, the highest row holding garbage and how many rows hold it.
 local function getHeights(stack)
   local columns, garbage, garbageTop, garbageRows = {}, 0, 0, 0
   for col = 1, stack.width do
@@ -42,7 +46,8 @@ local function getHeights(stack)
   return table.concat(columns, ","), garbage, garbageTop, garbageRows
 end
 
----The sender's staged garbage as the receiver's telegraph shows it: c<rows> for a chain (+ while it grows), w<width> for a combo, m for metal.
+---The sender's staged garbage as the receiver's telegraph shows it: c<rows> for a chain (+ while it grows), w<width> for
+---a combo, m for metal.
 local function describeTelegraph(queue)
   local parts = {}
   for i = #queue.stagedGarbage, 1, -1 do
@@ -86,23 +91,23 @@ local function newTally()
   return {presses = 0, swapsLeft = 0, swapsRight = 0, raises = 0, held = {}}
 end
 
+---Adds the keys the stack pressed on the frame it has just run to the tally, its swaps by the side of the board.
+---@param tally table
+---@param stack table
 local function tallyInputs(tally, stack)
-  local keys = KeyDataEncoding.base64decode[stack.confirmedInput[stack.clock] or KeyDataEncoding.idle] or {}
-  if keys[1] then
+  local pressed, raised = stackStyle.trackPresses(tally.held, stack)
+  if raised then
     tally.raises = tally.raises + 1
   end
-  for bit = 2, 6 do
-    if keys[bit] and not tally.held[bit] then
-      tally.presses = tally.presses + 1
-      if bit == 2 then
-        if stack.cur_col <= 3 then
-          tally.swapsLeft = tally.swapsLeft + 1
-        else
-          tally.swapsRight = tally.swapsRight + 1
-        end
+  for _, bit in ipairs(pressed) do
+    tally.presses = tally.presses + 1
+    if bit == SWAP_BIT then
+      if stack.cur_col <= 3 then
+        tally.swapsLeft = tally.swapsLeft + 1
+      else
+        tally.swapsRight = tally.swapsRight + 1
       end
     end
-    tally.held[bit] = keys[bit]
   end
 end
 
@@ -113,14 +118,10 @@ local function playReplay(path, name, out)
   if not ok or not replay then
     return "unreadable"
   end
-  local built, match = pcall(Match.createFromReplay, replay)
+  local built, match = pcall(cpuRun.startReplayMatch, replay)
   if not built or not match or #match.stacks ~= 2 then
     return "unreadable"
   end
-  for _, stack in ipairs(match.stacks) do
-    stack:setMaxRunsPerFrame(1)
-  end
-  match:start()
   local tallies = {newTally(), newTally()}
   local last = {"", ""}
   local lines = {}

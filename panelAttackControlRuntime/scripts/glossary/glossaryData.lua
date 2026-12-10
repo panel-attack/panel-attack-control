@@ -9,6 +9,7 @@
 local json = require("common.lib.dkjson")
 local Puzzle = require("common.engine.Puzzle")
 local PuzzleSet = require("client.src.PuzzleSet")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local glossaryData = {}
 
@@ -34,15 +35,6 @@ for _, key in ipairs(PuzzleSet.keyOrder) do
 end
 KEY_ORDER[#KEY_ORDER + 1] = Puzzle.PUZZLE_PROPERTY.SOLUTION
 KEY_ORDER[#KEY_ORDER + 1] = Puzzle.PUZZLE_PROPERTY.HELP_DESCRIPTION
-
----@param path string
----@return string
-local function readFile(path)
-  local file = assert(io.open(path, "r"), "cannot read " .. path)
-  local text = file:read("*a")
-  file:close()
-  return text
-end
 
 ---The JSON a page's .js file assigns, from the first brace after its = to the last brace in the file.
 ---@param text string
@@ -79,7 +71,8 @@ end
 ---@return table[]
 function glossaryData.readEntries(site, page)
   local path = glossaryData.getPage(page).entries
-  local document, _, problem = json.decode(glossaryData.extractJson(readFile(site .. "/" .. path)))
+  local text = assert(diskFiles.readFile(site .. "/" .. path), "cannot read " .. site .. "/" .. path)
+  local document, _, problem = json.decode(glossaryData.extractJson(text))
   assert(document, path .. " is not JSON after its =: " .. tostring(problem))
   return glossaryData.collectEntries(document)
 end
@@ -90,7 +83,8 @@ end
 ---@return table
 function glossaryData.readPuzzleFile(site, page)
   local path = glossaryData.getPage(page).puzzles
-  local data, _, problem = json.decode(readFile(site .. "/" .. path))
+  local text = assert(diskFiles.readFile(site .. "/" .. path), "cannot read " .. site .. "/" .. path)
+  local data, _, problem = json.decode(text)
   assert(data, path .. " is not JSON: " .. tostring(problem))
   return data
 end
@@ -99,7 +93,7 @@ end
 ---@param data table
 ---@param id string
 ---@return table?
-function glossaryData.setData(data, id)
+function glossaryData.findSetData(data, id)
   for _, set in ipairs(data["Puzzle Sets"] or {}) do
     if set["Set Name"] == id then
       return set
@@ -112,7 +106,7 @@ end
 ---@param id string
 ---@return Puzzle?
 function glossaryData.loadPuzzle(data, id)
-  local setData = glossaryData.setData(data, id)
+  local setData = glossaryData.findSetData(data, id)
   local set = setData and PuzzleSet.loadV3(setData)
   return set and set.puzzles[1]
 end
@@ -161,9 +155,7 @@ end
 ---@param page string?
 function glossaryData.writePuzzleFile(site, data, page)
   local path = site .. "/" .. glossaryData.getPage(page).puzzles
-  local file = assert(io.open(path, "w"), "cannot write " .. path)
-  file:write(encode(data, ""), "\n")
-  file:close()
+  assert(diskFiles.writeFile(path, encode(data, "") .. "\n"), "cannot write " .. path)
 end
 
 return glossaryData

@@ -207,8 +207,9 @@ local function testAChallengeStageWithItsChallengerPlaysBack()
 end
 
 local function testAPlanIsTheLatestAtOrBeforeTheFrame()
-  local track = Track({name = "t", seats = {"working"}}, Recorder({name = "t", seats = {"working"}}, {match = {}}, nil, WORKING))
-  track.source.recording.plans[1] = {{frame = 3}, {frame = 10}, {frame = 40}}
+  local spec, setup, plans = {name = "t", seats = {"working"}}, {match = {}}, {{frame = 3}, {frame = 10}, {frame = 40}}
+  local track = Track(spec, Recorder(spec, setup --[[@as MatchSetup]], nil, WORKING))
+  track.source.recording.plans[1] = plans --[[@as PlanFrame[] ]]
   assert(track:findPlanAt(2, 1) == nil)
   assert(track:findPlanAt(3, 1).frame == 3)
   assert(track:findPlanAt(39, 1).frame == 10)

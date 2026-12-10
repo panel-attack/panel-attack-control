@@ -8,30 +8,13 @@
 --- Both clear the profile's puzzle records and achievements first, and the records check clears its records again.
 --- @arg check solve (the default) or records
 local json = require("common.lib.dkjson")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local puzzleGames = require("tools.panelAttackControlRuntime.scripts.lib.puzzleGames")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 
 local SET_NAME = "Achievement Mission Check"
 local PUZZLE_FILE = "puzzles/AchievementMissionCheck.json"
-
----@return table<string, boolean> unlocked
-local function readSavedUnlocks()
-  local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
-  return saved.unlocked or {}
-end
-
----@param bot ScriptBot
----@return table<string, boolean> unlocked
-local function logUnlocks(bot, when)
-  local unlocked = readSavedUnlocks()
-  local ids = {}
-  for id in pairs(unlocked) do
-    ids[#ids + 1] = id
-  end
-  table.sort(ids)
-  bot:log("unlocked " .. when .. ": " .. table.concat(ids, ", "))
-  return unlocked
-end
 
 local function clearPuzzleRecords()
   GAME.scores.puzzleRecords = {}
@@ -53,49 +36,20 @@ local function writePuzzleSet()
 end
 
 ---@param bot ScriptBot
----@return table keys
-local function getClaimedKeys(bot)
-  local player = GAME.battleRoom and GAME.battleRoom.players[1]
-  for index, configuration in ipairs(GAME.input.inputConfigurations) do
-    if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
-      return menus.PLAYER_KEYS[index]
-    end
-  end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
-  return menus.PLAYER_KEYS[1]
-end
-
----@param bot ScriptBot
-local function movePuzzleCursorTo(bot, keys, row, column)
-  for _ = 1, 24 do
-    local state = bot:getState()
-    if state.cursorRow == row and state.cursorColumn == column then
-      return
-    end
-    if state.cursorRow ~= row then
-      bot:tap(state.cursorRow > row and keys.down or keys.up, 6)
-    else
-      bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
-    end
-  end
-  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:summarizeState())
-end
-
----@param bot ScriptBot
-local function solve(bot)
+local function checkSolve(bot)
   writePuzzleSet()
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
-  if logUnlocks(bot, "after loading the puzzle menu")["complete-a-puzzle-set"] then
+  if achievements.logUnlocks(bot, "after loading the puzzle menu")["complete-a-puzzle-set"] then
     bot:fail("loading the menu with no records unlocked complete-a-puzzle-set")
   end
 
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = getClaimedKeys(bot)
+  local keys = menus.getClaimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   menus.chooseEntry(bot, loc("start"), true)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
-  movePuzzleCursorTo(bot, keys, 1, 3)
+  puzzleGames.movePuzzleCursorTo(bot, keys, 1, 3)
   bot:tap(keys.swap, 4)
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
@@ -104,7 +58,7 @@ local function solve(bot)
   end
   bot:takeShot("mission-check-solved")
   bot:log("result " .. tostring(bot:getState().resultText))
-  local unlocked = logUnlocks(bot, "after solving")
+  local unlocked = achievements.logUnlocks(bot, "after solving")
   if not unlocked["complete-a-puzzle-set"] then
     bot:fail("solving the set's only puzzle did not unlock complete-a-puzzle-set")
   end
@@ -140,7 +94,7 @@ local function checkRecords(bot)
 
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   bot:takeShot("mission-check-menu")
-  local unlocked = logUnlocks(bot, "after loading the puzzle menu")
+  local unlocked = achievements.logUnlocks(bot, "after loading the puzzle menu")
   clearPuzzleRecords()
   if not (unlocked["solve-every-beginner-mission"] and unlocked["complete-a-puzzle-set"]) then
     bot:fail("loading the menu with every beginner mission solved did not unlock its rows")
@@ -151,17 +105,15 @@ local function checkRecords(bot)
 end
 
 return function(bot)
-  -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
-  love.filesystem.remove("achievements.json")
-  GAME.achievements.progress.unlocked = {}
+  achievements.forgetUnlocks()
   love.filesystem.remove("puzzles/AchievementGarbageCheck.json")
   love.filesystem.remove(PUZZLE_FILE)
   clearPuzzleRecords()
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
 
   local check = bot:getArg("check") or "solve"
   if check == "solve" then
-    solve(bot)
+    checkSolve(bot)
   elseif check == "records" then
     checkRecords(bot)
   else

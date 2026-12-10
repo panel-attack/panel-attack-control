@@ -12,6 +12,15 @@ local BADGE_COLOR = {0.6, 0.9, 0.6, 1}
 local ERROR_COLOR = {1, 0.5, 0.5, 1}
 local OPEN_COLOR = {1, 0.85, 0.4, 1}
 
+-- One node of the catalog's tree
+---@class TreeNode
+---@field id string path from the root, segments joined by "/", e.g. "missions/cpu/bridge/1"; unique and stable across runs
+---@field label string what the tree shows
+---@field children (fun(): TreeNode[])? called the first time the node is expanded; nil for a leaf
+---@field item DebuggerItem? what a leaf opens
+---@field badge string? shown after the label, e.g. "Y+ C- W+", solved or lost per track
+---@field isError boolean? a leaf standing in for children that could not be read, saying why
+
 ---@class TreeRow
 ---@field node TreeNode
 ---@field depth integer

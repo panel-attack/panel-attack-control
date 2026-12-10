@@ -4,39 +4,18 @@
 --- claimed and the overlay closes.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
 
-local finger = {down = false, x = 0, y = 0}
-local originalIsDown, originalGetPosition = love.mouse.isDown, love.mouse.getPosition
-
-local function toWindow(x, y)
-  return (x - GAME.globalCanvas:getWidth() / 2) * GAME.canvasXScale + GAME.canvasX,
-         (y - GAME.globalCanvas:getHeight() / 2) * GAME.canvasYScale + GAME.canvasY
-end
-
-local function useFinger()
-  love.mouse.isDown = function(button)
-    return button == 1 and finger.down
-  end
-  love.mouse.getPosition = function()
-    return toWindow(finger.x, finger.y)
-  end
-end
-
-local function releaseFinger()
-  love.mouse.isDown, love.mouse.getPosition = originalIsDown, originalGetPosition
-end
-
+-- Touches the canvas point with the finger for the frames, then lifts it
+---@param bot ScriptBot
+---@param x number
+---@param y number
+---@param frames integer
 local function holdFinger(bot, x, y, frames)
-  finger.x, finger.y = x, y
-  local windowX, windowY = toWindow(x, y)
-  love.event.push("mousemoved", windowX, windowY, 0, 0, true)
-  bot:wait(1)
-  finger.down = true
-  love.event.push("mousepressed", windowX, windowY, 1, true, 1)
-  bot:wait(frames)
-  finger.down = false
-  love.event.push("mousereleased", windowX, windowY, 1, true, 1)
-  bot:wait(1)
+  mouse.moveFingerTo(bot, x, y)
+  mouse.sendFingerDown(bot)
+  bot:wait(frames - 1)
+  mouse.sendFingerUp(bot)
 end
 
 local function waitForOverlay(bot)
@@ -46,7 +25,7 @@ local function waitForOverlay(bot)
 end
 
 return function(bot)
-  menus.toMainMenu(bot)
+  menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   waitForOverlay(bot)
   bot:hold("escape", 0.5)
@@ -57,16 +36,16 @@ return function(bot)
   waitForOverlay(bot)
   local overlay = gameState.getTopScene().inputDeviceOverlay
   local slot = overlay.playerSlots[1]
-  local x, y = slot:getScreenPos()
-  useFinger()
-  holdFinger(bot, x + slot.layoutRect.width / 2, y + slot.layoutRect.height / 2, 6)
+  local x, y = mouse.getCenter(slot)
+  mouse.useFinger()
+  holdFinger(bot, x, y, 6)
   bot:log("finger held 6 frames: overlay open " .. tostring(overlay:isActive()))
   if not overlay:isActive() then
-    releaseFinger()
+    mouse.restoreMouse()
     bot:fail("a finger held for 6 frames should not claim touch")
   end
-  holdFinger(bot, x + slot.layoutRect.width / 2, y + slot.layoutRect.height / 2, 30)
-  releaseFinger()
+  holdFinger(bot, x, y, 30)
+  mouse.restoreMouse()
   bot:waitForState(function(state) return state.overlayActive ~= true end, 60)
   local method = GAME.battleRoom.players[1].settings.inputMethod
   bot:log("finger held 30 frames: overlay open " .. tostring(overlay:isActive()) .. ", input method " .. tostring(method))

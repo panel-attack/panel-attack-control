@@ -1,5 +1,10 @@
 --- Cut a situation out of a game at a frame
---- Plays a saved replay, or a game a CPU plays (time attack, vs self, versus, a challenge stage), headless to the frame and logs a CpuVersusSituation for common/tests/engine: the stack's board with each block at rest as a letter, every cell not at rest (clearing, falling, hovering, swapping, a block converting), the stack's fields that differ from a fresh one, the rows rising and revealed next, the cursor, the garbage on its way, what the sender sends after the frame, and the presses still inside the input window, counted the way the arena counts them. The situation is built again and checked against the game's stack before it is logged.
+--- Plays a saved replay, or a game a CPU plays (time attack, vs self, versus, a challenge stage), headless to the frame
+--- and logs a CpuVersusSituation for common/tests/engine: the stack's board with each block at rest as a letter, every
+--- cell not at rest (clearing, falling, hovering, swapping, a block converting), the stack's fields that differ from a
+--- fresh one, the rows rising and revealed next, the cursor, the garbage on its way, what the sender sends after the
+--- frame, and the presses still inside the input window, counted the way the arena counts them. The situation is built
+--- again and checked against the game's stack before it is logged.
 --- @arg replay  A replay file: an absolute path, or one under the save directory
 --- @arg game  Instead of a replay, a game a CPU plays: timeAttack, vsSelf, versus or challenge
 --- @arg mission  Instead of a replay, the first mission whose name contains this text, played by --cpu and cut as a time attack stack
@@ -12,7 +17,7 @@
 --- @required frame  The clock the stack is cut at
 --- @arg until  Cut again every --every frames up to this clock, one situation each
 --- @arg every  The frames between cuts with --until, 1 by default
---- @arg rising  How many rows coming up under the board the situation carries, 4 by default: past them the stack rises rows the game never dealt
+--- @arg rising  How many rows rising under the board the situation carries, 4 by default: past them it rises rows never dealt
 --- @arg revealed  How many rows a matched block turns into the situation carries, 6 by default
 --- @arg player  Which of the game's stacks is cut, 1 by default
 --- @arg sends  How many frames past the cut to record what the sender sends, 0 by default
@@ -20,18 +25,12 @@ local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local cpuWatch = require("tools.panelAttackControlRuntime.scripts.cpu.cpuWatch")
 local picture = require("tools.panelAttackControlRuntime.scripts.cpu.trace.picture")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
+local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local CpuSituations = require("common.tests.engine.CpuSituations")
-local ChallengeMode = require("client.src.ChallengeMode")
 local ComputerPlayer = require("common.engine.computerPlayers.computerPlayer")
-local ThinkBudget = require("common.engine.computerPlayers.ThinkBudget")
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
 local GameModes = require("common.data.GameModes")
-local GeneratorSource = require("common.engine.GeneratorSource")
-local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 local LevelPresets = require("common.data.LevelPresets")
-local ReplayV3 = require("common.data.ReplayV3")
-local Match = require("common.engine.Match")
-local json = require("common.lib.dkjson")
 
 local LETTERS = "abcdefghijklmnopqrstuvwxyz"
 -- The stack's own fields a situation carries where they differ from a fresh stack's; the clocks, counts and score are the
@@ -44,46 +43,18 @@ local FIELDS = {"rise_lock", "top_cur_row", "displacement", "panels_to_speedup",
 -- Panel fields that are the panel's place or identity rather than its state.
 local PLACE = {id = true, row = true, column = true, frameTimes = true}
 
-local function readReplay(bot, path)
-  local handle = io.open(path, "r")
-  if handle then
-    local text = handle:read("*a")
-    handle:close()
-    return text
-  end
-  local text = love.filesystem.read(path)
-  if not text then
-    bot:fail("cannot read " .. path)
-  end
-
-  return text
-end
-
--- A seated CPU played the way cpu/claims plays it.
-local function enableChecks(player)
-  player.thinkBudget = ThinkBudget.new(math.huge)
-  player.strict = false
-  local brain = player.implementation
-  -- Played as cpu/claims plays it, its checks changing nothing a cut takes off the stack.
-  if cpuWatch.on(brain, {claims = true, audit = true}) then
-    return
-  end
-  brain.verifying, brain.auditing = true, true
-  local swapRefused = brain.swapRefused
-  if swapRefused then
-    brain.swapRefused = function(self, refusal)
-      self.verifying = false
-      swapRefused(self, refusal)
-      self.verifying = true
-    end
-  end
-end
-
+---Seats a CPU on a stack of the game to cut, played the way cpu/claims plays it with --checked: its checks change nothing
+---a cut takes off the stack.
+---@param bot ScriptBot
+---@param match Match
+---@param stack Stack
+---@param cpu string a folder under common/engine/computerPlayers
+---@param index integer the stack's seat
 local function seat(bot, match, stack, cpu, index)
   local player = ComputerPlayer.load(cpu, stack, match)
   player.strict = false
   if bot:getArg("checked") then
-    enableChecks(player)
+    cpuWatch.enableClaimChecks(player)
   end
   match.computerPlayers[index] = player
 end
@@ -91,22 +62,8 @@ end
 -- A mission played by the CPU to the frame, as cpu/trace/mission plays it. A puzzle has no sender, so its stack is cut
 -- as a time attack one: the rise lock and the stop time it stands on are carried as fields.
 local function startMissionGame(bot, cpu, fragment)
-  local mission
-  for _, each in ipairs(cpuRun.loadMissionsToPlay(bot)) do
-    if string.find(each.name, fragment, 1, true) then
-      mission = each
-      break
-    end
-  end
-  if not mission then
-    bot:fail("no mission matches " .. fragment)
-  end
-  local mode = mission.puzzle:toGameMode()
-  local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
-  local stack = match:createStackWithSettings(LevelPresets.getModern(CpuSituations.LEVEL), true, "controller")
-  cpuRun.seatAttacker(match, stack, mission.puzzle)
-  stack:setMaxRunsPerFrame(1)
-  match:start()
+  local mission = cpuRun.findMission(bot, fragment)
+  local match, stack = cpuRun.startPuzzleMatch(mission.puzzle, CpuSituations.LEVEL)
   local player = HeadlessMission.loadPlayer(cpu, match, stack)
   player.strict = false
   match.computerPlayers[1] = player
@@ -126,47 +83,23 @@ local function startGameToCut(bot, index)
   end
   if not game then
     local path = bot:getArg("replay") or bot:fail("give --replay or --game")
-    local data = json.decode(readReplay(bot, path))
-    local replay = data and ReplayV3.createFromTable(data, true)
-    if not replay then
-      bot:fail(path .. " is not a replay")
-    end
-    local match = Match.createFromReplay(replay)
-    for _, each in ipairs(match.stacks) do
-      if each.setMaxRunsPerFrame then
-        each:setMaxRunsPerFrame(1)
-      end
-    end
-    match:start()
+    local replay = cpuRun.loadReplay(bot, path)
+    local match = cpuRun.startReplayMatch(replay)
     local stack = match.stacks[index]
     local sender = match.stacks[index == 1 and 2 or 1]
 
     return {match = match, stack = stack, sender = sender, game = sender and "versus" or "timeAttack",
             seed = replay.panelSource.seed, name = path:match("[^/]+$") .. " player " .. index}
   elseif game == "challenge" then
-    local stage = ChallengeMode.createStages(ChallengeMode, cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
-      [cpuRun.getNumberArg(bot, "stage", 1)]
-    local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE).matchRules)
-    local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
-    stack:setMaxRunsPerFrame(1)
-    local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
-    match:addTarget(challenger, stack)
-    match:addTarget(stack, challenger)
-    match:start()
+    local stage = cpuRun.getStageArg(bot)
+    local match, stack, challenger = cpuRun.startChallengeMatch(seed, stage)
     seat(bot, match, stack, cpu, 1)
 
     return {match = match, stack = stack, sender = challenger, game = "versus", level = stage.playerLevel, seed = seed,
             name = string.format("challenge stage %s seed %d", bot:getArg("stage"), seed)}
   elseif game == "versus" then
     local level = LevelPresets.getModern(CpuSituations.LEVEL)
-    local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF).matchRules)
-    local left = match:createStackWithSettings(level, false, "controller")
-    local right = match:createStackWithSettings(level, false, "controller")
-    left:setMaxRunsPerFrame(1)
-    right:setMaxRunsPerFrame(1)
-    match:addTarget(left, right)
-    match:addTarget(right, left)
-    match:start()
+    local match, left, right = cpuRun.startVersusMatch(seed, level, GameModes.IDs.ONE_PLAYER_VS_SELF)
     seat(bot, match, left, cpu, 1)
     local opponent = bot:getArg("opponent") or bot:fail("--game=versus needs --opponent=<a folder under common/engine/computerPlayers>")
     seat(bot, match, right, opponent, 2)
@@ -179,7 +112,7 @@ local function startGameToCut(bot, index)
     local match, stack, player = make(cpu, seed)
     player.strict = false
     if bot:getArg("checked") then
-      enableChecks(player)
+      cpuWatch.enableClaimChecks(player)
     end
 
     return {match = match, stack = stack, sender = game == "vsSelf" and stack or nil, game = game, seed = seed,
@@ -260,7 +193,7 @@ local function toLiteral(value)
 end
 
 -- A table of named values as a Lua literal, its keys in a fixed order so two cuts read alike.
-local function record(entries, order)
+local function formatRecord(entries, order)
   local parts = {}
   for _, key in ipairs(order) do
     if entries[key] ~= nil then
@@ -285,10 +218,11 @@ local function record(entries, order)
   return "{" .. table.concat(parts, ", ") .. "}"
 end
 
-local function list(items, order)
+-- A list as a Lua literal, its tables written as formatRecord writes them in the order given.
+local function formatList(items, order)
   local parts = {}
   for _, item in ipairs(items) do
-    parts[#parts + 1] = type(item) == "table" and record(item, order) or toLiteral(item)
+    parts[#parts + 1] = type(item) == "table" and formatRecord(item, order) or toLiteral(item)
   end
 
   return "{" .. table.concat(parts, ", ") .. "}"
@@ -382,26 +316,26 @@ local function formatSituation(situation)
   head[#head + 1] = "seed = " .. situation.seed
   head[#head + 1] = string.format("cursor = {%d, %d}", situation.cursor[1], situation.cursor[2])
   lines[#lines + 1] = "  " .. table.concat(head, ", ") .. ","
-  lines[#lines + 1] = "  rows = " .. list(situation.rows) .. ","
-  lines[#lines + 1] = "  rising = " .. list(situation.rising) .. ", revealed = " .. list(situation.revealed) .. ","
-  lines[#lines + 1] = "  fields = " .. record(situation.fields, {"displacement", "rise_timer", "speed", "stop_time",
-                                                                  "pre_stop_time", "shake_time", "health"}) .. ","
+  lines[#lines + 1] = "  rows = " .. formatList(situation.rows) .. ","
+  lines[#lines + 1] = "  rising = " .. formatList(situation.rising) .. ", revealed = " .. formatList(situation.revealed) .. ","
+  lines[#lines + 1] = "  fields = " .. formatRecord(situation.fields, {"displacement", "rise_timer", "speed", "stop_time",
+                                                                        "pre_stop_time", "shake_time", "health"}) .. ","
   if situation.speedUpIn then
     lines[#lines + 1] = "  speedUpIn = " .. situation.speedUpIn .. ","
   end
-  lines[#lines + 1] = "  dropColumns = " .. list(situation.dropColumns) .. ","
+  lines[#lines + 1] = "  dropColumns = " .. formatList(situation.dropColumns) .. ","
   if #situation.cells > 0 then
     lines[#lines + 1] = "  cells = {"
     for _, cell in ipairs(situation.cells) do
-      lines[#lines + 1] = "    " .. record(cell, CELL_ORDER) .. ","
+      lines[#lines + 1] = "    " .. formatRecord(cell, CELL_ORDER) .. ","
     end
     lines[#lines + 1] = "  },"
   end
-  lines[#lines + 1] = "  pieces = " .. list(situation.pieces, PIECE_ORDER) .. ","
+  lines[#lines + 1] = "  pieces = " .. formatList(situation.pieces, PIECE_ORDER) .. ","
   if situation.sends then
-    lines[#lines + 1] = "  sends = " .. list(situation.sends, SEND_ORDER) .. ","
+    lines[#lines + 1] = "  sends = " .. formatList(situation.sends, SEND_ORDER) .. ","
   end
-  lines[#lines + 1] = "  spent = " .. list(situation.spent) .. ","
+  lines[#lines + 1] = "  spent = " .. formatList(situation.spent) .. ","
   lines[#lines + 1] = "}"
 
   return table.concat(lines, "\n")
@@ -478,7 +412,8 @@ local function logCut(bot, cut, sendFrames, risingRows, revealedRows)
 
   local letterOf, ids = getBlockLetters(stack)
   local situation = {game = cut.game, level = cut.level, seed = cut.seed, cursor = {stack.cur_row, stack.cur_col},
-                     rows = getBoardRows(stack, letterOf), fields = {}, cells = {}, pieces = listIncomingPieces(stack, cut.sender), spent = spent}
+                     rows = getBoardRows(stack, letterOf), fields = {}, cells = {}, pieces = listIncomingPieces(stack, cut.sender),
+                     spent = spent}
   local rising = {}
   for col = 1, stack.width do
     rising[col] = tostring(stack.panels[0][col].color)

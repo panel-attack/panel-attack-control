@@ -1,7 +1,8 @@
 -- Holds the state-based CPU to what its plans claim, for StateBasedCPUWatch: the board each plan says the game stands at
 -- once its presses are out against the board the game has, the chain each queue says the engine's counter reaches
--- against the counter, and each swap against the cell its route led to. Built on SbObserver and
--- boardClaimed alone, so a game nobody checks carries none of it.
+-- against the counter, and each swap against the cell its route led to. Built on SbObserver alone, so a game nobody
+-- checks carries none of it.
+local class = require("common.lib.class")
 local CPU_MODULES = "common.engine.computerPlayers.StateBasedCPU."
 local Board = require(CPU_MODULES .. "Board")
 local Snapshot = require(CPU_MODULES .. "Snapshot")
@@ -10,11 +11,69 @@ local Frames = require(CPU_MODULES .. "Frames")
 local GarbageRevealedPanels = require(CPU_MODULES .. "GarbageRevealedPanels")
 local Move = require(CPU_MODULES .. "Move")
 local MoveResolver = require(CPU_MODULES .. "MoveResolver")
-local PanelRoute = require(CPU_MODULES .. "PanelRoute")
 local Shadow = require(CPU_MODULES .. "Shadow")
 local SwapCheck = require(CPU_MODULES .. "SwapCheck")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local logger = require("common.lib.logger")
+
+---The frames past a swap's exchange before what it drops is standing: the hover, a frame a row of the fall, and the
+---landing's frame. A route that ends on the swap already idles for the exchange, so that part is not counted.
+---@param fallRows integer
+---@return integer
+local function countFramesUntilStanding(fallRows)
+  return Frames.SETTLE - Frames.SWAP + fallRows
+end
+
+---Whether every revealed row of a converting block has turned into panels within these frames.
+---@param revealed SbRevealed[]
+---@param frames integer
+---@return boolean
+local function doesConvertWithin(revealed, frames)
+  for _, reveal in ipairs(revealed) do
+    if reveal.frames > frames then
+      return false
+    end
+  end
+
+  return true
+end
+
+---Of the blocks converting at the read, those a board still holds whole, as they were read: one the hand model has turned
+---a row of already stands again as a block at rest, flagged or not.
+---@param board SbBoard
+---@param revealing table<integer, integer> the cells each had at the read, by id
+---@return table<integer, boolean>
+local function findBlocksStillWhole(board, revealing)
+  local cells = {}
+  for block in pairs(revealing) do
+    cells[block] = 0
+  end
+  for row = 1, board.rows do
+    for col = 1, board.width do
+      local block = board.cells[row][col].block
+      if block and cells[block] then
+        cells[block] = cells[block] + 1
+      end
+    end
+  end
+  local whole = {}
+  for block, count in pairs(cells) do
+    whole[block] = count == revealing[block] or nil
+  end
+
+  return whole
+end
+
+---The clock replays are timed with: the game's where there is one, so that what a replay costs is measured the same way
+---the arena measures thinking.
+---@return number seconds
+local function getSeconds()
+  if love and love.timer then
+    return love.timer.getTime()
+  end
+
+  return os.clock()
+end
 
 ---The frame the plan's swap that makes its first match is pressed on: the stack is active from then, where a swap before
 ---it is active only while it swaps. The plan's presses are the last on the queue. Nil where no swap of it makes a match
@@ -58,13 +117,14 @@ end
 ---A block a row tall handed over while the plan swaps comes down before its match, and one handed over from its match on
 ---is held. Nor does one come down while a link the running clear's fall makes is still clearing.
 ---@param cpu StateBasedCpu
+---@param sent SbSentBlock[] the blocks on their way to the stack at the read
 ---@param standing SbBoard the claimed board
 ---@param read SbBoard the live board it was planned on
 ---@param sequence SbMoveSequence the plan
 ---@param linksFallIn integer from the read, the frame the links the clears running at the read set off are over, 0 for none
 ---@param takes integer the frames after the last press the claimed board takes to stand
 ---@return SbBoard
-local function landSentBlocks(cpu, standing, read, sequence, linksFallIn, takes)
+local function landSentBlocks(cpu, sent, standing, read, sequence, linksFallIn, takes)
   local lastPress = cpu.stack.clock + #cpu.plannedInputs
   local stands = MoveResolver.hasMatch(standing) and lastPress or lastPress + takes
   local clearsEnd = math.max(cpu.readAt + math.max(read.fallsIn or 0, linksFallIn), Board.revealsBy(read, cpu.readAt) or 0)
@@ -74,7 +134,7 @@ local function landSentBlocks(cpu, standing, read, sequence, linksFallIn, takes)
 
   local toStopWatch = cpu.stack.stopWatch - cpu.stack.clock
   local matchPress = findMatchPress(cpu, sequence, read)
-  return (Coming.landSent(standing, cpu.sentAtRead, cpu.blocksOnTheStackAtRead, toStopWatch + stands, toStopWatch + clearsEnd,
+  return (Coming.landSent(standing, sent, cpu.blocksOnTheStackAtRead, toStopWatch + stands, toStopWatch + clearsEnd,
                           matchPress and toStopWatch + matchPress))
 end
 
@@ -82,17 +142,18 @@ end
 ---those the game drops before the claimed board stands: the board is still from when the queue before it has settled,
 ---until the plan's own match, and a block handed over while a plan with no match is pressed comes down under it.
 ---@param cpu StateBasedCpu
+---@param sent SbSentBlock[] the blocks on their way to the stack at the read
 ---@param standing SbBoard the claimed board
 ---@param read SbBoard the projected board it was planned on
 ---@param sequence SbMoveSequence the plan
 ---@param takes integer the frames after the last press the claimed board takes to stand
 ---@return SbBoard
-local function landHeldBlocks(cpu, standing, read, sequence, takes)
+local function landHeldBlocks(cpu, sent, standing, read, sequence, takes)
   local lastPress = cpu.stack.clock + #cpu.plannedInputs
   local stands = MoveResolver.hasMatch(standing) and lastPress or lastPress + takes
   local toStopWatch = cpu.stack.stopWatch - cpu.stack.clock
   local matchPress = findMatchPress(cpu, sequence, read)
-  return (Coming.landSent(standing, cpu.sentAtRead, cpu.sentLandedUpTo, toStopWatch + stands, cpu.plannedStillFrom,
+  return (Coming.landSent(standing, sent, cpu.sentLandedUpTo, toStopWatch + stands, cpu.plannedStillFrom,
                           matchPress and toStopWatch + matchPress))
 end
 
@@ -103,16 +164,17 @@ end
 ---board that is a hover and a fall away. A snapshot, since the board itself is pooled. Leaves Board.passes as it found it.
 ---@param cpu StateBasedCpu
 ---@param commit SbCommit
+---@param sent SbSentBlock[] the blocks on their way to the stack at the read
 ---@return string snapshot Snapshot.of of the board
 ---@return integer takes
-local function getClaimedBoard(cpu, commit)
+local function getClaimedBoard(cpu, commit, sent)
   local reading, sequence = commit.reading, commit.plan
   ---@cast reading -nil
   ---@cast sequence -nil
   local board, live = reading.board, reading.live
   local passes = Board.passes
   local claimed = sequence.moved or commit.leaves
-  local takes = PanelRoute.standingAfter(claimed.fallsBefore or 0)
+  local takes = countFramesUntilStanding(claimed.fallsBefore or 0)
   -- A clear already running when the board was read that pops before the claimed board stands
   -- is gone by then, and what stood on it is down. A projected board carries no clear of the engine's.
   local standing = claimed
@@ -125,18 +187,18 @@ local function getClaimedBoard(cpu, commit)
                                                          matchPress and matchPress - cpu.readAt + Frames.SWAP + 1)
     -- So is a block converting at the read whose row turns by then: the row is down as panels
     -- and the rest of the block stands on it, garbage again.
-    if board.revealed and Board.convertsWithin(board.revealed, untilStanding) then
+    if board.revealed and doesConvertWithin(board.revealed, untilStanding) then
       standing = GarbageRevealedPanels.landedBoard(standing, board.revealed)
     end
-    standing = landSentBlocks(cpu, standing, board, sequence, linksFallIn, takes)
+    standing = landSentBlocks(cpu, sent, standing, board, sequence, linksFallIn, takes)
   elseif cpu.boardRevealsBy and cpu.stack.clock + #cpu.plannedInputs + takes >= cpu.boardRevealsBy
     and Board.hasClearingGarbage(standing) then
     -- A projected board keeps the blocks flashing on the board it came from, and those that have turned by the time the
     -- claimed board stands are panels on it. A block the hand model has turned a row of already is not turned again.
-    standing = MoveResolver.afterReveal(standing, Board.stillWhole(standing, cpu.boardRevealing))
+    standing = MoveResolver.afterReveal(standing, findBlocksStillWhole(standing, cpu.boardRevealing))
   end
   if not live and cpu.plannedStillFrom then
-    standing = landHeldBlocks(cpu, standing, board, sequence, takes)
+    standing = landHeldBlocks(cpu, sent, standing, board, sequence, takes)
   end
   Board.passes = passes
 
@@ -144,7 +206,7 @@ local function getClaimedBoard(cpu, commit)
 end
 
 ---What the engine made of the plan a claim came from, replayed on a stack of its own.
----@class SbShadowReading
+---@class StateBasedCPUShadowReading
 ---@field differences SbDifference[]? how the engine's board differs from the game's, nil where the replay could not reach the frame
 ---@field reached boolean whether the replay got to the frame the game was read on
 ---@field offered integer candidates the ranking had in front of it, which is what scoring them all would cost
@@ -168,7 +230,7 @@ end
 ---@field closestLater SbDifference[]? the cells left out of that reading for a block that came after the claim's board
 ---@field closestRead string? the claim as it was read on that frame, raised by the rows risen by then
 
----@class SbChainClaim
+---@class StateBasedCPUChainClaim
 ---@field claimed integer the engine's chain counter the queue says the game reaches: 0 through plain clears, 2 from x2 on
 ---@field peak integer the highest the counter has read since the claim was made
 ---@field counter integer the counter as last read: a link is made on the frame it goes up, which a peak carried from a
@@ -185,29 +247,41 @@ end
 ---@class SbRoutedSwaps
 ---@field cells {row: integer, col: integer}[] the cell each swap of a queued plan is routed for, in order
 ---@field rows integer the rows risen on the board it was routed on, counted as StateBasedCPUWatch counts them
----@field hidden table<integer, boolean> the block panels whose colours were not shown on that board
+---@field hidden table<integer, boolean> the block panels whose colors were not shown on that board
 
 ---@class StateBasedCPUClaims
 ---@field watch StateBasedCPUWatch
 ---@field strict boolean whether a refused swap is raised as an error rather than kept
 ---@field claim SbBoardClaim?
----@field chainClaim SbChainClaim?
+---@field chainClaim StateBasedCPUChainClaim?
 ---@field routed table<table, SbRoutedSwaps> by queued plan, its swaps; weak
 ---@field firing table<string, SbRoutedSwaps> by plan description, the swap a held plan presses once the block is down
----@field lastSwapHidden table<integer, boolean>? the colours not shown on the board that plan was made on
+---@field lastSwapHidden table<integer, boolean>? the colors not shown on the board that plan was made on
 ---@field refusals string[] every swap the engine refused, with the board, the cursor and the plan
 ---@field misplaced string[] every swap pressed from a cursor its route did not lead to
 ---@field verificationShadow SbShadow?
 ---@field claimInputs string[]
-local Claims = {}
-Claims.__index = Claims
+---@overload fun(watch: StateBasedCPUWatch, strict: boolean?): StateBasedCPUClaims
+local Claims = class(
+  ---@param self StateBasedCPUClaims
+  ---@param watch StateBasedCPUWatch
+  ---@param strict boolean?
+  function(self, watch, strict)
+    self.watch = watch
+    self.strict = strict == true
+    self.routed = setmetatable({}, {__mode = "k"})
+    self.firing = {}
+    self.refusals = {}
+    self.misplaced = {}
+    self.claimInputs = {}
+  end
+)
 
----@param watch StateBasedCPUWatch
----@param strict boolean?
----@return StateBasedCPUClaims
-function Claims.new(watch, strict)
-  return setmetatable({watch = watch, strict = strict == true, routed = setmetatable({}, {__mode = "k"}), firing = {},
-                       refusals = {}, misplaced = {}, claimInputs = {}}, Claims)
+---The tick of an engine replay the harness runs to its end: checking is not the CPU playing, so no thinking limit
+---abandons it.
+---@return boolean
+function Claims.shouldContinueReplay()
+  return true
 end
 
 ---The engine's panel states drawn as the board is, top row first, one letter a cell: the first
@@ -299,7 +373,7 @@ function Claims:onCommitted(cpu, commit)
   local passes = Board.passes
   local facts = self.watch:getReadingFacts(cpu, commit.reading)
   self:claimChain(cpu, sequence, commit.description)
-  local snapshot, takes = getClaimedBoard(cpu, commit)
+  local snapshot, takes = getClaimedBoard(cpu, commit, self.watch:readFactsAt(cpu, cpu.readAt).sent)
   local copy = {}
   Shadow.save(cpu.match, cpu.stack, copy)
   self.claim = {snapshot = snapshot, takes = takes, plan = commit.description, facts = facts, unshownClears = {}, copy = copy,
@@ -381,7 +455,7 @@ function Claims:onRefused(cpu, refusal)
   local row, col = stack.cur_row, stack.cur_col
   local swapped = stack.panels[row]
   if swapped and (self:wasRefusedOnUnshownColor(stack, swapped[col]) or self:wasRefusedOnUnshownColor(stack, swapped[col + 1])) then
-    refusal = refusal .. ", on a match made with a colour a block had not shown when its plan read the board"
+    refusal = refusal .. ", on a match made with a color a block had not shown when its plan read the board"
   end
   local board = Board.fromStack(stack)
   local report = string.format("%s\ncursor row %d col %d\n%s\n%s\nfrom the %s", refusal, row, col, board:draw(), drawPanelStates(stack),
@@ -445,16 +519,14 @@ end
 ---The chain the engine makes of the claimed plan's queue pressed alone from the board it was committed against, which
 ---tells a model that is wrong from a later plan that pressed into the chain.
 ---@param cpu StateBasedCpu
----@param claim SbChainClaim
+---@param claim StateBasedCPUChainClaim
 ---@return integer? peak nil where the engine could not be asked or the board never settled
 function Claims:measureReplayedChain(cpu, claim)
   if not Shadow.available(cpu.match) then
     return nil
   end
   self.verificationShadow = self.verificationShadow or Shadow.build(cpu.match, cpu.stack)
-  local worth = Shadow.replayWorth(self.verificationShadow, claim.copy, claim.at, claim.inputs, 0, function()
-    return true
-  end)
+  local worth = Shadow.replayWorth(self.verificationShadow, claim.copy, claim.at, claim.inputs, 0, Claims.shouldContinueReplay)
 
   return worth and worth.peak
 end
@@ -492,7 +564,7 @@ end
 ---The differences a block accounts for that was not yet sent when the board the claim was planned on was read - neither on
 ---the stack, held by it, nor on the telegraph as Shadow.sent reads it, such as the block of a chain still growing - and
 ---that landed in the claim's window. Nothing the plan could have known put it there, and its cells are kept apart from the
----rest. A block that was already on its way at the read stays counted: its landing could have been modelled.
+---rest. A block that was already on its way at the read stays counted: its landing could have been modeled.
 ---@param stack table
 ---@param claim SbBoardClaim
 ---@param differences SbDifference[]
@@ -512,7 +584,7 @@ local function separateLaterBlocks(stack, claim, differences)
   return kept, later
 end
 
----Notes the cells clearing on the stack in a match made with a panel whose colour was not shown on the claim's board. The
+---Notes the cells clearing on the stack in a match made with a panel whose color was not shown on the claim's board. The
 ---claim could not know what that panel would clear, and the cells stay noted once they have popped.
 ---@param stack table
 ---@param claim SbBoardClaim
@@ -529,7 +601,7 @@ local function markClearsWithUnshownColors(stack, claim, rowsRaised)
   end
 end
 
----The differences away from the cells noteClearsWithUnshownColors noted.
+---The differences away from the cells markClearsWithUnshownColors noted.
 ---@param claim SbBoardClaim
 ---@param differences SbDifference[]
 ---@param rowsRaised integer
@@ -552,12 +624,12 @@ end
 ---@param actual string the snapshot the game has
 ---@param at integer the frame that snapshot was taken on
 ---@param later SbDifference[] the cells of blocks that came after the claim's board, left out on that frame
----@return SbShadowReading?
+---@return StateBasedCPUShadowReading?
 function Claims:checkClaimOnShadow(cpu, claim, actual, at, later)
   if not Shadow.available(cpu.match) then
     return nil
   end
-  local started = Shadow.now()
+  local started = getSeconds()
   self.verificationShadow = self.verificationShadow or Shadow.build(cpu.match, cpu.stack)
   local pressed = self.claimInputs
   for index = #pressed, at - claim.at + 1, -1 do
@@ -574,7 +646,7 @@ function Claims:checkClaimOnShadow(cpu, claim, actual, at, later)
   end
 
   return {differences = differences, reached = reached, offered = claim.offered, frames = at - claim.at,
-          millis = (Shadow.now() - started) * 1000}
+          millis = (getSeconds() - started) * 1000}
 end
 
 ---What the player claimed the board would be, checked against what it is.
@@ -591,7 +663,7 @@ end
 ---@return string? claimed the snapshot the planner expected
 ---@return string? actual the snapshot the game has
 ---@return string? plan the plan the claim came from
----@return SbShadowReading? shadow what the engine itself made of the same plan, where it could be asked
+---@return StateBasedCPUShadowReading? shadow what the engine itself made of the same plan, where it could be asked
 ---@return SbDifference[]? later the cells left out for a block that came onto the stack after the claim's board
 function Claims:verify(cpu)
   local claim = self.claim

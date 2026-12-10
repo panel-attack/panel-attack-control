@@ -5,6 +5,7 @@ local logger = require("common.lib.logger")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local Setups = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.Setups")
 local loveSaveRoot = require("tools.panelAttackControlRuntime.loveSaveRoot")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local Versus = {}
 
@@ -40,7 +41,7 @@ end
 ---@param index integer game number in its draw, from 1, as cpu/tournament --start=<start> numbers it
 ---@param start integer the draw's --start
 ---@return TreeNode
-local function keepLeaf(pageId, index, start)
+local function newKeepLeaf(pageId, index, start)
   local id = pageId .. "/" .. index
   local seed = cpuRun.getSeed(start + index)
   local champion = Setups.getChampionName()
@@ -63,7 +64,7 @@ end
 ---@param last integer
 ---@param start integer the draw's --start
 ---@return TreeNode
-local function keepPage(parentId, first, last, start)
+local function newKeepPage(parentId, first, last, start)
   local id = string.format("%s/%d-%d", parentId, first, last)
   return {
     id = id,
@@ -71,7 +72,7 @@ local function keepPage(parentId, first, last, start)
     children = function()
       local nodes = {}
       for index = first, last do
-        nodes[#nodes + 1] = keepLeaf(id, index, start)
+        nodes[#nodes + 1] = newKeepLeaf(id, index, start)
       end
       return nodes
     end,
@@ -83,16 +84,16 @@ end
 ---@param start integer
 ---@param count integer
 ---@return TreeNode[]
-local function keepPages(parentId, start, count)
+local function listKeepPages(parentId, start, count)
   local nodes = {}
   for first = 1, count, Versus.KEEP_PAGE do
-    nodes[#nodes + 1] = keepPage(parentId, first, math.min(first + Versus.KEEP_PAGE - 1, count), start)
+    nodes[#nodes + 1] = newKeepPage(parentId, first, math.min(first + Versus.KEEP_PAGE - 1, count), start)
   end
   return nodes
 end
 
 -- The hill climb's seed log, where every keep test's --start is drawn: HILLCLIMB_SEEDS, which panelAttackControl
--- sets to its own neighbour unless already set
+-- sets to its own neighbor unless already set
 ---@return string
 function Versus.getSeedLogPath()
   return os.getenv("HILLCLIMB_SEEDS") or ""
@@ -100,7 +101,7 @@ end
 
 -- Every keep test's seed draw in the seed log, newest first: drawn, purpose, start, count, tab separated
 ---@return {purpose: string, start: integer, count: integer}[]
-function Versus.keepDraws()
+function Versus.listKeepDraws()
   local draws = {}
   local file = io.open(Versus.getSeedLogPath(), "r")
   if not file then
@@ -135,24 +136,6 @@ function Versus.readSeries(path)
     end
   end
   return nil
-end
-
--- The series files in the results folder, by name
----@return string[]
-local function listSeriesFiles()
-  local names = {}
-  local listing = io.popen('ls "' .. Versus.getResultsDir() .. '" 2>/dev/null')
-  if not listing then
-    return names
-  end
-  for name in listing:lines() do
-    if string.match(name, "%-vs%-.+%.lua$") then
-      names[#names + 1] = name
-    end
-  end
-  listing:close()
-  table.sort(names)
-  return names
 end
 
 ---@param seriesName string
@@ -231,15 +214,15 @@ function Versus.newRootNode()
           id = "versus/keep",
           label = "Keep-test seeds",
           children = function()
-            local nodes = keepPages("versus/keep", 0, Versus.KEEP_SEEDS)
-            for _, draw in ipairs(Versus.keepDraws()) do
+            local nodes = listKeepPages("versus/keep", 0, Versus.KEEP_SEEDS)
+            for _, draw in ipairs(Versus.listKeepDraws()) do
               local id = "versus/keep/" .. draw.start
               local first, count = draw.start, draw.count
               nodes[#nodes + 1] = {
                 id = id,
                 label = string.format("%s  (start %d)", draw.purpose, draw.start),
                 children = function()
-                  return keepPages(id, first, count)
+                  return listKeepPages(id, first, count)
                 end,
               }
             end
@@ -251,7 +234,7 @@ function Versus.newRootNode()
           label = "League series",
           children = function()
             local nodes = {}
-            for _, name in ipairs(listSeriesFiles()) do
+            for _, name in ipairs(diskFiles.listFileNames(Versus.getResultsDir(), "%-vs%-.+%.lua$")) do
               local node = loadSeriesNode(name)
               if node then
                 nodes[#nodes + 1] = node
