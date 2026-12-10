@@ -97,4 +97,4 @@ to load elsewhere.
 
 The code is under the zlib license in `LICENSE`, as the game's code is. `guides/glossaryClips/fonts/Oswald-Bold.ttf` is
 Copyright (C) 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont), under the SIL Open Font
-License.
+License 1.1 in `guides/glossaryClips/fonts/OFL.txt` beside it.
