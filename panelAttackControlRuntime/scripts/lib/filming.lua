@@ -3,7 +3,8 @@
 -- Puzzle solutions, a CPU's missions and a CPU's training games are all filmed through this, so a
 -- picture of one reads the same as a picture of another: the same dressing, the same stop time bar,
 -- the same strip of inputs left.
-local InputBudget = require("common.engine.computerPlayers.InputBudget")
+-- the CPU arena's input allowance, which only a checkout with a computer player has; the strip of inputs left needs it
+local hasInputBudget, InputBudget = pcall(require, "common.engine.computerPlayers.InputBudget")
 local Player = require("client.src.Player")
 local Telegraph = require("client.src.graphics.Telegraph")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
@@ -196,6 +197,12 @@ local function inputStrip(stack)
   end
 end
 
+-- Whether a film can have the strip of inputs left under it, which needs a checkout with the CPU's InputBudget
+---@return boolean
+function filming.canShowInputsLeft()
+  return hasInputBudget
+end
+
 ---@class FilmingOptions
 ---@field from integer? the first frame filmed, 0 by default
 ---@field to integer? the last frame filmed, the end of the inputs by default
@@ -222,6 +229,7 @@ function filming.record(clientMatch, inputs, directory, options)
   local sender = options.withTelegraph and filming.sender(clientMatch, stack) or nil
   local strip, pressed
   if options.withInputs then
+    assert(hasInputBudget, "the strip of inputs left needs the CPU's InputBudget, which this checkout does not have")
     strip, pressed = inputStrip(stack)
   end
   local frames = 0

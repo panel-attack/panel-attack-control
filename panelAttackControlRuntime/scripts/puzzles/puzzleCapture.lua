@@ -66,7 +66,7 @@ end
 ---@return integer frames
 function puzzleCapture.film(puzzle, inputs, directory, withMultibar)
   return filming.record(clientMatchFor(puzzle), inputs .. string.rep("A", TAIL_FRAMES), directory,
-                        {withMultibar = withMultibar, withInputs = withMultibar})
+                        {withMultibar = withMultibar, withInputs = withMultibar and filming.canShowInputsLeft()})
 end
 
 ---Films one puzzle's recorded solution: the board alone, without the frame around it or the wall
