@@ -1,0 +1,146 @@
+name: Checks
+
+# Every pull request and every push to main runs the same checks the game's pull requests pass, on the runtime as the
+# game mounts it: lua-language-server with the game's own .luarc.json, the function name rules, and the runtime's tests.
+# They run against the game's public alpha, which has no computer player, so the CPU folders (panelAttackControlRuntime's
+# cpu/ and scripts/cpu/) are left out of the diagnostics and the tests; check those from a checkout with a CPU:
+#   panelAttackControl diagnostics --runtime
+#   panelAttackControl --window=none selfTest
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  GAME_REPOSITORY: panel-attack/panel-game
+  GAME_BRANCH: alpha
+  # the lua-language-server the diagnostics run with; the game's own check uses the latest release
+  LUA_LANGUAGE_SERVER_VERSION: 3.15.0
+
+jobs:
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run every Python test file
+        run: |
+          # the tool's tests make git checkouts of their own, which commit
+          git config --global user.name "Checks"
+          git config --global user.email "checks@example.invalid"
+          status=0
+          for tests in $(git ls-files '*Tests.py'); do
+            echo "::group::$tests"
+            python3 "$tests" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  lua-checks:
+    name: Lua Syntax and Function Names
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+
+      - name: Check every file's syntax
+        run: git ls-files -z '*.lua' | xargs -0 -n 1 sh -c 'luajit -b "$0" /dev/null'
+
+      - name: Test the name check
+        run: luajit lint/FunctionNameLintTests.lua
+
+      # every function follows the rules, so every file is checked, not only what a pull request changes
+      - name: Check every function's name
+        run: |
+          git diff -U0 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- '*.lua' | luajit lint/lintFunctionNames.lua --github
+
+  diagnostics:
+    name: Lua Language Server Diagnostics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.GAME_REPOSITORY }}
+          ref: ${{ env.GAME_BRANCH }}
+          path: game
+          persist-credentials: false
+
+      - name: Install lua-language-server
+        run: |
+          mkdir -p ~/lua-language-server
+          curl -fL "https://github.com/LuaLS/lua-language-server/releases/download/$LUA_LANGUAGE_SERVER_VERSION/lua-language-server-$LUA_LANGUAGE_SERVER_VERSION-linux-x64.tar.gz" \
+            | tar -xz -C ~/lua-language-server
+          echo "$HOME/lua-language-server/bin" >> "$GITHUB_PATH"
+
+      - name: Check the runtime
+        working-directory: game
+        run: |
+          set -o pipefail
+          status=0
+          ../control/panelAttackControl diagnostics --runtime --withoutCpu | tee "$RUNNER_TEMP/diagnostics.txt" || status=$?
+          # each problem also becomes an annotation on its line
+          sed -n -E 's/^([^:]+):([0-9]+):([0-9]+) \[[A-Za-z]+\] (.*)$/::error file=control\/\1,line=\2,col=\3::\4/p' \
+            "$RUNNER_TEMP/diagnostics.txt"
+          exit $status
+
+  runtime-tests:
+    name: Runtime Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.GAME_REPOSITORY }}
+          ref: ${{ env.GAME_BRANCH }}
+          path: game
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 xvfb
+
+      # the LÖVE build the game's own test job runs on
+      - name: Cache LÖVE
+        id: cache-love
+        uses: actions/cache@v4
+        with:
+          path: ~/love2d
+          key: love2d-12.0-${{ hashFiles('game/.github/love-version.txt') }}
+
+      - name: Download LÖVE
+        if: steps.cache-love.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/love2d
+          curl -fL "https://github.com/panel-attack/panel-game/releases/download/love2d-12.0/love-12.0-linux-x86_64.tar.gz" \
+            -o /tmp/love.tar.gz
+          tar -xzf /tmp/love.tar.gz -C ~/love2d
+          mv ~/love2d/*.AppImage ~/love2d/love.AppImage
+          chmod +x ~/love2d/love.AppImage
+
+      - name: Run the runtime's tests
+        working-directory: game
+        timeout-minutes: 15
+        run: |
+          export LOVE="$HOME/love2d/love.AppImage"
+          xvfb-run --auto-servernum ../control/panelAttackControl --profile=panel-attack-testing-checks --window=none \
+            selfTest --withoutCpu

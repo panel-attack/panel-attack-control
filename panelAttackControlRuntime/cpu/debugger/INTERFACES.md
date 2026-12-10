@@ -1,6 +1,6 @@
 # CPU debugger interfaces
 
-The contract between the modules of [DESIGN.md](DESIGN.md). Every module below exists as a stub with these signatures; a lane fills in its own files and changes nothing here without telling the other lanes. Module paths are `tools.panelAttackControlRuntime.cpu.debugger.<File>`; the game checkout is mounted at `/`, so game modules load by their own paths. All code follows the game's CLAUDE.md rules (`class(init, parent)`, requires at the top, `logger`, annotations, 2-space indent, 140 columns).
+The contract between the modules of [DESIGN.md](DESIGN.md). Every module below exists as a stub with these signatures; a lane fills in its own files and changes nothing here without telling the other lanes. Module paths are `tools.panelAttackControlRuntime.cpu.debugger.<File>`; the game checkout is mounted at `/`, so game modules load by their own paths. All code follows the game's CONTRIBUTING.md rules (`class(init, parent)`, requires at the top, `logger`, annotations, 2-space indent, 140 columns).
 
 ## Lanes and the files they own
 
