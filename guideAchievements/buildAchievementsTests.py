@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Tests for buildAchievements.py. Run with: python3 guideAchievements/buildAchievementsTests.py"""
 
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,6 +69,22 @@ class WriteTests(unittest.TestCase):
             buildAchievements.write(catalog, site)
             written = assigned((site / "guide" / "achievements.js").read_text())
             self.assertEqual(len(written["achievements"]), 3)
+
+    def test_it_reads_the_catalog_from_the_game_checkout_given(self):
+        with tempfile.TemporaryDirectory() as folder:
+            checkout = Path(folder) / "game"
+            (checkout / "docs" / "achievements").mkdir(parents=True)
+            (checkout / "docs" / "achievements" / "achievements.json").write_text(json.dumps(CATALOG))
+            site = Path(folder) / "site"
+            (site / "guide").mkdir(parents=True)
+            with mock.patch("sys.stdout", new=io.StringIO()):
+                self.assertEqual(buildAchievements.main([str(checkout), str(site)]), 0)
+            self.assertTrue((site / "guide" / "achievements.js").is_file())
+
+    def test_without_both_checkouts_it_prints_the_usage(self):
+        with mock.patch("sys.stderr", new=io.StringIO()) as stderr:
+            self.assertEqual(buildAchievements.main([]), 2)
+        self.assertIn("usage", stderr.getvalue())
 
 
 if __name__ == "__main__":
