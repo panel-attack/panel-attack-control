@@ -4,7 +4,7 @@
 --- each set the host leaves the room and takes the next challenger, someone other than the last one whenever anyone
 --- else is waiting. Controllers plugged in are ignored. While nobody else is waiting, the host plays its rivals, the
 --- one rated closest first, a first-to-five set a room so people waiting for it are not kept out long, and at most a
---- number of ranked games against each rival a UTC day.
+--- number of ranked games against each rival in each six hour window of a UTC day.
 --- @arg cpu  A folder under common/engine/computerPlayers, the host's CPU
 --- @arg entry  What the host is called in the tally, its league entry and difficulty
 --- @arg firstTo  Wins that decide a set, 10 by default
@@ -16,8 +16,8 @@
 --- @arg server  The address to play on, such as localhost, instead of the public server
 --- @arg port  The server's port, 49569 by default
 --- @arg rankedRivals  The public ids of the players the host plays ranked while nobody else is waiting, separated by commas
---- @arg rankedGamesPerDay  The most ranked games the host plays against one rival a UTC day, 20 by default
---- @arg rankedLog  The file each ranked game's line is appended to, and the day's games are counted from
+--- @arg rankedGamesPerWindow  The most ranked games the host plays against one rival in a six hour window, 20 by default
+--- @arg rankedLog  The file each ranked game's line is appended to, and the window's games are counted from
 
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
@@ -53,7 +53,7 @@ local UNRANKED_RIVAL_SECONDS = 60 * 60
 ---@field championLevels string[] every level the champion played the set at
 ---@field challengerLevels string[] every level the challenger played the set at
 ---@field rivalId string? the rival's public id, for a ranked room against a rival, which leaves no tally line
----@field rankedGamesLeft integer? ranked games left today against the rival of a rival's room
+---@field rankedGamesLeft integer? ranked games left this window against the rival of a rival's room
 
 ---@param path string?
 ---@return boolean
@@ -70,7 +70,7 @@ end
 ---Who the host plays ranked while nobody else is waiting, and what it has played them.
 ---@class Rivals
 ---@field ids table<string, true>
----@field gamesPerDay integer
+---@field gamesPerWindow integer
 ---@field logPath string?
 ---@field setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
 ---@field unansweredUntil table<string, number> when each rival that left a challenge unanswered may be challenged again;
@@ -81,14 +81,14 @@ end
 ---@return Rivals
 local function readRivals(bot)
   return {ids = Challengers.rivalIds(bot:arg("rankedRivals")),
-          gamesPerDay = assert(tonumber(bot:arg("rankedGamesPerDay", "20")), "--rankedGamesPerDay must be a number"),
+          gamesPerWindow = assert(tonumber(bot:arg("rankedGamesPerWindow", "20")), "--rankedGamesPerWindow must be a number"),
           logPath = bot:arg("rankedLog"), setAsideUntil = {}, unansweredUntil = {}, othersFirstUntil = 0}
 end
 
----The ranked games played against each rival today, a UTC day.
+---The ranked games played against each rival in the current six hour window.
 ---@param rivals Rivals
 ---@return table<string, integer>
-local function rankedGamesToday(rivals)
+local function rankedGamesThisWindow(rivals)
   local lines = {}
   local file = rivals.logPath and io.open(rivals.logPath, "r")
   if file then
@@ -98,7 +98,7 @@ local function rankedGamesToday(rivals)
     file:close()
   end
 
-  return Challengers.rankedGamesOn(lines, os.date("!%Y-%m-%d"))
+  return Challengers.rankedGamesIn(lines, Challengers.rankedWindow(os.date("!%Y-%m-%dT%H:%M:%SZ")))
 end
 
 ---@param rivals Rivals
@@ -176,10 +176,10 @@ local function openNextRoom(bot, lastChallenger, rivals)
   local localId = GAME.localPlayer.publicId
   local waiting = Challengers.waiting(lobby, localId, GameModes.IDs.TWO_PLAYER_VS)
   local now = os.time()
-  local gamesToday = rankedGamesToday(rivals)
+  local gamesThisWindow = rankedGamesThisWindow(rivals)
   local rankable = Challengers.rivalsInRatingRange(rivals.ids, lobby.players or {}, localId)
   local playable = now < rivals.othersFirstUntil and {}
-                   or Challengers.playableRivals(rankable, gamesToday, rivals.gamesPerDay, rivals.setAsideUntil, now)
+                   or Challengers.playableRivals(rankable, gamesThisWindow, rivals.gamesPerWindow, rivals.setAsideUntil, now)
   local challenger, ranked = Challengers.next(waiting, lastChallenger, rivals.ids, playable)
   if challenger then
     bot:log(string.format("accepting %s%s, %d waiting", challenger.name, ranked and " ranked" or "", #waiting))
@@ -190,26 +190,26 @@ local function openNextRoom(bot, lastChallenger, rivals)
       return newSet(challenger.name)
     end
     local rivalId = tostring(challenger.publicId)
-    return newSet(challenger.name, rivalId, rivals.gamesPerDay - (gamesToday[rivalId] or 0))
+    return newSet(challenger.name, rivalId, rivals.gamesPerWindow - (gamesThisWindow[rivalId] or 0))
   end
   if #waiting > 0 then
     return nil
   end
 
-  local challengeable = Challengers.playableRivals(playable, gamesToday, rivals.gamesPerDay, rivals.unansweredUntil, now)
-  local rivalKey = Challengers.rivalToChallenge(lobby.players or {}, localId, challengeable, gamesToday)
+  local challengeable = Challengers.playableRivals(playable, gamesThisWindow, rivals.gamesPerWindow, rivals.unansweredUntil, now)
+  local rivalKey = Challengers.rivalToChallenge(lobby.players or {}, localId, challengeable, gamesThisWindow)
   if not rivalKey then
     return nil
   end
   local rivalId = tostring(rivalKey)
   local name = tostring(lobby.players[rivalKey].name)
-  bot:log(string.format("challenging %s ranked, %d ranked games played today", name, gamesToday[rivalId] or 0))
+  bot:log(string.format("challenging %s ranked, %d ranked games played this window", name, gamesThisWindow[rivalId] or 0))
   if not openRoomWith(bot, rivalKey, name) then
     rivals.unansweredUntil[rivalId] = now + UNANSWERED_RIVAL_SECONDS
     return nil
   end
 
-  return newSet(name, rivalId, rivals.gamesPerDay - (gamesToday[rivalId] or 0))
+  return newSet(name, rivalId, rivals.gamesPerWindow - (gamesThisWindow[rivalId] or 0))
 end
 
 ---Puts the champion on the modern preset of the level it plays at. The room carries each player's
@@ -230,7 +230,7 @@ local function noteLevels(set)
   end
 end
 
----Counts a game just played against a rival toward the day's ranked games. A game the server did not rank
+---Counts a game just played against a rival toward the window's ranked games. A game the server did not rank
 ---ends the room and sets the rival aside for a while: ratings too far apart, or a rival not asking for ranked.
 ---@param bot ScriptBot
 ---@param set ChallengeSetInProgress

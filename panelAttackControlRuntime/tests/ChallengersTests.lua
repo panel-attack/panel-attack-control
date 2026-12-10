@@ -86,7 +86,8 @@ assert(rivals["11961"] and rivals["11962"] and rivals["12090"], "every id listed
 assert(not rivals["11984"], "an id not listed is not")
 assert(next(Challengers.rivalIds(nil)) == nil and next(Challengers.rivalIds("")) == nil, "no list is no rivals")
 
--- The ranked log keeps a line per ranked game, and only the games of the day asked about count.
+-- The ranked log keeps a line per ranked game, and only the games of the window asked about count: a UTC day in four
+-- windows of six hours.
 assert(Challengers.rankedLine("2026-11-30T23:59:00Z", 11962) == "2026-11-30T23:59:00Z\t11962", "a ranked game's line")
 local rankedLines = {
   "2026-11-29T23:59:00Z\t11962",
@@ -95,14 +96,17 @@ local rankedLines = {
   "2026-11-30T06:00:00Z\t12090",
   "",
 }
-local today = Challengers.rankedGamesOn(rankedLines, "2026-11-30")
-assert(today["11962"] == 2, "games of other days do not count: " .. tostring(today["11962"]))
-assert(today["12090"] == 1, "each rival is counted on its own")
-assert(today["11961"] == nil, "a rival not played has no games")
+assert(Challengers.rankedWindow("2026-11-30T05:59:59Z") == "2026-11-30T00", "the first window runs to six")
+assert(Challengers.rankedWindow("2026-11-30T06:00:00Z") == "2026-11-30T06", "the second starts at six")
+assert(Challengers.rankedWindow("2026-11-30T23:59:00Z") == "2026-11-30T18", "the last starts at eighteen")
+local window = Challengers.rankedGamesIn(rankedLines, "2026-11-30T00")
+assert(window["11962"] == 2, "games of other windows do not count: " .. tostring(window["11962"]))
+assert(window["12090"] == nil, "a game at six is in the next window")
+assert(Challengers.rankedGamesIn(rankedLines, "2026-11-30T06")["12090"] == 1, "each rival is counted on its own")
 
--- A rival is played ranked while it has games left today and has not been set aside for a while.
+-- A rival is played ranked while it has games left this window and has not been set aside for a while.
 local playable = Challengers.playableRivals(rivals, {["11962"] = 20, ["12090"] = 19}, 20, {["11961"] = 1000}, 900)
-assert(not playable["11962"], "a rival with all its ranked games played today waits for tomorrow")
+assert(not playable["11962"], "a rival with all its ranked games played this window waits for the next")
 assert(playable["12090"], "a rival with one game left is still played")
 assert(not playable["11961"], "a rival set aside until later is not played before then")
 playable = Challengers.playableRivals(rivals, {}, 20, {["11961"] = 1000}, 1000)
@@ -122,7 +126,7 @@ assert(challenger == nil, "a rival that is not playable is left waiting")
 assert(Challengers.next({}, nil, rivals, {["12090"] = true}) == nil, "nobody waiting is nobody to play")
 
 -- With nobody waiting, the host challenges a playable rival in the lobby and out of a room, never itself. Among rivals
--- rated alike, or unrated as these are, the one it has played least today goes first.
+-- rated alike, or unrated as these are, the one it has played least this window goes first.
 local lobbyPlayers = {
   ["11961"] = {name = "EASY_CPU"},
   ["11962"] = {name = "HARD_CPU"},
@@ -132,7 +136,7 @@ local lobbyPlayers = {
 }
 local everyone = {["11961"] = true, ["11962"] = true, ["12090"] = true, ["11984"] = true}
 assert(Challengers.rivalToChallenge(lobbyPlayers, "11961", everyone, {["11962"] = 3, ["12090"] = 1}) == "12090",
-       "the rival played least today is challenged first")
+       "the rival played least this window is challenged first")
 assert(Challengers.rivalToChallenge(lobbyPlayers, "11961", everyone, {}) == "11962",
        "rivals played alike go in public id order")
 assert(Challengers.rivalToChallenge(lobbyPlayers, "11962", {["11984"] = true, ["11962"] = true}, {}) == nil,
@@ -165,15 +169,15 @@ local ladder = {
 }
 local ladderRivals = {["12087"] = true, ["12088"] = true, ["12090"] = true, ["12091"] = true}
 assert(Challengers.rivalToChallenge(ladder, "11961", ladderRivals, {["12088"] = 30}) == "12088",
-       "the closest rated rival is challenged however often it was played today")
+       "the closest rated rival is challenged however often it was played this window")
 assert(Challengers.rivalToChallenge(ladder, "11961", {["12087"] = true, ["12091"] = true}, {["12087"] = 50}) == "12087",
        "a rated rival goes ahead of an unrated one")
 ladder["12090"].ratings.TWO_PLAYER_VS = 1100
 assert(Challengers.rivalToChallenge(ladder, "11961", ladderRivals, {["12088"] = 2, ["12090"] = 1}) == "12090",
-       "rivals rated as close go to the one played least today")
+       "rivals rated as close go to the one played least this window")
 
--- A room against a rival is a first-to-five set, cut short when the day's ranked games against it run out.
+-- A room against a rival is a first-to-five set, cut short when the window's ranked games against it run out.
 assert(not Challengers.rivalRoomOver(4, 4, 10), "four all is still going")
 assert(Challengers.rivalRoomOver(5, 2, 10), "the host reaching five ends it")
 assert(Challengers.rivalRoomOver(3, 5, 10), "so does the rival")
-assert(Challengers.rivalRoomOver(1, 1, 0), "no ranked games left today ends it")
+assert(Challengers.rivalRoomOver(1, 1, 0), "no ranked games left this window ends it")

@@ -62,15 +62,30 @@ function Challengers.rankedLine(endedAt, publicId)
   return endedAt .. "\t" .. tostring(publicId)
 end
 
----The ranked games played against each rival on a UTC day, read from the ranked log's lines.
+-- hours in one window of ranked games, the stretch the host's cap on games against each rival counts over
+local RANKED_WINDOW_HOURS = 6
+
+---The window of ranked games a time falls in, named by its UTC day and the hour it starts at, such as 2026-11-30T06.
+---@param time string an ISO 8601 UTC time, such as 2026-11-30T07:15:00Z
+---@return string? window
+function Challengers.rankedWindow(time)
+  local day, hour = string.match(time, "^(%d+%-%d+%-%d+)T(%d%d)")
+  if not day then
+    return nil
+  end
+  local startHour = math.floor(tonumber(hour) / RANKED_WINDOW_HOURS) * RANKED_WINDOW_HOURS
+  return string.format("%sT%02d", day, startHour)
+end
+
+---The ranked games played against each rival in one window, read from the ranked log's lines.
 ---@param lines string[]
----@param day string such as 2026-11-30
+---@param window string as rankedWindow names it
 ---@return table<string, integer> games by public id
-function Challengers.rankedGamesOn(lines, day)
+function Challengers.rankedGamesIn(lines, window)
   local games = {}
   for _, line in ipairs(lines) do
-    local endedOn, publicId = string.match(line, "^(%d+%-%d+%-%d+)T[^\t]*\t(.+)$")
-    if endedOn == day then
+    local endedAt, publicId = string.match(line, "^([^\t]+)\t(.+)$")
+    if endedAt and Challengers.rankedWindow(endedAt) == window then
       games[publicId] = (games[publicId] or 0) + 1
     end
   end
@@ -78,17 +93,17 @@ function Challengers.rankedGamesOn(lines, day)
   return games
 end
 
----The rivals that may be played ranked now: those with ranked games left today and not set aside until later.
+---The rivals that may be played ranked now: those with ranked games left this window and not set aside until later.
 ---@param rivals table<string, true>
----@param gamesToday table<string, integer>
----@param gamesPerDay integer
+---@param gamesThisWindow table<string, integer>
+---@param gamesPerWindow integer
 ---@param setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
 ---@param now number
 ---@return table<string, true>
-function Challengers.playableRivals(rivals, gamesToday, gamesPerDay, setAsideUntil, now)
+function Challengers.playableRivals(rivals, gamesThisWindow, gamesPerWindow, setAsideUntil, now)
   local playable = {}
   for publicId in pairs(rivals) do
-    if (gamesToday[publicId] or 0) < gamesPerDay and (setAsideUntil[publicId] or now) <= now then
+    if (gamesThisWindow[publicId] or 0) < gamesPerWindow and (setAsideUntil[publicId] or now) <= now then
       playable[publicId] = true
     end
   end
@@ -156,14 +171,14 @@ function Challengers.next(waiting, lastName, rivals, playable)
 end
 
 ---The playable rival the host challenges when nobody is waiting: one in the lobby and out of a room, the one rated
----closest to the host first, as an even game is worth the most rating, then the one played least today, then in public
+---closest to the host first, as an even game is worth the most rating, then the one played least this window, then in public
 ---id order. A rival with no rating, or any rival while the host has none, goes after every rated one. Never the host.
 ---@param lobbyPlayers table the lobby's players by public id
 ---@param localId any the host's public id
 ---@param playable table<string, true>
----@param gamesToday table<string, integer>
+---@param gamesThisWindow table<string, integer>
 ---@return any? publicId as the lobby keys it
-function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesToday)
+function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesThisWindow)
   local hostRating
   for publicId, player in pairs(lobbyPlayers) do
     if tostring(publicId) == tostring(localId) then
@@ -183,7 +198,7 @@ function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesToda
     if ratingGap[left] ~= ratingGap[right] then
       return ratingGap[left] < ratingGap[right]
     end
-    local leftGames, rightGames = gamesToday[tostring(left)] or 0, gamesToday[tostring(right)] or 0
+    local leftGames, rightGames = gamesThisWindow[tostring(left)] or 0, gamesThisWindow[tostring(right)] or 0
     if leftGames ~= rightGames then
       return leftGames < rightGames
     end
@@ -225,7 +240,7 @@ end
 local RIVAL_FIRST_TO = 5
 
 ---Whether a room against a rival is over: its first-to set is decided, or no ranked games against the rival are
----left today.
+---left this window.
 ---@param championWins integer
 ---@param rivalWins integer
 ---@param rankedGamesLeft integer
