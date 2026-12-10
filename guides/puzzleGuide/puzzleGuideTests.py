@@ -24,32 +24,32 @@ GEOMETRY = {"scale": 3, "panelX": 4, "panelY": 4, "displacement": 16}
 
 class FramesFolderTests(unittest.TestCase):
     def test_macos_frames_are_under_application_support(self):
-        self.assertEqual(animate.frames_folder("darwin", {}, "/Users/j"),
+        self.assertEqual(animate.get_frames_folder("darwin", {}, "/Users/j"),
                          "/Users/j/Library/Application Support/LOVE/Panel Attack/capture")
 
     def test_linux_frames_are_under_local_share(self):
-        self.assertEqual(animate.frames_folder("linux", {}, "/home/j"), "/home/j/.local/share/love/Panel Attack/capture")
+        self.assertEqual(animate.get_frames_folder("linux", {}, "/home/j"), "/home/j/.local/share/love/Panel Attack/capture")
 
 
 class CropTests(unittest.TestCase):
     # the frame is not filmed, and a sliver of where it would be reads as part of the board
     def test_the_crop_is_the_board_columns_exactly(self):
-        left, _, right, _ = animate.crop_box(GEOMETRY, (312, 612), top=0)
+        left, _, right, _ = animate.get_crop_box(GEOMETRY, (312, 612), top=0)
         self.assertEqual(left, 4 * 3)
         self.assertEqual(right, (4 + 6 * 16) * 3)
 
     # under the bottom row is the row the board will rise into, which the wall covers in the game
     # and nothing covers here
     def test_the_crop_ends_under_the_bottom_row(self):
-        _, _, _, bottom = animate.crop_box(GEOMETRY, (312, 612), top=0)
+        _, _, _, bottom = animate.get_crop_box(GEOMETRY, (312, 612), top=0)
         self.assertEqual(bottom, (4 + 12 * 16) * 3)
 
     def test_a_risen_board_is_cut_where_its_bottom_row_is(self):
-        _, _, _, bottom = animate.crop_box(dict(GEOMETRY, displacement=11), (312, 612), top=0)
+        _, _, _, bottom = animate.get_crop_box(dict(GEOMETRY, displacement=11), (312, 612), top=0)
         self.assertEqual(bottom, (4 + 11 * 16 + 11) * 3)
 
     def test_the_top_is_where_the_clip_starts_to_matter(self):
-        _, top, _, _ = animate.crop_box(GEOMETRY, (312, 612), top=90)
+        _, top, _, _ = animate.get_crop_box(GEOMETRY, (312, 612), top=90)
         self.assertEqual(top, 90)
 
 
@@ -64,10 +64,10 @@ class VideoTests(unittest.TestCase):
 
     # the solution loops, and a board that restarts the moment it is solved never shows it solved
     def test_the_solved_board_is_held_before_the_clip_starts_again(self):
-        self.assertEqual(animate.frame_order(3), [0, 1] + [2] * (1 + animate.HOLD_SECONDS * animate.FPS))
+        self.assertEqual(animate.get_frame_order(3), [0, 1] + [2] * (1 + animate.HOLD_SECONDS * animate.FPS))
 
     def test_a_puzzle_is_written_as_a_video_beside_its_still(self):
-        self.assertEqual(animate.clip_path("classic/set-1/01"), os.path.join(animate.OUT, "classic/set-1/01.mp4"))
+        self.assertEqual(animate.get_clip_path("classic/set-1/01"), os.path.join(animate.OUT, "classic/set-1/01.mp4"))
 
 
 class GameTextTests(unittest.TestCase):
@@ -83,25 +83,25 @@ class GameTextTests(unittest.TestCase):
         return {"Puzzle Sets": [{"Set Name": "name_mission", "Puzzle Sets": [novice]}]}
 
     def test_a_set_path_drops_its_parents_name_off_its_own(self):
-        self.assertEqual(buildGuide.setPath(["Classic", "Classic Set 1"]), "classic/set-1")
-        self.assertEqual(buildGuide.setPath(["Missions", "Intermediate", "Intermediate Inserts"]),
+        self.assertEqual(buildGuide.get_set_path(["Classic", "Classic Set 1"]), "classic/set-1")
+        self.assertEqual(buildGuide.get_set_path(["Missions", "Intermediate", "Intermediate Inserts"]),
                          "missions/intermediate/inserts")
 
     def test_a_set_is_described_in_the_games_english(self):
-        text = buildGuide.gameText(self.puzzles(), self.ENGLISH)
+        text = buildGuide.get_game_text(self.puzzles(), self.ENGLISH)
         self.assertEqual(text["missions/novice/earthquake-chains"]["descriptions"][0], "Learn earthquakes")
 
     # the study numbers puzzles through every set that lands on the same path, and so does this
     def test_sets_sharing_a_path_are_numbered_through(self):
-        text = buildGuide.gameText(self.puzzles(), self.ENGLISH)["missions/novice/earthquake-chains"]
+        text = buildGuide.get_game_text(self.puzzles(), self.ENGLISH)["missions/novice/earthquake-chains"]
         self.assertEqual(text["help"], {1: "First", 4: "Fourth"})
         self.assertEqual(text["descriptions"], ["Learn earthquakes", "Go deeper"])
 
 
 class PageTests(unittest.TestCase):
-    def card(self, helpText=None):
+    def card(self, help_text=None):
         report = {"type": "chain", "events": [{"kind": "swap"}], "matches": []}
-        return buildGuide.puzzleCard(report, helpText, True, 288, 150, "classic/set-1", 1, "../")
+        return buildGuide.render_puzzle_card(report, help_text, True, 288, 150, "classic/set-1", 1, "../")
 
     def test_a_card_shows_the_games_help_text_as_written(self):
         self.assertIn('<p class="note">Match 4 &amp; more<br>It gives stop time</p>',
@@ -152,11 +152,11 @@ class SetPageTests(unittest.TestCase):
                        {"name": name, "path": f"missions/intermediate/{path}", "count": 0})
                       for path, name in (("removes", "Intermediate · Removes"),
                                          ("inserts", "Intermediate · Intermediate Inserts"))]
-        self.gameSets = {"missions/intermediate/removes": {"descriptions": ["Take out the panel"], "help": {}},
+        self.game_sets = {"missions/intermediate/removes": {"descriptions": ["Take out the panel"], "help": {}},
                          "missions/intermediate/inserts": {"descriptions": [], "help": {}}}
 
     def page(self, position):
-        return buildGuide.setPage(self.pages, position, [], tempfile.mkdtemp(), self.gameSets)
+        return buildGuide.render_set_page(self.pages, position, [], tempfile.mkdtemp(), self.game_sets)
 
     def test_a_set_page_shows_the_games_description_of_the_set(self):
         self.assertIn('<div class="set-description"><p>Take out the panel</p></div>', self.page(0)[2])
@@ -192,19 +192,19 @@ class BuildTests(unittest.TestCase):
     # a card with a still and no solution would offer a button that plays nothing
     def test_a_puzzle_needs_its_still_and_its_video_to_be_shown(self):
         self.put(self.anim, "classic/set-1/01.mp4", "classic/set-1/02.mp4", "classic/set-1/02.png")
-        self.assertEqual(buildGuide.animated(self.anim, "classic/set-1", 1), False)
-        self.assertEqual(buildGuide.animated(self.anim, "classic/set-1", 2), True)
+        self.assertEqual(buildGuide.is_animated(self.anim, "classic/set-1", 1), False)
+        self.assertEqual(buildGuide.is_animated(self.anim, "classic/set-1", 2), True)
 
     def test_only_the_puzzles_the_pages_show_are_copied(self):
         self.put(self.anim, "classic/set-1/01.mp4", "classic/set-1/01.png", "missions/old/01.mp4", "glossary/chain/0001.png")
-        buildGuide.copyAnimations(self.anim, self.out, self.pages)
+        buildGuide.copy_animations(self.anim, self.out, self.pages)
         copied = sorted(os.path.relpath(os.path.join(here, n), self.out) for here, _, files in os.walk(self.out) for n in files)
         self.assertEqual(copied, ["anim/classic/set-1/01.mp4", "anim/classic/set-1/01.png"])
 
     # a clip left from a set that was since renamed or removed is never linked, and is only weight
     def test_a_rebuild_clears_what_the_last_build_copied(self):
         self.put(self.out, "anim/missions/old/01.mp4")
-        buildGuide.copyAnimations(self.anim, self.out, self.pages)
+        buildGuide.copy_animations(self.anim, self.out, self.pages)
         self.assertFalse(os.path.exists(os.path.join(self.out, "anim/missions")))
 
 

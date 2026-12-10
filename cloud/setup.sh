@@ -33,7 +33,8 @@ apt-get install -y -q --no-install-recommends \
 
 if [ ! -x /opt/lua-language-server/bin/lua-language-server ]; then
   mkdir -p /opt/lua-language-server
-  curl -fsSL "https://github.com/LuaLS/lua-language-server/releases/download/$LUA_LANGUAGE_SERVER_VERSION/lua-language-server-$LUA_LANGUAGE_SERVER_VERSION-linux-x64.tar.gz" \
+  release="https://github.com/LuaLS/lua-language-server/releases/download/$LUA_LANGUAGE_SERVER_VERSION"
+  curl -fsSL "$release/lua-language-server-$LUA_LANGUAGE_SERVER_VERSION-linux-x64.tar.gz" \
     | tar -xz -C /opt/lua-language-server
 fi
 ln -sf /opt/lua-language-server/bin/lua-language-server /usr/local/bin/lua-language-server

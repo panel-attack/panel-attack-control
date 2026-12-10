@@ -11,12 +11,16 @@ image-rendering asks, so the game's 3x render is enlarged again to 6x with hard 
 page shows it at the still's size: pixel for pixel on a 2x screen. An even factor also keeps each
 game pixel on whole 2x2 blocks, where yuv420 keeps its colour exactly.
 """
-import os, sys, glob, json, subprocess
+import glob
+import json
+import os
+import subprocess
+import sys
+
 from PIL import Image
 
 
-
-def frames_folder(platform, environ, home):
+def get_frames_folder(platform, environ, home):
     """Where the puzzle capture writes its frames: capture/ in love's save directory."""
     if platform == "darwin":
         saves = os.path.join(home, "Library/Application Support/LOVE")
@@ -25,7 +29,7 @@ def frames_folder(platform, environ, home):
     return os.path.join(saves, "Panel Attack", "capture")
 
 
-SAVE = os.environ.get("PUZZLE_FRAMES") or frames_folder(sys.platform, os.environ, os.path.expanduser("~"))
+SAVE = os.environ.get("PUZZLE_FRAMES") or get_frames_folder(sys.platform, os.environ, os.path.expanduser("~"))
 OUT = os.environ.get("PUZZLE_ANIM", os.path.join(os.getcwd(), "puzzleAnimations"))
 os.makedirs(OUT, exist_ok=True)
 
@@ -38,7 +42,7 @@ UPSCALE = 2
 HOLD_SECONDS = 2
 
 
-def content_top(imgs):
+def find_content_top(imgs):
     """The highest pixel row a panel ever reaches. The cursor - a white outline with a black
     shadow, sitting on an empty board - is not a panel and does not count."""
     bg = imgs[0].getpixel((imgs[0].width // 2, 34))
@@ -65,7 +69,6 @@ def content_top(imgs):
 STUDY = os.environ.get("PUZZLE_STUDY")
 LIVE = {}
 if STUDY and os.path.exists(STUDY):
-    import json
     for report in json.load(open(STUDY)):
         frames = [e["frame"] for e in report.get("events", [])]
         if frames:
@@ -76,7 +79,7 @@ LEAD = 12     # frames of the untouched board before the first thing happens
 TAIL = 60     # frames after the last one, so the final cascade finishes on screen
 
 
-def liveRange(folder, count):
+def get_live_range(folder, count):
     """Which frames of this recording to keep."""
     if folder not in LIVE:
         return 0, count - 1
@@ -87,7 +90,7 @@ def liveRange(folder, count):
     return first, max(first, min(count - 1, last + TAIL))
 
 
-def crop_box(geometry, size, top):
+def get_crop_box(geometry, size, top):
     """The board's six columns, from the top given down to under its bottom row: the frame and the
     wall under the board are not filmed, and a sliver of where they would be reads as board."""
     scale = geometry["scale"]
@@ -102,12 +105,12 @@ def upscale(image):
     return image.resize((image.width * UPSCALE, image.height * UPSCALE), Image.NEAREST)
 
 
-def frame_order(count):
+def get_frame_order(count):
     """Which frame the video shows at each of its frames: every one once, and the last for a while."""
     return list(range(count)) + [count - 1] * (HOLD_SECONDS * FPS)
 
 
-def clip_path(folder):
+def get_clip_path(folder):
     return os.path.join(OUT, folder + ".mp4")
 
 
@@ -119,39 +122,39 @@ def encode(frames, path):
          "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-crf", "17",
          "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path],
         stdin=subprocess.PIPE)
-    for index in frame_order(len(frames)):
+    for index in get_frame_order(len(frames)):
         ffmpeg.stdin.write(frames[index].tobytes())
     ffmpeg.stdin.close()
     if ffmpeg.wait() != 0:
         raise RuntimeError("ffmpeg could not encode " + path)
 
 
-def build(folder, headroom=1, maxFrames=1500):
+def build_animation(folder, headroom=1, max_frames=1500):
     files = sorted(glob.glob(os.path.join(SAVE, folder, "[0-9]*.png")))
     if not files:
         return None
     geometry = json.load(open(os.path.join(SAVE, folder, "frame.json")))
-    first, last = liveRange(folder, len(files))
+    first, last = get_live_range(folder, len(files))
     # The cap is there to bound how many frames are held in memory at once, so it applies to the
     # part of the recording being kept rather than to the front of the file list. Taken off the
     # front it truncates by wall clock instead of by content, and a solution whose first swap comes
     # after the cap - someone sat looking at the board for twenty seconds - is cut down to the one
     # frame before they moved.
-    imgs = [Image.open(f).convert("RGB") for f in files[first:last + 1][:maxFrames]]
+    imgs = [Image.open(f).convert("RGB") for f in files[first:last + 1][:max_frames]]
     if not imgs:
         return None
-    box = crop_box(geometry, imgs[0].size, max(0, content_top(imgs) - ROW * headroom))
+    box = get_crop_box(geometry, imgs[0].size, max(0, find_content_top(imgs) - ROW * headroom))
     stills = [im.crop(box) for im in imgs]
     frames = [upscale(im) for im in stills]
 
-    path = clip_path(folder)
+    path = get_clip_path(folder)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     encode(frames, path)
     stills[0].save(os.path.join(OUT, folder + ".png"))
     return path, len(frames), os.path.getsize(path), frames[0].size
 
 
-def everyRecording():
+def list_recordings():
     """Every directory of frames under the capture root, named by its path relative to it."""
     out = []
     for here, _, files in os.walk(SAVE):
@@ -161,12 +164,12 @@ def everyRecording():
 
 
 if __name__ == "__main__":
-    folders = sys.argv[1:] or everyRecording()
+    folders = sys.argv[1:] or list_recordings()
     total = 0
     for f in folders:
         if not os.path.isdir(os.path.join(SAVE, f)):
             continue
-        r = build(f)
+        r = build_animation(f)
         if r:
             total += r[2]
             print(f"{f:58s} {r[1]:4d} frames {r[2]//1024:5d} KB  {r[3]}")

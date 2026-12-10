@@ -52,9 +52,12 @@ test file before it set up.
 
 ## Python
 
-The command line tool and the reports in `cpu/`, `guides/` and `regressionChecks/` are Python 3 with no dependencies
-outside the standard library, following PEP 8. Each `<name>.py` has its tests in `<name>Tests.py`, which run on their
-own: `python3 panelAttackControlTests.py`.
+The command line tool and the reports in `cpu/`, `guides/` and `regressionChecks/` are Python 3, following PEP 8 with
+lines up to 140 characters, like the Lua. They use only the standard library, apart from the guide scripts that read and
+write images (`guides/glossaryClips/encode.py`, `guides/puzzleGuide/`), which need Pillow, as does
+`panelAttackControl translationBuild`. Tests go in a `<name>Tests.py` beside the file, which runs on its own:
+`python3 panelAttackControlTests.py`. A change to a file that has none yet (`cpu/challengeSweep.py`,
+`cpu/compareSweeps.py`, `cpu/coverageReport.py`) starts its tests.
 
 ## Pull requests
 
