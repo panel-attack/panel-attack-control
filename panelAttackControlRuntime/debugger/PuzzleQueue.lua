@@ -1,5 +1,6 @@
--- Claude's puzzle queue: drafts land in useCases/queue/, finished puzzles go into a set of the game checkout's
--- client/tests/StateBasedCPUMissions/BuiltMissions.json, and the reviewer's recorded run is saved as a puzzle's Solution.
+-- The puzzle queue an agent works through with a reviewer: drafts land in useCases/queue/, finished puzzles go
+-- into a set of the game checkout's client/tests/StateBasedCPUMissions/BuiltMissions.json, and the reviewer's
+-- recorded run is saved as a puzzle's Solution.
 -- BuiltMissions.json is formatted by hand, so it is edited as text: an entry is inserted where it goes and the
 -- result is loaded with the game's puzzle loader before it replaces the file.
 local PuzzleSet = require("client.src.PuzzleSet")

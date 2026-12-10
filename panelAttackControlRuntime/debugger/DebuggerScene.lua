@@ -418,7 +418,7 @@ function DebuggerScene:closeNote()
   self.noteInput:setVisibility(false)
 end
 
--- Writes a draft of the paused board of the selected track and seat to Claude's queue
+-- Writes a draft of the paused board of the selected track and seat to the agent's puzzle queue
 ---@param note string
 ---@return string? path
 function DebuggerScene:cutPuzzle(note)

@@ -1,6 +1,6 @@
 # CPU debugger
 
-One window for watching any CPU game or puzzle the way a replay is watched: pick it from a tree on the left, see up to three runs side by side, pause, step, rewind to any frame, read the CPU's plans when paused, and cut a puzzle from the paused board into Claude's queue.
+One window for watching any CPU game or puzzle the way a replay is watched: pick it from a tree on the left, see up to three runs side by side, pause, step, rewind to any frame, read the CPU's plans when paused, and cut a puzzle from the paused board into the agent's queue.
 
 Opened with `panelAttackControl debugger --cpu=<folder>` (own game) or `panelAttackControl run --queue debugger --cpu=<folder>` (shared game), where `--cpu` names the working copy's folder under `common/engine/computerPlayers`, `StateBasedCPU` for the state-based CPU; there is no default. Everything lives in `panelAttackControlRuntime/debugger/` and the one script `scripts/debugger.lua`. The game repo gets one change: a hook in the state-based CPU that hands its ranked alternatives to whoever asks (no names of the control tool in it).
 
@@ -56,15 +56,15 @@ A track is one run of the open item by one participant: **You** (played live, re
 
 Recorded per frame during the CPU run from the state-based CPU's state plus the new alternatives hook; boards are stored as snapshots, never as pooled board references.
 
-## Cut puzzle and Claude's queue
+## Cut puzzle and the agent's queue
 
-**Cut puzzle** on a paused frame writes a draft to `useCases/queue/<time>-<source>.json`: the puzzle (board, rising rows, revealed rows, garbage queue and drop columns, stop/shake, cursor), the source item and frame, which track it was cut from, and a note typed in the debugger. The Claude session working with the reviewer watches that folder and picks each draft up as it lands.
+**Cut puzzle** on a paused frame writes a draft to `useCases/queue/<time>-<source>.json`: the puzzle (board, rising rows, revealed rows, garbage queue and drop columns, stop/shake, cursor), the source item and frame, which track it was cut from, and a note typed in the debugger. An agent session working with the reviewer watches that folder and picks each draft up as it lands.
 
-A draft is finished when the reviewer and Claude agree on the puzzle and its category, it is in that set of `BuiltMissions.json` (so it appears under Missions > CPU), and the reviewer has played it in the debugger and saved their run as its solution. The working copy is then expected to pass every CPU mission.
+A draft is finished when the reviewer and the agent agree on the puzzle and its category, it is in that set of `BuiltMissions.json` (so it appears under Missions > CPU), and the reviewer has played it in the debugger and saved their run as its solution. The working copy is then expected to pass every CPU mission.
 
 ## Working the queue
 
-For the Claude session working with the reviewer. Drafts are in `panelAttackControlRuntime/useCases/queue/`, oldest first by name; each is one JSON file (`PuzzleQueue.listDrafts`/`readDraft` read them).
+For the agent session working with the reviewer. Drafts are in `panelAttackControlRuntime/useCases/queue/`, oldest first by name; each is one JSON file (`PuzzleQueue.listDrafts`/`readDraft` read them).
 
 **Reading a draft.**
 - `note` is what the reviewer typed when they cut it: the question to answer first.

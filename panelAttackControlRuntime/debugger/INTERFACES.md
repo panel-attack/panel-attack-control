@@ -352,7 +352,7 @@ PuzzleQueue.saveSolution(source, solution) --> boolean  writes Solution into the
   - `file` is a path on disk.
   - Puzzles have no name. The format has no key for one, and the loader hides a set with a key it does not know, so a puzzle is its set plus its index in the file.
 - **The scene calls `Catalog.reload()` after `finish`/`appendToSet`**, so the new puzzle shows under Missions > CPU.
-- **A command for the Claude side** (not in lane 5's files): `scripts/debugger/finish.lua`, i.e. `panelAttackControl debugger/finish --draft=<path> --set=<name> --description=<text> [--setDescription=<text>]`, and `debugger/solution --set --index --solution`, which call `PuzzleQueue.finish` and `setSolution` (built at the merge; both take `--file=<path on disk>` for a scratch copy).
+- **A command for the agent's side** (not in lane 5's files): `scripts/debugger/finish.lua`, i.e. `panelAttackControl debugger/finish --draft=<path> --set=<name> --description=<text> [--setDescription=<text>]`, and `debugger/solution --set --index --solution`, which call `PuzzleQueue.finish` and `setSolution` (built at the merge; both take `--file=<path on disk>` for a scratch copy).
 - Tests: `tests/DebuggerPuzzleCutTests.lua` and `tests/DebuggerPuzzleQueueTests.lua`. Neither is in `scripts/selfTest.lua` yet.
 
 ## Change requests from ui
