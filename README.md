@@ -69,3 +69,9 @@ panelAttackControl --window=none selfTest   # the runtime, run from a game check
 
 Some commands and tests need code only certain game branches have, such as a particular computer player, and fail
 to load elsewhere.
+
+## License
+
+The code is under the zlib license in `LICENSE`, as the game's code is. `glossaryClips/fonts/Oswald-Bold.ttf` is
+Copyright (C) 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont), under the SIL Open Font
+License.
