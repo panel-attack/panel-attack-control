@@ -64,16 +64,16 @@ start_display() {
   exit 1
 }
 
-# a cloud session's git identity is Claude's; the checkouts commit as the owner instead, with their GitHub noreply
+# a cloud session's git identity is Claude's; the checkouts commit as the user instead, with their GitHub noreply
 # address, so nothing they push carries Claude as an author or committer
 set_git_identity() {
-  local owner
-  if ! owner="$(gh api user --jq '[(.name // .login), "\(.id)+\(.login)@users.noreply.github.com"] | @tsv')"; then
-    echo "-- could not read the owner from gh api user; commits keep this session's git identity" >&2
+  local user
+  if ! user="$(gh api user --jq '[(.name // .login), "\(.id)+\(.login)@users.noreply.github.com"] | @tsv')"; then
+    echo "-- could not read the user from gh api user; commits keep this session's git identity" >&2
     return
   fi
   local name email checkout
-  IFS=$'\t' read -r name email <<< "$owner"
+  IFS=$'\t' read -r name email <<< "$user"
   for checkout in "$(dirname "$CONTROL")"/*/; do
     if [ -d "$checkout/.git" ]; then
       git -C "$checkout" config user.name "$name"

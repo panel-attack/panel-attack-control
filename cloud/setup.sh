@@ -7,13 +7,15 @@
 #
 # Runs as root on Ubuntu 24.04. Kept well under the five minutes the cache allows.
 #
-# The rest of the environment, set in the cloud environment's settings and on GitHub:
+# The rest of the environment is set in the cloud environment's settings and on GitHub; cloud/README.md walks
+# through it:
 # - Variables: DISPLAY=:99 and ALSOFT_DRIVERS=null. LÖVE needs a display even windowless.
 # - Network: Limited with package managers allowed, the default.
-# - GitHub: connect through the Claude GitHub App installed on only the game repo, this one and the owner's public
-#   fork of the game, and attach the first two to each session. Sessions then reach only the repos they started
-#   with. Attach the fork too only to a session meant for publishing (cloud/publish.sh). Don't run /web-setup and
-#   don't set GH_TOKEN: both hand the session a token that reaches every repo the account can.
+# - GitHub: connect through the Claude GitHub App installed on only your game repo, your copy of this one and, if
+#   you publish, your public fork of the game, and attach the first two to each session. Sessions then reach only
+#   the repos they started with. Attach the fork too only to a session meant for publishing (cloud/publish.sh).
+#   Don't run /web-setup and don't set GH_TOKEN: both hand the session a token that reaches every repo the
+#   account can.
 set -euo pipefail
 
 LUA_LANGUAGE_SERVER_VERSION=3.15.0
@@ -64,12 +66,12 @@ chmod +x "$CLAUDE_HOME/findControl.sh"
 cat > "$CLAUDE_HOME/CLAUDE.md" <<'EOF'
 # Panel Attack cloud environment
 
-This session researches and fixes Panel Attack in private repos. Everything it makes stays private: commits go
-only to new branches named `cloud/<topic>` pushed to the checkouts' own `origin`, and pull requests only to
-those private repos. Nothing goes to a public repo, a gist, a paste site or any other public place, and commits,
-pull requests and comments carry no Claude attribution. The one exception: when the owner asks to publish a
-`cloud/` branch in a session started with their public fork attached, `cloud/publish.sh` pushes it to that fork
-as `review/<topic>`. Never attach a repo the session did not start with.
+This session researches and fixes Panel Attack in the repos it started with, and everything it makes stays in
+them: commits go only to new branches named `cloud/<topic>` pushed to the checkouts' own `origin`, and pull
+requests only to those repos. Nothing goes to any other repo, a gist, a paste site or any other public place, and
+commits, pull requests and comments carry no Claude attribution. The one exception: when the user asks to
+publish a `cloud/` branch in a session started with their public fork attached, `cloud/publish.sh` pushes it to
+that fork as `review/<topic>`. Never attach a repo the session did not start with.
 
 Before anything else, run `bash "$(~/.claude/findControl.sh)/cloud/bootstrap.sh"` and read `cloud/CLAUDE.md` in
 the checkout `~/.claude/findControl.sh` prints.
