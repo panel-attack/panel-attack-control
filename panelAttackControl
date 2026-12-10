@@ -95,9 +95,12 @@ COMMANDS = {
                          "ones after it. Ends with a table of every command and whether it passed.\n"
                          "Exits 0 when every command passes."},
     "diagnostics": {"group": CORE, "summary": "Check the checkout with lua-language-server, as the pull request check does",
-                    "usage": "diagnostics",
+                    "usage": "diagnostics [--runtime [--withoutCpu]]",
+                    "flags": [("--runtime", "Check this tool's runtime as the checkout mounts it, with the checkout's rules"),
+                              ("--withoutCpu", "With --runtime, leave out the CPU folders, for a checkout without a computer player")],
                     "details": "Uses the checkout's .luarc.json, but also ignores every top-level file and folder git does not\n"
                                "track, such as a .claude folder holding other worktrees, which would otherwise be checked too.\n"
+                               "With --runtime the checkout's own files are only read for their types, not checked.\n"
                                "Prints one line per problem and the total. Exits 0 when there are none."},
     "translationBuild": {"group": CORE, "summary": "Build the translation build: the game with its translation table and screenshots",
                          "usage": "translationBuild [--languages=FR,ES]",
@@ -213,7 +216,26 @@ def diagnostics_config(root):
     return config
 
 
-SEVERITIES = {1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
+# where the game mounts the runtime, and the runtime's folders that need a checkout with a computer player to load
+MOUNTED_RUNTIME = "tools/panelAttackControlRuntime"
+RUNTIME_CPU_FOLDERS = ["cpu", "scripts/cpu"]
+
+
+def runtime_diagnostics_config(root, without_cpu):
+    """The checkout's .luarc.json for checking the runtime mounted into it: the checkout becomes a library, so its
+    modules give the runtime's requires their types without being checked themselves. without_cpu leaves out the CPU
+    folders, for a checkout that has no computer player for them to load."""
+    config = read_jsonc((root / ".luarc.json").read_text())
+    config["workspace.library"] = [str(root / library) for library in config.get("workspace.library", [])] + [str(root)]
+    if config.get("runtime.plugin"):
+        config["runtime.plugin"] = str(root / config["runtime.plugin"])
+    ignored = ["scripts/scratch"] + (RUNTIME_CPU_FOLDERS if without_cpu else [])
+    config["workspace.ignoreDir"] = [MOUNTED_RUNTIME + "/" + folder for folder in ignored]
+
+    return config
+
+
+SEVERITIES ={1: "Error", 2: "Warning", 3: "Information", 4: "Hint"}
 
 
 def diagnostic_lines(results, root):
@@ -230,18 +252,34 @@ def diagnostic_lines(results, root):
     return lines
 
 
-def diagnostics(root):
-    """Run lua-language-server over the checkout and print its problems; returns the exit status."""
-    work = Path(tempfile.mkdtemp(prefix="panelAttackDiagnostics"))
+def diagnostics(root, args):
+    """Run lua-language-server over the checkout, or with --runtime over this tool's runtime as the checkout mounts it,
+    and print its problems; returns the exit status."""
+    for arg in args:
+        if arg not in ("--runtime", "--withoutCpu"):
+            raise ToolError("diagnostics takes --runtime and --withoutCpu, not %s" % arg)
+    # resolved, as lua-language-server names files by their real path (/private/var on macOS)
+    work = Path(tempfile.mkdtemp(prefix="panelAttackDiagnostics")).resolve()
     try:
-        (work / "luarc.json").write_text(json.dumps(diagnostics_config(root), indent=1))
-        subprocess.run(["lua-language-server", "--check", str(root), "--configpath", str(work / "luarc.json"),
+        if "--runtime" in args:
+            # a workspace of the runtime alone, at the path the game mounts it at, so its requires resolve
+            checked = work / "workspace"
+            (checked / MOUNTED_RUNTIME).parent.mkdir(parents=True)
+            (checked / MOUNTED_RUNTIME).symlink_to(RUNTIME)
+            config = runtime_diagnostics_config(root, "--withoutCpu" in args)
+            shown_from = checked / "tools"
+        elif "--withoutCpu" in args:
+            raise ToolError("--withoutCpu only applies to --runtime")
+        else:
+            checked, config, shown_from = root, diagnostics_config(root), root
+        (work / "luarc.json").write_text(json.dumps(config, indent=1))
+        subprocess.run(["lua-language-server", "--check", str(checked), "--configpath", str(work / "luarc.json"),
                         "--checklevel", "Information", "--check_format", "json",
                         "--check_out_path", str(work / "check.json"), "--logpath", str(work / "log")],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         if not (work / "check.json").exists():
             raise ToolError("lua-language-server wrote no results; its log is in %s" % (work / "log"))
-        lines = diagnostic_lines(read_json(work / "check.json") or {}, root)
+        lines = diagnostic_lines(read_json(work / "check.json") or {}, shown_from)
     except BaseException:
         print("-- kept %s for the log" % work, file=sys.stderr)
         raise
@@ -1210,7 +1248,7 @@ def main():
             return
         root = game_root(Path.cwd())
         if verb == "diagnostics":
-            sys.exit(diagnostics(root))
+            sys.exit(diagnostics(root, rest))
         if verb == "translationBuild":
             sys.exit(translation_build(root, identity or translation_capture_identity(default_identity(root)), rest))
         instance = Instance(identity or default_identity(root), default_window(window, args), timeout, root, sound)

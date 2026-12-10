@@ -412,6 +412,24 @@ class DiagnosticsTests(unittest.TestCase):
         config = tool.diagnostics_config(checkout)
         self.assertEqual(config["workspace.ignoreDir"], ["updater", ".claude", "CLAUDE.md"])
 
+    def test_the_runtime_is_checked_with_the_game_as_its_library(self):
+        checkout = make_checkout()
+        (checkout / ".luarc.json").write_text('{"workspace.ignoreDir": ["updater"], "runtime.plugin": "common/plugin.lua",'
+                                              ' "workspace.library": [".vscode/love2d-12/library"]}')
+        config = tool.runtime_diagnostics_config(checkout, without_cpu=False)
+        self.assertEqual(config["workspace.library"], [str(checkout / ".vscode/love2d-12/library"), str(checkout)])
+        self.assertEqual(config["runtime.plugin"], str(checkout / "common/plugin.lua"))
+        self.assertEqual(config["workspace.ignoreDir"], ["tools/panelAttackControlRuntime/scripts/scratch"])
+
+    def test_the_runtime_check_can_leave_out_the_cpu_folders(self):
+        checkout = make_checkout()
+        (checkout / ".luarc.json").write_text("{}")
+        config = tool.runtime_diagnostics_config(checkout, without_cpu=True)
+        self.assertEqual(config["workspace.library"], [str(checkout)])
+        self.assertEqual(config["workspace.ignoreDir"], ["tools/panelAttackControlRuntime/scripts/scratch",
+                                                         "tools/panelAttackControlRuntime/cpu",
+                                                         "tools/panelAttackControlRuntime/scripts/cpu"])
+
     def test_each_problem_is_one_line_relative_to_the_checkout(self):
         checkout = Path("/repo")
         results = {"file:///repo/client/a.lua": [{"range": {"start": {"line": 4, "character": 2}}, "severity": 2,
