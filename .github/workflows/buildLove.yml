@@ -1,8 +1,9 @@
-# Builds a LÖVE AppImage from a love2d/love commit and keeps it as a release of this private repo, so a cloud
-# session downloads the LÖVE it needs in seconds instead of compiling LÖVE and SDL3 for longer than the
-# environment cache allows. The steps follow love2d/love's own Linux CI job.
+# Builds a LÖVE AppImage from a love2d/love commit and keeps it as a release of the repo it runs in (this one or
+# a fork of it), so a cloud session downloads the LÖVE it needs in seconds instead of compiling LÖVE and SDL3 for
+# longer than the environment cache allows. The steps follow love2d/love's own Linux CI job. Releases of a public
+# repo are public; LÖVE's zlib license allows that.
 #
-#   gh workflow run buildLove.yml -R <owner>/<this repo> -f hash=<love commit>
+#   gh workflow run buildLove.yml -R <owner>/<repo> -f hash=<love commit>
 #
 # Without a hash it builds the one cloud/loveHash.txt pins. A hash that already has a release is skipped.
 name: Build LÖVE
