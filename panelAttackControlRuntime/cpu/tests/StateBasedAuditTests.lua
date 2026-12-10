@@ -12,7 +12,7 @@ local MAX_FRAMES = 600
 ---@param name string
 ---@return Puzzle
 local function missionNamed(name)
-  for _, mission in ipairs(HeadlessMission.all()) do
+  for _, mission in ipairs(HeadlessMission.loadGameMissions()) do
     if mission.name == name then
       return mission.puzzle
     end
@@ -27,7 +27,7 @@ local function firstClaimNotBorneOut(name)
   local puzzle = missionNamed(name)
   local wrong = nil
   HeadlessMission.attempt(puzzle, function(match, stack)
-    local player = HeadlessMission.playerFor(CPU, match, stack)
+    local player = HeadlessMission.loadPlayer(CPU, match, stack)
     local modem = player.implementation
     local watch = Watch.on(modem, {claims = true, strict = true})
     local getInput = modem.getInput
@@ -77,7 +77,7 @@ local function testTheAuditPressesAPlanWhenRealPlayWould()
   local name = "puzzle_set_name_novice_clear_puzzles_1#8"
   local audit = nil
   HeadlessMission.attempt(missionNamed(name), function(match, stack)
-    local player = HeadlessMission.playerFor(CPU, match, stack)
+    local player = HeadlessMission.loadPlayer(CPU, match, stack)
     player.thinkBudget = ThinkBudget.new(math.huge)
     player.strict = false
     audit = Watch.on(player.implementation, {audit = true}).audit.tallies
@@ -101,7 +101,7 @@ local function testTheAuditLeavesThePlayAsItWas()
   local function played(audited)
     local stackPlayed, watch = nil, nil
     HeadlessMission.attempt(missionNamed(name), function(match, stack)
-      local player = HeadlessMission.playerFor(CPU, match, stack)
+      local player = HeadlessMission.loadPlayer(CPU, match, stack)
       player.thinkBudget = ThinkBudget.new(math.huge)
       player.strict = false
       if audited then

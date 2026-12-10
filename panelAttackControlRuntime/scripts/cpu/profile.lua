@@ -78,7 +78,7 @@ local function play(cpu, opponent, seed, maxFrames, level)
   end
 end
 
-local function sortedCounts(counts)
+local function sortByCount(counts)
   local rows = {}
   for name, count in pairs(counts) do
     rows[#rows + 1] = {name = name, count = count}
@@ -91,22 +91,22 @@ local function sortedCounts(counts)
 end
 
 return function(bot)
-  local cpu = bot:arg("cpu")
-  local opponent = bot:arg("opponent")
-  local seedCount = cpuRun.number(bot, "seeds", 3)
-  local maxFrames = cpuRun.number(bot, "frames", 7200)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local level = cpuRun.number(bot, "level", 10)
-  local top = cpuRun.number(bot, "top", 40)
+  local cpu = bot:getArg("cpu")
+  local opponent = bot:getArg("opponent")
+  local seedCount = cpuRun.getNumberArg(bot, "seeds", 3)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 7200)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local top = cpuRun.getNumberArg(bot, "top", 40)
   if cpu == opponent then
     bot:fail(cpu .. " cannot play itself: its modules are loaded once and the two would share them")
   end
   local folder = "computerPlayers/" .. cpu .. "/"
-  local counters = wrapAllocations(cpu, bot:arg("allocs"))
+  local counters = wrapAllocations(cpu, bot:getArg("allocs"))
 
   local selfCounts, inclusiveCounts = {}, {}
   local inside, total = 0, 0
-  local function sample(thread)
+  local function onSample(thread)
     total = total + 1
     local stack = profiler.dumpstack(thread, "pFl\n", -STACK_DEPTH)
     if not string.find(stack, folder, 1, true) then
@@ -128,24 +128,24 @@ return function(bot)
   end
 
   bot:log(string.format("profile of %s vs %s at level %d over %d games", cpu, opponent, level, seedCount))
-  quietLogging.quietly(function()
-    profiler.start("fi" .. SAMPLE_MILLIS, sample)
+  quietLogging.runQuietly(function()
+    profiler.start("fi" .. SAMPLE_MILLIS, onSample)
     for offset = 1, seedCount do
-      play(cpu, opponent, cpuRun.seed(startIndex + offset), maxFrames, level)
+      play(cpu, opponent, cpuRun.getSeed(startIndex + offset), maxFrames, level)
     end
     profiler.stop()
   end)
 
   bot:log(string.format("%d samples, %d inside %s (%.0f%%)", total, inside, folder, inside / math.max(total, 1) * 100))
   bot:log("self time, innermost line of the CPU's own code:")
-  for index, row in ipairs(sortedCounts(selfCounts)) do
+  for index, row in ipairs(sortByCount(selfCounts)) do
     if index > top then
       break
     end
     bot:log(string.format("  %5.1f%%  %s", row.count / math.max(inside, 1) * 100, row.name))
   end
   bot:log("inclusive time, by line of the CPU's own code on the stack:")
-  for index, row in ipairs(sortedCounts(inclusiveCounts)) do
+  for index, row in ipairs(sortByCount(inclusiveCounts)) do
     if index > top then
       break
     end

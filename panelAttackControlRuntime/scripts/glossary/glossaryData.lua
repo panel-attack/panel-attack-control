@@ -23,7 +23,7 @@ glossaryData.PAGES = {
 
 ---@param name string? the glossary when absent
 ---@return {name: string, entries: string, puzzles: string}
-function glossaryData.page(name)
+function glossaryData.getPage(name)
   return assert(glossaryData.PAGES[name or "glossary"], "no page named " .. tostring(name))
 end
 
@@ -47,7 +47,7 @@ end
 ---The JSON a page's .js file assigns, from the first brace after its = to the last brace in the file.
 ---@param text string
 ---@return string
-function glossaryData.jsonOf(text)
+function glossaryData.extractJson(text)
   local assignment = assert(text:find("=", 1, true), "the page assigns nothing")
   local first = assert(text:find("{", assignment, true), "the page assigns no object")
   local last = text:match(".*()}")
@@ -58,7 +58,7 @@ end
 ---category or lesson it is filed under.
 ---@param document table
 ---@return table[]
-function glossaryData.entriesOf(document)
+function glossaryData.collectEntries(document)
   local entries = {}
   local function add(groups, key)
     for _, group in ipairs(groups or {}) do
@@ -77,19 +77,19 @@ end
 ---@param site string the website checkout
 ---@param page string? the glossary when absent
 ---@return table[]
-function glossaryData.terms(site, page)
-  local path = glossaryData.page(page).entries
-  local document, _, problem = json.decode(glossaryData.jsonOf(readFile(site .. "/" .. path)))
+function glossaryData.readEntries(site, page)
+  local path = glossaryData.getPage(page).entries
+  local document, _, problem = json.decode(glossaryData.extractJson(readFile(site .. "/" .. path)))
   assert(document, path .. " is not JSON after its =: " .. tostring(problem))
-  return glossaryData.entriesOf(document)
+  return glossaryData.collectEntries(document)
 end
 
 ---A page's puzzle file as decoded data, so a command can change a Solution and write it back.
 ---@param site string
 ---@param page string?
 ---@return table
-function glossaryData.puzzleFile(site, page)
-  local path = glossaryData.page(page).puzzles
+function glossaryData.readPuzzleFile(site, page)
+  local path = glossaryData.getPage(page).puzzles
   local data, _, problem = json.decode(readFile(site .. "/" .. path))
   assert(data, path .. " is not JSON: " .. tostring(problem))
   return data
@@ -111,7 +111,7 @@ end
 ---@param data table
 ---@param id string
 ---@return Puzzle?
-function glossaryData.puzzle(data, id)
+function glossaryData.loadPuzzle(data, id)
   local setData = glossaryData.setData(data, id)
   local set = setData and PuzzleSet.loadV3(setData)
   return set and set.puzzles[1]
@@ -160,7 +160,7 @@ end
 ---@param data table
 ---@param page string?
 function glossaryData.writePuzzleFile(site, data, page)
-  local path = site .. "/" .. glossaryData.page(page).puzzles
+  local path = site .. "/" .. glossaryData.getPage(page).puzzles
   local file = assert(io.open(path, "w"), "cannot write " .. path)
   file:write(encode(data, ""), "\n")
   file:close()

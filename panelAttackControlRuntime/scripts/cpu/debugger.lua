@@ -26,20 +26,20 @@ end
 ---@param bot ScriptBot
 return function(bot)
   bot:waitForScene("MainMenuScene")
-  if bot:arg("marks") then
-    Catalog.markMissions(readMarks(bot:arg("marks")))
+  if bot:getArg("marks") then
+    Catalog.markMissions(readMarks(bot:getArg("marks")))
   end
-  local scene = DebuggerScene({open = bot:arg("open"), cpu = bot:arg("cpu")})
+  local scene = DebuggerScene({open = bot:getArg("open"), cpu = bot:getArg("cpu")})
   GAME.navigationStack:push(scene)
   bot:waitForScene(DebuggerScene.name)
 
-  if bot:arg("shot") then
-    bot:wait(tonumber(bot:arg("shotAfter")) or SHOT_FRAMES)
-    bot:log("screenshot " .. tostring(bot:shot("debugger")))
+  if bot:getArg("shot") then
+    bot:wait(tonumber(bot:getArg("shotAfter")) or SHOT_FRAMES)
+    bot:log("screenshot " .. tostring(bot:takeShot("debugger")))
     scene:leave()
   end
 
-  while bot:scene() == DebuggerScene.name do
+  while bot:getSceneName() == DebuggerScene.name do
     bot:wait(1)
   end
 end

@@ -6,7 +6,7 @@
 --- @required stage  id of the stage bundle to pick in the stage selector
 --- @arg scale  canvas scale the run has to be at, fails otherwise; any scale if left out
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 
 local KEYS = menus.PLAYER_KEYS[1]
 
@@ -54,9 +54,9 @@ local function pickStage(bot, stageId)
 end
 
 return function(bot)
-  local characterId = bot:arg("character")
-  local stageId = bot:arg("stage")
-  local scale = tonumber(bot:arg("scale"))
+  local characterId = bot:getArg("character")
+  local stageId = bot:getArg("stage")
+  local scale = tonumber(bot:getArg("scale"))
   menus.toMainMenu(bot)
   bot:log("canvas scale " .. GAME.canvasXScale)
   if scale and GAME.canvasXScale ~= scale then
@@ -74,10 +74,10 @@ return function(bot)
   bot:log(describe("theme random character", theme.images.IMG_random_character))
   bot:log(describe("theme random stage", theme.images.IMG_random_stage))
 
-  local root = gameState.currentScene().uiRoot
+  local root = gameState.getTopScene().uiRoot
   logRect(bot, "character-bundle", findElement(root, function(e) return e.characterId == characterId end))
   logRect(bot, "stage-bundle", findElement(root, function(e) return e.image == stages[stageId].images.thumbnail end))
-  bot:log(bot:stateSummary())
-  bot:shot("character-select")
+  bot:log(bot:summarizeState())
+  bot:takeShot("character-select")
   bot:quit()
 end

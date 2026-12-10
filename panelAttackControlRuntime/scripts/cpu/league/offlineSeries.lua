@@ -25,7 +25,7 @@ local CONTENDER_SCORE = {contender = 1, draw = 0.5, champion = 0}
 ---@param outcome string the side HeadlessMatch says won, or draw
 ---@param championSeat string
 ---@return string winner by role
-local function winnerOf(outcome, championSeat)
+local function toWinnerRole(outcome, championSeat)
   if outcome == "draw" then
     return "draw"
   end
@@ -34,15 +34,15 @@ local function winnerOf(outcome, championSeat)
 end
 
 return function(bot)
-  local champion = bot:arg("champion")
-  local contender = bot:arg("contender")
-  local out = bot:arg("out")
-  local firstSeed = cpuRun.number(bot, "seed", 0)
-  local test = Sprt.new({elo0 = cpuRun.number(bot, "elo0", 0), elo1 = cpuRun.number(bot, "elo1", 50),
-                        alpha = cpuRun.number(bot, "alpha", 0.05), beta = cpuRun.number(bot, "beta", 0.05)})
-  local maxGames = cpuRun.number(bot, "games", 400)
-  local maxFrames = cpuRun.number(bot, "frames", 36000)
-  local level = cpuRun.number(bot, "level", 10)
+  local champion = bot:getArg("champion")
+  local contender = bot:getArg("contender")
+  local out = bot:getArg("out")
+  local firstSeed = cpuRun.getNumberArg(bot, "seed", 0)
+  local test = Sprt.new({elo0 = cpuRun.getNumberArg(bot, "elo0", 0), elo1 = cpuRun.getNumberArg(bot, "elo1", 50),
+                        alpha = cpuRun.getNumberArg(bot, "alpha", 0.05), beta = cpuRun.getNumberArg(bot, "beta", 0.05)})
+  local maxGames = cpuRun.getNumberArg(bot, "games", 400)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 36000)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
   if maxGames % 2 ~= 0 then
     bot:fail("--games must be even: each seat is played as often")
   end
@@ -50,7 +50,7 @@ return function(bot)
   bot:log(string.format("%s against %s offline at level %d, until SPRT elo %g/%g decides or %d games", champion, contender,
                         level, test.elo0, test.elo1, maxGames))
   local file = assert(io.open(out, "w"))
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local wins = {champion = 0, contender = 0, draw = 0}
     local started = love.timer.getTime()
     local played, scored = 0, 0
@@ -62,16 +62,16 @@ return function(bot)
       if seat == "right" then
         left, right = contender, champion
       end
-      local winner = winnerOf(HeadlessMatch.play(left, right, seed, maxFrames, level), seat)
+      local winner = toWinnerRole(HeadlessMatch.play(left, right, seed, maxFrames, level), seat)
       wins[winner] = wins[winner] + 1
       file:write(string.format("%d %s %s\n", seed, seat, winner))
       file:flush()
       played = played + 1
       scored = scored + CONTENDER_SCORE[winner]
-      verdict = test:verdict(scored, 0, played - scored)
+      verdict = test:getVerdict(scored, 0, played - scored)
     end
     bot:log(string.format("%s %d, %s %d, %d drawn over %d games, %s at LLR %.2f (%.0fs)", champion, wins.champion, contender,
-                          wins.contender, wins.draw, played, verdict or "undecided", test:llr(scored, 0, played - scored),
+                          wins.contender, wins.draw, played, verdict or "undecided", test:getLogLikelihoodRatio(scored, 0, played - scored),
                           love.timer.getTime() - started))
   end)
   file:close()

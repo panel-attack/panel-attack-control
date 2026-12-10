@@ -37,7 +37,7 @@ end
 ---The score those rounds add up to. A draw is no result.
 ---@param outcomes string[]
 ---@return table wins keyed by side
-function SeriesFile.wins(outcomes)
+function SeriesFile.countWins(outcomes)
   local wins = {left = 0, right = 0}
   for _, outcome in ipairs(outcomes) do
     if wins[outcome] then
@@ -52,7 +52,7 @@ end
 ---is written, since the launcher waits on this file and the other client leaves when it appears.
 ---@param path string the result file
 ---@return string
-function SeriesFile.markerPath(path)
+function SeriesFile.getMarkerPath(path)
   return path .. ".done"
 end
 
@@ -60,7 +60,7 @@ end
 ---@param path string
 ---@return boolean
 function SeriesFile.isComplete(path)
-  local file = io.open(SeriesFile.markerPath(path), "r")
+  local file = io.open(SeriesFile.getMarkerPath(path), "r")
   if not file then
     return false
   end
@@ -73,7 +73,7 @@ end
 ---stops waiting on.
 ---@param path string
 function SeriesFile.complete(path)
-  local marker = assert(io.open(SeriesFile.markerPath(path), "w"))
+  local marker = assert(io.open(SeriesFile.getMarkerPath(path), "w"))
   marker:write("complete\n")
   marker:flush()
   marker:close()

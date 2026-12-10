@@ -11,7 +11,7 @@ local taken = 0
 
 ---@param name string?
 ---@return string
-local function pathFor(name)
+local function makeShotPath(name)
   if name and name:sub(1, 1) == "/" then
     return (name:match("%.png$") and name) or (name .. ".png")
   end
@@ -70,7 +70,7 @@ end
 ---game leaves uncovered, such as around a message between scenes, is the background rather than see-through
 ---@param canvas love.Canvas
 ---@return love.Canvas
-local function overBackground(canvas)
+local function flattenOntoBackground(canvas)
   local width, height = canvas:getDimensions()
   local flattened = love.graphics.newCanvas(width, height, {dpiscale = canvas:getDPIScale()})
   love.graphics.push("all")
@@ -101,7 +101,7 @@ function DebugShot.capture(name)
   -- Drawing can replace the canvas, for example after a resize or a change to portrait mode.
   local canvas = GAME.globalCanvas
   if canDraw then
-    canvas = overBackground(canvas)
+    canvas = flattenOntoBackground(canvas)
   end
   -- a game opened with --window=none draws nothing, so its stand-in canvas has no pixels to read
   local pixels = love.graphics.readbackTexture(canvas)
@@ -111,7 +111,7 @@ function DebugShot.capture(name)
     return nil
   end
 
-  local path = pathFor(name)
+  local path = makeShotPath(name)
   if not write(path, pixels:encode("png"):getString()) then
     logger.warn("DebugShot could not write " .. path)
 

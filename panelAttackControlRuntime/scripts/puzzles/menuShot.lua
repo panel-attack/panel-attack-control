@@ -6,7 +6,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---Splits the path argument into its entries.
 ---@param text string
 ---@return string[]
-local function entriesOf(text)
+local function splitPathEntries(text)
   local entries = {}
   for entry in string.gmatch(text, "[^,]+") do
     entries[#entries + 1] = entry
@@ -17,10 +17,10 @@ end
 
 ---Lists the labels of the focused menu, one press down at a time, for a failure message.
 ---@return string
-local function labelsOf(bot)
+local function walkMenuLabels(bot)
   local seen = {}
   for _ = 1, 30 do
-    local text = tostring(bot:selectedText())
+    local text = tostring(bot:getSelectedEntryLabel())
     if seen[1] == text then
       break
     end
@@ -35,13 +35,13 @@ end
 ---Highlights an entry of the focused menu or fails naming the entries it has.
 local function highlight(bot, text)
   if not bot:selectEntry(text, {exact = true}) then
-    bot:log("menu at failure: " .. tostring(bot:shot("missing")))
-    bot:fail("no entry '" .. text .. "', entries: " .. labelsOf(bot))
+    bot:log("menu at failure: " .. tostring(bot:takeShot("missing")))
+    bot:fail("no entry '" .. text .. "', entries: " .. walkMenuLabels(bot))
   end
 end
 
 return function(bot)
-  local entries = entriesOf(bot:arg("path"))
+  local entries = splitPathEntries(bot:getArg("path"))
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {"z"})
@@ -51,6 +51,6 @@ return function(bot)
   end
   highlight(bot, entries[#entries])
   bot:wait(20)
-  bot:log("screenshot at " .. tostring(bot:shot("menu")))
+  bot:log("screenshot at " .. tostring(bot:takeShot("menu")))
   bot:quit()
 end

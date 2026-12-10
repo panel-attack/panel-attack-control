@@ -13,7 +13,7 @@ end
 
 local function clear()
   os.remove(resultPath)
-  os.remove(SeriesFile.markerPath(resultPath))
+  os.remove(SeriesFile.getMarkerPath(resultPath))
 end
 
 -- Nothing on disk is the ordinary case: a series that has never been played has no rounds to read.
@@ -26,13 +26,13 @@ write(resultPath, "left\nright\n\ndraw\n  left  \n")
 local outcomes = SeriesFile.read(resultPath)
 assert(#outcomes == 4, "four rounds were recorded")
 assert(outcomes[1] == "left" and outcomes[3] == "draw" and outcomes[4] == "left", "rounds keep their order")
-local wins = SeriesFile.wins(outcomes)
+local wins = SeriesFile.countWins(outcomes)
 assert(wins.left == 2 and wins.right == 1, "a draw is not a win for either side")
 
 -- The marker is what the launcher stops waiting on and what the other client leaves when it sees,
 -- so its name is spelled here rather than wherever a client happens to write it.
 clear()
-assert(SeriesFile.markerPath(resultPath) == resultPath .. ".done", "the marker sits beside the rounds")
+assert(SeriesFile.getMarkerPath(resultPath) == resultPath .. ".done", "the marker sits beside the rounds")
 assert(SeriesFile.isComplete(resultPath) == false, "a series nobody has reported is not complete")
 SeriesFile.complete(resultPath)
 assert(SeriesFile.isComplete(resultPath), "a reported series is complete")

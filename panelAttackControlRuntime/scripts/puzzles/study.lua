@@ -5,9 +5,9 @@ local puzzleStudy = require("client.src.debug.puzzleStudy")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 return function(bot)
-  local outputPath = bot:arg("output", "puzzleStudy.json")
+  local outputPath = bot:getArg("output", "puzzleStudy.json")
   local count
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     count = puzzleStudy.run(outputPath)
   end)
   bot:log("studied " .. count .. " puzzles -> " .. outputPath)

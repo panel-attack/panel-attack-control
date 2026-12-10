@@ -15,7 +15,7 @@ local SET_NAME = "Achievement Mission Check"
 local PUZZLE_FILE = "puzzles/AchievementMissionCheck.json"
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
@@ -23,7 +23,7 @@ end
 ---@param bot ScriptBot
 ---@return table<string, boolean> unlocked
 local function logUnlocks(bot, when)
-  local unlocked = savedUnlocks()
+  local unlocked = readSavedUnlocks()
   local ids = {}
   for id in pairs(unlocked) do
     ids[#ids + 1] = id
@@ -54,21 +54,21 @@ end
 
 ---@param bot ScriptBot
 ---@return table keys
-local function claimedKeys(bot)
+local function getClaimedKeys(bot)
   local player = GAME.battleRoom and GAME.battleRoom.players[1]
   for index, configuration in ipairs(GAME.input.inputConfigurations) do
     if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
       return menus.PLAYER_KEYS[index]
     end
   end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:stateSummary())
+  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
   return menus.PLAYER_KEYS[1]
 end
 
 ---@param bot ScriptBot
-local function cursorTo(bot, keys, row, column)
+local function movePuzzleCursorTo(bot, keys, row, column)
   for _ = 1, 24 do
-    local state = bot:state()
+    local state = bot:getState()
     if state.cursorRow == row and state.cursorColumn == column then
       return
     end
@@ -78,7 +78,7 @@ local function cursorTo(bot, keys, row, column)
       bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
     end
   end
-  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:stateSummary())
+  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:summarizeState())
 end
 
 ---@param bot ScriptBot
@@ -90,20 +90,20 @@ local function solve(bot)
   end
 
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = claimedKeys(bot)
+  local keys = getClaimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   menus.chooseEntry(bot, loc("start"), true)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
-  cursorTo(bot, keys, 1, 3)
+  movePuzzleCursorTo(bot, keys, 1, 3)
   bot:tap(keys.swap, 4)
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
   end, 900) then
-    bot:fail("the puzzle never ended: " .. bot:stateSummary())
+    bot:fail("the puzzle never ended: " .. bot:summarizeState())
   end
-  bot:shot("mission-check-solved")
-  bot:log("result " .. tostring(bot:state().resultText))
+  bot:takeShot("mission-check-solved")
+  bot:log("result " .. tostring(bot:getState().resultText))
   local unlocked = logUnlocks(bot, "after solving")
   if not unlocked["complete-a-puzzle-set"] then
     bot:fail("solving the set's only puzzle did not unlock complete-a-puzzle-set")
@@ -114,7 +114,7 @@ local function solve(bot)
 end
 
 ---@param bot ScriptBot
-local function records(bot)
+local function checkRecords(bot)
   local library = PuzzleLibrary(GAME.scores):getDefaultPuzzleSet()
   local beginner
   for _, set in ipairs(library.puzzleSets) do
@@ -139,7 +139,7 @@ local function records(bot)
   bot:log("saved solved records for " .. count .. " beginner missions")
 
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
-  bot:shot("mission-check-menu")
+  bot:takeShot("mission-check-menu")
   local unlocked = logUnlocks(bot, "after loading the puzzle menu")
   clearPuzzleRecords()
   if not (unlocked["solve-every-beginner-mission"] and unlocked["complete-a-puzzle-set"]) then
@@ -159,11 +159,11 @@ return function(bot)
   clearPuzzleRecords()
   menus.toMainMenu(bot)
 
-  local check = bot:arg("check") or "solve"
+  local check = bot:getArg("check") or "solve"
   if check == "solve" then
     solve(bot)
   elseif check == "records" then
-    records(bot)
+    checkRecords(bot)
   else
     bot:fail("no check " .. check)
   end

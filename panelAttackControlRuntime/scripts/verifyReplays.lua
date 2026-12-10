@@ -12,14 +12,14 @@ local OUTPUT = "problematicReplays/faulty.json"
 
 -- The folder the launcher checks, read from the launcher so the two cannot disagree
 ---@return string
-local function replayFolder()
+local function readReplayFolder()
   local source = love.filesystem.read(LAUNCHER) or ""
 
   return source:match('VERIFICATION_PATH%s*=%s*"([^"]+)"') or ("the folder VERIFICATION_PATH names in " .. LAUNCHER)
 end
 
 return function(bot)
-  local single = bot:arg("replay")
+  local single = bot:getArg("replay")
   local args = single and {"debug", single} or {}
   local saveDirectory = love.filesystem.getSaveDirectory()
   love.filesystem.remove(OUTPUT)
@@ -33,7 +33,7 @@ return function(bot)
   -- a bulk run over a missing or empty folder finishes cleanly having checked nothing
   local processed = verifier.processed - processedBefore
   if not single and processed == 0 then
-    bot:fail("no replays were checked: put server replays in " .. saveDirectory .. "/" .. replayFolder())
+    bot:fail("no replays were checked: put server replays in " .. saveDirectory .. "/" .. readReplayFolder())
   end
 
   local text = love.filesystem.read(OUTPUT)

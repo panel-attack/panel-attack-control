@@ -27,7 +27,7 @@ local IDLE_PLAYER = {
 
 ---@return table mission
 local function builtMission(name)
-  for _, mission in ipairs(cpuRun.allMissions({arg = function(_, key) return key == "file" and cpuRun.BUILT_MISSIONS or nil end,
+  for _, mission in ipairs(cpuRun.loadMissionsToPlay({getArg = function(_, key) return key == "file" and cpuRun.BUILT_MISSIONS or nil end,
                                                fail = function(_, reason) error(reason) end})) do
     if mission.name == name then
       return mission
@@ -44,7 +44,7 @@ local function missionTrack(mission)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   stack:setMaxRunsPerFrame(1)
   match:start()
-  local player = HeadlessMission.playerFor(CPU, match, stack)
+  local player = HeadlessMission.loadPlayer(CPU, match, stack)
   player.strict = false
   match.computerPlayers[1] = player
 
@@ -56,10 +56,10 @@ local function missionTrack(mission)
         match:run()
       end
     end,
-    stacks = function()
+    getStacks = function()
       return {stack}
     end,
-    engineMatch = function()
+    getEngineMatch = function()
       return match
     end,
   }
@@ -101,9 +101,9 @@ local function testACutPuzzleStartsOnTheBoardItWasCutFrom()
   local mission = builtMission(MISSION)
   local track = missionTrack(mission)
   local draft = PuzzleCut.cut(missionItem(mission), track, CUT_FRAME, 1, "test cut")
-  local stack = track:stacks()[1]
-  local cutBoard = table.concat(PuzzleCut.stackRows(stack), "/")
-  local cutRow0 = PuzzleCut.risingRows(stack, 0)
+  local stack = track:getStacks()[1]
+  local cutBoard = table.concat(PuzzleCut.toStackRows(stack), "/")
+  local cutRow0 = PuzzleCut.getRisingRows(stack, 0)
 
   local path = assert(PuzzleQueue.writeDraft(draft, scratchDirectory()), "the draft was not written")
   local readBack = assert(PuzzleQueue.readDraft(path), "the draft does not read back")
@@ -112,9 +112,9 @@ local function testACutPuzzleStartsOnTheBoardItWasCutFrom()
   local started = startedStack(puzzle)
 
   assert(stack.clock == CUT_FRAME, "cut at clock " .. stack.clock)
-  local board = table.concat(PuzzleCut.stackRows(started), "/")
+  local board = table.concat(PuzzleCut.toStackRows(started), "/")
   assert(board == cutBoard, "the puzzle starts on " .. board .. ", the game was on " .. cutBoard)
-  assert(PuzzleCut.risingRows(started, 0) == cutRow0, "row 0 is " .. PuzzleCut.risingRows(started, 0) .. ", was " .. cutRow0)
+  assert(PuzzleCut.getRisingRows(started, 0) == cutRow0, "row 0 is " .. PuzzleCut.getRisingRows(started, 0) .. ", was " .. cutRow0)
   assert(started.cur_row == stack.cur_row and started.cur_col == stack.cur_col, "the cursor moved")
   assert(started.stop_time == stack.stop_time and started.shake_time == stack.shake_time, "stop or shake changed")
 end
@@ -141,8 +141,8 @@ end
 ---@return integer?
 local function firstClearingFrame(mission)
   local track = missionTrack(mission)
-  local stack = track:stacks()[1]
-  while convertingColours(stack) == "" and stack.clock < CLEARED_BY and not track:engineMatch():hasEnded() do
+  local stack = track:getStacks()[1]
+  while convertingColours(stack) == "" and stack.clock < CLEARED_BY and not track:getEngineMatch():hasEnded() do
     track:seek(stack.clock + 1)
   end
   return convertingColours(stack) ~= "" and stack.clock or nil
@@ -153,7 +153,7 @@ local function testAPuzzleCutMidClearRevealsWhatTheGameRevealed()
   local clearing = assert(firstClearingFrame(mission), "nothing was clearing by clock " .. CLEARED_BY)
   local track = missionTrack(mission)
   local draft = PuzzleCut.cut(missionItem(mission), track, clearing, 1, "")
-  local game = convertingColours(track:stacks()[1])
+  local game = convertingColours(track:getStacks()[1])
   local puzzle = assert(PuzzleSet.readPuzzle(draft.puzzle, "cut", 1, 3), "the draft's puzzle does not load")
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
@@ -220,7 +220,7 @@ end
 ---@return table stack
 local function challengeWithAChainGrowing()
   local stage = ChallengeMode.createStages(ChallengeMode, 6)[3]
-  local match = Match(GeneratorSource(cpuRun.seed(1), true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE).matchRules)
+  local match = Match(GeneratorSource(cpuRun.getSeed(1), true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE).matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
   stack:setMaxRunsPerFrame(1)
   local challenger = match:createSimulatedStackWithSettings(stage.attackSettings, stage.healthSettings)
@@ -233,7 +233,7 @@ local function challengeWithAChainGrowing()
 
   local function chainGrowing()
     local current = challenger.outgoingGarbage.currentChain
-    return current and current.height >= 2 and #PuzzleCut.incoming(stack, match) >= 2
+    return current and current.height >= 2 and #PuzzleCut.listIncoming(stack, match) >= 2
   end
   while not chainGrowing() and stack.clock < 6000 and not match:hasEnded() do
     match:run()
@@ -248,7 +248,7 @@ end
 -- in the puzzle, every block reaches the garbage queue on the frame it did in the game
 local function testAPuzzleCutFromAChallengeSendsWhatTheGameSent()
   local match, stack = challengeWithAChainGrowing()
-  local puzzleKeys = PuzzleCut.puzzleFrom(stack, match)
+  local puzzleKeys = PuzzleCut.buildPuzzle(stack, match)
   local puzzle = assert(PuzzleSet.readPuzzle(puzzleKeys, "cut", 1, 3), "the cut is not a puzzle the game loads")
   local valid, problems = puzzle:validate()
   assert(valid, problems)
@@ -288,12 +288,12 @@ local function testAMovesPuzzleCutWithNoSwapsLeftKeepsItsMoves()
   local stack = startedStack(builtMission(MISSION).puzzle)
   stack.swapCount = 3
 
-  local puzzle, _, warnings = PuzzleCut.puzzleFrom(stack, nil, {puzzleType = "moves", moves = 3, startTiming = 1})
+  local puzzle, _, warnings = PuzzleCut.buildPuzzle(stack, nil, {puzzleType = "moves", moves = 3, startTiming = 1})
 
   assert(puzzle.Moves == 3, "Moves is " .. tostring(puzzle.Moves))
   assert(string.find(table.concat(warnings, "\n"), "no limit", 1, true), table.concat(warnings, "\n"))
   stack.swapCount = 1
-  puzzle = PuzzleCut.puzzleFrom(stack, nil, {puzzleType = "moves", moves = 3, startTiming = 1})
+  puzzle = PuzzleCut.buildPuzzle(stack, nil, {puzzleType = "moves", moves = 3, startTiming = 1})
   assert(puzzle.Moves == 2, "Moves is " .. tostring(puzzle.Moves))
 end
 

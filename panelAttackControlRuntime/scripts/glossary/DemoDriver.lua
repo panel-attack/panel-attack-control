@@ -57,7 +57,7 @@ local DemoDriver = class(function(self, steps, pace)
 end)
 
 ---@return boolean
-function DemoDriver:done()
+function DemoDriver:isDone()
   return self.next > #self.steps
 end
 
@@ -65,7 +65,7 @@ end
 ---@param stack {clock: integer}
 ---@param step DemoStep
 ---@return string
-function DemoDriver:pressing(stack, step)
+function DemoDriver:pressStep(stack, step)
   if self.held == 0 and step.frame and stack.clock < step.frame then
     return KeyDataEncoding.idle
   end
@@ -97,12 +97,12 @@ end
 ---This frame's input.
 ---@param stack {clock: integer, cur_row: integer, cur_col: integer}
 ---@return string
-function DemoDriver:input(stack)
+function DemoDriver:getInput(stack)
   local input = KeyDataEncoding.idle
   local swap = self.steps[self.next]
   local rested = not self.lastPress or stack.clock - self.lastPress >= self.pace
   if swap and swap.press then
-    input = self:pressing(stack, swap)
+    input = self:pressStep(stack, swap)
   elseif swap and not rested then
     if swap.frame and stack.clock >= swap.frame and not stepToward(stack, swap) then
       self.heldByPace = true

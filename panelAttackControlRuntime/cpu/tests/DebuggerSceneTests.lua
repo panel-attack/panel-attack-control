@@ -16,9 +16,9 @@ local function fakeTrack(spec, recorded, result)
                  recordedFrames = recorded, frameCount = result and recorded or nil, result = result}
   function track:update() end
   function track:seek() end
-  function track:planAt() return nil end
-  function track:clientMatch() return nil end
-  function track:stacks() return {} end
+  function track:findPlanAt() return nil end
+  function track:getClientMatch() return nil end
+  function track:getStacks() return {} end
   function track:deinit() self.deinits = (self.deinits or 0) + 1 end
   return track
 end
@@ -55,7 +55,7 @@ local function newScene(item, results, failing)
     end
     local recorder = {started = false}
     function recorder:start() self.started = true end
-    function recorder:solution() return nil end
+    function recorder:getSolution() return nil end
     recorders[participant] = recorder
     return fakeTrack(spec, 100, results and results[participant]), recorder
   end
@@ -69,7 +69,7 @@ local function testOpeningAnItemBuildsOneSlotPerTrackAndKeepsAFailureInItsSlot()
   assert(scene.slots[2].failure and string.find(scene.slots[2].failure, "no champion", 1, true), tostring(scene.slots[2].failure))
   assert(#scene.tracks == 2, "the timeline follows the tracks that were built, got " .. #scene.tracks)
   assert(scene.timeline and scene.timeline.tracks == scene.tracks)
-  local status = scene:slotStatus(scene.slots[2])
+  local status = scene:getSlotStatus(scene.slots[2])
   assert(string.find(status, "failed", 1, true), status)
 end
 
@@ -85,7 +85,7 @@ end
 local function testThreeSlotsShareTheStageWithoutOverlapping()
   local scene = newScene(puzzleItem())
   scene:openItem(puzzleItem())
-  local stageX, _, stageWidth, stageHeight = scene:stageArea()
+  local stageX, _, stageWidth, stageHeight = scene:getStageArea()
   assert(stageX + stageWidth <= consts.CANVAS_WIDTH - 300, "the plan panel keeps its room for a CPU item")
   local previousRight = stageX
   for _, slot in ipairs(scene.slots) do
@@ -100,7 +100,7 @@ end
 local function testTheStacksFillTheStageEdgeToEdge()
   local scene = newScene(puzzleItem())
   scene:openItem(puzzleItem())
-  local stageX, _, stageWidth = scene:stageArea()
+  local stageX, _, stageWidth = scene:getStageArea()
   local first, last = scene.slots[1].rects[1], scene.slots[3].rects[1]
   local left, right = first.boxX - stageX, stageX + stageWidth - (last.boxX + last.boxWidth)
   assert(math.abs(left - right) < 0.01 and left <= 8, string.format("margins left %.1f right %.1f", left, right))
@@ -116,7 +116,7 @@ local function testThePlanPanelRunsTheFullHeightBesideTheTransport()
   local transport = scene.transport
   assert(transport.x + transport.width <= planX, "the transport stops at the plan panel: right edge " .. transport.x + transport.width)
   assert(transport.scrubber.x + transport.scrubber.width <= transport.x + transport.width, "the scrubber stays inside the transport")
-  assert(scene:paneAt(planX + 20, consts.CANVAS_HEIGHT - 20) == "stage", "the plan panel's bottom is the plan panel's to click")
+  assert(scene:getPaneAt(planX + 20, consts.CANVAS_HEIGHT - 20) == "stage", "the plan panel's bottom is the plan panel's to click")
 end
 
 local function testATwoSeatTrackFitsBothStacksInItsSlot()
@@ -159,9 +159,9 @@ local function testSettledTracksBadgeTheItemInTheTree()
   scene:openItem(item)
   scene:updateBadge()
   assert(scene.badge == "Y+ C- W+", tostring(scene.badge))
-  local index = scene.tree:rowIndexOf(item.id)
+  local index = scene.tree:findRowIndex(item.id)
   assert(scene.tree.rows[index].node.badge == "Y+ C- W+")
-  assert(scene:slotStatus(scene.slots[2]) == "lost f90", scene:slotStatus(scene.slots[2]))
+  assert(scene:getSlotStatus(scene.slots[2]) == "lost f90", scene:getSlotStatus(scene.slots[2]))
 end
 
 local function testAVersusResultNamesTheWinner()
@@ -170,8 +170,8 @@ local function testAVersusResultNamesTheWinner()
   item.tracks = {{name = "Working copy vs Modem-36", seats = {"working", "champion"}}}
   local scene = newScene(item, {working = {outcome = "won", frame = 900, winnerSeat = 1}})
   scene:openItem(item)
-  assert(scene:badgeText() == "W won", tostring(scene:badgeText()))
-  assert(scene:slotStatus(scene.slots[1]) == "Working copy won f900", scene:slotStatus(scene.slots[1]))
+  assert(scene:getBadgeText() == "W won", tostring(scene:getBadgeText()))
+  assert(scene:getSlotStatus(scene.slots[1]) == "Working copy won f900", scene:getSlotStatus(scene.slots[1]))
 end
 
 local function testRerunRebuildsOnlyTheWorkingCopysTracks()
@@ -232,7 +232,7 @@ local function testTheWorkingCopyIsSelectedForThePlanPanel()
   local scene = newScene(puzzleItem())
   scene:openItem(puzzleItem())
   assert(scene.selectedSlot == 3 and scene.selectedSeat == 1, tostring(scene.selectedSlot))
-  assert(scene:showsPlanPanel())
+  assert(scene:hasPlanPanel())
 end
 
 local function testTheWheelScrollsTheTreeUnderTheMouseAndStepsFramesElsewhere()
@@ -272,7 +272,7 @@ local function sceneWithYourRun(status, outcome)
   local track = scene.slots[1].track
   track.status = status
   track.result = outcome and {outcome = outcome, frame = 50} or nil
-  function recorders.player:solution() return "Q1A6C1A2" end
+  function recorders.player:getSolution() return "Q1A6C1A2" end
   return scene, built, recorders
 end
 
@@ -405,9 +405,9 @@ end
 local function testAStackIsDrawnWithItsCardsAndTheRouteOverThem()
   local scene = newScene(puzzleItem())
   local order = {}
-  scene.pausedPlan = function() return {route = {}} end
-  scene.rankingFor = function() return nil end
-  scene.previewFor = function() return nil end
+  scene.findPausedPlan = function() return {route = {}} end
+  scene.findRanking = function() return nil end
+  scene.findPreview = function() return nil end
   local drawRouteOn = PlanOverlay.drawRouteOn
   PlanOverlay.drawRouteOn = function() order[#order + 1] = "route" end
   local ok, err = pcall(scene.drawStack, scene, {}, {seat = 1}, drawnStack(order), false)

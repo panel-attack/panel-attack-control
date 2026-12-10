@@ -25,17 +25,17 @@ Setups.MAX_FRAMES = {
 
 -- The column header of the champion's track: its league entry, or a plain name when no league is found
 ---@return string
-function Setups.championName()
-  local current = Champion.current()
+function Setups.getChampionName()
+  local current = Champion.findCurrent()
   return current and current.entry or "Champion"
 end
 
 -- The three one-seat tracks a puzzle or one-stack game shows: the player, the champion and the working copy
 ---@return TrackSpec[]
-function Setups.soloTracks()
+function Setups.listSoloTracks()
   return {
     {name = "You", seats = {"player"}},
-    {name = Setups.championName(), seats = {"champion"}},
+    {name = Setups.getChampionName(), seats = {"champion"}},
     {name = "Working copy", seats = {"working"}},
   }
 end
@@ -43,7 +43,7 @@ end
 -- The panel source and rules of a puzzle as the game's mission runner plays it, with its attack pattern seated
 ---@param puzzle Puzzle
 ---@return MatchSetup
-function Setups.puzzle(puzzle)
+function Setups.buildPuzzleMatch(puzzle)
   local mode = puzzle:toGameMode()
   local match = Match(puzzle:toPanelSource(false), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(Setups.LEVEL), true, "controller")
@@ -60,7 +60,7 @@ end
 ---@param spec TrackSpec
 ---@return Match match
 ---@return Stack[] stacks in seat order
-function Setups.generated(modeId, seed, level, spec)
+function Setups.buildGeneratedMatch(modeId, seed, level, spec)
   local mode = GameModes.getPreset(modeId)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local stacks = {}

@@ -1,5 +1,5 @@
 local CpuPlanner = require("tools.panelAttackControlRuntime.scripts.session.CpuPlanner")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 
 -- The two ways a bot plays a match: on purpose, and by mashing.
 -- Playing on purpose reads the local player's panel grid, asks CpuPlanner what to swap and walks
@@ -52,7 +52,7 @@ local CURSOR_GAP_FRAMES = 2
 -- The grid the bot should plan off, nil whenever there is nothing to plan for
 ---@return CpuGrid?
 function cpuPlay.readGrid()
-  local stack = gameState.localStack()
+  local stack = gameState.getLocalEngineStack()
   if not stack or not stack.panels or not stack.width then
     return nil
   end
@@ -74,7 +74,7 @@ local function performSwap(bot, driver, swap)
       return false
     end
 
-    local step = CpuPlanner.cursorStep(grid.cursorRow, grid.cursorCol, swap.row, swap.col)
+    local step = CpuPlanner.getCursorStep(grid.cursorRow, grid.cursorCol, swap.row, swap.col)
     if not step then
       if not CpuPlanner.swapIsStillOn(grid, swap) then
         return false
@@ -147,7 +147,7 @@ end
 ---@param driver table
 ---@param swapsSoFar integer
 ---@return integer swaps
-function cpuPlay.mashingTurn(bot, driver, swapsSoFar)
+function cpuPlay.takeMashingTurn(bot, driver, swapsSoFar)
   driver.move()
   bot:wait(2)
   driver.press("Swap1", 2)

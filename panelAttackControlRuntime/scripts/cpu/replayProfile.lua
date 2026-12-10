@@ -8,7 +8,7 @@
 --- @arg names  An absolute file of replay names, one a line, to play instead of every match in the folder
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackStyle")
-local quantile = require("tools.panelAttackControlRuntime.scripts.perf.FrameTimeRecorder").quantile
+local quantile = require("tools.panelAttackControlRuntime.scripts.perf.FrameTimeRecorder").getQuantile
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local json = require("common.lib.dkjson")
 local Match = require("common.engine.Match")
@@ -59,15 +59,15 @@ local function playReplay(path)
 end
 
 return function(bot)
-  local dir = bot:arg("dir")
-  local wanted = cpuRun.number(bot, "games", 100)
-  local pattern = bot:arg("match") or "L10%-.*%-L10%-VS"
-  local label = bot:arg("label") or string.match(dir, "([^/]+)/?$")
+  local dir = bot:getArg("dir")
+  local wanted = cpuRun.getNumberArg(bot, "games", 100)
+  local pattern = bot:getArg("match") or "L10%-.*%-L10%-VS"
+  local label = bot:getArg("label") or string.match(dir, "([^/]+)/?$")
   assert(love.filesystem.mountFullPath(dir, MOUNT, "read"), "could not read " .. dir)
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local names = {}
-    local listed = bot:arg("names")
+    local listed = bot:getArg("names")
     if listed then
       for line in io.lines(listed) do
         names[#names + 1] = line
@@ -108,18 +108,18 @@ return function(bot)
         apm[#apm + 1] = #tally.pressedAt / (tally.frames / 3600)
         seconds[#seconds + 1] = tally.frames / 60
         for w, window in ipairs(stackStyle.BURST_WINDOWS) do
-          bursts[w][#bursts[w] + 1] = stackStyle.mostInAWindow(tally.pressedAt, window)
+          bursts[w][#bursts[w] + 1] = stackStyle.countMostInAWindow(tally.pressedAt, window)
         end
         for length, count in pairs(tally.chains) do
           chains[length] = (chains[length] or 0) + count
         end
       end
     end
-    local stacksFile = bot:arg("stacks")
+    local stacksFile = bot:getArg("stacks")
     if stacksFile then
       local out = assert(io.open(stacksFile, "w"))
       for _, tally in ipairs(stacks) do
-        out:write(stackStyle.line(tally, tally.name, tally.side) .. "\n")
+        out:write(stackStyle.formatLine(tally, tally.name, tally.side) .. "\n")
       end
       out:close()
     end

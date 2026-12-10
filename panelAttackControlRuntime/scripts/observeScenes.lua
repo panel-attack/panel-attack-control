@@ -3,9 +3,9 @@
 return function(bot)
   local previous = nil
   while true do
-    local current = bot:scene()
+    local current = bot:getSceneName()
     if current ~= previous then
-      bot:log("frame " .. bot:frame() .. " scene " .. tostring(previous) .. " -> " .. tostring(current))
+      bot:log("frame " .. bot:getFrame() .. " scene " .. tostring(previous) .. " -> " .. tostring(current))
       previous = current
     end
     bot:wait(1)

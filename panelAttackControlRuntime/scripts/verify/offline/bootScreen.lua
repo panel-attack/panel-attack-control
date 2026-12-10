@@ -14,6 +14,6 @@ return function(bot)
   GAME.navigationStack:push(bootScene)
   bot:waitForScene("BootScene", 120)
   bot:wait(30)
-  bot:shot("boot")
+  bot:takeShot("boot")
   bot:quit()
 end

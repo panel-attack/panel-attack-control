@@ -80,7 +80,7 @@ end
 ---@param pressedAt integer[]?
 ---@param stack table the engine's stack the route starts from
 ---@return SbWorth
-local function claimedWithTheRise(answer, board, inputs, pressedAt, stack)
+local function getClaimedWithTheRise(answer, board, inputs, pressedAt, stack)
   local risenPrice, worth = answer.risenPrice, answer.worth
   local kept = worth and {combo = worth.combo, chain = worth.chain, garbageCombo = worth.garbageCombo}
   local rises, countsFrom = Rise.risesOn(stack, consts.SPEED_TO_RISE_TIME[stack.speed])
@@ -100,7 +100,7 @@ end
 ---A plan's swaps written out for the report.
 ---@param answer SbMoveSequence
 ---@return string
-local function movesWritten(answer)
+local function describeMoves(answer)
   local moves = {}
   for _, move in ipairs(answer.moves) do
     moves[#moves + 1] = string.format("(r%d c%d->%d)", move.row, move.fromCol, move.toCol)
@@ -120,7 +120,7 @@ end
 ---@return table from the copy the plan is pressed on
 ---@return integer? pressedOn the frame it is pressed on, nil where play holds it and never presses it
 ---@return boolean? quiet whether the board is standing still then
-function Audit:pressedAsPlayed(cpu, board, answer, primed, at)
+function Audit:holdUntilPressed(cpu, board, answer, primed, at)
   local relied = Board.reliedOn(board, answer.moves, answer.name ~= Chains.NAME and answer.board or nil)
   if not cpu:liveBoardHolds(relied) then
     return primed, nil, nil
@@ -143,7 +143,7 @@ end
 ---@param tick fun(): boolean
 ---@param hidden table<integer, boolean>
 ---@return integer?
-function Audit:peakAlone(from, at, tick, hidden)
+function Audit:measurePeakAlone(from, at, tick, hidden)
   local worth = Shadow.replayWorth(self.shadow, from, at, NO_PRESSES, 0, tick, hidden)
 
   return worth and worth.peak
@@ -158,11 +158,11 @@ end
 ---@param at integer the frame it was pressed on
 function Audit:keepRunningMiss(answer, claimed, actual, alone, rank, at)
   local examples = self.examples
-  if #examples >= RUNNING_EXAMPLES or ClaimAudit.runningExpected(answer, claimed, alone) == actual.peak then
+  if #examples >= RUNNING_EXAMPLES or ClaimAudit.getExpectedRunningChain(answer, claimed, alone) == actual.peak then
     return
   end
   examples[#examples + 1] = string.format("frame %d %s ranked %d %s claimed x%d, alone x%d, the engine x%d%s%s%s%s", at,
-                                          answer.name or "?", rank, movesWritten(answer), claimed.chain, alone, actual.peak,
+                                          answer.name or "?", rank, describeMoves(answer), claimed.chain, alone, actual.peak,
                                           answer.cut and " cut" or "", answer.queuedChain and (" queued x" .. answer.queuedChain) or "",
                                           answer.tail and " tail" or "", answer.chainsFrom and (" from x" .. answer.chainsFrom) or "")
 end
@@ -181,9 +181,9 @@ function Audit:keepOutranked(answer, actual, firstAnswer, first, rank, at)
     return
   end
   examples[#examples + 1] = string.format("frame %d %s ranked %d %s for %d swaps: the engine x%d garbage %d, over %s %s"
-                                          .. " for %d: x%d garbage %d", at, answer.name or "?", rank, movesWritten(answer),
+                                          .. " for %d: x%d garbage %d", at, answer.name or "?", rank, describeMoves(answer),
                                           answer.swaps, actual.peak, actual.garbage, firstAnswer.name or "?",
-                                          movesWritten(firstAnswer), firstAnswer.swaps, first.peak, first.garbage)
+                                          describeMoves(firstAnswer), firstAnswer.swaps, first.peak, first.garbage)
 end
 
 ---Plays one plan from where play would press it and counts its claims.
@@ -216,9 +216,9 @@ function Audit:playOne(cpu, decision, answer, index, from, at, quiet, hidden, cu
   end
   local pressedOn, pressedQuiet = at, quiet
   if inputs and not reading.live then
-    from, pressedOn, pressedQuiet = self:pressedAsPlayed(cpu, reading.board, answer, from, at)
+    from, pressedOn, pressedQuiet = self:holdUntilPressed(cpu, reading.board, answer, from, at)
     if not pressedOn then
-      local tally = ClaimAudit.tallyFor(self.tallies, answer.name)
+      local tally = ClaimAudit.ensureTally(self.tallies, answer.name)
       tally.held = tally.held + 1
       inputs = nil
     end
@@ -235,14 +235,14 @@ function Audit:playOne(cpu, decision, answer, index, from, at, quiet, hidden, cu
   if not actual then
     return nil
   end
-  local claimed = claimedWithTheRise(answer, reading.board, inputs, pressedAt, cpu.stack)
-  local tally = ClaimAudit.tallyFor(self.tallies, answer.name)
+  local claimed = getClaimedWithTheRise(answer, reading.board, inputs, pressedAt, cpu.stack)
+  local tally = ClaimAudit.ensureTally(self.tallies, answer.name)
   if cursorAgrees then
     tally.cursorRight = tally.cursorRight + 1
   else
     tally.cursorWrong = tally.cursorWrong + 1
   end
-  local alone = not pressedQuiet and self:peakAlone(from, pressedOn, unbounded, hidden)
+  local alone = not pressedQuiet and self:measurePeakAlone(from, pressedOn, unbounded, hidden)
   ClaimAudit.count(tally, answer, claimed, actual, pressedQuiet == true, reading.live, alone or nil)
   if alone then
     self:keepRunningMiss(answer, claimed, actual, alone, index, pressedOn)
@@ -261,7 +261,7 @@ end
 ---passes decide which frame a decision hands back on.
 ---@param cpu StateBasedCpu
 ---@param decision SbDecision
-function Audit:ranked(cpu, decision)
+function Audit:onRanked(cpu, decision)
   local reading = decision.reading
   if cpu:outrunSinceTheRead(reading) or not Shadow.available(cpu.match) then
     return
@@ -272,8 +272,8 @@ function Audit:ranked(cpu, decision)
   -- A block's revealed panels are colourless to every plan made here until shown, so none of them is counted standing:
   -- those not shown when the board was read, frames before this copy, and those of a block that came down since.
   local hidden = {}
-  Claims.noteHiddenColors(cpu.stack, hidden)
-  for id in pairs(self.watch:factsOf(cpu, reading).hidden) do
+  Claims.collectHiddenColors(cpu.stack, hidden)
+  for id in pairs(self.watch:getReadingFacts(cpu, reading).hidden) do
     hidden[id] = true
   end
   -- A live plan is made with the cursor where it stands, and is audited from there: while the head of the queue is held
@@ -295,7 +295,7 @@ function Audit:ranked(cpu, decision)
         local actual, pressedOn = self:playOne(cpu, decision, answer, index, self.primed, at, quiet, hidden, cursorAgrees)
         if actual and not first then
           first, firstAnswer = actual, answer
-        elseif actual and ClaimAudit.outranks(actual, answer.swaps, first, firstAnswer.swaps) then
+        elseif actual and ClaimAudit.doesOutrank(actual, answer.swaps, first, firstAnswer.swaps) then
           self:keepOutranked(answer, actual, firstAnswer, first, index, pressedOn)
         end
       end

@@ -17,7 +17,7 @@ local MAX_FRAMES = 60 * 60 * 60
 local EVERY = 10
 
 ---Column heights of the coloured panels, the garbage panels on the board, the highest row holding garbage and how many rows hold it.
-local function heights(stack)
+local function getHeights(stack)
   local columns, garbage, garbageTop, garbageRows = {}, 0, 0, 0
   for col = 1, stack.width do
     columns[col] = 0
@@ -43,7 +43,7 @@ local function heights(stack)
 end
 
 ---The sender's staged garbage as the receiver's telegraph shows it: c<rows> for a chain (+ while it grows), w<width> for a combo, m for metal.
-local function telegraph(queue)
+local function describeTelegraph(queue)
   local parts = {}
   for i = #queue.stagedGarbage, 1, -1 do
     local garbage = queue.stagedGarbage[i]
@@ -71,7 +71,7 @@ local function telegraph(queue)
   return #parts > 0 and table.concat(parts, " ") or "-"
 end
 
-local function incoming(stack)
+local function describeIncoming(stack)
   local parts = {}
   local staged = stack.incomingGarbage.stagedGarbage
   for i = #staged, 1, -1 do
@@ -133,9 +133,9 @@ local function playReplay(path, name, out)
         local sender = match.stacks[3 - side]
         local tally = tallies[side]
         tallyInputs(tally, stack)
-        local columns, garbage, garbageTop, garbageRows = heights(stack)
-        local tele = telegraph(sender.outgoingGarbage)
-        local queue = incoming(stack)
+        local columns, garbage, garbageTop, garbageRows = getHeights(stack)
+        local tele = describeTelegraph(sender.outgoingGarbage)
+        local queue = describeIncoming(stack)
         local key = tele .. "|" .. queue .. "|" .. garbage .. "|" .. stack.chain_counter
         if key ~= last[side] or stack.clock % EVERY == 0 then
           last[side] = key
@@ -163,15 +163,15 @@ local function playReplay(path, name, out)
 end
 
 return function(bot)
-  local dir = bot:arg("dir")
-  local wanted = cpuRun.number(bot, "games", 100)
-  local pattern = bot:arg("match") or "L10%-.*%-L10%-VS"
+  local dir = bot:getArg("dir")
+  local wanted = cpuRun.getNumberArg(bot, "games", 100)
+  local pattern = bot:getArg("match") or "L10%-.*%-L10%-VS"
   assert(love.filesystem.mountFullPath(dir, MOUNT, "read"), "could not read " .. dir)
-  local out = assert(io.open(bot:arg("out"), "w"))
+  local out = assert(io.open(bot:getArg("out"), "w"))
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local names = {}
-    local listed = bot:arg("names")
+    local listed = bot:getArg("names")
     if listed then
       for line in io.lines(listed) do
         names[#names + 1] = line

@@ -4,13 +4,13 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  local entry = bot:arg("entry")
-  local scene = bot:arg("scene")
+  local entry = bot:getArg("entry")
+  local scene = bot:getArg("scene")
 
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, entry, scene)
   bot:wait(30)
-  bot:log("opened " .. tostring(bot:scene()) .. " from '" .. entry .. "', highlighted: " .. tostring(bot:selectedText()))
-  bot:shot(bot:scene())
+  bot:log("opened " .. tostring(bot:getSceneName()) .. " from '" .. entry .. "', highlighted: " .. tostring(bot:getSelectedEntryLabel()))
+  bot:takeShot(bot:getSceneName())
   bot:quit()
 end

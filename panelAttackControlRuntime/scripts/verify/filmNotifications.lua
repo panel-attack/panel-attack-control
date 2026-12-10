@@ -23,15 +23,13 @@ end
 
 ---@param bot ScriptBot
 local function copyStack(bot)
-  bot:keyDown("lctrl")
+  bot:sendKeyDown("lctrl")
   bot:wait(2)
   bot:tap("c", 2)
-  bot:keyUp("lctrl")
+  bot:sendKeyUp("lctrl")
 end
 
-local clips = {}
-
-function clips.screenshot(bot, film)
+local function filmScreenshot(bot, film)
   menus.toMainMenu(bot)
   film:start("Main menu")
   bot:wait(LEAD_FRAMES)
@@ -40,7 +38,7 @@ function clips.screenshot(bot, film)
   waitForNotificationsToLeave(bot)
 end
 
-function clips.copy(bot, film)
+local function filmCopy(bot, film)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
@@ -52,7 +50,7 @@ function clips.copy(bot, film)
   waitForNotificationsToLeave(bot)
 end
 
-function clips.stack(bot, film)
+local function filmStack(bot, film)
   menus.toMainMenu(bot)
   film:start("Main menu")
   bot:wait(LEAD_FRAMES)
@@ -65,16 +63,16 @@ function clips.stack(bot, film)
   waitForNotificationsToLeave(bot)
 end
 
-function clips.sceneChange(bot, film)
+local function filmSceneChange(bot, film)
   menus.toMainMenu(bot)
   -- the replays entry is highlighted before filming, as the main menu does not move along its rows on the film's clock
   local entry = "mm_replay_browser"
   if menus.isMainMenuNested() then
-    menus.backToHome(bot)
+    menus.goBackToHome(bot)
     entry = "menu_replays"
   end
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no " .. entry .. " entry, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no " .. entry .. " entry, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   film:start("Main menu")
   bot:wait(LEAD_FRAMES)
@@ -86,12 +84,19 @@ function clips.sceneChange(bot, film)
   waitForNotificationsToLeave(bot)
 end
 
+local clips = {
+  screenshot = filmScreenshot,
+  copy = filmCopy,
+  stack = filmStack,
+  sceneChange = filmSceneChange,
+}
+
 return function(bot)
-  local out = bot:arg("out")
+  local out = bot:getArg("out")
   if not out or out:sub(1, 1) ~= "/" then
     bot:fail("--out must be an absolute directory")
   end
-  local clip = clips[bot:arg("clip")]
+  local clip = clips[bot:getArg("clip")]
   if not clip then
     bot:fail("--clip must be screenshot, copy, stack or sceneChange")
   end
@@ -109,7 +114,7 @@ return function(bot)
       return
     end
     film.frame = film.frame + 1
-    bot:shot(string.format("%s/%05d.png", out, film.frame))
+    bot:takeShot(string.format("%s/%05d.png", out, film.frame))
     tsv:write(film.frame, "\t", film.caption, "\n")
     -- each shot leaves an 8 MB image the collector cannot see the size of
     if film.frame % GARBAGE_FRAMES == 0 then

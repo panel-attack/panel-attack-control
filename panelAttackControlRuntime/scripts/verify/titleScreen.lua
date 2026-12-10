@@ -14,7 +14,7 @@ return function(bot)
   bot:waitForScene("TitleScreenScene")
   bot:wait(60)
   for i = 1, 3 do
-    bot:shot("title-" .. i)
+    bot:takeShot("title-" .. i)
     bot:wait(30)
   end
   bot:tap("space", 10)

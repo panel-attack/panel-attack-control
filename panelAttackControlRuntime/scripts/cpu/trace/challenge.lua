@@ -21,13 +21,13 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 
 return function(bot)
-  local name, boards = bot:arg("cpu"), bot:arg("boards", "") ~= ""
-  local difficulty = cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
-  local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[cpuRun.number(bot, "stage", 1)]
-  local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 36000)
-  local where = cpuRun.number(bot, "where", 0)
-  local before, handover = bot:arg("before", ""), cpuRun.number(bot, "handover", 0)
-  quietLogging.quietly(function()
+  local name, boards = bot:getArg("cpu"), bot:getArg("boards", "") ~= ""
+  local difficulty = cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
+  local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[cpuRun.getNumberArg(bot, "stage", 1)]
+  local seed, maxFrames = cpuRun.getNumberArg(bot, "seed", 1), cpuRun.getNumberArg(bot, "frames", 36000)
+  local where = cpuRun.getNumberArg(bot, "where", 0)
+  local before, handover = bot:getArg("before", ""), cpuRun.getNumberArg(bot, "handover", 0)
+  quietLogging.runQuietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
@@ -82,7 +82,7 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)

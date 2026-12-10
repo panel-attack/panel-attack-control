@@ -10,8 +10,8 @@ local CpuSituations = require("common.tests.engine.CpuSituations")
 local situations = require("common.tests.engine.StateBasedCPUSituations")
 
 return function(bot)
-  local cpu, wanted, boards = bot:arg("cpu"), bot:arg("name"), bot:arg("boards", "") ~= ""
-  quietLogging.quietly(function()
+  local cpu, wanted, boards = bot:getArg("cpu"), bot:getArg("name"), bot:getArg("boards", "") ~= ""
+  quietLogging.runQuietly(function()
     for _, situation in ipairs(situations) do
       for _, variation in ipairs(CpuSituations.variations(situation)) do
         if variation.name == wanted then
@@ -25,7 +25,7 @@ return function(bot)
                 bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
               end
             end
-            local last = cpuWatch.lastDecision(brain)
+            local last = cpuWatch.getLastDecision(brain)
             if last and last ~= decision then
               decision = last
               bot:log(decision)

@@ -15,18 +15,18 @@ local CLAIM_FRAMES = 25
 ---@param bot ScriptBot
 ---@return table controls
 ---@return string name
-local function controlsFor(bot)
-  if bot:arg("pad") then
-    if not bot:padCanDrive("Swap1") then
-      bot:fail("--pad needs a connected controller with a saved Swap1 binding: " .. bot:stateSummary())
+local function makeControls(bot)
+  if bot:getArg("pad") then
+    if not bot:canPadDriveAction("Swap1") then
+      bot:fail("--pad needs a connected controller with a saved Swap1 binding: " .. bot:summarizeState())
     end
     -- a direction bound to a stick or hat cannot be sent as a button event, so it goes through the arrow
     -- keys instead and the check is reported as untested for the controller
     local arrows = {Down = "down", Right = "right", Left = "left"}
-    local function action(name)
+    local function makeActionPress(name)
       return function(frames)
-        if bot:padCanDrive(name) then
-          bot:padAction(name)
+        if bot:canPadDriveAction(name) then
+          bot:pressPadAction(name)
         else
           bot:log("the controller binds " .. name .. " to a stick or hat, so the " .. arrows[name] .. " arrow stands in")
           bot:press(arrows[name])
@@ -36,20 +36,20 @@ local function controlsFor(bot)
     end
     return {
       claim = function()
-        bot:padDown("Swap1")
+        bot:sendPadDown("Swap1")
         bot:wait(CLAIM_FRAMES)
-        bot:padUp("Swap1")
+        bot:sendPadUp("Swap1")
       end,
-      swap = action("Swap1"), down = action("Down"), right = action("Right"), left = action("Left"),
+      swap = makeActionPress("Swap1"), down = makeActionPress("Down"), right = makeActionPress("Right"), left = makeActionPress("Left"),
     }, "the controller"
   end
 
-  local keyboard = tonumber(bot:arg("keyboard", "1"))
+  local keyboard = tonumber(bot:getArg("keyboard", "1"))
   local keys = menus.PLAYER_KEYS[keyboard]
   if not keys then
-    bot:fail("--keyboard must be 1 or 2, not " .. tostring(bot:arg("keyboard")))
+    bot:fail("--keyboard must be 1 or 2, not " .. tostring(bot:getArg("keyboard")))
   end
-  local function key(name)
+  local function makeKeyPress(name)
     return function(frames)
       bot:tap(keys[name], frames or 15)
     end
@@ -58,13 +58,13 @@ local function controlsFor(bot)
     claim = function()
       bot:hold(keys.swap, 0.4)
     end,
-    swap = key("swap"), down = key("down"), right = key("right"), left = key("left"), backKey = keys.back,
+    swap = makeKeyPress("swap"), down = makeKeyPress("down"), right = makeKeyPress("right"), left = makeKeyPress("left"), backKey = keys.back,
   }, "keyboard " .. keyboard
 end
 
 -- Whether the local player still holds an input configuration and whether a battle room is still open
 ---@return string
-local function leftovers()
+local function describeLeftovers()
   return "battle room " .. tostring(GAME.battleRoom ~= nil) .. ", player holds "
       .. tostring(GAME.localPlayer.inputConfiguration and GAME.localPlayer.inputConfiguration.deviceType)
 end
@@ -80,7 +80,7 @@ local function claim(bot, controls)
     if not bot:waitForState(function(state)
       return state.overlayActive ~= true
     end, 120) then
-      bot:fail("the input device overlay stayed open: " .. bot:stateSummary())
+      bot:fail("the input device overlay stayed open: " .. bot:summarizeState())
     end
   end
 end
@@ -89,7 +89,7 @@ end
 ---@param bot ScriptBot
 ---@param controls table
 ---@return boolean started
-local function readyForStage(bot, controls)
+local function startStage(bot, controls)
   controls.swap()
   return bot:waitForState(function(state)
     return state.scene == "Game1pChallengeScene"
@@ -104,16 +104,16 @@ local function beatChallenge(bot, controls)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   claim(bot, controls)
 
-  while bot:scene() == "CharacterSelectChallengeScene" do
-    local stage = bot:state().challengeStage
-    if not readyForStage(bot, controls) then
-      bot:fail("could not ready into stage " .. tostring(stage) .. ": " .. bot:stateSummary())
+  while bot:getSceneName() == "CharacterSelectChallengeScene" do
+    local stage = bot:getState().challengeStage
+    if not startStage(bot, controls) then
+      bot:fail("could not ready into stage " .. tostring(stage) .. ": " .. bot:summarizeState())
     end
     challengeRuns.defeatOpponent(bot)
     if not bot:waitForState(function(state)
       return state.resultText ~= nil
     end, 600) then
-      bot:fail("stage " .. tostring(stage) .. " did not end after the opponent's health ran out: " .. bot:stateSummary())
+      bot:fail("stage " .. tostring(stage) .. " did not end after the opponent's health ran out: " .. bot:summarizeState())
     end
     bot:wait(70)
     controls.swap(10)
@@ -122,13 +122,13 @@ local function beatChallenge(bot, controls)
   bot:log("won every stage")
 
   bot:waitForScene("ChallengeModeRecapScene", 60)
-  bot:shot("recap")
+  bot:takeShot("recap")
   bot:wait(140)
   controls.swap(10)
   bot:waitForScene("MainMenuScene", 120)
   -- the shutdown runs once the transition to the main menu has finished, which the scene name runs ahead of
   bot:wait(30)
-  bot:log("after the recap: " .. leftovers())
+  bot:log("after the recap: " .. describeLeftovers())
 
   local ignore = {}
   for _, scene in ipairs(GAME.navigationStack.scenes) do
@@ -154,17 +154,17 @@ local function pickDifficulty(bot, controls, name)
     controls.swap()
     local opened = challengeRuns.isDifficultyOpen()
     bot:log(name .. " opens the difficulty: " .. tostring(opened))
-    bot:shot("difficulty-after-recap")
+    bot:takeShot("difficulty-after-recap")
     return opened
   end
   if not bot:selectEntry("difficulty", {exact = true}) then
-    bot:fail("no difficulty entry: " .. tostring(bot:selectedText()))
+    bot:fail("no difficulty entry: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  local difficulty = bot:entryValue()
+  local difficulty = bot:getSelectedEntryValue()
   controls.right()
-  local steps = bot:entryValue() ~= difficulty
+  local steps = bot:getSelectedEntryValue() ~= difficulty
   bot:log(name .. " steps the difficulty: " .. tostring(steps))
-  bot:shot("difficulty-after-recap")
+  bot:takeShot("difficulty-after-recap")
   if steps then
     controls.left()
   end
@@ -172,15 +172,15 @@ local function pickDifficulty(bot, controls, name)
 end
 
 return function(bot)
-  local controls, name = controlsFor(bot)
+  local controls, name = makeControls(bot)
   menus.toMainMenu(bot)
-  bot:log("before the challenge: " .. leftovers())
+  bot:log("before the challenge: " .. describeLeftovers())
   local released = beatChallenge(bot, controls)
 
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
-  local before = bot:selectedText()
+  local before = bot:getSelectedEntryLabel()
   controls.down()
-  local moves = bot:selectedText() ~= before
+  local moves = bot:getSelectedEntryLabel() ~= before
   bot:log(name .. " moves the selection: " .. tostring(moves))
 
   local picks = pickDifficulty(bot, controls, name)
@@ -188,26 +188,26 @@ return function(bot)
   -- a game with saved runs starts a run from its new game entry, one without from its one start entry
   local startEntry = GAME.challengeModeSave and "challenge_new_game" or "go_"
   if not bot:selectEntry(startEntry, {exact = true}) then
-    bot:fail("no " .. startEntry .. " entry: " .. tostring(bot:selectedText()))
+    bot:fail("no " .. startEntry .. " entry: " .. tostring(bot:getSelectedEntryLabel()))
   end
   controls.swap(60)
-  local opened = bot:scene() == "CharacterSelectChallengeScene"
-  bot:log(name .. " on " .. startEntry .. " opens a new challenge: " .. tostring(opened) .. ", now in " .. tostring(bot:scene()))
+  local opened = bot:getSceneName() == "CharacterSelectChallengeScene"
+  bot:log(name .. " on " .. startEntry .. " opens a new challenge: " .. tostring(opened) .. ", now in " .. tostring(bot:getSceneName()))
 
   local readied = false
   if opened then
     claim(bot, controls)
-    readied = readyForStage(bot, controls)
-    bot:log(name .. " readies into the new challenge's first stage: " .. tostring(readied) .. ", " .. bot:stateSummary())
+    readied = startStage(bot, controls)
+    bot:log(name .. " readies into the new challenge's first stage: " .. tostring(readied) .. ", " .. bot:summarizeState())
     if not readied then
-      bot:shot("stuck-in-character-select")
+      bot:takeShot("stuck-in-character-select")
     end
   end
 
   if not (released and moves and picks and opened and readied) then
     bot:fail("after finishing a challenge " .. name .. ": released " .. tostring(released) .. ", moves "
              .. tostring(moves) .. ", picks the difficulty " .. tostring(picks) .. ", opens a challenge "
-             .. tostring(opened) .. ", readies " .. tostring(readied) .. "; " .. leftovers())
+             .. tostring(opened) .. ", readies " .. tostring(readied) .. "; " .. describeLeftovers())
   end
   -- escape on the frame the stage scene is pushed does not reach its pause check yet
   menus.checkClockRuns(bot)

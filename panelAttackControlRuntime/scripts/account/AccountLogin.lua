@@ -9,7 +9,7 @@ local NAME_LENGTH_LIMIT = 16
 -- accept it. A name another account already holds is only known to the server.
 ---@param name string
 ---@return string? problem
-function AccountLogin.nameProblem(name)
+function AccountLogin.findNameProblem(name)
   if name == "" then
     return "Name cannot be blank"
   elseif name:lower() == "anonymous" then

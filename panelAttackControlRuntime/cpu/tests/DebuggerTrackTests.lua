@@ -108,13 +108,13 @@ local function assertSeeksMatchStraightRuns(track, label, count)
     end
   end
   table.sort(unique)
-  local expected = straightStates(track:recording().replay, unique)
+  local expected = straightStates(track:getRecording().replay, unique)
   assert(difference(expected[0], expected[last], "state"), label .. ": the first and last frames differ, so a match means something")
   local started = love.timer.getTime()
   for _, frame in ipairs(order) do
     track:seek(frame)
     assert(track.frame == frame, label .. ": the track is on frame " .. track.frame .. " after seeking " .. frame)
-    local found = difference(Recorder.capture(track:clientMatch().engine), expected[frame], "state")
+    local found = difference(Recorder.capture(track:getClientMatch().engine), expected[frame], "state")
     assert(not found, label .. ": frame " .. frame .. " differs from a straight run at " .. tostring(found))
   end
   logger.info(string.format("%s: %d seeks over %d frames match straight runs, %.2fms a seek", label, #order, last,
@@ -122,7 +122,7 @@ local function assertSeeksMatchStraightRuns(track, label, count)
 end
 
 local function testARecordedMissionSeeksToAnyFrame()
-  local puzzle = HeadlessMission.all()[1].puzzle
+  local puzzle = HeadlessMission.loadGameMissions()[1].puzzle
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
   match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   local spec = {name = "Working copy", seats = {"working"}}
@@ -131,7 +131,7 @@ local function testARecordedMissionSeeksToAnyFrame()
   assert(track.status == "ready", "the mission recording is " .. track.status .. ": " .. tostring(track.failure))
   assert(track.result and (track.result.outcome == "solved" or track.result.outcome == "lost"), "a puzzle is solved or lost")
   assert(track.frameCount == track.recordedFrames and track.recordedFrames > 0)
-  assert(#track:recording().keyframes == math.floor(track.recordedFrames / Recorder.KEYFRAME_INTERVAL) + 1,
+  assert(#track:getRecording().keyframes == math.floor(track.recordedFrames / Recorder.KEYFRAME_INTERVAL) + 1,
          "a keyframe every " .. Recorder.KEYFRAME_INTERVAL .. " frames")
   assertSeeksMatchStraightRuns(track, "mission", 40)
 end
@@ -183,7 +183,7 @@ local function testAnOnlineReplayPlaysToItsRecordedWinnerAndSeeks()
 end
 
 local function testSeekingClampsToWhatIsRecorded()
-  local puzzle = HeadlessMission.all()[2].puzzle
+  local puzzle = HeadlessMission.loadGameMissions()[2].puzzle
   local match = Match(puzzle:toPanelSource(false), puzzle:toGameMode().matchRules)
   match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
   local spec = {name = "Working copy", seats = {"working"}}
@@ -202,18 +202,18 @@ local function testAChallengeStageWithItsChallengerPlaysBack()
   local track = Track(spec, Recorder(spec, item.buildMatch(spec), nil, WORKING))
   track:update(0)
   track:seek(1)
-  assert(track:clientMatch(), "no playback: " .. tostring(track.playbackFailure))
-  assert(#track:clientMatch().stacks == 2, "the stage plays with its challenger")
+  assert(track:getClientMatch(), "no playback: " .. tostring(track.playbackFailure))
+  assert(#track:getClientMatch().stacks == 2, "the stage plays with its challenger")
 end
 
 local function testAPlanIsTheLatestAtOrBeforeTheFrame()
   local track = Track({name = "t", seats = {"working"}}, Recorder({name = "t", seats = {"working"}}, {match = {}}, nil, WORKING))
   track.source.recording.plans[1] = {{frame = 3}, {frame = 10}, {frame = 40}}
-  assert(track:planAt(2, 1) == nil)
-  assert(track:planAt(3, 1).frame == 3)
-  assert(track:planAt(39, 1).frame == 10)
-  assert(track:planAt(4000, 1).frame == 40)
-  assert(track:planAt(10, 2) == nil)
+  assert(track:findPlanAt(2, 1) == nil)
+  assert(track:findPlanAt(3, 1).frame == 3)
+  assert(track:findPlanAt(39, 1).frame == 10)
+  assert(track:findPlanAt(4000, 1).frame == 40)
+  assert(track:findPlanAt(10, 2) == nil)
 end
 
 testAPlanIsTheLatestAtOrBeforeTheFrame()

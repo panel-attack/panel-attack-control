@@ -32,7 +32,7 @@ end
 ---@param glyphState string
 ---@return integer shownHints
 ---@return boolean isEveryGlyphInState
-local function shownHintsIn(bar, glyphState)
+local function countShownHints(bar, glyphState)
   local shown, isEveryGlyphInState = 0, true
   for _, hint in ipairs(bar.hints) do
     if hint.isVisible then
@@ -68,9 +68,9 @@ return function(bot)
     -- what a joystick's release does to the button's key
     inputManager.allKeys.isUp[CONTROLLER .. "9"] = 1
     bot:wait(SETTLE_FRAMES)
-    bot:shot("controller")
+    bot:takeShot("controller")
     bot:log("obs settings after a controller's button: " .. describe(bar))
-    local shown, isController = shownHintsIn(bar, "controllerButton")
+    local shown, isController = countShownHints(bar, "controllerButton")
     if bar:getCurrentDrawState() ~= "default" or shown ~= 2 or not isController then
       bot:fail("after a controller's button the bar should name its back and open buttons: " .. describe(bar))
     end
@@ -85,18 +85,18 @@ return function(bot)
   end
 
   bot:tap("down", SETTLE_FRAMES)
-  bot:shot("keyboard")
+  bot:takeShot("keyboard")
   bot:log("obs settings after a key: " .. describe(bar))
-  local shown, isKeys = shownHintsIn(bar, "keycap")
+  local shown, isKeys = countShownHints(bar, "keycap")
   if bar:getCurrentDrawState() ~= "default" or shown ~= 2 or not isKeys then
     bot:fail("after a key the bar should name the keys for back and open: " .. describe(bar))
   end
 
   love.event.push("mousemoved", 200, 200, 5, 5, false)
   bot:wait(SETTLE_FRAMES)
-  bot:shot("mouse")
+  bot:takeShot("mouse")
   bot:log("obs settings after the mouse moved: " .. describe(bar))
-  shown = shownHintsIn(bar, "keycap")
+  shown = countShownHints(bar, "keycap")
   if bar:getCurrentDrawState() ~= "hidden" or shown ~= 0 then
     bot:fail("after the mouse the bar should hide: " .. describe(bar))
   end

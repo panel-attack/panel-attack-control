@@ -26,7 +26,7 @@ local MAX_FRAMES = 3600
 ---A directory name that survives being a directory name.
 ---@param name string
 ---@return string
-function cpuFilm.slug(name)
+function cpuFilm.toSlug(name)
   return (name:gsub("puzzle_set_name_", ""):gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", ""))
 end
 
@@ -53,7 +53,7 @@ end
 ---step that produces a confident wrong answer.
 ---@param stack table
 ---@return string
-local function boardText(stack)
+local function describeBoard(stack)
   local lines = {}
   for row = stack.height, 1, -1 do
     local cells, occupied = "", false
@@ -88,7 +88,7 @@ end
 ---@return string inputs one character per frame
 ---@return MissionAttempt attempt
 ---@return string[] decisions the board and cursor at every frame a swap went in
-local function playedBy(mission, makeDriver)
+local function recordAttempt(mission, makeDriver)
   local pressed, decisions = {}, {}
   local attempt = HeadlessMission.attempt(mission.puzzle, function(match, stack)
     -- The version is a computer player now, driven by the match rather than pumped by a loop here,
@@ -103,7 +103,7 @@ local function playedBy(mission, makeDriver)
       if bits and bits[2] then
         decisions[#decisions + 1] = string.format("frame %d  swap row %d col %d-%d\n%s",
                                                   #pressed, stack.cur_row, stack.cur_col,
-                                                  stack.cur_col + 1, boardText(stack))
+                                                  stack.cur_col + 1, describeBoard(stack))
       end
 
       return input
@@ -120,11 +120,11 @@ end
 ---@param mission {name: string, puzzle: table}
 ---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@return table filmed {mission, directory, frames, swaps, attempt}
-local function filmOne(id, mission, withMultibar)
-  local inputs, attempt, decisions = playedBy(mission, function(match, stack)
-    return HeadlessMission.playerFor(id, match, stack)
+local function filmMission(id, mission, withMultibar)
+  local inputs, attempt, decisions = recordAttempt(mission, function(match, stack)
+    return HeadlessMission.loadPlayer(id, match, stack)
   end)
-  local directory = "cpuFilm/" .. cpuFilm.slug(mission.name) .. "/" .. id
+  local directory = "cpuFilm/" .. cpuFilm.toSlug(mission.name) .. "/" .. id
   local frames = puzzleCapture.film(mission.puzzle, inputs, directory, withMultibar)
   love.filesystem.write(directory .. "/decisions.txt",
                         mission.name .. " played by " .. id .. "\n\n"
@@ -134,15 +134,15 @@ local function filmOne(id, mission, withMultibar)
   -- rather than worked out. It is written once and left alone on later runs: it cannot change,
   -- and refilming it is most of the time this takes.
   -- With the multibar it is a different picture, kept beside the one without.
-  local solutionInto = "cpuFilm/" .. cpuFilm.slug(mission.name) .. (withMultibar and "/solutionWithMultibar" or "/solution")
+  local solutionInto = "cpuFilm/" .. cpuFilm.toSlug(mission.name) .. (withMultibar and "/solutionWithMultibar" or "/solution")
   local solved = mission.puzzle.solution
   if solved and not love.filesystem.getInfo(solutionInto) then
     local line = InputCompression.decompressInputString2(solved)
     puzzleCapture.film(mission.puzzle, line, solutionInto, withMultibar)
     -- The recorded line put through the same reporting, so the two can be read against each
     -- other in one format instead of two.
-    local _, _, played = playedBy(mission, function(_, stack)
-      return HeadlessMission.solutionPlayer(mission.puzzle, stack)
+    local _, _, played = recordAttempt(mission, function(_, stack)
+      return HeadlessMission.newSolutionPlayer(mission.puzzle, stack)
     end)
     love.filesystem.write(solutionInto .. "/decisions.txt",
                           mission.name .. " played by the recording\n\n"
@@ -160,9 +160,9 @@ end
 ---@return table[] filmed each {mission, directory, frames, swaps, attempt}
 function cpuFilm.run(id, fragment, withMultibar)
   local filmed = {}
-  for _, mission in ipairs(cpuRun.everyMission()) do
+  for _, mission in ipairs(cpuRun.loadEveryMission()) do
     if mission.name == fragment or mission.name:find(fragment, 1, true) then
-      filmed[#filmed + 1] = filmOne(id, mission, withMultibar)
+      filmed[#filmed + 1] = filmMission(id, mission, withMultibar)
     end
   end
 
@@ -177,7 +177,7 @@ end
 ---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@return table[] filmed the one {mission, directory, frames, swaps, attempt}
 function cpuFilm.runPuzzle(id, name, puzzle, withMultibar)
-  return {filmOne(id, {name = name, puzzle = puzzle}, withMultibar)}
+  return {filmMission(id, {name = name, puzzle = puzzle}, withMultibar)}
 end
 
 return cpuFilm

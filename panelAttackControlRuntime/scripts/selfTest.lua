@@ -26,9 +26,9 @@ local function findTestModules(folders)
 end
 
 return function(bot)
-  local filter = bot:arg("filter")
+  local filter = bot:getArg("filter")
   local folders = {unpack(TEST_FOLDERS)}
-  if not bot:arg("withoutCpu") then
+  if not bot:getArg("withoutCpu") then
     for _, folder in ipairs(CPU_TEST_FOLDERS) do
       folders[#folders + 1] = folder
     end

@@ -8,7 +8,7 @@ local loveSaveRoot = require("tools.panelAttackControlRuntime.loveSaveRoot")
 
 local Versus = {}
 
--- how many of the keep test's seeds the tree lists, from cpuRun.seed(1) on as cpu/tournament plays them: a keep
+-- how many of the keep test's seeds the tree lists, from cpuRun.getSeed(1) on as cpu/tournament plays them: a keep
 -- decision is measured on 480 or more, so every game it played can be opened
 Versus.KEEP_SEEDS = 480
 -- keep seeds are listed in pages of this many
@@ -16,7 +16,7 @@ Versus.KEEP_PAGE = 60
 
 -- The league's results folder, where each series is results/<champion>-vs-<contender>.lua
 ---@return string
-function Versus.resultsDir()
+function Versus.getResultsDir()
   local fromEnvironment = os.getenv("CPU_LEAGUE_RESULTS")
   if fromEnvironment and #fromEnvironment > 0 then
     return fromEnvironment
@@ -30,7 +30,7 @@ end
 ---@param maxFrames integer
 ---@return MatchSetup
 local function buildBattle(seed, spec, maxFrames)
-  local match, stacks = Setups.generated(GameModes.IDs.TWO_PLAYER_VS, seed, Setups.LEVEL, spec)
+  local match, stacks = Setups.buildGeneratedMatch(GameModes.IDs.TWO_PLAYER_VS, seed, Setups.LEVEL, spec)
   match:addTarget(stacks[1], stacks[2])
   match:addTarget(stacks[2], stacks[1])
   return {match = match, seed = seed, level = Setups.LEVEL, maxFrames = maxFrames}
@@ -42,8 +42,8 @@ end
 ---@return TreeNode
 local function keepLeaf(pageId, index, start)
   local id = pageId .. "/" .. index
-  local seed = cpuRun.seed(start + index)
-  local champion = Setups.championName()
+  local seed = cpuRun.getSeed(start + index)
+  local champion = Setups.getChampionName()
   local item = {
     kind = "versus",
     id = id,
@@ -94,7 +94,7 @@ end
 -- The hill climb's seed log, where every keep test's --start is drawn: HILLCLIMB_SEEDS, which panelAttackControl
 -- sets to its own neighbour unless already set
 ---@return string
-function Versus.seedLogPath()
+function Versus.getSeedLogPath()
   return os.getenv("HILLCLIMB_SEEDS") or ""
 end
 
@@ -102,7 +102,7 @@ end
 ---@return {purpose: string, start: integer, count: integer}[]
 function Versus.keepDraws()
   local draws = {}
-  local file = io.open(Versus.seedLogPath(), "r")
+  local file = io.open(Versus.getSeedLogPath(), "r")
   if not file then
     return draws
   end
@@ -139,9 +139,9 @@ end
 
 -- The series files in the results folder, by name
 ---@return string[]
-local function seriesFiles()
+local function listSeriesFiles()
   local names = {}
-  local listing = io.popen('ls "' .. Versus.resultsDir() .. '" 2>/dev/null')
+  local listing = io.popen('ls "' .. Versus.getResultsDir() .. '" 2>/dev/null')
   if not listing then
     return names
   end
@@ -161,7 +161,7 @@ end
 ---@param number integer
 ---@param game table {seed, championSeat, winner}
 ---@return TreeNode
-local function seriesGameLeaf(seriesName, path, record, number, game)
+local function newSeriesGameLeaf(seriesName, path, record, number, game)
   local id = string.format("versus/series/%s/%d", seriesName, number)
   local left, right = record.champion, record.contender
   if game.championSeat == "right" then
@@ -185,8 +185,8 @@ end
 
 ---@param name string file name
 ---@return TreeNode?
-local function seriesNode(name)
-  local path = Versus.resultsDir() .. "/" .. name
+local function loadSeriesNode(name)
+  local path = Versus.getResultsDir() .. "/" .. name
   local record = Versus.readSeries(path)
   if not record or not record.champion or not record.contender then
     return nil
@@ -212,7 +212,7 @@ local function seriesNode(name)
       table.sort(numbers)
       local nodes = {}
       for _, number in ipairs(numbers) do
-        nodes[#nodes + 1] = seriesGameLeaf(seriesName, path, record, number, record.games[number])
+        nodes[#nodes + 1] = newSeriesGameLeaf(seriesName, path, record, number, record.games[number])
       end
       return nodes
     end,
@@ -221,7 +221,7 @@ end
 
 -- The "versus" node
 ---@return TreeNode
-function Versus.node()
+function Versus.newRootNode()
   return {
     id = "versus",
     label = "Vs battle",
@@ -251,8 +251,8 @@ function Versus.node()
           label = "League series",
           children = function()
             local nodes = {}
-            for _, name in ipairs(seriesFiles()) do
-              local node = seriesNode(name)
+            for _, name in ipairs(listSeriesFiles()) do
+              local node = loadSeriesNode(name)
               if node then
                 nodes[#nodes + 1] = node
               else

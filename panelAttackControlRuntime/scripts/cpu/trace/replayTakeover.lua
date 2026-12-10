@@ -32,13 +32,13 @@ local function readReplay(bot, path)
   return text
 end
 
-local function status(stack)
+local function describeStack(stack)
   return string.format("clock %d  stop %d  pre-stop %d  shake %d  health %d  chain %d  cursor r%d c%d", stack.clock, stack.stop_time,
     stack.pre_stop_time or 0, stack.shake_time, stack.health or 0, stack.chain_counter or 0, stack.cur_row, stack.cur_col)
 end
 
 -- The first clock after the takeover the CPU pressed something other than the replay did, or how far they agree.
-local function divergence(recorded, played, from)
+local function describeDivergence(recorded, played, from)
   local last = from
   for at = from + 1, #played do
     if recorded[at] == nil then
@@ -55,16 +55,16 @@ local function divergence(recorded, played, from)
 end
 
 return function(bot)
-  local path = bot:arg("replay")
-  local frame = cpuRun.number(bot, "frame", 0)
-  local index = cpuRun.number(bot, "player", 1)
-  local maxFrames = cpuRun.number(bot, "frames", 600)
-  local name = bot:arg("cpu")
-  local where = cpuRun.number(bot, "where", 0)
-  local restart = bot:arg("restart")
-  local spent = bot:arg("spent") or restart
+  local path = bot:getArg("replay")
+  local frame = cpuRun.getNumberArg(bot, "frame", 0)
+  local index = cpuRun.getNumberArg(bot, "player", 1)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 600)
+  local name = bot:getArg("cpu")
+  local where = cpuRun.getNumberArg(bot, "where", 0)
+  local restart = bot:getArg("restart")
+  local spent = bot:getArg("spent") or restart
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local data = json.decode(readReplay(bot, path))
     local replay = data and ReplayV3.createFromTable(data, true)
     if not replay then
@@ -108,7 +108,7 @@ return function(bot)
     for _ = 1, maxFrames do
       local now = picture(stack, {rowDigits = 2})
       if now ~= previous then
-        bot:log(status(stack) .. string.format("  decisions %d  queued %d  input %s", brain.decisions or -1, #(brain.plannedInputs or {}),
+        bot:log(describeStack(stack) .. string.format("  decisions %d  queued %d  input %s", brain.decisions or -1, #(brain.plannedInputs or {}),
           tostring(stack.confirmedInput[stack.clock])) .. "\n" .. now)
         previous = now
       end
@@ -132,14 +132,14 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left or -1, tostring(brain.mode), plan.description))
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)
       end
     end
-    bot:log(status(stack))
-    bot:log(divergence(recorded, stack.confirmedInput, frame))
+    bot:log(describeStack(stack))
+    bot:log(describeDivergence(recorded, stack.confirmedInput, frame))
     local lines = {}
     for i, each in ipairs(match.stacks) do
       lines[#lines + 1] = string.format("stack %d: game over clock %d", i, each.game_over_clock or -1)

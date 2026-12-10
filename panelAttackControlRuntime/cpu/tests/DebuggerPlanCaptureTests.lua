@@ -111,7 +111,7 @@ local function recordsEveryDecisionAndItsRoute()
       withSwaps = withSwaps + 1
     end
     if plan.expectedBoard then
-      local rows = PlanOverlay.rowsOf(plan.expectedBoard)
+      local rows = PlanOverlay.parseSnapshotRows(plan.expectedBoard)
       assert(#rows >= 12 and #rows[1].colors == 6 and #rows[1].clearing == 6, "the expected board is a whole snapshot")
     end
   end
@@ -119,7 +119,7 @@ local function recordsEveryDecisionAndItsRoute()
   assert(withSwaps > 0, "routes carry swaps")
   assert(swapsChecked > 0 and swapsMissed == 0, string.format("every swap made was routed on its frame and cell: %d made as routed, %d not",
                                                                swapsChecked, swapsMissed) .. "\n" .. table.concat(missed, "\n"))
-  local lines = PlanOverlay.linesOf(plans[1])
+  local lines = PlanOverlay.buildPanelLines(plans[1])
   assert(#lines >= 5 and string.find(lines[2], "Mode", 1, true), "the panel names the mode")
 
   return string.format("bridge#1 won at frame %d: %d plans captured over %d frames, %d decided, %d swaps made as routed, "
@@ -169,7 +169,7 @@ end
 
 local function snapshotsAPooledBoard()
   local board = {height = 2, width = 2, cells = {{{color = 1}, {color = 2, matching = true}}, {{color = 0}, {isGarbage = true, color = 9}}}}
-  assert(PlanCapture.snapshotOf(board) == "0#/12|../.c", "rows top first, then the clearing marks")
+  assert(PlanCapture.toSnapshot(board) == "0#/12|../.c", "rows top first, then the clearing marks")
 end
 
 local function outlinesEachGarbageBlock()
@@ -181,7 +181,7 @@ local function outlinesEachGarbageBlock()
     {garbage("a"), garbage("a"), garbage("a")},
     {{color = 1}, garbage("m", true), garbage("m", true)},
   }}
-  local blocks = PlanCapture.blocksOf(board)
+  local blocks = PlanCapture.listBlocks(board)
   table.sort(blocks, function(a, b) return a.top < b.top end)
   assert(#blocks == 2, "one outline per block, got " .. #blocks)
   local metal, wide = blocks[1], blocks[2]
@@ -204,7 +204,7 @@ local function carriedOverPlanListsTheRankingItCameFrom()
     {name = "matches plan", moves = 2, garbage = 0, chain = 1, combo = 3, reason = "less garbage"},
   }}
   local carried = {frame = 219, seat = 1, decided = false, mode = "attack", alternatives = {}, route = {}}
-  local lines = PlanOverlay.linesOf(carried, decision)
+  local lines = PlanOverlay.buildPanelLines(carried, decision)
   assert(containsLine(lines, "Ranked at frame 189"), "names the decision the plan came from")
   assert(containsLine(lines, "*1. chain plan"), "stars the plan picked then")
   assert(containsLine(lines, "less garbage"), "keeps why the others were passed over")
@@ -212,7 +212,7 @@ end
 
 local function aCpuThatNeverRanksSaysSo()
   local carried = {frame = 219, seat = 1, decided = false, mode = "attack", alternatives = {}, route = {}}
-  assert(containsLine(PlanOverlay.linesOf(carried, nil), "does not report its ranking"), "says the CPU gives no ranking")
+  assert(containsLine(PlanOverlay.buildPanelLines(carried, nil), "does not report its ranking"), "says the CPU gives no ranking")
 end
 
 local function eachRankedPlanCarriesItsSwapsAndBoard()
@@ -235,7 +235,7 @@ end
 
 local function previewingARankedPlanShowsItsSwapsAndBoard()
   local alternative = {name = "slide", swaps = {{row = 1, col = 1}}, expectedBoard = "1|.", expectedBlocks = {}}
-  local preview = PlanOverlay.previewOf(alternative, {frame = 189, seat = 1})
+  local preview = PlanOverlay.toPreview(alternative, {frame = 189, seat = 1})
   assert(preview.frame == 189 and preview.route.swaps[1].col == 1, "arrows of the previewed plan, from its decision's frame")
   assert(preview.expectedBoard == "1|." and preview.expectedBlocks == alternative.expectedBlocks, "the previewed plan's board")
 end
@@ -245,7 +245,7 @@ local function rankedLinesSayWhichPlanTheyBelongTo()
     {name = "chain plan", moves = 5, garbage = 12, chain = 2, combo = 0, picked = true},
     {name = "matches plan", moves = 2, garbage = 0, chain = 1, combo = 3, reason = "less garbage"},
   }}
-  local lines, owners = PlanOverlay.linesOf({frame = 219, decided = false, route = {}}, decision)
+  local lines, owners = PlanOverlay.buildPanelLines({frame = 219, decided = false, route = {}}, decision)
   for index, line in ipairs(lines) do
     if string.find(line, "chain plan", 1, true) then
       assert(owners[index] == 1, "the first plan's line")
@@ -268,7 +268,7 @@ local function aDecisionThatPicksNothingHasNoPlanOrBoard()
   cpu.mode = "defendConserve"
   local later = PlanCapture.capture(cpu, stack, 101, 1)
   assert(later.noPlan and later.expectedBoard == nil, "still no plan while the board is the stale one")
-  assert(string.find(table.concat(PlanOverlay.linesOf(plan), "\n"), "No plan", 1, true), "the panel says there is no plan")
+  assert(string.find(table.concat(PlanOverlay.buildPanelLines(plan), "\n"), "No plan", 1, true), "the panel says there is no plan")
 end
 
 local function aPlanDecidedWhileTheQueueIsPressingKeepsItsBoard()
@@ -284,15 +284,15 @@ end
 local function revealedPanelsKeepTheirColours()
   local board = {height = 1, width = 3, cells = {{{isGarbage = true, color = 3, block = "a"}, {isGarbage = true, color = 9, block = "a"},
                                                    {isGarbage = true, color = 5, block = "a"}}}}
-  assert(PlanCapture.snapshotOf(board) == "3#5|...", tostring(PlanCapture.snapshotOf(board)))
-  assert(#PlanCapture.blocksOf(board) == 1 and PlanCapture.blocksOf(board)[1].width == 3, "the revealed cells are still the block's")
+  assert(PlanCapture.toSnapshot(board) == "3#5|...", tostring(PlanCapture.toSnapshot(board)))
+  assert(#PlanCapture.listBlocks(board) == 1 and PlanCapture.listBlocks(board)[1].width == 3, "the revealed cells are still the block's")
 end
 
 -- a queued plan's length counts its waits as well as its presses, and is the length on the plan's own frame
 local function aQueuedPlanSaysTheFramesItHadLeftOnItsFrame()
   local plan = {frame = 15, decided = true, route = {}, queued = {{description = "matches plan (r1 c2->1)", left = 104}}}
 
-  local lines = PlanOverlay.linesOf(plan)
+  local lines = PlanOverlay.buildPanelLines(plan)
 
   assert(containsLine(lines, "queued (104 frames left at frame 15): matches plan (r1 c2->1)"), table.concat(lines, "\n"))
 end
@@ -368,7 +368,7 @@ local function plansCutBeforeTheRankingAreListedWithWhy()
   local cut = plan.alternatives[2]
   assert(cut and cut.name == "level" and cut.cut == "garbage is converting" and not cut.picked, "the cut plan is kept with why")
   assert(#cut.swaps == 1, "a cut plan can be previewed like a ranked one")
-  local lines, owners, styles = PlanOverlay.linesOf(plan)
+  local lines, owners, styles = PlanOverlay.buildPanelLines(plan)
   local heading, reason
   for index, line in ipairs(lines) do
     if string.find(line, "Cut before ranking", 1, true) then
@@ -394,7 +394,7 @@ local function thePlanPanelFlowsAroundTheBoardItClaims()
   end
   local lines = {"beside", "also beside", "below", "still below", "last"}
   local styles = {"title", "fact", "fact", "fact", "fact"}
-  local placed = PlanOverlay.layoutOf(lines, styles, 0, 0, 300, 6 + 14 * 4, {width = 100, bottom = 28}, wrap)
+  local placed = PlanOverlay.placeLines(lines, styles, 0, 0, 300, 6 + 14 * 4, {width = 100, bottom = 28}, wrap)
   assert(placed[1].x == 100 and placed[1].width == 200, "the first line is beside the board")
   assert(placed[2].x == 100 and placed[2].top == 20, "so is the next one down")
   assert(placed[3].x == 0 and placed[3].width == 300, "a line starting below the board takes the whole width")
@@ -415,7 +415,7 @@ local function aDecisionSaysWhyItIsInItsMode()
                                            reading = {rankMode = "attack", modeWhy = why, live = false}})
   local plan = PlanCapture.capture(cpu, stack, 383, 1)
   assert(plan.mode == "attack", "the mode is the ranking's, not the stance's, got " .. tostring(plan.mode))
-  assert(containsLine(PlanOverlay.linesOf(plan), "Why attack: " .. why .. " (read on frame 350)"),
+  assert(containsLine(PlanOverlay.buildPanelLines(plan), "Why attack: " .. why .. " (read on frame 350)"),
          "the panel says why the board is in its mode and when that was read")
 end
 
@@ -424,8 +424,8 @@ local function aProjectedBoardSaysStandingStillIsNotOffered()
   local projected = observedDecision({ranked = {reach}, pick = {answer = reach}, reading = {rankMode = "defend", live = false}})
   local live = observedDecision({ranked = {reach}, pick = {answer = reach}, reading = {rankMode = "defend", live = true}})
   local note = "Standing still is offered only on the live board"
-  assert(containsLine(PlanOverlay.linesOf(projected), note), "a plan made past the queue says standing still was not on offer")
-  assert(not containsLine(PlanOverlay.linesOf(live), note), "a live decision does not")
+  assert(containsLine(PlanOverlay.buildPanelLines(projected), note), "a plan made past the queue says standing still was not on offer")
+  assert(not containsLine(PlanOverlay.buildPanelLines(live), note), "a live decision does not")
 end
 
 -- Each ranked plan in a training game says how long it leaves the stack at the least and the frame that runs out on,
@@ -479,7 +479,7 @@ local function aRankedPlanShowsHowLongItLasts()
     {name = "matches plan", moves = 2, garbage = 0, chain = 1, combo = 3, lasts = 9, diesOn = 198, diesPressing = true},
     {name = "raise plan", moves = 1, garbage = 0, chain = 0, combo = 0},
   }}
-  local lines = PlanOverlay.linesOf(decision)
+  local lines = PlanOverlay.buildPanelLines(decision)
   assert(containsLine(lines, "lasts 140, dies on 329"), "a plan's least time left and the frame it runs out on")
   assert(containsLine(lines, "dies pressing, on 198"), "a plan that tops out before its last press says so")
   assert(not containsLine(lines, "raise plan  1 move  0 / 0 / 0  lasts"), "a plan with no count says nothing of it")

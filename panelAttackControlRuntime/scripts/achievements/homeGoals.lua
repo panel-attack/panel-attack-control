@@ -4,11 +4,12 @@
 --- was replaced in the pane by a new one at the end. Then records a best toward a goal any mode can do, checks it is
 --- marked partly done with its best in a badge, opens it and checks Single Player opened and the pane was left, checks
 --- back returns into the pane on that goal, and opens a goal of one mode and checks that mode's scene opened. Needs a checkout whose main menu has the Goals row.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local AchievementGoalLevels = require("client.src.achievements.AchievementGoalLevels")
 
 ---@return table
-local function menuScreen()
+local function getMenuScreen()
   local scenes = GAME.navigationStack.scenes
   return scenes[#scenes].menuScreen
 end
@@ -17,10 +18,10 @@ end
 ---@return MenuLevelRow
 local function selectGoals(bot)
   if not bot:selectEntry("menu_goals", {exact = true}) then
-    bot:fail("Home has no Goals row, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("Home has no Goals row, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:wait(10)
-  local row = menuScreen():getCurrentLevel().rows[menuScreen().listWithPreview.menu.selectedIndex]
+  local row = getMenuScreen():getCurrentLevel().rows[getMenuScreen().listWithPreview.menu.selectedIndex]
   if not row.pane then
     bot:fail("the Goals row has no pane of goals")
   end
@@ -50,21 +51,21 @@ end
 return function(bot)
   menus.toMainMenu(bot)
   local goalsRow = selectGoals(bot)
-  local list = menuScreen().listWithPreview
+  local list = getMenuScreen().listWithPreview
   bot:log("pane shows " .. #list.paneMenu.menuItems .. " of " .. #goalsRow.pane.rows .. " goals")
   if not list.paneMenu.isVisible or #list.paneMenu.menuItems ~= #goalsRow.pane.rows then
     bot:fail("the Goals row's pane does not list the goals")
   end
   logRows(bot, goalsRow.pane.rows)
-  bot:shot("home-goals")
+  bot:takeShot("home-goals")
 
   local slot = GAME.achievements.progress.homeSlots[2]
   local doneTitle = GAME.achievements.catalog.rowsById[slot.id].text
   GAME.achievements.progress:unlock(slot.id, os.time(), "endless")
-  GAME.navigationStack.scenes[#GAME.navigationStack.scenes]:refresh()
+  gameState.getTopScene():refresh()
   goalsRow = selectGoals(bot)
   bot:tap("z", 20)
-  if not menus.isPaneEntered(list) or #menuScreen().levels ~= 1 then
+  if not menus.isPaneEntered(list) or #getMenuScreen().levels ~= 1 then
     bot:fail("open on Goals did not enter its pane")
   end
   logRows(bot, goalsRow.pane.rows)
@@ -78,7 +79,7 @@ return function(bot)
     bot:fail("the goal done while home is not marked done")
   end
   bot:tap("down", 10)
-  bot:shot("goals-one-done")
+  bot:takeShot("goals-one-done")
 
   bot:tap("escape", 20)
   logRows(bot, goalsRow.pane.rows)
@@ -94,7 +95,7 @@ return function(bot)
   if menus.isPaneEntered(list) or #list.paneMenu.menuItems ~= #goalsRow.pane.rows then
     bot:fail("the pane does not show the goals after leaving it")
   end
-  bot:shot("goals-replaced")
+  bot:takeShot("goals-replaced")
 
   local slots = GAME.achievements.progress.homeSlots
   local partialIndex, modeIndex
@@ -113,7 +114,7 @@ return function(bot)
   if not partialIndex then
     bot:fail("no goal any mode can do to record a best toward")
   end
-  GAME.navigationStack.scenes[#GAME.navigationStack.scenes]:refresh()
+  gameState.getTopScene():refresh()
   goalsRow = selectGoals(bot)
   bot:tap("z", 20)
   for _ = 2, partialIndex do
@@ -124,14 +125,14 @@ return function(bot)
   if partialRow.mark ~= "partial" or not partialRow.badge then
     bot:fail("the goal with a best is not marked partly done with a badge")
   end
-  bot:shot("goals-partial")
+  bot:takeShot("goals-partial")
   bot:tap("z", 20)
-  if menuScreen():getCurrentLevel().title ~= "menu_single_player" then
-    bot:fail("opening a goal any mode can do did not open Single Player, at " .. tostring(menuScreen():getCurrentLevel().title))
+  if getMenuScreen():getCurrentLevel().title ~= "menu_single_player" then
+    bot:fail("opening a goal any mode can do did not open Single Player, at " .. tostring(getMenuScreen():getCurrentLevel().title))
   end
   bot:log("opening " .. partialRow.title .. " opened Single Player")
-  bot:shot("goal-opened-single-player")
-  if menus.isPaneEntered(menuScreen().listWithPreview) then
+  bot:takeShot("goal-opened-single-player")
+  if menus.isPaneEntered(getMenuScreen().listWithPreview) then
     bot:fail("opening Single Player from a goal did not leave the goals pane")
   end
   for _, slot in ipairs(GAME.achievements.progress.homeSlots) do
@@ -140,12 +141,12 @@ return function(bot)
     end
   end
   bot:tap("escape", 20)
-  local backList = menuScreen().listWithPreview
+  local backList = getMenuScreen().listWithPreview
   if not menus.isPaneEntered(backList) or backList.paneMenu.selectedIndex ~= partialIndex then
     bot:fail("back from Single Player did not return into the goals pane on the goal opened")
   end
   bot:log("back from Single Player returned into the goals pane on goal " .. partialIndex)
-  bot:shot("back-into-goals")
+  bot:takeShot("back-into-goals")
 
   if not modeIndex then
     bot:log("no goal of one mode to open")
@@ -162,11 +163,11 @@ return function(bot)
   bot:waitForState(function(state)
     return state.scene ~= "MainMenuScene"
   end, 300)
-  bot:log("opening " .. modeRow.title .. " opened " .. bot:state().scene)
-  if bot:state().scene == "MainMenuScene" then
+  bot:log("opening " .. modeRow.title .. " opened " .. bot:getState().scene)
+  if bot:getState().scene == "MainMenuScene" then
     bot:fail("opening a goal of one mode stayed on the main menu")
   end
   bot:wait(30)
-  bot:shot("goal-opened-mode")
+  bot:takeShot("goal-opened-mode")
   bot:quit()
 end

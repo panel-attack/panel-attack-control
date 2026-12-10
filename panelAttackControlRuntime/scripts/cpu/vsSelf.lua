@@ -31,7 +31,7 @@ local LOW_ROWS = 8
 ---The highest row holding a panel or a block.
 ---@param stack Stack
 ---@return integer
-local function rowsOccupied(stack)
+local function countOccupiedRows(stack)
   local rows = 0
   for row = 1, stack.height do
     for col = 1, stack.width do
@@ -51,7 +51,7 @@ end
 ---@param stack Stack
 ---@return number lines
 ---@return integer chains
-local function linesSent(stack)
+local function countLinesSent(stack)
   local lines, chains = 0, 0
   for _, garbage in ipairs(stack.outgoingGarbage.history) do
     if garbage.isChain then
@@ -127,7 +127,7 @@ local function play(name, seed, maxFrames, level, saving)
   for _ = 1, maxFrames do
     HeadlessMatch.runFrame(match)
     result.frames = result.frames + 1
-    local rows = rowsOccupied(stack)
+    local rows = countOccupiedRows(stack)
     result.rowsSum = result.rowsSum + rows
     if rows < LOW_ROWS then
       result.lowFrames = result.lowFrames + 1
@@ -142,7 +142,7 @@ local function play(name, seed, maxFrames, level, saving)
       break
     end
   end
-  result.lines, result.chains = linesSent(stack)
+  result.lines, result.chains = countLinesSent(stack)
   result.meanRows = result.rowsSum / result.frames
   result.lowShare = result.lowFrames / result.frames
   result.worstMillis = player.thinkBudget:worst() * 1000
@@ -154,19 +154,19 @@ local function play(name, seed, maxFrames, level, saving)
 end
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local seedCount = cpuRun.number(bot, "seeds", 5)
-  local maxFrames = cpuRun.number(bot, "frames", 7200)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local level = cpuRun.number(bot, "level", 10)
-  local saving = bot:arg("replay", "") ~= ""
+  local name = bot:getArg("cpu")
+  local seedCount = cpuRun.getNumberArg(bot, "seeds", 5)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 7200)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local saving = bot:getArg("replay", "") ~= ""
 
   bot:log(string.format("%s vs self, level %d, up to %d frames a game", name, level, maxFrames))
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local totalLines, totalFrames, worst = 0, 0, 0
     local started = love.timer.getTime()
     for offset = 1, seedCount do
-      local seed = bot:arg("seed") and tonumber(bot:arg("seed")) or cpuRun.seed(startIndex + offset)
+      local seed = bot:getArg("seed") and tonumber(bot:getArg("seed")) or cpuRun.getSeed(startIndex + offset)
       local result = play(name, seed, maxFrames, level, saving)
       if result.replayPath then
         bot:log("replay: " .. result.replayPath)

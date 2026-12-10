@@ -126,7 +126,7 @@ local DebuggerScene = class(
 
     self.tree = TreeView({
       x = 0, y = 0, width = TREE_WIDTH, height = consts.CANVAS_HEIGHT,
-      roots = options.roots or Catalog.roots(),
+      roots = options.roots or Catalog.getRoots(),
       stateFile = options.treeStateFile ~= false and (options.treeStateFile or TREE_STATE_FILE) or nil,
       onOpen = function(node)
         if node.item then
@@ -157,7 +157,7 @@ DebuggerScene.name = "DebuggerScene"
 ---@class DebuggerSceneOptions
 ---@field cpu string the folder under common/engine/computerPlayers the working copy plays
 ---@field open string? a TreeNode id to open once the scene is shown
----@field roots TreeNode[]? the tree's roots, Catalog.roots() when nil; for tests
+---@field roots TreeNode[]? the tree's roots, Catalog.getRoots() when nil; for tests
 ---@field treeStateFile string|false? where the tree remembers its expansion; false for none
 
 ---@param focus "tree"|"transport"
@@ -171,7 +171,7 @@ end
 ---@param spec TrackSpec
 ---@param seat integer
 ---@return string
-function DebuggerScene:participantName(spec, seat)
+function DebuggerScene:getParticipantName(spec, seat)
   local participant = spec.seats[seat]
   if participant == "entry" or participant == "recorded" then
     return spec.entries and spec.entries[seat] or (participant == "entry" and "Entry" or "Recorded")
@@ -181,7 +181,7 @@ function DebuggerScene:participantName(spec, seat)
     return "Working copy"
   elseif participant == "champion" then
     if not self.championName then
-      local ok, champion = pcall(Champion.current)
+      local ok, champion = pcall(Champion.findCurrent)
       self.championName = ok and champion and champion.entry or "Champion"
     end
     return self.championName
@@ -279,7 +279,7 @@ function DebuggerScene:openItem(item)
   self.tree:setOpen(item.id)
   self:selectFirstCpuSeat()
   self:setKeyboardFocus("transport")
-  self:layout()
+  self:layOut()
 end
 
 -- Expands the tree down to id and opens its item
@@ -316,7 +316,7 @@ end
 
 ---@param slot DebuggerSlot
 ---@return boolean
-local function playsWorkingCopy(slot)
+local function doesPlayWorkingCopy(slot)
   for _, participant in ipairs(slot.spec.seats) do
     if participant == "working" then
       return true
@@ -365,7 +365,7 @@ function DebuggerScene:rerunWorkingCopy()
   end
   local count = 0
   for i, slot in ipairs(self.slots) do
-    if playsWorkingCopy(slot) then
+    if doesPlayWorkingCopy(slot) then
       self:rebuildSlot(i)
       count = count + 1
     end
@@ -375,7 +375,7 @@ function DebuggerScene:rerunWorkingCopy()
   if self.timeline then
     self.timeline:seek(self.timeline.frame)
   end
-  self:layout()
+  self:layOut()
   self.transport:setStatus(string.format("Recording the working copy again (%d track%s)", count, count == 1 and "" or "s"))
 end
 
@@ -383,7 +383,7 @@ end
 function DebuggerScene:reloadCatalog()
   local ok, err = pcall(function()
     Catalog.reload()
-    self.tree:setRoots(Catalog.roots())
+    self.tree:setRoots(Catalog.getRoots())
   end)
   self.transport:setStatus(ok and "Catalog read again" or ("Reading the catalog failed: " .. tostring(err)))
 end
@@ -446,7 +446,7 @@ function DebuggerScene:cutPuzzle(note)
 end
 
 ---@return DebuggerSlot?
-function DebuggerScene:playerSlot()
+function DebuggerScene:findPlayerSlot()
   for _, slot in ipairs(self.slots) do
     if slot.spec.seats[1] == "player" then
       return slot
@@ -458,7 +458,7 @@ end
 -- Saves the player's recorded run as the open puzzle's solution, only once it is over and solved the puzzle
 ---@return boolean saved
 function DebuggerScene:savePlayerSolution()
-  local slot = self:playerSlot()
+  local slot = self:findPlayerSlot()
   if not self.item or self.item.kind ~= "puzzle" or not slot or not slot.recorder or not slot.track then
     self.transport:setStatus("Only a puzzle you played here can be saved as a solution")
     return false
@@ -472,7 +472,7 @@ function DebuggerScene:savePlayerSolution()
     self.transport:setStatus("Only a solved run is saved; this one ended " .. tostring(outcome))
     return false
   end
-  local ok, solution = pcall(slot.recorder.solution, slot.recorder)
+  local ok, solution = pcall(slot.recorder.getSolution, slot.recorder)
   if not ok or not solution then
     self.transport:setStatus(ok and "Play the puzzle first" or ("Reading your run failed: " .. tostring(solution)))
     return false
@@ -565,7 +565,7 @@ function DebuggerScene:stopPlaying()
 end
 
 ---@return string[] the keys that fire this frame, held keys repeating
-local function firedKeys()
+local function listFiredKeys()
   local keys = {}
   local seen = {}
   for key in pairs(input.allKeys.isDown) do
@@ -637,7 +637,7 @@ end
 
 -- Hands each key fired this frame to handleKey
 function DebuggerScene:handleKeys()
-  for _, key in ipairs(firedKeys()) do
+  for _, key in ipairs(listFiredKeys()) do
     self:handleKey(key)
     if self.hasLeft then
       return
@@ -649,7 +649,7 @@ end
 ---@param x number
 ---@param y number
 ---@return "tree"|"transport"|"stage"
-function DebuggerScene:paneAt(x, y)
+function DebuggerScene:getPaneAt(x, y)
   if x < TREE_WIDTH then
     return "tree"
   end
@@ -664,7 +664,7 @@ end
 ---@param x number
 ---@param y number
 function DebuggerScene:onTouch(x, y)
-  self.touchedPane = self:paneAt(x, y)
+  self.touchedPane = self:getPaneAt(x, y)
   if self.touchedPane == "tree" then
     self.tree:onTouch(x, y)
   elseif self.touchedPane == "transport" then
@@ -701,7 +701,7 @@ function DebuggerScene:followMouseFocus()
 end
 
 ---@return boolean
-function DebuggerScene:showsPlanPanel()
+function DebuggerScene:hasPlanPanel()
   for _, slot in ipairs(self.slots) do
     for _, participant in ipairs(slot.spec.seats) do
       if CPU_PARTICIPANTS[participant] then
@@ -717,9 +717,9 @@ end
 ---@return number y
 ---@return number width
 ---@return number height
-function DebuggerScene:stageArea()
+function DebuggerScene:getStageArea()
   local width = consts.CANVAS_WIDTH - TREE_WIDTH
-  if self:showsPlanPanel() then
+  if self:hasPlanPanel() then
     width = width - PLAN_WIDTH
   end
   return TREE_WIDTH, 0, width, consts.CANVAS_HEIGHT - TRANSPORT_HEIGHT
@@ -727,7 +727,7 @@ end
 
 -- The cut before any stack is drawn: a stack and a multibar as wide as the theme's offset, on the first player's side
 ---@return DebuggerCut
-local function defaultCut()
+local function newDefaultCut()
   local bar = math.abs(themes[config.theme].healthbar_frame_Pos[1])
   return {width = STACK_WIDTH * GAME_SCALE + bar, height = STACK_HEIGHT * GAME_SCALE, stackX = {bar}, stackY = 0}
 end
@@ -749,10 +749,10 @@ end
 
 -- Splits the stage edge to edge into one column per slot and fits each slot's stacks side by side in it, each with
 -- its multibar, at the size the game draws them (self.cut, measured when they are first drawn)
-function DebuggerScene:layout()
-  local stageX, stageY, stageWidth, stageHeight = self:stageArea()
+function DebuggerScene:layOut()
+  local stageX, stageY, stageWidth, stageHeight = self:getStageArea()
   self.transport:setWidth(stageWidth)
-  local cut = self.cut or defaultCut()
+  local cut = self.cut or newDefaultCut()
   local count = math.max(1, #self.slots)
   local slotWidth = (stageWidth - PAD * 2 - (count - 1) * STACK_GAP) / count
   for i, slot in ipairs(self.slots) do
@@ -850,9 +850,9 @@ end
 ---@param result TrackResult
 ---@param slot DebuggerSlot
 ---@return string
-function DebuggerScene:resultText(result, slot)
+function DebuggerScene:describeResult(result, slot)
   if result.winnerSeat and #slot.spec.seats > 1 then
-    return string.format("%s won f%d", self:participantName(slot.spec, result.winnerSeat), result.frame or 0)
+    return string.format("%s won f%d", self:getParticipantName(slot.spec, result.winnerSeat), result.frame or 0)
   end
   return string.format("%s f%d", tostring(result.outcome), result.frame or 0)
 end
@@ -861,7 +861,7 @@ end
 ---@param slot DebuggerSlot
 ---@return string
 ---@return number[]
-function DebuggerScene:slotStatus(slot)
+function DebuggerScene:getSlotStatus(slot)
   if slot.failure then
     return "failed: " .. slot.failure, FAIL_COLOR
   end
@@ -884,14 +884,14 @@ function DebuggerScene:slotStatus(slot)
   elseif track.status == "live" then
     return string.format("playing f%d", track.recordedFrames), LIVE_COLOR
   elseif track.result then
-    return self:resultText(track.result, slot), TEXT_COLOR
+    return self:describeResult(track.result, slot), TEXT_COLOR
   end
   return string.format("ready, %d frames", track.frameCount or track.recordedFrames), TEXT_COLOR
 end
 
 -- The open item's badge from its settled tracks, e.g. "Y+ C- W+", or "W won" for a two-seat track
 ---@return string?
-function DebuggerScene:badgeText()
+function DebuggerScene:getBadgeText()
   local parts = {}
   for _, slot in ipairs(self.slots) do
     local result = slot.track and slot.track.result
@@ -900,7 +900,7 @@ function DebuggerScene:badgeText()
       if #seats > 1 then
         local winner = result.winnerSeat and seats[result.winnerSeat]
         if winner == "entry" or winner == "recorded" then
-          parts[#parts + 1] = self:participantName(slot.spec, result.winnerSeat) .. " won"
+          parts[#parts + 1] = self:getParticipantName(slot.spec, result.winnerSeat) .. " won"
         else
           parts[#parts + 1] = winner and ((PARTICIPANT_LETTERS[winner] or "?") .. " won") or tostring(result.outcome)
         end
@@ -920,7 +920,7 @@ function DebuggerScene:updateBadge()
   if not self.item then
     return
   end
-  local badge = self:badgeText()
+  local badge = self:getBadgeText()
   if badge and badge ~= self.badge then
     self.badge = badge
     Catalog.setBadge(self.item.id, badge)
@@ -958,7 +958,7 @@ function DebuggerScene:update(dt)
   end
   self:updateTimeline(dt)
   self:updateBadge()
-  self:layout()
+  self:layOut()
   self.transport:update()
 end
 
@@ -973,11 +973,11 @@ end
 ---@param slot DebuggerSlot
 ---@param seat integer
 ---@return PlanFrame?
-function DebuggerScene:pausedPlan(slot, seat)
+function DebuggerScene:findPausedPlan(slot, seat)
   if not self.timeline or not self.timeline.paused or not slot.track or not isCpuSeat(slot, seat) then
     return nil
   end
-  local ok, plan = pcall(slot.track.planAt, slot.track, self.timeline.frame, seat)
+  local ok, plan = pcall(slot.track.findPlanAt, slot.track, self.timeline.frame, seat)
   return ok and plan or nil
 end
 
@@ -987,11 +987,11 @@ end
 ---@param plan PlanFrame
 ---@return PlanFrame? ranking
 ---@return boolean ranks whether this CPU records its ranking at all
-function DebuggerScene:rankingFor(slot, seat, plan)
+function DebuggerScene:findRanking(slot, seat, plan)
   if plan.decided then
     return plan, true
   end
-  local ok, decision, ranks = pcall(slot.track.decisionAt, slot.track, self.timeline.frame, seat)
+  local ok, decision, ranks = pcall(slot.track.findDecisionAt, slot.track, self.timeline.frame, seat)
 
   return ok and decision or nil, ok and ranks or false
 end
@@ -1002,14 +1002,14 @@ end
 ---@param ranking PlanFrame?
 ---@return PlanFrame? preview
 ---@return integer? index
-function DebuggerScene:previewFor(slotIndex, seat, ranking)
+function DebuggerScene:findPreview(slotIndex, seat, ranking)
   local preview = self.preview
   if not preview or not ranking or preview.slot ~= slotIndex or preview.seat ~= seat or preview.frame ~= ranking.frame then
     return nil, nil
   end
   local alternative = ranking.alternatives and ranking.alternatives[preview.index]
 
-  return alternative and PlanOverlay.previewOf(alternative, ranking), alternative and preview.index
+  return alternative and PlanOverlay.toPreview(alternative, ranking), alternative and preview.index
 end
 
 -- Draws one stack of a slot where layout put it, with its cards and pop effects, and the plan's route over all of it while paused
@@ -1028,9 +1028,9 @@ function DebuggerScene:drawStack(slot, rect, stack, matchEnded)
   if stack.garbageTarget then
     Telegraph:render(stack, stack.garbageTarget)
   end
-  local plan = self:pausedPlan(slot, rect.seat)
+  local plan = self:findPausedPlan(slot, rect.seat)
   if plan then
-    local preview = self:previewFor(self:slotIndexOf(slot), rect.seat, self:rankingFor(slot, rect.seat, plan))
+    local preview = self:findPreview(self:findSlotIndex(slot), rect.seat, self:findRanking(slot, rect.seat, plan))
     PlanOverlay.drawRouteOn(preview or plan, stack)
   end
 end
@@ -1059,15 +1059,15 @@ end
 -- new size lays the stage out again for it
 ---@param rect DebuggerSlotRect
 ---@param stack table PlayerStack
-function DebuggerScene:blitStack(rect, stack)
+function DebuggerScene:drawStackCut(rect, stack)
   local x, y, width, height = cutOf(stack)
-  local cut = self.cut or defaultCut()
+  local cut = self.cut or newDefaultCut()
   local index = rect.seat
   local stackX, stackY = stack.frameOriginX * GAME_SCALE - x, stack.frameOriginY * GAME_SCALE - y
   if cut.width ~= width or cut.height ~= height or cut.stackX[index] ~= stackX or cut.stackY ~= stackY then
     cut.width, cut.height, cut.stackX[index], cut.stackY = width, height, stackX, stackY
     self.cut = cut
-    self:layout()
+    self:layOut()
   end
   local quad = love.graphics.newQuad(x, y, width, height, self.stackCanvas:getDimensions())
   love.graphics.draw(self.stackCanvas, quad, rect.boxX, rect.boxY, 0, rect.boxWidth / width)
@@ -1081,7 +1081,7 @@ function DebuggerScene:drawSlotStacks(slot)
   if slot.drawFailure or not slot.track then
     return
   end
-  local clientMatch = slot.track:clientMatch()
+  local clientMatch = slot.track:getClientMatch()
   if not clientMatch or not clientMatch.stacks then
     return
   end
@@ -1103,7 +1103,7 @@ function DebuggerScene:drawSlotStacks(slot)
     love.graphics.setCanvas(previousCanvas)
     GraphicsUtil.setColor(1, 1, 1, 1)
     for _, pair in ipairs(drawn) do
-      self:blitStack(pair[1], pair[2])
+      self:drawStackCut(pair[1], pair[2])
     end
   end)
   love.graphics.setCanvas(previousCanvas)
@@ -1124,7 +1124,7 @@ function DebuggerScene:drawSlot(slot, slotIndex)
   local headerY = TITLE_HEIGHT
   local limit = slot.width - PAD * 2
   GraphicsUtil.printf(slot.spec.name, slot.x + PAD, headerY, limit, "center", TEXT_COLOR)
-  local status, color = self:slotStatus(slot)
+  local status, color = self:getSlotStatus(slot)
   if slot.drawFailure then
     status, color = "drawing failed: " .. slot.drawFailure, FAIL_COLOR
   end
@@ -1132,7 +1132,7 @@ function DebuggerScene:drawSlot(slot, slotIndex)
   self:drawSlotStacks(slot)
   for _, rect in ipairs(slot.rects) do
     if #slot.spec.seats > 1 then
-      local name = self:participantName(slot.spec, rect.seat)
+      local name = self:getParticipantName(slot.spec, rect.seat)
       GraphicsUtil.printf(name, rect.boxX, rect.boxY + rect.boxHeight + 2, rect.boxWidth, "center", DIM_COLOR)
     end
     if slotIndex == self.selectedSlot and rect.seat == self.selectedSeat then
@@ -1144,7 +1144,7 @@ end
 
 ---@param slot DebuggerSlot
 ---@return integer?
-function DebuggerScene:slotIndexOf(slot)
+function DebuggerScene:findSlotIndex(slot)
   for index, candidate in ipairs(self.slots) do
     if candidate == slot then
       return index
@@ -1156,8 +1156,8 @@ end
 -- The client stack of the selected seat in a slot, nil until its match is built
 ---@param slot DebuggerSlot
 ---@return table?
-function DebuggerScene:selectedStack(slot)
-  local clientMatch = slot.track and slot.track:clientMatch()
+function DebuggerScene:getSelectedStack(slot)
+  local clientMatch = slot.track and slot.track:getClientMatch()
 
   return clientMatch and clientMatch.stacks and clientMatch.stacks[self.selectedSeat]
 end
@@ -1175,27 +1175,27 @@ function DebuggerScene:drawPlanPanel()
   end
   local title = slot.spec.name
   if #slot.spec.seats > 1 then
-    title = title .. ": " .. self:participantName(slot.spec, self.selectedSeat)
+    title = title .. ": " .. self:getParticipantName(slot.spec, self.selectedSeat)
   end
   GraphicsUtil.printf("Plan of " .. title, textX, PAD, limit, "left", TEXT_COLOR)
   if not self.timeline.paused then
     GraphicsUtil.printf("Pause to read the plan", textX, PAD + 20, limit, "left", DIM_COLOR)
     return
   end
-  local plan = self:pausedPlan(slot, self.selectedSeat)
+  local plan = self:findPausedPlan(slot, self.selectedSeat)
   if not plan then
     GraphicsUtil.printf("No plan recorded by frame " .. self.timeline.frame, textX, PAD + 20, limit, "left", DIM_COLOR)
     return
   end
   local top = PAD + 44
-  local ranking, ranks = self:rankingFor(slot, self.selectedSeat, plan)
-  local preview, previewIndex = self:previewFor(self.selectedSlot, self.selectedSeat, ranking)
+  local ranking, ranks = self:findRanking(slot, self.selectedSeat, plan)
+  local preview, previewIndex = self:findPreview(self.selectedSlot, self.selectedSeat, ranking)
   if preview then
     GraphicsUtil.printf("Previewing plan " .. previewIndex .. ", click it again for the plan picked", textX, PAD + 20, limit, "left",
                         PREVIEW_COLOR)
   end
   -- garbage on a stack is drawn as its sender's, as PlayerStack:render does
-  local stack = self:selectedStack(slot)
+  local stack = self:getSelectedStack(slot)
   local source = stack and (stack.garbageSource or stack)
   -- the lines run down the column's whole height, beside the board the plan claims and then under it
   local hits = PlanOverlay.drawPanel(plan, textX, top, limit, height - top - PAD, ranking ~= plan and ranking or nil, ranks,
@@ -1229,12 +1229,12 @@ end
 function DebuggerScene:drawSelf()
   GraphicsUtil.drawRectangle("fill", 0, 0, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, 0.08, 0.08, 0.1, 1)
   if self.item then
-    local stageX, _, stageWidth = self:stageArea()
+    local stageX, _, stageWidth = self:getStageArea()
     GraphicsUtil.printf(tostring(self.item.title), stageX + PAD, 2, stageWidth - PAD * 2, "left", DIM_COLOR)
     for slotIndex, slot in ipairs(self.slots) do
       self:drawSlot(slot, slotIndex)
     end
-    if self:showsPlanPanel() then
+    if self:hasPlanPanel() then
       self:drawPlanPanel()
     end
   else

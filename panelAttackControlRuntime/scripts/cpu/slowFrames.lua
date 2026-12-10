@@ -31,7 +31,7 @@ local MILLIS = 1000
 local VM_STATES = {N = "compiled", I = "interpreted", C = "C function", G = "collector", J = "JIT compiler"}
 
 ---Samples taken while `frame.active` is set, kept in the frame until it is known whether the frame was slow.
-local function sampler(frame, folder)
+local function makeSampler(frame, folder)
   return function(thread, samples, vmstate)
     if not frame.active then
       return
@@ -48,7 +48,7 @@ local function sampler(frame, folder)
   end
 end
 
-local function tally(into, samples)
+local function tallySamples(into, samples)
   for _, key in ipairs(samples) do
     local state, place = string.match(key, "^([^|]*)|(.*)$")
     into.total = into.total + 1
@@ -57,7 +57,7 @@ local function tally(into, samples)
   end
 end
 
-local function sortedRows(counts)
+local function sortByCount(counts)
   local rows = {}
   for name, count in pairs(counts) do
     rows[#rows + 1] = {name = name, count = count}
@@ -70,10 +70,10 @@ end
 
 local function report(bot, title, sampled, top)
   bot:log(string.format("%s: %d samples", title, sampled.total))
-  for _, row in ipairs(sortedRows(sampled.states)) do
+  for _, row in ipairs(sortByCount(sampled.states)) do
     bot:log(string.format("  %5.1f%%  %s", row.count / math.max(sampled.total, 1) * 100, row.name))
   end
-  for index, row in ipairs(sortedRows(sampled.places)) do
+  for index, row in ipairs(sortByCount(sampled.places)) do
     if index > top then
       break
     end
@@ -81,7 +81,7 @@ local function report(bot, title, sampled, top)
   end
 end
 
-local function passesOf(name)
+local function getBoardPasses(name)
   local found, board = pcall(require, "common.engine.computerPlayers." .. name .. ".Board")
   if found and type(board) == "table" and type(board.passes) == "number" then
     return board.passes
@@ -174,7 +174,7 @@ local function play(bot, gameIndex, challenger, opponent, seed, maxFrames, level
   local getInput = implementation.getInput
   implementation.getInput = function(self)
     resetFrame(frame)
-    local passesBefore = passesOf(challenger)
+    local passesBefore = getBoardPasses(challenger)
     local probe = frame.gapProbe
     if probe then
       probe.found = {}
@@ -192,7 +192,7 @@ local function play(bot, gameIndex, challenger, opponent, seed, maxFrames, level
       profiler.stop()
     end
     frame.active = false
-    local passes = passesOf(challenger) - passesBefore
+    local passes = getBoardPasses(challenger) - passesBefore
     totals.frames = totals.frames + 1
     totals.time = totals.time + elapsed
     totals.traceTime = totals.traceTime + frame.traceTime * MILLIS
@@ -204,7 +204,7 @@ local function play(bot, gameIndex, challenger, opponent, seed, maxFrames, level
       totals.fullBuckets[bucket] = (totals.fullBuckets[bucket] or 0) + 1
     end
     if elapsed > over then
-      tally(totals.slowSamples, frame.samples)
+      tallySamples(totals.slowSamples, frame.samples)
       totals.slow = totals.slow + 1
       totals.slowTraceTime = totals.slowTraceTime + frame.traceTime * MILLIS
       totals.slowTime = totals.slowTime + elapsed
@@ -216,7 +216,7 @@ local function play(bot, gameIndex, challenger, opponent, seed, maxFrames, level
       if probe then
         local tail = love.timer.getTime() - probe.last
         if tail > probe.limit then
-          probe.found[#probe.found + 1] = {gap = tail, passes = passesOf(challenger) - probe.lastPasses, site = "to the frame's end"}
+          probe.found[#probe.found + 1] = {gap = tail, passes = getBoardPasses(challenger) - probe.lastPasses, site = "to the frame's end"}
         end
         for _, found in ipairs(probe.found) do
           bot:log(string.format("    stretch %.2fms passes %d ending at %s", found.gap * MILLIS, found.passes,
@@ -224,7 +224,7 @@ local function play(bot, gameIndex, challenger, opponent, seed, maxFrames, level
         end
       end
     else
-      tally(totals.otherSamples, frame.samples)
+      tallySamples(totals.otherSamples, frame.samples)
     end
     return input
   end
@@ -240,26 +240,26 @@ local function play(bot, gameIndex, challenger, opponent, seed, maxFrames, level
 end
 
 return function(bot)
-  local challenger = bot:arg("cpu")
-  local opponent = bot:arg("opponent")
-  local seedCount = cpuRun.number(bot, "seeds", 5)
-  local maxFrames = cpuRun.number(bot, "frames", 7200)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local level = cpuRun.number(bot, "level", 10)
-  local over = cpuRun.number(bot, "over", 4)
-  local rounds = cpuRun.number(bot, "rounds", 1)
-  local jitOptions = bot:arg("jitopt")
+  local challenger = bot:getArg("cpu")
+  local opponent = bot:getArg("opponent")
+  local seedCount = cpuRun.getNumberArg(bot, "seeds", 5)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 7200)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local over = cpuRun.getNumberArg(bot, "over", 4)
+  local rounds = cpuRun.getNumberArg(bot, "rounds", 1)
+  local jitOptions = bot:getArg("jitopt")
   if jitOptions and jit then
     for option in string.gmatch(jitOptions, "[^,]+") do
       jit.opt.start(option)
     end
   end
-  local listen = cpuRun.number(bot, "trace", 1) == 1
-  local profiling = cpuRun.number(bot, "profile", 0) == 1
-  local gaps = cpuRun.number(bot, "gaps", 0)
-  cpuRun.switches(bot)
+  local listen = cpuRun.getNumberArg(bot, "trace", 1) == 1
+  local profiling = cpuRun.getNumberArg(bot, "profile", 0) == 1
+  local gaps = cpuRun.getNumberArg(bot, "gaps", 0)
+  cpuRun.applySwitches(bot)
 
-  local frame = {active = false, events = cpuRun.number(bot, "aborts", 0) == 1 and {} or nil}
+  local frame = {active = false, events = cpuRun.getNumberArg(bot, "aborts", 0) == 1 and {} or nil}
   resetFrame(frame)
   if gaps > 0 then
     frame.gapProbe = {limit = gaps / MILLIS, found = {}, last = 0, lastPasses = 0}
@@ -274,14 +274,14 @@ return function(bot)
   local slowSamples = {total = 0, states = {}, places = {}}
   local otherSamples = {total = 0, states = {}, places = {}}
   if profiling then
-    frame.sample = sampler(frame, "computerPlayers/" .. challenger .. "/")
+    frame.sample = makeSampler(frame, "computerPlayers/" .. challenger .. "/")
   end
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     for game = 1, seedCount * rounds do
       local offset = (game - 1) % seedCount + 1
       local totals = {frames = 0, time = 0, traceTime = 0, starts = 0, slow = 0, slowTime = 0, slowTraceTime = 0, full = 0, fullTime = 0, fullBuckets = {},
                       slowSamples = slowSamples, otherSamples = otherSamples}
-      local seed = cpuRun.seed(startIndex + offset)
+      local seed = cpuRun.getSeed(startIndex + offset)
       local worst, overruns = play(bot, game, challenger, opponent, seed, maxFrames, level, over, frame, totals)
       bot:log(string.format("game %d seed %d: frames asked %d think %.0fms trace time %.0fms traces started %d; slow frames %d taking %.0fms of which trace time %.0fms; worst %.2fms overruns %d",
         game, seed, totals.frames, totals.time, totals.traceTime, totals.starts, totals.slow, totals.slowTime,

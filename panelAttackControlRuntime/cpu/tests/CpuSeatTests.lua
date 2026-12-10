@@ -7,7 +7,7 @@ local LevelPresets = require("common.data.LevelPresets")
 -- goes straight to the stack and the HUD names the CPU with its mode and input allowance.
 CpuProvider.reset()
 local savedChoice = DebugSettings.get("cpuPlayer")
-assert(CpuSeat.seat("DummyCpu"), "a CPU the game ships can be seated")
+assert(CpuSeat.assign("DummyCpu"), "a CPU the game ships can be seated")
 assert(CpuProvider.selection() == "DummyCpu", "the seat plays the CPU the client was given")
 assert(CpuProvider.plays() == CpuProvider.ALL, "in whichever seat is local, since the opponent's is remote")
 
@@ -18,7 +18,7 @@ assert(DebugSettings.get("cpuPlayer") == savedChoice, "seating a league CPU must
 -- A name the game does not ship is refused rather than leaving the seat to the keyboard, which would
 -- stand still for the whole series.
 CpuProvider.reset()
-assert(not CpuSeat.seat("nothing_by_this_name"), "an unknown CPU is refused")
+assert(not CpuSeat.assign("nothing_by_this_name"), "an unknown CPU is refused")
 
 CpuProvider.reset()
 

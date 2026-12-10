@@ -11,7 +11,7 @@ local SCENES_FOLDER = "client/src/scenes/"
 -- the name of the scene whose menu it is, the main menu for Settings, as older checkouts showed those menus inside that scene.
 ---@param scene table?
 ---@return string?
-function sceneNames.of(scene)
+function sceneNames.getName(scene)
   local owner = scene and scene.getOwner and scene:getOwner() or scene
   local name = owner and owner.name
   if name == nil or name:sub(-#SUFFIX) == SUFFIX then
@@ -23,7 +23,7 @@ end
 -- The name a checkout from before the rename gives a scene named here, or nil for a name not ending in Scene
 ---@param name string
 ---@return string?
-local function olderName(name)
+local function toOlderName(name)
   if name:sub(-#SUFFIX) ~= SUFFIX then
     return nil
   end
@@ -43,7 +43,7 @@ end
 ---@return boolean
 function sceneNames.exists(name, filesystem)
   filesystem = filesystem or love.filesystem
-  local older = olderName(name)
+  local older = toOlderName(name)
   return hasFile(name, filesystem) or (older ~= nil and hasFile(older, filesystem))
 end
 
@@ -56,7 +56,7 @@ function sceneNames.findOlderModules(loaders, filesystem, loadModule)
   loadModule = loadModule or require
   loaders[#loaders + 1] = function(moduleName)
     local name = moduleName:sub(1, #SCENES_MODULE) == SCENES_MODULE and moduleName:sub(#SCENES_MODULE + 1) or nil
-    local older = name and olderName(name)
+    local older = name and toOlderName(name)
     if not older or not hasFile(older, filesystem) then
       return "\n\tno scene of an older name for " .. moduleName
     end

@@ -46,14 +46,14 @@ local function testOnlyTheBranchTakenCountsAsRun()
   local module, counter, restore = loadCounted(PICK)
   module.pick(true)
   restore()
-  local hit = blockCounter.linesRun(counter, "pick.lua", PICK_EXECUTABLE)
+  local hit = blockCounter.findLinesRun(counter, "pick.lua", PICK_EXECUTABLE)
   assert(table.concat(hit, ",") == "1,2,3,4,9", table.concat(hit, ","))
 end
 
 local function testAFunctionNeverCalledIsNotEntered()
   local _, counter, restore = loadCounted(PICK)
   restore()
-  local _, functions, entered = blockCounter.linesRun(counter, "pick.lua", PICK_EXECUTABLE)
+  local _, functions, entered = blockCounter.findLinesRun(counter, "pick.lua", PICK_EXECUTABLE)
   assert(#functions == 1 and functions[1][1] == 2 and functions[1][2] == 8, "functions " .. #functions)
   assert(#entered == 0, #entered .. " entered")
 end

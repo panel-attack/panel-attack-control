@@ -1,7 +1,7 @@
 --- Pick a color in the puzzle editor with a click and paint panels with a click and a drag
 --- Opens a puzzle in the editor, checks a palette button takes the color when the click on it is released, that a
 --- click on the stack paints the panel under it, and that a drag along a row paints every panel it crosses.
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 
@@ -20,7 +20,7 @@ end
 ---@param bot ScriptBot
 ---@param x number canvas x
 ---@param y number canvas y
-local function mouseDown(bot, x, y)
+local function sendMouseDown(bot, x, y)
   local windowX, windowY = toWindow(x, y)
   isMouseDown = true
   love.event.push("mousepressed", windowX, windowY, 1, false, 1)
@@ -32,7 +32,7 @@ end
 ---@param fromY number
 ---@param toX number
 ---@param toY number
-local function mouseMove(bot, fromX, fromY, toX, toY)
+local function moveMouse(bot, fromX, fromY, toX, toY)
   for step = 1, 12 do
     local windowX, windowY = toWindow(fromX + (toX - fromX) * step / 12, fromY + (toY - fromY) * step / 12)
     love.event.push("mousemoved", windowX, windowY, 0, 0, false)
@@ -43,7 +43,7 @@ end
 ---@param bot ScriptBot
 ---@param x number
 ---@param y number
-local function mouseUp(bot, x, y)
+local function sendMouseUp(bot, x, y)
   local windowX, windowY = toWindow(x, y)
   isMouseDown = false
   love.event.push("mousereleased", windowX, windowY, 1, false, 1)
@@ -52,8 +52,8 @@ end
 
 ---@param bot ScriptBot
 local function openEditor(bot)
-  local menu = gameState.currentScene()
-  local indices = puzzleSetPath.indicesOf(menu.rootPuzzleSet, SET)
+  local menu = gameState.getTopScene()
+  local indices = puzzleSetPath.findSetIndices(menu.rootPuzzleSet, SET)
   if not indices then
     bot:fail("no set named " .. SET)
   end
@@ -72,7 +72,7 @@ end
 ---@param column integer
 ---@return number x
 ---@return number y
-local function panelPoint(bot, overlay, row, column)
+local function findPanelPoint(bot, overlay, row, column)
   local detector = overlay.touchInputDetector
   local sumX, sumY, count = 0, 0, 0
   for y = 0, 720, 4 do
@@ -105,53 +105,53 @@ return function(bot)
     return originalIsDown(button, ...)
   end
 
-  local editor = gameState.currentScene()
+  local editor = gameState.getTopScene()
   local panels = editor.match.stacks[1].engine.panels
   local palette = editor.paletteButtons[3]
   local before = editor.selectedPanelType
   local x, y = palette.button:getScreenPos()
   x, y = x + palette.button.layoutRect.width / 2, y + palette.button.layoutRect.height / 2
-  mouseDown(bot, x, y)
+  sendMouseDown(bot, x, y)
   bot:wait(10)
   if editor.selectedPanelType ~= before then
     bot:fail("the palette button took its color when the click landed")
   end
-  mouseUp(bot, x, y)
+  sendMouseUp(bot, x, y)
   if editor.selectedPanelType ~= palette.color then
     bot:fail("a click on the palette button of color " .. tostring(palette.color) .. " left color " .. tostring(editor.selectedPanelType))
   end
   bot:log("a click released on the palette button chose color " .. tostring(palette.color))
 
   local overlay = editor.puzzleStackOverlay
-  local firstX, firstY = panelPoint(bot, overlay, PAINT_ROW, 1)
-  local lastX, lastY = panelPoint(bot, overlay, PAINT_ROW, 4)
-  local function rowColors()
+  local firstX, firstY = findPanelPoint(bot, overlay, PAINT_ROW, 1)
+  local lastX, lastY = findPanelPoint(bot, overlay, PAINT_ROW, 4)
+  local function describeRowColors()
     local colors = {}
     for column = 1, 6 do
       colors[column] = panels[PAINT_ROW][column].color
     end
     return table.concat(colors, " ")
   end
-  bot:log("row " .. PAINT_ROW .. " before: " .. rowColors())
-  mouseDown(bot, firstX, firstY)
-  mouseUp(bot, firstX, firstY)
-  bot:log("row " .. PAINT_ROW .. " after a click on column 1: " .. rowColors())
+  bot:log("row " .. PAINT_ROW .. " before: " .. describeRowColors())
+  sendMouseDown(bot, firstX, firstY)
+  sendMouseUp(bot, firstX, firstY)
+  bot:log("row " .. PAINT_ROW .. " after a click on column 1: " .. describeRowColors())
   if panels[PAINT_ROW][1].color ~= palette.color then
     bot:fail("the click did not paint the panel in column 1")
   end
-  mouseDown(bot, firstX, firstY)
-  mouseMove(bot, firstX, firstY, lastX, lastY)
-  mouseUp(bot, lastX, lastY)
-  bot:log("row " .. PAINT_ROW .. " after a drag from column 1 to 4: " .. rowColors())
+  sendMouseDown(bot, firstX, firstY)
+  moveMouse(bot, firstX, firstY, lastX, lastY)
+  sendMouseUp(bot, lastX, lastY)
+  bot:log("row " .. PAINT_ROW .. " after a drag from column 1 to 4: " .. describeRowColors())
   for column = 1, 4 do
     if panels[PAINT_ROW][column].color ~= palette.color then
       bot:fail("the drag did not paint the panel in column " .. column)
     end
   end
-  if editor.selectedPanelType ~= palette.color or bot:scene() ~= "PuzzleEditorScene" then
-    bot:fail("painting changed the chosen color or left the editor: " .. bot:stateSummary())
+  if editor.selectedPanelType ~= palette.color or bot:getSceneName() ~= "PuzzleEditorScene" then
+    bot:fail("painting changed the chosen color or left the editor: " .. bot:summarizeState())
   end
-  bot:shot("painted-row")
+  bot:takeShot("painted-row")
   love.mouse.isDown = originalIsDown
   bot:quit()
 end

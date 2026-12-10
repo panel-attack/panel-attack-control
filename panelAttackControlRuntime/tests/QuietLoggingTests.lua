@@ -11,7 +11,7 @@ local function testTheWorkRunsWithTheLogTurnedDownToWarnings()
   logger.setLogLevel(STARTING_LEVEL)
   local during = nil
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     during = logger.logLevel
   end)
 
@@ -21,7 +21,7 @@ end
 local function testTheLogLevelComesBack()
   logger.setLogLevel(STARTING_LEVEL)
 
-  quietLogging.quietly(function() end)
+  quietLogging.runQuietly(function() end)
 
   assert(logger.logLevel == STARTING_LEVEL, "left the log at " .. tostring(logger.logLevel))
 end
@@ -31,7 +31,7 @@ end
 local function testTheLogLevelComesBackWhenTheWorkFails()
   logger.setLogLevel(STARTING_LEVEL)
 
-  local ok, err = pcall(quietLogging.quietly, function()
+  local ok, err = pcall(quietLogging.runQuietly, function()
     error("the work blew up", 0)
   end)
 

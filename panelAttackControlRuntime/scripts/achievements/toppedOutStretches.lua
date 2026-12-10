@@ -20,7 +20,7 @@ local function readReplay(bot, path)
 end
 
 -- what each top row column holds: . empty, c colour, g resting garbage, f falling garbage
-local function topRow(stack)
+local function describeTopRow(stack)
   local cells = {}
   for col = 1, stack.width do
     local panel = stack.panels[stack.height][col]
@@ -34,9 +34,9 @@ local function topRow(stack)
 end
 
 return function(bot)
-  local minimum = tonumber(bot:arg("min") or 60)
-  quietLogging.quietly(function()
-    local replay = ReplayV3.createFromTable(json.decode(readReplay(bot, bot:arg("replay"))), true)
+  local minimum = tonumber(bot:getArg("min") or 60)
+  quietLogging.runQuietly(function()
+    local replay = ReplayV3.createFromTable(json.decode(readReplay(bot, bot:getArg("replay"))), true)
     local match = Match.createFromReplay(replay)
     for _, each in ipairs(match.stacks) do
       if each.setMaxRunsPerFrame then
@@ -62,7 +62,7 @@ return function(bot)
       else
         if stretch >= minimum then
           bot:log(string.format("stretch %d-%d: %d frames (%.1f s), broken by top row [%s] health %d stop %d shake %d",
-            start, stack.clock, stretch, stretch / 60, topRow(stack), stack.health or -1, stack.stop_time, stack.shake_time))
+            start, stack.clock, stretch, stretch / 60, describeTopRow(stack), stack.health or -1, stack.stop_time, stack.shake_time))
         end
         stretch = 0
       end

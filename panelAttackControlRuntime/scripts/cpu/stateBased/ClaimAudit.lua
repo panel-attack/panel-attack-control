@@ -9,7 +9,7 @@ local CHAIN_CAP = 4
 ---@param audit table<string, table>
 ---@param name string
 ---@return table
-function ClaimAudit.tallyFor(audit, name)
+function ClaimAudit.ensureTally(audit, name)
   if not audit[name] then
     audit[name] = {checked = 0, ended = 0, held = 0, refused = 0, noMatch = 0, midCascade = 0,
                    cursorRight = 0, cursorWrong = 0, refusedLive = 0, refusedProjected = 0,
@@ -121,7 +121,7 @@ end
 ---@param claimed SbWorth
 ---@param alone integer the engine's counter peak with nothing pressed
 ---@return integer
-function ClaimAudit.runningExpected(answer, claimed, alone)
+function ClaimAudit.getExpectedRunningChain(answer, claimed, alone)
   local chain = answer.queuedChain or (answer.cut and answer.chainsFrom) or claimed.chain
 
   return math.max(alone, chain >= 2 and chain or 0)
@@ -138,7 +138,7 @@ function ClaimAudit.countRunning(tally, answer, claimed, actual, alone)
   if not alone or not actual.peak then
     return
   end
-  local expected = ClaimAudit.runningExpected(answer, claimed, alone)
+  local expected = ClaimAudit.getExpectedRunningChain(answer, claimed, alone)
   tally.runningRight = tally.runningRight + (actual.peak == expected and 1 or 0)
   tally.runningOver = tally.runningOver + (expected > actual.peak and 1 or 0)
   tally.runningUnder = tally.runningUnder + (expected < actual.peak and 1 or 0)
@@ -151,7 +151,7 @@ end
 ---@param first SbWorth what the engine made of the first ranked
 ---@param firstSwaps integer what the first costs
 ---@return boolean
-function ClaimAudit.outranks(actual, swaps, first, firstSwaps)
+function ClaimAudit.doesOutrank(actual, swaps, first, firstSwaps)
   if swaps > firstSwaps or first.peak > actual.peak or first.garbage > actual.garbage then
     return false
   end

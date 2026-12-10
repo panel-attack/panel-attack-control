@@ -30,7 +30,7 @@ local function expectOneNotification(bot, expectedText, shotName)
   if #shown ~= 1 or shown[1].label.text ~= expectedText or notifications.slideOffsetOf(shown[1]) ~= 0 then
     bot:fail("expected one " .. expectedText .. " notification in its place, found " .. describeNotifications())
   end
-  bot:shot(shotName)
+  bot:takeShot(shotName)
 end
 
 ---@param bot ScriptBot
@@ -42,8 +42,8 @@ local function expectNotificationsGone(bot, shotName)
   if not gone then
     bot:fail("the notifications did not leave on their own: " .. describeNotifications())
   end
-  bot:log("notifications gone on frame " .. bot:frame())
-  bot:shot(shotName)
+  bot:log("notifications gone on frame " .. bot:getFrame())
+  bot:takeShot(shotName)
 end
 
 ---@param bot ScriptBot
@@ -58,24 +58,24 @@ local function expectAStack(bot, tap, shotName)
   if #GAME.notificationCenter.notifications ~= 3 or #GAME.notificationCenter.waiting ~= 2 then
     bot:fail("five notifications should show three with two waiting, found " .. describeNotifications())
   end
-  bot:shot(shotName)
+  bot:takeShot(shotName)
 end
 
-local function screenshotCount()
+local function countScreenshots()
   return #love.filesystem.getDirectoryItems("screenshots")
 end
 
 return function(bot)
   menus.toMainMenu(bot)
 
-  local before = screenshotCount()
+  local before = countScreenshots()
   bot:tap("f2", 0)
   expectOneNotification(bot, "notification_screenshot_saved", "screenshot-notification")
   bot:wait(10)
-  if screenshotCount() ~= before + 1 then
-    bot:fail("f2 should have written one screenshot, the folder went from " .. before .. " to " .. screenshotCount())
+  if countScreenshots() ~= before + 1 then
+    bot:fail("f2 should have written one screenshot, the folder went from " .. before .. " to " .. countScreenshots())
   end
-  bot:log("screenshot written, " .. screenshotCount() .. " in the folder")
+  bot:log("screenshot written, " .. countScreenshots() .. " in the folder")
   expectNotificationsGone(bot, "screenshot-notification-gone")
 
   expectAStack(bot, function() bot:tap("f2", 2) end, "screenshot-notification-stack")
@@ -86,10 +86,10 @@ return function(bot)
   menus.checkClockRuns(bot)
 
   local function copy()
-    bot:keyDown("lctrl")
+    bot:sendKeyDown("lctrl")
     bot:wait(2)
     bot:tap("c", 2)
-    bot:keyUp("lctrl")
+    bot:sendKeyUp("lctrl")
     bot:wait(2)
   end
   love.system.setClipboardText("")
@@ -104,6 +104,6 @@ return function(bot)
 
   expectAStack(bot, copy, "stack-copied-notification-stack")
   expectNotificationsGone(bot, "stack-copied-notification-stack-gone")
-  bot:log(bot:stateSummary())
+  bot:log(bot:summarizeState())
   bot:quit()
 end

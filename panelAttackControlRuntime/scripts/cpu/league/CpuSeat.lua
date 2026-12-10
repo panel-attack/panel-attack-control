@@ -9,7 +9,7 @@ local CpuSeat = {}
 
 ---@param name string a folder under common/engine/computerPlayers
 ---@return boolean seated
-function CpuSeat.seat(name)
+function CpuSeat.assign(name)
   return CpuProvider.setSelection(name, false) and CpuProvider.setPlays(CpuProvider.ALL, false)
 end
 

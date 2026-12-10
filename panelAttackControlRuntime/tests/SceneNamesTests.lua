@@ -13,18 +13,18 @@ local function filesystemWith(paths)
 end
 
 local function testAnOlderSceneIsReadUnderItsNameEndingInScene()
-  assert(sceneNames.of({name = "MainMenu"}) == "MainMenuScene", "an older main menu reads as MainMenuScene")
-  assert(sceneNames.of({name = "MainMenuScene"}) == "MainMenuScene", "a renamed main menu reads as itself")
-  assert(sceneNames.of({name = "BootScene"}) == "BootScene", "a scene that always ended in Scene reads as itself")
-  assert(sceneNames.of(nil) == nil, "no scene has no name")
+  assert(sceneNames.getName({name = "MainMenu"}) == "MainMenuScene", "an older main menu reads as MainMenuScene")
+  assert(sceneNames.getName({name = "MainMenuScene"}) == "MainMenuScene", "a renamed main menu reads as itself")
+  assert(sceneNames.getName({name = "BootScene"}) == "BootScene", "a scene that always ended in Scene reads as itself")
+  assert(sceneNames.getName(nil) == nil, "no scene has no name")
 end
 
 -- a menu on a scene of its own, such as Settings, is the menu of the scene that opened it, which older checkouts showed inside it
 local function testAMenuSceneGoesByTheNameOfTheSceneOwningIt()
   local mainMenu = {name = "MainMenuScene", getOwner = function(self) return self end}
   local settings = {name = "MenuScene", owner = mainMenu, getOwner = function(self) return self.owner end}
-  assert(sceneNames.of(settings) == "MainMenuScene", "Settings reads as the main menu, read " .. tostring(sceneNames.of(settings)))
-  assert(sceneNames.of(mainMenu) == "MainMenuScene", "a scene owning itself reads as itself")
+  assert(sceneNames.getName(settings) == "MainMenuScene", "Settings reads as the main menu, read " .. tostring(sceneNames.getName(settings)))
+  assert(sceneNames.getName(mainMenu) == "MainMenuScene", "a scene owning itself reads as itself")
 end
 
 local function testAnOlderCheckoutLoadsASceneRequiredByItsNewName()

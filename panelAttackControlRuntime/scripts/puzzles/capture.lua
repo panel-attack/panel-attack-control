@@ -7,8 +7,8 @@ local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietL
 
 return function(bot)
   local captured
-  quietLogging.quietly(function()
-    captured = puzzleCapture.run(bot:arg("set"), bot:arg("one") ~= nil)
+  quietLogging.runQuietly(function()
+    captured = puzzleCapture.run(bot:getArg("set"), bot:getArg("one") ~= nil)
   end)
 
   bot:log("frames written under " .. love.filesystem.getSaveDirectory())

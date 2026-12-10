@@ -52,9 +52,9 @@ end
 
 -- The top-level branches in the order the tree shows them
 ---@return TreeNode[]
-function Catalog.roots()
+function Catalog.getRoots()
   if not cachedRoots then
-    cachedRoots = {Missions.node(), Challenge.node(), Versus.node(), Solo.node(), OnlineReplays.node()}
+    cachedRoots = {Missions.newRootNode(), Challenge.newRootNode(), Versus.newRootNode(), Solo.newRootNode(), OnlineReplays.newRootNode()}
     for _, root in ipairs(cachedRoots) do
       decorate(root)
     end
@@ -72,7 +72,7 @@ end
 ---@param id string
 ---@return TreeNode?
 function Catalog.find(id)
-  local nodes = Catalog.roots()
+  local nodes = Catalog.getRoots()
   while nodes do
     local deeper = nil
     for _, node in ipairs(nodes) do
@@ -126,7 +126,7 @@ function Catalog.markMissions(marks)
       end
     end
   end
-  for _, root in ipairs(Catalog.roots()) do
+  for _, root in ipairs(Catalog.getRoots()) do
     if root.id == "missions" then
       walk(root, {})
     end

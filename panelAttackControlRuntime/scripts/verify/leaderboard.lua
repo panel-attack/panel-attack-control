@@ -10,6 +10,7 @@
 local LobbyScene = require("client.src.scenes.LobbyScene")
 local NetClient = require("client.src.network.NetClient")
 local InputSource = require("client.src.input.InputSource")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 
@@ -61,7 +62,7 @@ local function checkBoardOverLobby(bot, lobby)
   if rowCount <= leaderboard.visibleEntries then
     bot:fail("the server has too few ranked players to scroll the leaderboard")
   end
-  bot:shot("leaderboard")
+  bot:takeShot("leaderboard")
 
   local menuIndex = lobby.lobbyMenu.selectedIndex
   local first = leaderboard.firstVisibleIndex
@@ -115,15 +116,15 @@ end
 -- Returns the rank of the leaderboard tab's selected line
 ---@param lobby table
 ---@return integer
-local function selectedRank(lobby)
-  return lobby.leaderboardFirstRank + menus.shownPage(lobby).menu.selectedIndex - 1
+local function getSelectedRank(lobby)
+  return lobby.leaderboardFirstRank + menus.getShownPage(lobby).menu.selectedIndex - 1
 end
 
 -- Picks the lobby of tabs' leaderboard, moves through its lines with the keys and a drag, and picks the tab before it
 ---@param bot ScriptBot
 ---@param lobby table
 local function checkLeaderboardTab(bot, lobby)
-  local menu = menus.shownPage(lobby).menu
+  local menu = menus.getShownPage(lobby).menu
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function() return lobby.leaderboard ~= nil end, 300) then
     bot:fail("the leaderboard tab never got the ranked players")
@@ -136,7 +137,7 @@ local function checkLeaderboardTab(bot, lobby)
       break
     end
   end
-  local rank = selectedRank(lobby)
+  local rank = getSelectedRank(lobby)
   bot:log("the leaderboard tab has " .. #lobby.leaderboard .. " ranked players, line " .. rank .. " selected")
   if ownRank and rank ~= ownRank then
     bot:fail("the leaderboard opened on line " .. rank .. ", not on the player's own line " .. ownRank)
@@ -145,20 +146,20 @@ local function checkLeaderboardTab(bot, lobby)
   if maxScroll == 0 then
     bot:fail("the server has too few ranked players to scroll the leaderboard")
   end
-  bot:shot("leaderboard")
+  bot:takeShot("leaderboard")
 
   local scroll = menu.scrollY
   for _ = 1, 12 do
     bot:tap(KEYS.down, 6)
   end
-  if selectedRank(lobby) ~= rank + 12 then
-    bot:fail("twelve downs moved from line " .. rank .. " to line " .. selectedRank(lobby))
+  if getSelectedRank(lobby) ~= rank + 12 then
+    bot:fail("twelve downs moved from line " .. rank .. " to line " .. getSelectedRank(lobby))
   end
   if menu.scrollY >= scroll then
-    bot:fail("twelve downs to line " .. selectedRank(lobby) .. " did not scroll the lines from " .. scroll)
+    bot:fail("twelve downs to line " .. getSelectedRank(lobby) .. " did not scroll the lines from " .. scroll)
   end
-  bot:log("twelve downs moved to line " .. selectedRank(lobby) .. ", scrolling the lines from " .. scroll .. " to " .. menu.scrollY)
-  bot:shot("leaderboard-scrolled")
+  bot:log("twelve downs moved to line " .. getSelectedRank(lobby) .. ", scrolling the lines from " .. scroll .. " to " .. menu.scrollY)
+  bot:takeShot("leaderboard-scrolled")
 
   love.mouse.isDown = function(button, ...)
     if button == 1 then
@@ -175,12 +176,12 @@ local function checkLeaderboardTab(bot, lobby)
     bot:fail("a drag of 90 canvas pixels down did not scroll the leaderboard from " .. scroll)
   end
   bot:log("a drag of 90 canvas pixels down scrolled the lines from " .. scroll .. " to " .. menu.scrollY)
-  if onlineLobby.pickedTab() ~= onlineLobby.TABS.leaderboard then
+  if onlineLobby.getPickedTabIndex() ~= onlineLobby.TABS.leaderboard then
     bot:fail("the drag left the leaderboard tab")
   end
 
   bot:tap(KEYS.raise, 20)
-  if onlineLobby.pickedTab() ~= onlineLobby.TABS.singlePlayer then
+  if onlineLobby.getPickedTabIndex() ~= onlineLobby.TABS.singlePlayer then
     bot:fail("the previous tab key did not pick Single Player from the leaderboard")
   end
   bot:log("the previous tab key picked Single Player")
@@ -188,8 +189,8 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  config.name = bot:arg("name") or "BoardReader"
-  GAME.navigationStack:push(LobbyScene({serverIp = bot:arg("server"), serverPort = tonumber(bot:arg("port"))}))
+  config.name = bot:getArg("name") or "BoardReader"
+  GAME.navigationStack:push(LobbyScene({serverIp = bot:getArg("server"), serverPort = tonumber(bot:getArg("port"))}))
   bot:waitForScene("LobbyScene", 120)
   local loggedIn = bot:waitForState(function()
     return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
@@ -198,7 +199,7 @@ return function(bot)
     bot:fail("not logged in: " .. tostring(GAME.netClient.loginState))
   end
   bot:waitSeconds(2)
-  local lobby = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  local lobby = gameState.getTopScene()
   if onlineLobby.hasTabs() then
     checkLeaderboardTab(bot, lobby)
   else

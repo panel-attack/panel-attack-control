@@ -11,17 +11,17 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---@param page string
 local function openPage(bot, entry, page)
   menus.chooseEntry(bot, entry, true)
-  if bot:state().optionsPage ~= page then
-    bot:fail(entry .. " did not open " .. page .. ": " .. bot:stateSummary())
+  if bot:getState().optionsPage ~= page then
+    bot:fail(entry .. " did not open " .. page .. ": " .. bot:summarizeState())
   end
 end
 
 -- Leaves a page through its back entry, back to the base page
 ---@param bot ScriptBot
-local function backToBase(bot)
+local function goBackToBase(bot)
   menus.chooseEntry(bot, "back", true)
-  if bot:state().optionsPage ~= "baseMenu" then
-    bot:fail("back did not return to the base options page: " .. bot:stateSummary())
+  if bot:getState().optionsPage ~= "baseMenu" then
+    bot:fail("back did not return to the base options page: " .. bot:summarizeState())
   end
 end
 
@@ -32,27 +32,27 @@ local changeAndRestore = menus.changeAndRestore
 ---@param entry string
 local function flipTwice(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no " .. entry .. " entry, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no " .. entry .. " entry, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  local before = bot:entryValue()
+  local before = bot:getSelectedEntryValue()
   bot:tap("z", 15)
-  if bot:entryValue() == before then
+  if bot:getSelectedEntryValue() == before then
     bot:fail(entry .. " did not flip from " .. tostring(before))
   end
   bot:tap("z", 15)
-  if bot:entryValue() ~= before then
+  if bot:getSelectedEntryValue() ~= before then
     bot:fail(entry .. " did not flip back to " .. tostring(before))
   end
   bot:log(entry .. " flipped and back")
 end
 
 ---@param bot ScriptBot
-local function soundTest(bot)
+local function checkSoundTest(bot)
   menus.chooseEntry(bot, "mm_music_test", true)
   bot:waitForScene("SoundTestScene", 120)
   changeAndRestore(bot, "character")
   menus.chooseEntry(bot, "op_music_play", true)
-  bot:shot("sound-test")
+  bot:takeShot("sound-test")
   menus.chooseEntry(bot, "back", true)
   bot:waitForScene("OptionsMenuScene", 60)
 end
@@ -64,14 +64,14 @@ end
 local function manageModGrids(bot, returnScene)
   for _, grid in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
     menus.chooseEntry(bot, grid, true)
-    if bot:state().modReceiveMode ~= "Grid" then
-      bot:fail(grid .. " did not open its grid: " .. bot:stateSummary())
+    if bot:getState().modReceiveMode ~= "Grid" then
+      bot:fail(grid .. " did not open its grid: " .. bot:summarizeState())
     end
     bot:tap("down", 10)
-    bot:shot("mods-" .. grid)
+    bot:takeShot("mods-" .. grid)
     bot:tap("x", 15)
-    if bot:state().modReceiveMode ~= "Menu" then
-      bot:fail("x did not leave the " .. grid .. " grid: " .. bot:stateSummary())
+    if bot:getState().modReceiveMode ~= "Menu" then
+      bot:fail("x did not leave the " .. grid .. " grid: " .. bot:summarizeState())
     end
   end
   menus.chooseEntry(bot, "back", true)
@@ -100,10 +100,10 @@ local function manageMods(bot, returnScene)
     end
     bot:tap("down", 10)
     if modManagement.tab.title ~= tab or modManagement.isTabsFocused then
-      bot:fail("the keys did not open " .. tab .. " with its rows selected: " .. bot:stateSummary())
+      bot:fail("the keys did not open " .. tab .. " with its rows selected: " .. bot:summarizeState())
     end
     bot:tap("down", 10)
-    bot:shot("mods-" .. tab)
+    bot:takeShot("mods-" .. tab)
   end
   bot:tap("x", 20)
   bot:waitForScene(returnScene, 60)
@@ -122,7 +122,7 @@ end
 ---@param row string
 ---@param scene string
 local function openFromSettingsPage(bot, settingsPage, row, scene)
-  menus.backToHome(bot)
+  menus.goBackToHome(bot)
   menus.openRows(bot, {"menu_settings", settingsPage, row})
   bot:waitForScene(scene, 120)
 end
@@ -137,7 +137,7 @@ local function walkNestedOptions(bot)
   changeAndRestore(bot, "op_fps", "show_fps")
   changeAndRestore(bot, "menu_ingame_info", "show_ingame_infos")
   changeAndRestore(bot, "op_replay_public", "save_replays_publicly")
-  bot:shot("options-general")
+  bot:takeShot("options-general")
 
   menus.openSettingsPage(bot, "op_graphics")
   changeAndRestore(bot, "op_portrait_darkness", "portrait_darkness")
@@ -145,7 +145,7 @@ local function walkNestedOptions(bot)
   changeAndRestore(bot, "op_renderTelegraph", "renderTelegraph")
   changeAndRestore(bot, "op_renderAttacks", "renderAttacks")
   changeAndRestore(bot, "op_shakeIntensity", "shakeIntensity")
-  bot:shot("options-graphics")
+  bot:takeShot("options-graphics")
 
   menus.openSettingsPage(bot, "op_audio")
   changeAndRestore(bot, "op_vol", "master_volume")
@@ -155,29 +155,29 @@ local function walkNestedOptions(bot)
   bot:waitForScene("SoundTestScene", 120)
   changeAndRestore(bot, "character")
   menus.chooseEntry(bot, "op_music_play", true)
-  bot:shot("sound-test")
+  bot:takeShot("sound-test")
   escapeToMainMenu(bot)
-  if menus.shownMenuTitle() ~= "op_audio" then
-    bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.shownMenuTitle()))
+  if menus.getShownMenuTitle() ~= "op_audio" then
+    bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.getShownMenuTitle()))
   end
 
   menus.openSettingsPage(bot, "menu_developer")
   flipTwice(bot, "Show Stack Debug Info")
-  bot:shot("options-debug")
+  bot:takeShot("options-debug")
 
   openFromSettingsPage(bot, "op_about", "menu_system_info", "SystemInfoScene")
   bot:tap("down", 10)
-  bot:shot("system-info")
+  bot:takeShot("system-info")
   escapeToMainMenu(bot)
 
   menus.openOptionsPage(bot, "Modify User ID")
-  bot:shot("options-user-id")
+  bot:takeShot("options-user-id")
   escapeToMainMenu(bot)
 
   for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
     openFromSettingsPage(bot, "menu_mods", tab, "ModManagementScene")
     bot:tap("down", 10)
-    bot:shot("mods-" .. tab)
+    bot:takeShot("mods-" .. tab)
     escapeToMainMenu(bot)
   end
   bot:quit()
@@ -197,8 +197,8 @@ return function(bot)
   changeAndRestore(bot, "op_fps", "show_fps")
   changeAndRestore(bot, "op_ingame_infos", "show_ingame_infos")
   changeAndRestore(bot, "op_replay_public", "save_replays_publicly")
-  bot:shot("options-general")
-  backToBase(bot)
+  bot:takeShot("options-general")
+  goBackToBase(bot)
 
   openPage(bot, "op_graphics", "graphicsMenu")
   changeAndRestore(bot, "op_portrait_darkness", "portrait_darkness")
@@ -206,36 +206,36 @@ return function(bot)
   changeAndRestore(bot, "op_renderTelegraph", "renderTelegraph")
   changeAndRestore(bot, "op_renderAttacks", "renderAttacks")
   changeAndRestore(bot, "op_shakeIntensity", "shakeIntensity")
-  bot:shot("options-graphics")
-  backToBase(bot)
+  bot:takeShot("options-graphics")
+  goBackToBase(bot)
 
   openPage(bot, "op_audio", "audioMenu")
   changeAndRestore(bot, "op_vol", "master_volume")
   changeAndRestore(bot, "op_menu_music", "enableMenuMusic")
   changeAndRestore(bot, "op_use_music_from", "use_music_from")
-  soundTest(bot)
-  if bot:state().optionsPage ~= "audioMenu" then
-    bot:fail("the sound test did not return to the audio page: " .. bot:stateSummary())
+  checkSoundTest(bot)
+  if bot:getState().optionsPage ~= "audioMenu" then
+    bot:fail("the sound test did not return to the audio page: " .. bot:summarizeState())
   end
-  backToBase(bot)
+  goBackToBase(bot)
 
   openPage(bot, "op_debug", "debugMenu")
   flipTwice(bot, "Show Stack Debug Info")
-  bot:shot("options-debug")
-  backToBase(bot)
+  bot:takeShot("options-debug")
+  goBackToBase(bot)
 
   openPage(bot, "op_about", "aboutMenu")
   menus.chooseEntry(bot, "op_system_info", true)
-  if bot:state().optionsPage ~= "systemInfo" then
-    bot:fail("op_system_info did not open system info: " .. bot:stateSummary())
+  if bot:getState().optionsPage ~= "systemInfo" then
+    bot:fail("op_system_info did not open system info: " .. bot:summarizeState())
   end
   bot:tap("down", 10)
-  bot:shot("system-info")
+  bot:takeShot("system-info")
   bot:tap("escape", 15)
-  if bot:state().optionsPage ~= "aboutMenu" then
-    bot:fail("escape did not leave system info: " .. bot:stateSummary())
+  if bot:getState().optionsPage ~= "aboutMenu" then
+    bot:fail("escape did not leave system info: " .. bot:summarizeState())
   end
-  backToBase(bot)
+  goBackToBase(bot)
 
   menus.chooseEntry(bot, "mod_manage_title", true)
   bot:waitForScene("ModManagementScene", 120)

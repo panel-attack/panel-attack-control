@@ -13,14 +13,14 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local function leaveStage(bot, continues, difficulty)
   bot:tap(menus.PLAYER_KEYS[1].start, 20)
   menus.chooseEntry(bot, "leave", true)
-  if bot:scene() ~= "Game1pChallengeScene" or not bot:selectEntry("leave", {exact = true}) then
-    bot:fail("leaving the stage did not warn first: " .. bot:stateSummary())
+  if bot:getSceneName() ~= "Game1pChallengeScene" or not bot:selectEntry("leave", {exact = true}) then
+    bot:fail("leaving the stage did not warn first: " .. bot:summarizeState())
   end
-  bot:shot("leave-warning-" .. continues)
+  bot:takeShot("leave-warning-" .. continues)
   bot:tap("z", 20)
   bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
-  if bot:state().continues ~= continues + 1 then
-    bot:fail("leaving the stage should cost a continue: " .. bot:stateSummary())
+  if bot:getState().continues ~= continues + 1 then
+    bot:fail("leaving the stage should cost a continue: " .. bot:summarizeState())
   end
   bot:log(challengeRuns.describe(difficulty))
 end
@@ -46,19 +46,19 @@ return function(bot)
 
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   bot:log(challengeRuns.describe(difficulty))
-  local run = challengeRuns.savedRun(difficulty)
+  local run = challengeRuns.getSavedRun(difficulty)
   if not run or run.stageIndex ~= 1 or run:getContinues() ~= 1 then
     bot:fail("the menu should offer stage 1 with 1 continue: " .. challengeRuns.describe(difficulty))
   end
   if not challengeRuns.selectContinue(bot) then
-    bot:fail("the menu does not offer to continue, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("the menu does not offer to continue, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:shot("continue-offered")
+  bot:takeShot("continue-offered")
 
   bot:tap("z", 20)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
-  if bot:state().continues ~= 1 then
-    bot:fail("the continued run should carry 1 continue: " .. bot:stateSummary())
+  if bot:getState().continues ~= 1 then
+    bot:fail("the continued run should carry 1 continue: " .. bot:summarizeState())
   end
   playStage(bot)
   leaveStage(bot, 1, difficulty)

@@ -15,10 +15,10 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 
 return function(bot)
-  local cpu, fragment = bot:arg("cpu"), bot:arg("mission")
-  local maxFrames = cpuRun.number(bot, "frames", 4000)
+  local cpu, fragment = bot:getArg("cpu"), bot:getArg("mission")
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 4000)
   local mission
-  for _, m in ipairs(cpuRun.allMissions(bot)) do
+  for _, m in ipairs(cpuRun.loadMissionsToPlay(bot)) do
     if string.find(m.name, fragment, 1, true) then mission = m break end
   end
   if not mission then
@@ -26,14 +26,14 @@ return function(bot)
   end
   bot:log(mission.name)
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local mode = mission.puzzle:toGameMode()
     local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(mission.level or 10), true, "controller")
     cpuRun.seatAttacker(match, stack, mission.puzzle)
     stack:setMaxRunsPerFrame(1)
     match:start()
-    local player = HeadlessMission.playerFor(cpu, match, stack)
+    local player = HeadlessMission.loadPlayer(cpu, match, stack)
     player.strict = false
     match.computerPlayers[1] = player
     local brain = player.implementation
@@ -41,7 +41,7 @@ return function(bot)
     local previous, seen, decision = nil, {}, nil
     for _ = 1, maxFrames do
       match:run()
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)

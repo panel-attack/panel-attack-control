@@ -20,7 +20,7 @@ Sprt.__index = Sprt
 ---The expected score of a player the given Elo stronger than its opponent.
 ---@param elo number
 ---@return number
-local function expectedScore(elo)
+local function getExpectedScore(elo)
   return 1 / (1 + 10 ^ (-elo / 400))
 end
 
@@ -40,8 +40,8 @@ end
 ---@param draws integer
 ---@param losses integer
 ---@return number
-function Sprt:llr(wins, draws, losses)
-  local s0, s1 = expectedScore(self.elo0), expectedScore(self.elo1)
+function Sprt:getLogLikelihoodRatio(wins, draws, losses)
+  local s0, s1 = getExpectedScore(self.elo0), getExpectedScore(self.elo1)
   local onWin, onLoss = math.log(s1 / s0), math.log((1 - s1) / (1 - s0))
 
   return (wins + draws / 2) * onWin + (losses + draws / 2) * onLoss
@@ -53,8 +53,8 @@ end
 ---@param draws integer
 ---@param losses integer
 ---@return "accepted"|"rejected"|nil
-function Sprt:verdict(wins, draws, losses)
-  local ratio = self:llr(wins, draws, losses)
+function Sprt:getVerdict(wins, draws, losses)
+  local ratio = self:getLogLikelihoodRatio(wins, draws, losses)
   if ratio >= self.upper then
     return "accepted"
   elseif ratio <= self.lower then

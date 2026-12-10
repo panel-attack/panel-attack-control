@@ -9,14 +9,14 @@ local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.Hea
 local InputBudget = require("common.engine.computerPlayers.InputBudget")
 
 return function(bot)
-  local id = bot:arg("cpu")
-  local missions = cpuRun.missionsMatching(bot, bot:arg("filter"))
+  local id = bot:getArg("cpu")
+  local missions = cpuRun.loadMissionsMatching(bot, bot:getArg("filter"))
 
   local lastBudget, lastPlayer = nil, nil
   local playerFor
   if id == "solutions" then
     bot:log(id .. " = the input string recorded with each puzzle")
-    playerFor = function(mission, _, stack) return HeadlessMission.solutionPlayer(mission.puzzle, stack) end
+    playerFor = function(mission, _, stack) return HeadlessMission.newSolutionPlayer(mission.puzzle, stack) end
   else
     bot:log(id .. " = common/engine/computerPlayers/" .. id)
     playerFor = function(_, match, stack)
@@ -40,26 +40,26 @@ return function(bot)
         return spendAction(self, clock)
       end
       lastBudget = budget
-      local player = HeadlessMission.playerFor(id, match, stack)
+      local player = HeadlessMission.loadPlayer(id, match, stack)
       player:setInputBudget(budget)
 
       return player
     end
   end
-  local function driverFor(mission, match, stack)
+  local function makeDriver(mission, match, stack)
     lastBudget = nil
     lastPlayer = playerFor(mission, match, stack)
     return lastPlayer
   end
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local started = love.timer.getTime()
-    local score = HeadlessMission.score(missions, driverFor, nil, function(mission, attempt)
+    local score = HeadlessMission.playMissions(missions, makeDriver, nil, function(mission, attempt)
       local pressed, refused = 0, 0
       if lastBudget then
         pressed, refused = lastBudget.pressed, lastBudget.refused
       end
-      local total, longest, overruns = cpuRun.thinking(lastPlayer.thinkBudget)
+      local total, longest, overruns = cpuRun.getThinkingSpent(lastPlayer.thinkBudget)
       bot:log(string.format("BUDGET %-56s %s pressed=%d refused=%d", mission.name, attempt.reason, pressed, refused))
       bot:log(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d think=%.0fms worst=%.1fms over=%d",
                             attempt.reason, mission.name, attempt.frames, attempt.garbageLeft, attempt.panelsLeft,

@@ -21,7 +21,7 @@ local KILOBYTES = 1024
 ---The pass counter of a CPU built on the state-based CPU's board, nil for any other.
 ---@param name string
 ---@return integer?
-local function passesOf(name)
+local function getBoardPasses(name)
   local found, board = pcall(require, "common.engine.computerPlayers." .. name .. ".Board")
   if found and type(board) == "table" and type(board.passes) == "number" then
     return board.passes
@@ -55,7 +55,7 @@ end
 local function play(challenger, opponent, seed, maxFrames, level)
   collectgarbage("collect")
   local heapBefore = collectgarbage("count")
-  local passesBefore = passesOf(challenger)
+  local passesBefore = getBoardPasses(challenger)
   local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local preset = LevelPresets.getModern(level)
@@ -89,7 +89,7 @@ local function play(challenger, opponent, seed, maxFrames, level)
   costs.think = player.thinkBudget.totalCharged
   costs.worstThink = player.thinkBudget.worstCharge
   costs.overruns = player.thinkBudget.overrunCount
-  costs.passes = passesBefore and (passesOf(challenger) - passesBefore)
+  costs.passes = passesBefore and (getBoardPasses(challenger) - passesBefore)
   -- what the game still holds once it is over and collected, with the match alive
   collectgarbage("collect")
   costs.retained = collectgarbage("count") - heapBefore
@@ -98,22 +98,22 @@ local function play(challenger, opponent, seed, maxFrames, level)
 end
 
 return function(bot)
-  local challenger = bot:arg("cpu")
-  local opponent = bot:arg("opponent")
-  local seedCount = cpuRun.number(bot, "seeds", 5)
-  local maxFrames = cpuRun.number(bot, "frames", 7200)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local level = cpuRun.number(bot, "level", 10)
-  cpuRun.switches(bot)
+  local challenger = bot:getArg("cpu")
+  local opponent = bot:getArg("opponent")
+  local seedCount = cpuRun.getNumberArg(bot, "seeds", 5)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 7200)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  cpuRun.applySwitches(bot)
   if challenger == opponent then
     bot:fail(challenger .. " cannot play itself: its modules are loaded once and the two would share them")
   end
 
   bot:log(string.format("fingerprints of %s vs %s at level %d", challenger, opponent, level))
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local total = {think = 0, worstThink = 0, overruns = 0, passes = 0, allocated = 0, worstAllocated = 0, retained = 0}
     for offset = 1, seedCount do
-      local seed = cpuRun.seed(startIndex + offset)
+      local seed = cpuRun.getSeed(startIndex + offset)
       local result, frames, fingerprint, costs = play(challenger, opponent, seed, maxFrames, level)
       bot:log(string.format("seed %d: %s frames %d inputs %s think %.3fs worst %.2fms passes %s alloc %.0fKB worst %.0fKB retained %.0fKB",
         seed, result, frames, fingerprint, costs.think, costs.worstThink * 1000, tostring(costs.passes),

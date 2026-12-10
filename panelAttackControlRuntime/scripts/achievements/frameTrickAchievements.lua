@@ -80,7 +80,7 @@ local BOARDS = {
 ---@param plan string
 ---@return {clock: integer, buttons: string[]}[] presses
 ---@return integer swaps
-local function pressesFor(plan)
+local function toPresses(plan)
   local presses, clock, swaps = {}, 0, 0
   for token in plan:gmatch("%S+") do
     local waits = token:match("^w(%d+)$")
@@ -120,19 +120,19 @@ end
 -- Which keyboard configuration the puzzle's player holds
 ---@param bot ScriptBot
 ---@return table keys
-local function claimedKeys(bot)
+local function getClaimedKeys(bot)
   local player = GAME.battleRoom and GAME.battleRoom.players[1]
   for index, configuration in ipairs(GAME.input.inputConfigurations) do
     if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
       return menus.PLAYER_KEYS[index]
     end
   end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:stateSummary())
+  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
   return menus.PLAYER_KEYS[1]
 end
 
 ---@return Stack?
-local function puzzleStack()
+local function getEngineStack()
   local scenes = GAME.navigationStack.scenes
   local match = scenes[#scenes].match
   return match and match.stacks[1] and match.stacks[1].engine
@@ -153,11 +153,11 @@ local function playPresses(bot, keys, stack, presses)
       bot:fail("the press for clock " .. press.clock .. " came late, at clock " .. stack.clock)
     end
     for _, button in ipairs(press.buttons) do
-      bot:keyDown(keyFor[button])
+      bot:sendKeyDown(keyFor[button])
     end
     bot:wait(1)
     for _, button in ipairs(press.buttons) do
-      bot:keyUp(keyFor[button])
+      bot:sendKeyUp(keyFor[button])
     end
   end
 end
@@ -167,31 +167,31 @@ end
 ---@param keys table the keys of the keyboard the slider reads
 local function choosePuzzleLevel(bot, keys)
   if not bot:selectEntry("level", {exact = true}) then
-    bot:fail("no level entry in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no level entry in " .. tostring(bot:getSceneName()) .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   for _ = 1, 11 do
-    local level = bot:config("puzzle_level")
+    local level = bot:getConfig("puzzle_level")
     if level == PUZZLE_LEVEL then
       return
     end
     bot:tap(level < PUZZLE_LEVEL and keys.right or keys.left, 15)
   end
-  bot:fail("the puzzle level stayed " .. tostring(bot:config("puzzle_level")) .. " instead of " .. PUZZLE_LEVEL)
+  bot:fail("the puzzle level stayed " .. tostring(bot:getConfig("puzzle_level")) .. " instead of " .. PUZZLE_LEVEL)
 end
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
 
 return function(bot)
-  local boardName = bot:arg("board") or "verticalInsert"
+  local boardName = bot:getArg("board") or "verticalInsert"
   local board = BOARDS[boardName]
   if not board then
     bot:fail("no board " .. boardName)
   end
-  local presses, swaps = pressesFor(board.plan)
+  local presses, swaps = toPresses(board.plan)
   -- the game read achievements.json at boot, so earlier runs' unlocks are forgotten in memory too
   love.filesystem.remove("achievements.json")
   GAME.achievements.progress.unlocked = {}
@@ -200,17 +200,17 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = claimedKeys(bot)
+  local keys = getClaimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   -- the set's level slider only reads the Left and Right of a keyboard no player holds
-  choosePuzzleLevel(bot, menus.PLAYER_KEYS[3 - menus.claimedKeyboard(bot)])
+  choosePuzzleLevel(bot, menus.PLAYER_KEYS[3 - menus.getClaimedKeyboardIndex(bot)])
   menus.chooseEntry(bot, loc("start"), true)
   -- waiting for the scene's name returned as late as clock 10, past a plan's first press, so wait for the stack itself
-  bot:waitForState(function() return puzzleStack() ~= nil end, menus.SCENE_FRAMES)
-  local stack = puzzleStack()
-  bot:log("puzzle stack found at clock " .. tostring(stack and stack.clock) .. " in " .. tostring(bot:scene()))
+  bot:waitForState(function() return getEngineStack() ~= nil end, menus.SCENE_FRAMES)
+  local stack = getEngineStack()
+  bot:log("puzzle stack found at clock " .. tostring(stack and stack.clock) .. " in " .. tostring(bot:getSceneName()))
   if not stack then
-    bot:fail("the puzzle has no stack: " .. bot:stateSummary())
+    bot:fail("the puzzle has no stack: " .. bot:summarizeState())
     return
   end
   local swapClocks = {}
@@ -219,25 +219,25 @@ return function(bot)
   end)
 
   playPresses(bot, keys, stack, presses)
-  bot:shot(boardName .. "-played")
+  bot:takeShot(boardName .. "-played")
   bot:log("swaps at clocks " .. table.concat(swapClocks, ", ") .. " after the plan")
-  if savedUnlocks()[board.achievements[1]] then
+  if readSavedUnlocks()[board.achievements[1]] then
     bot:fail(board.achievements[1] .. " was saved before the puzzle ended")
   end
 
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
   end, 900) then
-    bot:fail("the puzzle never ended: " .. bot:stateSummary())
+    bot:fail("the puzzle never ended: " .. bot:summarizeState())
   end
-  bot:shot(boardName .. "-result")
-  local unlocked = savedUnlocks()
+  bot:takeShot(boardName .. "-result")
+  local unlocked = readSavedUnlocks()
   local ids = {}
   for id in pairs(unlocked) do
     ids[#ids + 1] = id
   end
   table.sort(ids)
-  bot:log("swaps at clocks " .. table.concat(swapClocks, ", ") .. "; result " .. tostring(bot:state().resultText)
+  bot:log("swaps at clocks " .. table.concat(swapClocks, ", ") .. "; result " .. tostring(bot:getState().resultText)
           .. ", unlocked: " .. table.concat(ids, ", "))
   local expected = {}
   for _, id in ipairs(board.achievements) do

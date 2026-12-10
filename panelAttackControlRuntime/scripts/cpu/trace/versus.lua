@@ -21,11 +21,11 @@ local ReplayV3 = require("common.data.ReplayV3")
 local json = require("common.lib.dkjson")
 
 return function(bot)
-  local name, opponent, boards = bot:arg("cpu"), bot:arg("opponent"), bot:arg("boards", "") ~= ""
-  local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 7200)
-  local levelNumber = cpuRun.number(bot, "level", 10)
+  local name, opponent, boards = bot:getArg("cpu"), bot:getArg("opponent"), bot:getArg("boards", "") ~= ""
+  local seed, maxFrames = cpuRun.getNumberArg(bot, "seed", 1), cpuRun.getNumberArg(bot, "frames", 7200)
+  local levelNumber = cpuRun.getNumberArg(bot, "level", 10)
   local level = LevelPresets.getModern(levelNumber)
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
     local stack = match:createStackWithSettings(level, false, "controller")
@@ -39,7 +39,7 @@ return function(bot)
     player.strict = false
     match.computerPlayers[1] = player
     match.computerPlayers[2] = ComputerPlayer.load(opponent, other, match)
-    local replay = bot:arg("replay", "") ~= "" and match:createNewReplay() or nil
+    local replay = bot:getArg("replay", "") ~= "" and match:createNewReplay() or nil
     local brain = player.implementation
 
     local seen, decision, previous = {}, nil, nil
@@ -56,7 +56,7 @@ return function(bot)
     for key in pairs(startTally or {}) do
       startTally[key] = 0
     end
-    local restartAt = tonumber(bot:arg("restartAt", ""))
+    local restartAt = tonumber(bot:getArg("restartAt", ""))
     for _ = 1, maxFrames do
       -- what a seat does when its CPU fails a frame: a new player, built on the game as it stands
       if restartAt and stack.clock == restartAt then
@@ -76,7 +76,7 @@ return function(bot)
                                 stack.chain_counter, plan.description))
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)

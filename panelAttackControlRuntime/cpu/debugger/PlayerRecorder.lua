@@ -6,7 +6,7 @@ local Recorder = require("tools.panelAttackControlRuntime.cpu.debugger.Recorder"
 
 -- The frame's input from whatever the local player holds, encoded the way PlayerStack:send_controls does
 ---@return string
-local function keyboardInput()
+local function readKeyboardInput()
   local isDown, isPressed = input.isDown, input.isPressed
   return KeyDataEncoding.base64encode[
     ((isDown["Raise1"] or isDown["Raise2"] or isPressed["Raise1"] or isPressed["Raise2"]) and 32 or 0) +
@@ -42,7 +42,7 @@ local PlayerRecorder = class(
     self.maxFrames = setup.maxFrames or (setup.puzzle and Recorder.PUZZLE_MAX_FRAMES) or Recorder.MAX_FRAMES
     self.started = false
     self.done = false
-    self.readInput = keyboardInput
+    self.readInput = readKeyboardInput
     self:prepare()
   end
 )
@@ -120,7 +120,7 @@ end
 
 -- The recorded inputs in the puzzle Solution encoding, nil before anything was played
 ---@return string?
-function PlayerRecorder:solution()
+function PlayerRecorder:getSolution()
   local inputs = self.match.stacks[1].confirmedInput
   if not self.started or #inputs == 0 then
     return nil
@@ -128,6 +128,6 @@ function PlayerRecorder:solution()
   return InputCompression.compressInputTable(inputs)
 end
 
-PlayerRecorder.keyboardInput = keyboardInput
+PlayerRecorder.keyboardInput = readKeyboardInput
 
 return PlayerRecorder

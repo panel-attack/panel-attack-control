@@ -3,6 +3,7 @@
 --- not when it lands or is released outside, a slider follows a drag, a drag along mod management's list scrolls it,
 --- leaving the row or button it started on as it was, when the list is longer than its frame, the system info text opens with select, scrolls with a drag when it is longer than its frame and closes with back, a text field starts editing on the release, and a carousel spins with a drag and stays as it is
 --- on a tap.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 
@@ -17,7 +18,7 @@ end
 ---@param bot ScriptBot
 ---@param x number canvas x
 ---@param y number canvas y
-local function mouseDown(bot, x, y)
+local function sendMouseDown(bot, x, y)
   local windowX, windowY = toWindow(x, y)
   isMouseDown = true
   love.event.push("mousepressed", windowX, windowY, 1, false, 1)
@@ -30,7 +31,7 @@ end
 ---@param fromY number
 ---@param toX number
 ---@param toY number
-local function mouseMove(bot, fromX, fromY, toX, toY)
+local function moveMouse(bot, fromX, fromY, toX, toY)
   for step = 1, 6 do
     local windowX, windowY = toWindow(fromX + (toX - fromX) * step / 6, fromY + (toY - fromY) * step / 6)
     love.event.push("mousemoved", windowX, windowY, 0, 0, false)
@@ -41,7 +42,7 @@ end
 ---@param bot ScriptBot
 ---@param x number
 ---@param y number
-local function mouseUp(bot, x, y)
+local function sendMouseUp(bot, x, y)
   local windowX, windowY = toWindow(x, y)
   isMouseDown = false
   love.event.push("mousereleased", windowX, windowY, 1, false, 1)
@@ -54,12 +55,6 @@ end
 local function centerOf(element)
   local x, y = element:getScreenPos()
   return x + element.layoutRect.width / 2, y + element.layoutRect.height / 2
-end
-
----@return table scene
-local function topScene()
-  local scenes = GAME.navigationStack.scenes
-  return scenes[#scenes]
 end
 
 -- Returns the first element in the tree the test accepts, parents before children
@@ -82,8 +77,8 @@ end
 ---@param bot ScriptBot
 ---@param text string
 ---@return table item
-local function menuItem(bot, text)
-  local menu = ScriptRunner.activeMenu(topScene())
+local function findMenuItem(bot, text)
+  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
   for _, item in ipairs(menu.menuItems) do
     local label = findElement(item, function(element) return type(element.text) == "string" and element.text:find(text, 1, true) ~= nil end)
     if label then
@@ -97,8 +92,8 @@ end
 ---@param text string
 ---@return number x
 ---@return number y
-local function buttonCenter(bot, text)
-  local item = menuItem(bot, text)
+local function getButtonCenter(bot, text)
+  local item = findMenuItem(bot, text)
   return centerOf(item.textButton or item)
 end
 
@@ -107,11 +102,11 @@ end
 ---@param text string
 ---@return number x
 ---@return number y
-local function settledButtonCenter(bot, text)
-  local x, y = buttonCenter(bot, text)
+local function waitForSettledButtonCenter(bot, text)
+  local x, y = getButtonCenter(bot, text)
   for _ = 1, 30 do
     bot:wait(4)
-    local nextX, nextY = buttonCenter(bot, text)
+    local nextX, nextY = getButtonCenter(bot, text)
     if nextX == x and nextY == y then
       return x, y
     end
@@ -124,55 +119,55 @@ end
 local function checkButton(bot)
   -- the main menu has more rows than fit, so the selection brings the options row into view first
   if not bot:selectEntry("mm_options") then
-    bot:fail("no options entry in the main menu, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no options entry in the main menu, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  local x, y = settledButtonCenter(bot, "mm_options")
-  mouseDown(bot, x, y)
+  local x, y = waitForSettledButtonCenter(bot, "mm_options")
+  sendMouseDown(bot, x, y)
   bot:wait(20)
-  if bot:scene() ~= "MainMenuScene" then
-    bot:fail("the button acted when the click landed: " .. bot:stateSummary())
+  if bot:getSceneName() ~= "MainMenuScene" then
+    bot:fail("the button acted when the click landed: " .. bot:summarizeState())
   end
-  mouseMove(bot, x, y, x + 500, y)
-  mouseUp(bot, x + 500, y)
+  moveMouse(bot, x, y, x + 500, y)
+  sendMouseUp(bot, x + 500, y)
   bot:wait(30)
-  if bot:scene() ~= "MainMenuScene" then
-    bot:fail("the button acted on a release outside it: " .. bot:stateSummary())
+  if bot:getSceneName() ~= "MainMenuScene" then
+    bot:fail("the button acted on a release outside it: " .. bot:summarizeState())
   end
   bot:log("a click held on the button and released outside it did nothing")
 
-  x, y = settledButtonCenter(bot, "mm_options")
-  mouseDown(bot, x, y)
-  mouseUp(bot, x, y)
+  x, y = waitForSettledButtonCenter(bot, "mm_options")
+  sendMouseDown(bot, x, y)
+  sendMouseUp(bot, x, y)
   bot:waitForScene("OptionsMenuScene", 120)
   bot:log("a click released on the button opened the options")
 end
 
 ---@param bot ScriptBot
 local function checkSlider(bot)
-  local x, y = buttonCenter(bot, "op_audio")
-  mouseDown(bot, x, y)
-  mouseUp(bot, x, y)
+  local x, y = getButtonCenter(bot, "op_audio")
+  sendMouseDown(bot, x, y)
+  sendMouseUp(bot, x, y)
   bot:wait(30)
-  if topScene().activeMenuName ~= "audioMenu" then
-    bot:fail("a click on the audio button opened " .. tostring(topScene().activeMenuName))
+  if gameState.getTopScene().activeMenuName ~= "audioMenu" then
+    bot:fail("a click on the audio button opened " .. tostring(gameState.getTopScene().activeMenuName))
   end
-  local slider = findElement(menuItem(bot, "op_vol_sfx"), function(element) return element.onDrag ~= nil end)
+  local slider = findElement(findMenuItem(bot, "op_vol_sfx"), function(element) return element.onDrag ~= nil end)
   local original = slider.value
   local left, top = slider:getScreenPos()
   local sliderY = top + slider.layoutRect.height / 2
   local fromX = left + slider.layoutRect.width * 0.2
   local toX = left + slider.layoutRect.width * 0.8
-  mouseDown(bot, fromX, sliderY)
+  sendMouseDown(bot, fromX, sliderY)
   local low = slider.value
-  mouseMove(bot, fromX, sliderY, toX, sliderY)
-  mouseUp(bot, toX, sliderY)
+  moveMouse(bot, fromX, sliderY, toX, sliderY)
+  sendMouseUp(bot, toX, sliderY)
   local high = slider.value
   bot:log("the slider went from " .. low .. " to " .. high .. " with the drag")
   if high <= low then
     bot:fail("the drag did not raise the slider")
   end
-  if topScene().activeMenuName ~= "audioMenu" then
-    bot:fail("the drag left the audio menu for " .. tostring(topScene().activeMenuName))
+  if gameState.getTopScene().activeMenuName ~= "audioMenu" then
+    bot:fail("the drag left the audio menu for " .. tostring(gameState.getTopScene().activeMenuName))
   end
   slider:setValue(original, true)
   menus.chooseEntry(bot, "back", true)
@@ -190,7 +185,7 @@ local function checkGridScroll(bot, scene)
     while scene.menu.selectedIndex ~= index do
       bot:tap("down", 6)
     end
-    local tab = bot:selectedText()
+    local tab = bot:getSelectedEntryLabel()
     bot:tap("z", 30)
     maxY = select(2, container:getMaxScroll())
     bot:log("mod management's " .. tostring(tab) .. " list reaches " .. maxY .. " canvas pixels past its frame")
@@ -219,9 +214,9 @@ local function checkGridScroll(bot, scene)
   end
   local x, y = centerOf(button)
   local scrolledTo = container.scrollY
-  mouseDown(bot, x, y)
-  mouseMove(bot, x, y, x, y - 100)
-  mouseUp(bot, x, y - 100)
+  sendMouseDown(bot, x, y)
+  moveMouse(bot, x, y, x, y - 100)
+  sendMouseUp(bot, x, y - 100)
   bot:wait(20)
   button.activate = nil
   bot:log("the list scrolled from " .. scrolledTo .. " to " .. container.scrollY .. " canvas pixels with the drag, of " .. maxY
@@ -229,8 +224,8 @@ local function checkGridScroll(bot, scene)
   if container.scrollY == scrolledTo then
     bot:fail("the drag did not scroll the list")
   end
-  if activations > 0 or bot:scene() ~= "ModManagementScene" then
-    bot:fail("the drag pressed the button it started on: " .. bot:stateSummary())
+  if activations > 0 or bot:getSceneName() ~= "ModManagementScene" then
+    bot:fail("the drag pressed the button it started on: " .. bot:summarizeState())
   end
 end
 
@@ -241,7 +236,7 @@ local function checkScroll(bot)
   menus.chooseEntry(bot, "mod_manage_title", true)
   bot:waitForScene("ModManagementScene", 120)
   bot:wait(30)
-  local scene = topScene()
+  local scene = gameState.getTopScene()
   if not scene.rowsMenu then
     checkGridScroll(bot, scene)
     return
@@ -281,17 +276,17 @@ local function checkScroll(bot)
   local x, y = row.title:getScreenPos()
   x, y = x + 4, y + 4
   local scrolledTo = list.scrollY
-  mouseDown(bot, x, y)
-  mouseMove(bot, x, y, x, y - 100)
-  mouseUp(bot, x, y - 100)
+  sendMouseDown(bot, x, y)
+  moveMouse(bot, x, y, x, y - 100)
+  sendMouseUp(bot, x, y - 100)
   bot:wait(20)
   bot:log("the list scrolled from " .. scrolledTo .. " to " .. list.scrollY .. " canvas pixels with the drag, of " .. maxY)
   if list.scrollY == scrolledTo then
     bot:fail("the drag did not scroll the list")
   end
-  if bot:scene() ~= "ModManagementScene" or scene.movingNode ~= nil or #scene.rowItems ~= rowCount
+  if bot:getSceneName() ~= "ModManagementScene" or scene.movingNode ~= nil or #scene.rowItems ~= rowCount
     or (row.statusGroup and row.statusGroup.selectedIndex) ~= statusBefore then
-    bot:fail("the drag changed the row it started on: " .. bot:stateSummary())
+    bot:fail("the drag changed the row it started on: " .. bot:summarizeState())
   end
 end
 
@@ -301,7 +296,7 @@ local function checkScrollingText(bot)
   menus.openOptionsPage(bot, "op_about")
   menus.chooseEntry(bot, "op_system_info")
   bot:wait(30)
-  local scene = topScene()
+  local scene = gameState.getTopScene()
   if scene.activeMenuName ~= "systemInfo" then
     bot:fail("select on the system info entry opened " .. tostring(scene.activeMenuName))
   end
@@ -310,9 +305,9 @@ local function checkScrollingText(bot)
   if maxY > 0 then
     local x, y = centerOf(text)
     local scrolledTo = text.scrollY
-    mouseDown(bot, x, y)
-    mouseMove(bot, x, y, x, y - 150)
-    mouseUp(bot, x, y - 150)
+    sendMouseDown(bot, x, y)
+    moveMouse(bot, x, y, x, y - 150)
+    sendMouseUp(bot, x, y - 150)
     bot:wait(10)
     bot:log("the system info text scrolled from " .. scrolledTo .. " to " .. text.scrollY .. " canvas pixels with a drag of 150 up, of " .. maxY)
     if text.scrollY >= scrolledTo then
@@ -333,22 +328,22 @@ end
 local function checkTextField(bot)
   menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenuScene")
   bot:wait(10)
-  local field = topScene().nameField
+  local field = gameState.getTopScene().nameField
   field:stopEditing()
   bot:wait(5)
   local x, y = centerOf(field)
-  mouseDown(bot, x, y)
+  sendMouseDown(bot, x, y)
   bot:wait(10)
   if field.isEditing then
     bot:fail("the text field started editing when the click landed")
   end
-  mouseMove(bot, x, y, x, y + 300)
-  mouseUp(bot, x, y + 300)
+  moveMouse(bot, x, y, x, y + 300)
+  sendMouseUp(bot, x, y + 300)
   if field.isEditing then
     bot:fail("the text field started editing on a release outside it")
   end
-  mouseDown(bot, x, y)
-  mouseUp(bot, x, y)
+  sendMouseDown(bot, x, y)
+  sendMouseUp(bot, x, y)
   bot:wait(5)
   if not field.isEditing then
     bot:fail("the text field did not start editing on a click")
@@ -363,7 +358,7 @@ local function checkCarousel(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
-  local scene = topScene()
+  local scene = gameState.getTopScene()
   local carousel = findElement(scene.ui.stageSelection, function(element) return element.passengers ~= nil end)
   if #carousel.passengers < 2 then
     bot:log("NOT CHECKED: the stage carousel has " .. #carousel.passengers .. " passenger, so it cannot spin")
@@ -377,11 +372,11 @@ local function checkCarousel(bot)
       local focusers = carousel.focusedFrom or carousel.focusedBy
       parts[#parts + 1] = tostring(focusers ~= nil and focusers[source] ~= nil)
     end
-    return table.concat(parts, ",") .. " cursor on " .. tostring(bot:state().cursorElement)
+    return table.concat(parts, ",") .. " cursor on " .. tostring(bot:getState().cursorElement)
   end
   local focusBefore = focusSummary()
-  mouseDown(bot, x, y)
-  mouseUp(bot, x, y)
+  sendMouseDown(bot, x, y)
+  sendMouseUp(bot, x, y)
   bot:wait(10)
   if carousel.selectedId ~= selected then
     bot:fail("a tap spun the carousel from " .. selected .. " to " .. carousel.selectedId)
@@ -391,23 +386,23 @@ local function checkCarousel(bot)
   end
   bot:log("a tap left the carousel on passenger " .. selected .. ", focus " .. focusBefore)
 
-  mouseDown(bot, x, y)
-  mouseMove(bot, x, y, x + 50, y)
-  mouseUp(bot, x + 50, y)
+  sendMouseDown(bot, x, y)
+  moveMouse(bot, x, y, x + 50, y)
+  sendMouseUp(bot, x + 50, y)
   bot:wait(10)
   if carousel.selectedId == selected then
     bot:fail("a drag of 50 canvas pixels did not spin the carousel")
   end
   bot:log("a drag spun the carousel from passenger " .. selected .. " to " .. carousel.selectedId)
-  mouseDown(bot, x, y)
-  mouseMove(bot, x, y, x - 50, y)
-  mouseUp(bot, x - 50, y)
+  sendMouseDown(bot, x, y)
+  moveMouse(bot, x, y, x - 50, y)
+  sendMouseUp(bot, x - 50, y)
   bot:wait(10)
   if carousel.selectedId ~= selected then
     bot:fail("dragging back left the carousel on " .. carousel.selectedId .. ", not " .. selected)
   end
-  if bot:scene() ~= "CharacterSelectVsSelfScene" then
-    bot:fail("the drags left character select: " .. bot:stateSummary())
+  if bot:getSceneName() ~= "CharacterSelectVsSelfScene" then
+    bot:fail("the drags left character select: " .. bot:summarizeState())
   end
 end
 
@@ -423,7 +418,7 @@ return function(bot)
   checkSlider(bot)
   checkScroll(bot)
   for _ = 1, 8 do
-    if bot:scene() == "MainMenuScene" then
+    if bot:getSceneName() == "MainMenuScene" then
       break
     end
     bot:tap("x", 20)
@@ -431,7 +426,7 @@ return function(bot)
   bot:waitForScene("MainMenuScene", 120)
   checkScrollingText(bot)
   for _ = 1, 8 do
-    if bot:scene() == "MainMenuScene" then
+    if bot:getSceneName() == "MainMenuScene" then
       break
     end
     bot:tap("x", 20)

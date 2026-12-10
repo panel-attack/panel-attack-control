@@ -15,20 +15,20 @@ return function(bot)
   end
   bot:hold(menus.PLAYER_KEYS[1].swap, 0.4)
   bot:wait(10)
-  bot:shot("overlay-one-claimed")
+  bot:takeShot("overlay-one-claimed")
   local key = menus.PLAYER_KEYS[2].swap
-  bot:keyDown(key)
+  bot:sendKeyDown(key)
   bot:wait(10)
-  bot:shot("overlay-two-holding")
+  bot:takeShot("overlay-two-holding")
   bot:wait(20)
-  bot:keyUp(key)
+  bot:sendKeyUp(key)
   if not bot:waitForState(function(state)
     return state.overlayActive ~= true
   end, 120) then
-    bot:fail("the input device overlay stayed open: " .. bot:stateSummary())
+    bot:fail("the input device overlay stayed open: " .. bot:summarizeState())
   end
   bot:wait(10)
-  bot:shot("character-select-inputs")
+  bot:takeShot("character-select-inputs")
   if nested then
     menus.leaveSetup(bot, "CharacterSelect2pScene")
   else

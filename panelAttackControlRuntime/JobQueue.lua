@@ -39,7 +39,7 @@ end
 -- mount, and plain io reads and writes there because love only writes inside its save directory.
 ---@param queueDir string
 ---@return JobFiles
-function JobQueue.diskFiles(queueDir)
+function JobQueue.mountQueueFiles(queueDir)
   local mountPoint = "panelAttackControlQueue"
   assert(love.filesystem.mountFullPath(queueDir, mountPoint, "read"), "could not mount the queue at " .. queueDir)
 

@@ -9,6 +9,6 @@ return function(bot)
   menus.claimDevices(bot, {"z"})
   menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
-  bot:shot("match-fps")
+  bot:takeShot("match-fps")
   bot:quit()
 end

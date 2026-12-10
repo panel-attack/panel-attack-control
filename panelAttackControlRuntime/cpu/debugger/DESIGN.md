@@ -30,7 +30,7 @@ Opened with `panelAttackControl cpu/debugger --cpu=<folder>` (own game) or `pane
 | Missions > Built In | puzzle sets as the game nests them | that puzzle |
 | Missions > CPU | the sets of the game checkout's `client/tests/StateBasedCPUMissions/BuiltMissions.json` (categories) | that puzzle |
 | Challenge mode | Difficulty 1-8 > Stage > Game | the stage on that game's seed: every game number the league's climb can reach it on after losses, and the seeds mode's games |
-| Vs battle | Keep-test seeds (`cpuRun.seed`, 480 in pages of 60) and each league series file > game | working copy vs champion on that seed (series: the two entries, seats as played) |
+| Vs battle | Keep-test seeds (`cpuRun.getSeed`, 480 in pages of 60) and each league series file > game | working copy vs champion on that seed (series: the two entries, seats as played) |
 | Vs self / Time attack / Training | league seeds | that game |
 | Online replays | show matches and lobby sets, by pairing > date | the saved replay file |
 
@@ -58,13 +58,37 @@ Recorded per frame during the CPU run from the state-based CPU's state plus the 
 
 ## Cut puzzle and the agent's queue
 
-**Cut puzzle** on a paused frame writes a draft to `useCases/queue/<time>-<source>.json`: the puzzle (board, rising rows, revealed rows, garbage queue and drop columns, stop/shake, cursor), the source item and frame, which track it was cut from, and a note typed in the debugger. An agent session working with the reviewer watches that folder and picks each draft up as it lands.
+**Cut puzzle** on a paused frame writes a draft to `cpu/useCases/queue/<time>-<source>.json`: the puzzle (board, rising rows, revealed rows, garbage queue and drop columns, stop/shake, cursor), the source item and frame, which track it was cut from, and a note typed in the debugger. An agent session working with the reviewer watches that folder and picks each draft up as it lands.
 
 A draft is finished when the reviewer and the agent agree on the puzzle and its category, it is in that set of `BuiltMissions.json` (so it appears under Missions > CPU), and the reviewer has played it in the debugger and saved their run as its solution. The working copy is then expected to pass every CPU mission.
 
 ## Working the queue
 
 For the agent session working with the reviewer. Drafts are in `panelAttackControlRuntime/cpu/useCases/queue/`, oldest first by name; each is one JSON file (`PuzzleQueue.listDrafts`/`readDraft` read them).
+
+### The draft file
+
+Named `<yyyymmdd-hhmmss>-<source>.json`, e.g. `20261003-141502-challenge-d6-s3.json`. `puzzle` uses the keys of a Version 3 puzzle file so it can be pasted into a set of `BuiltMissions.json`; `incoming` carries what the format has no keys for.
+
+```json
+{
+  "Version": 1,
+  "createdAt": "2026-10-03T14:15:02",
+  "slug": "challenge-6-3-3",
+  "note": "typed in the debugger",
+  "status": "draft",
+  "source": {"kind": "challenge", "itemId": "challenge/6/3/3", "title": "Difficulty 6 stage 3", "frame": 1234,
+             "clock": 1180, "seat": 1, "track": "working", "trackName": "Working copy"},
+  "puzzle": {"Puzzle Type": "clear", "StartTiming": "First Input", "Moves": 0, "Stop": 40, "Shake": 0,
+             "Stack": "...", "CursorStartLeft": {"Column": 3, "Row": 6}, "PanelBuffer": "rising rows",
+             "GarbagePanelBuffer": "revealed rows", "GarbageDropColumns": [1]},
+  "incoming": [{"width": 6, "height": 2, "isChain": true, "isMetal": false, "where": "transit", "earned": -30,
+                "arrives": 90}],
+  "warnings": ["pre-stop 12 is left out; stop + pre-stop is 52"]
+}
+```
+
+`status` moves draft -> agreed (category set) -> added (in a BuiltMissions set) -> solved (the reviewer's run saved as its Solution).
 
 **Reading a draft.**
 - `note` is what the reviewer typed when they cut it: the question to answer first.
@@ -79,7 +103,7 @@ For the agent session working with the reviewer. Drafts are in `panelAttackContr
 **Finishing a draft.**
 1. Agree with the reviewer on what the puzzle asks, its Help Description and its set (a CPU category, or a new set with a description). Set the draft's `status` to `agreed` and `category` to the set name.
 2. `panelAttackControl cpu/debugger/finish --draft=<file> --set=<name> --description=<help text> [--setDescription=<text>]` (`PuzzleQueue.finish(draftPath, setName, helpDescription[, file, setDescription])`) inserts the entry as text at the end of that set of `BuiltMissions.json` (or a new set at the end of the file), leaving the rest of the hand-formatted file as it was. It loads the result with the game's `PuzzleSet` loader before writing it, and removes the draft. It returns the puzzle's index in its set, the place in the file that the tree id `missions/cpu/<set>/<index>` uses. A puzzle with a key this game's loader does not read is refused, since that loader would hide the whole set; with `--allowUnread` (`allowUnread` argument) it is added and the keys are named in the warnings.
-3. The reviewer opens `missions/cpu/<set>/<index>` in the debugger, plays it, and uses **Save my run as solution**, which calls `PuzzleQueue.saveSolution` (`setSolution(set, index, solution)` underneath; `panelAttackControl cpu/debugger/solution --set --index --solution` does the same from the terminal) to write `Solution` into that entry. The solution is played back first through `HeadlessMission.solutionPlayer`, as `cpu/missions` plays it, and refused unless it solves the puzzle.
+3. The reviewer opens `missions/cpu/<set>/<index>` in the debugger, plays it, and uses **Save my run as solution**, which calls `PuzzleQueue.saveSolution` (`setSolution(set, index, solution)` underneath; `panelAttackControl cpu/debugger/solution --set --index --solution` does the same from the terminal) to write `Solution` into that entry. The solution is played back first through `HeadlessMission.newSolutionPlayer`, as `cpu/missions` plays it, and refused unless it solves the puzzle.
 4. The working copy has to pass every CPU mission: `panelAttackControl cpu/missions --cpu=StateBasedCPU --file=client/tests/StateBasedCPUMissions/BuiltMissions.json` has to show every one solved, then the full `cpu/missions` run. A new puzzle it fails is the failing situation for the next CPU fix.
 
 ## Left out

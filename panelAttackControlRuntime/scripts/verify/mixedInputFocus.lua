@@ -5,14 +5,14 @@
 --- The twoPlayer case does it in local 2p Vs with both keyboards claimed, clicking one player's selectors
 --- while the other player's keyboard is inside theirs.
 --- @required case  characterSelect, twoPlayer, pause or editor
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local touchHandler = require("client.src.ui.touchHandler")
 
 local KEYS = menus.PLAYER_KEYS[1]
 
 -- whether an element has focus, on the per input source API or the older boolean field
-local function focused(element, inputSource)
+local function isFocused(element, inputSource)
   if type(element.hasFocus) == "function" then
     return element:hasFocus(inputSource)
   end
@@ -20,7 +20,7 @@ local function focused(element, inputSource)
 end
 
 -- what a cursor has handed its player's inputs to, on either API
-local function cursorFocus(cursor)
+local function describeCursorFocus(cursor)
   local child
   local inputSource = cursor.player.inputSource
   if cursor.focusedChild and inputSource then
@@ -49,7 +49,7 @@ local function clickElement(bot, element)
 end
 
 -- the screen x of a level's tick on a level slider
-local function levelTickX(slider, level)
+local function getLevelTickX(slider, level)
   local x = slider:getScreenPos()
   local count = slider.max - slider.min + 1
   return x + slider.layoutRect.width * (level - slider.min + 0.5) / count
@@ -57,7 +57,7 @@ end
 
 local function clickLevel(bot, slider, level)
   local _, y = slider:getScreenPos()
-  clickAt(bot, levelTickX(slider, level), y + slider.layoutRect.height / 2)
+  clickAt(bot, getLevelTickX(slider, level), y + slider.layoutRect.height / 2)
 end
 
 local function findDescendant(element, predicate)
@@ -73,43 +73,43 @@ local function findDescendant(element, predicate)
 end
 
 -- the scene on top once it has built the named field, since a pushed scene sits on the stack before it loads
-local function sceneWith(bot, field)
+local function waitForSceneWithField(bot, field)
   bot:waitForState(function()
-    local scene = gameState.currentScene()
+    local scene = gameState.getTopScene()
     return scene ~= nil and scene[field] ~= nil
   end, menus.SCENE_FRAMES)
-  local scene = gameState.currentScene()
+  local scene = gameState.getTopScene()
   if not scene[field] then
-    bot:fail("the scene never built " .. field .. ": " .. bot:stateSummary())
+    bot:fail("the scene never built " .. field .. ": " .. bot:summarizeState())
   end
   return scene
 end
 
-local function gridContent(scene, description)
+local function findGridContent(scene, description)
   local gridElement = findDescendant(scene.ui.grid, function(element)
     return element.description == description
   end)
   return gridElement and gridElement.content
 end
 
-local function characterSelect(bot)
+local function checkCharacterSelect(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
-  local scene = sceneWith(bot, "ui")
+  local scene = waitForSceneWithField(bot, "ui")
   local cursor = scene.ui.cursors[1]
   local player = cursor.player
-  local slider = findDescendant(gridContent(scene, "levelSelection"), function(element)
+  local slider = findDescendant(findGridContent(scene, "levelSelection"), function(element)
     return element.setValueFromPos ~= nil
   end)
-  local panels = gridContent(scene, "panelSelection")
+  local panels = findGridContent(scene, "panelSelection")
   if not slider or not panels then
-    bot:fail("no level slider or panel selection: " .. bot:stateSummary())
+    bot:fail("no level slider or panel selection: " .. bot:summarizeState())
   end
 
   local function observe(step)
     bot:log(string.format("obs %s: slider=%s level=%s panels=%s cursorAt=%s cursorFocus=%s",
       step, tostring(slider.value), tostring(player.settings.level), tostring(player.settings.panelId),
-      tostring(bot:state().cursorElement), cursorFocus(cursor)))
+      tostring(bot:getState().cursorElement), describeCursorFocus(cursor)))
   end
 
   menus.moveCursorTo(bot, "levelSelection", "left")
@@ -134,7 +134,7 @@ local function characterSelect(bot)
   observe("keyboard backs out")
   bot:tap("left", 10)
   observe("keyboard left once free")
-  bot:shot("character-select-mixed")
+  bot:takeShot("character-select-mixed")
 end
 
 local function pause(bot)
@@ -142,14 +142,14 @@ local function pause(bot)
   menus.claimDevices(bot, {KEYS.swap})
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   bot:wait(240)
-  local scene = gameState.currentScene()
+  local scene = gameState.getTopScene()
   local InputSource = package.loaded["client.src.input.InputSource"]
   local anyPlayer = InputSource and InputSource.anyPlayer
 
   local function observe(step)
     bot:log(string.format("obs %s: paused=%s menuVisible=%s menuFocused=%s selected=%s",
-      step, tostring(bot:state().matchPaused), tostring(scene.pauseMenu.isVisible),
-      tostring(focused(scene.pauseMenu, anyPlayer)), tostring(bot:selectedText())))
+      step, tostring(bot:getState().matchPaused), tostring(scene.pauseMenu.isVisible),
+      tostring(isFocused(scene.pauseMenu, anyPlayer)), tostring(bot:getSelectedEntryLabel())))
   end
 
   local function resumeEntry()
@@ -171,15 +171,15 @@ local function pause(bot)
   observe("mouse clicks resume")
   bot:tap(KEYS.start, 20)
   observe("keyboard pauses again")
-  bot:shot("paused-again")
+  bot:takeShot("paused-again")
   menus.chooseEntry(bot, "pause_resume", true)
   bot:wait(20)
   observe("keyboard resumes")
 end
 
-local function editor(bot)
+local function checkEditor(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
-  local menu = sceneWith(bot, "rootPuzzleSet")
+  local menu = waitForSceneWithField(bot, "rootPuzzleSet")
   -- the first set holding puzzles, depth first, since which sets ship differs between checkouts
   local set = menu.rootPuzzleSet
   local indices = {}
@@ -192,10 +192,10 @@ local function editor(bot)
   end
   menu:openPuzzleEditor(set, 1, indices)
   bot:waitForScene("PuzzleEditorScene", menus.SCENE_FRAMES)
-  local scene = sceneWith(bot, "palettePanel")
+  local scene = waitForSceneWithField(bot, "palettePanel")
 
   local function observe(step)
-    bot:log(string.format("obs %s: scene=%s panelType=%s status=%s", step, tostring(bot:scene()),
+    bot:log(string.format("obs %s: scene=%s panelType=%s status=%s", step, tostring(bot:getSceneName()),
       tostring(scene.selectedPanelType), tostring(scene.statusLabel and scene.statusLabel.text)))
   end
 
@@ -215,17 +215,17 @@ local function editor(bot)
   bot:tap("left", 10)
   bot:tap(KEYS.swap, 10)
   observe("keyboard after the clicks")
-  bot:shot("editor-mixed")
+  bot:takeShot("editor-mixed")
   bot:tap("escape", 30)
   observe("escape")
 end
 
-local function twoPlayer(bot)
+local function checkTwoPlayer(bot)
   menus.openLocalMode(bot, "vs")
   bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
   local keys = menus.PLAYER_KEYS
   menus.claimDevices(bot, {keys[1].swap, keys[2].swap})
-  local scene = sceneWith(bot, "ui")
+  local scene = waitForSceneWithField(bot, "ui")
   -- each player's cursor, level slider and panel carousel, by player number
   local cursors, sliders, carousels = {}, {}, {}
   for _, cursor in ipairs(scene.ui.cursors) do
@@ -235,10 +235,10 @@ local function twoPlayer(bot)
     carousels[number] = scene.ui.panelSelection.selectors[cursor.player]
   end
   if not (cursors[1] and cursors[2] and sliders[1] and sliders[2] and carousels[1] and carousels[2]) then
-    bot:fail("two players with a level slider and panel carousel each were not found: " .. bot:stateSummary())
+    bot:fail("two players with a level slider and panel carousel each were not found: " .. bot:summarizeState())
   end
 
-  local function elementUnder(cursor)
+  local function getDescriptionUnder(cursor)
     return cursor:getElementAt(cursor.selectedGridPos.y, cursor.selectedGridPos.x).description
   end
 
@@ -247,19 +247,19 @@ local function twoPlayer(bot)
     for number = 1, 2 do
       local settings = cursors[number].player.settings
       parts[number] = string.format("p%d slider=%s level=%s panels=%s on=%s focus=%s", number, tostring(sliders[number].value),
-        tostring(settings.level), tostring(settings.panelId), tostring(elementUnder(cursors[number])), cursorFocus(cursors[number]))
+        tostring(settings.level), tostring(settings.panelId), tostring(getDescriptionUnder(cursors[number])), describeCursorFocus(cursors[number]))
     end
     bot:log("obs " .. step .. ": " .. table.concat(parts, " | "))
   end
 
   local function moveOnto(number, description)
     for _ = 1, 12 do
-      if elementUnder(cursors[number]) == description then
+      if getDescriptionUnder(cursors[number]) == description then
         return
       end
       bot:tap(keys[number].left, 8)
     end
-    bot:fail("player " .. number .. " never reached " .. description .. ", on " .. elementUnder(cursors[number]))
+    bot:fail("player " .. number .. " never reached " .. description .. ", on " .. getDescriptionUnder(cursors[number]))
   end
 
   moveOnto(1, "levelSelection")
@@ -278,7 +278,7 @@ local function twoPlayer(bot)
   observe("p2 keyboard enters its level slider")
   clickElement(bot, carousels[1])
   observe("mouse clicks p1's panels while both are inside their sliders")
-  bot:shot("two-player-mixed")
+  bot:takeShot("two-player-mixed")
   bot:tap(keys[1].left, 10)
   bot:tap(keys[2].left, 10)
   observe("both keyboards left")
@@ -290,15 +290,15 @@ local function twoPlayer(bot)
   observe("both keyboards left once free")
 end
 
-local CASES = {characterSelect = characterSelect, twoPlayer = twoPlayer, pause = pause, editor = editor}
+local CASES = {characterSelect = checkCharacterSelect, twoPlayer = checkTwoPlayer, pause = pause, editor = checkEditor}
 
 return function(bot)
-  local case = CASES[bot:arg("case") or ""]
+  local case = CASES[bot:getArg("case") or ""]
   if not case then
     bot:fail("--case must be characterSelect, twoPlayer, pause or editor")
   end
   menus.toMainMenu(bot)
   case(bot)
-  bot:log(bot:stateSummary())
+  bot:log(bot:summarizeState())
   bot:quit()
 end

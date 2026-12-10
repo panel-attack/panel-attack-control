@@ -18,7 +18,7 @@ local RAISE_ATTEMPTS = 6
 local MATCH_ATTEMPTS = 5
 
 ---@return Stack
-local function playerStack()
+local function getEngineStack()
   local scenes = GAME.navigationStack.scenes
   return scenes[#scenes].match.stacks[1].engine
 end
@@ -60,7 +60,7 @@ local function findUnlockingSwap(bot, stack)
   return nil
 end
 
-local function locate(stack, panel)
+local function findPanelPosition(stack, panel)
   for row = 1, stack.height do
     for column = 1, stack.width do
       if stack.panels[row][column] == panel then
@@ -74,7 +74,7 @@ end
 -- Returns false without swapping if a new row came in, since the search's board is then not the board any more
 local function swapAt(bot, stack, panel, keys, boardString)
   for _ = 1, 30 do
-    local row, column = locate(stack, panel)
+    local row, column = findPanelPosition(stack, panel)
     if stack.cur_row == row and stack.cur_col == column then
       if Puzzle.toPuzzleString(stack.panels) ~= boardString then
         return false
@@ -86,18 +86,18 @@ local function swapAt(bot, stack, panel, keys, boardString)
                 (stack.cur_col < column and keys.right) or keys.left
     bot:tap(key, 4)
   end
-  bot:fail("the cursor never reached the swap: " .. bot:stateSummary())
+  bot:fail("the cursor never reached the swap: " .. bot:summarizeState())
 end
 
 -- Starts a Vs Self match and looks for an unlocking swap, raising new rows in while its board has none
 -- Returns the player's stack and, when one was found, the swap's left panel, the row it unlocks and the board searched
 local function startMatchWithUnlockingSwap(bot)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
-  local stack = playerStack()
+  local stack = getEngineStack()
   if not bot:waitForState(function()
     return stack.stopWatchIsRunning
   end, 600) then
-    bot:fail("the countdown never ended: " .. bot:stateSummary())
+    bot:fail("the countdown never ended: " .. bot:summarizeState())
   end
 
   local panel, expectedId, board = findUnlockingSwap(bot, stack)
@@ -121,7 +121,7 @@ return function(bot)
   menus.claimDevices(bot, {"z"})
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, "left", 9)
-  bot:log("level " .. tostring(bot:state().level))
+  bot:log("level " .. tostring(bot:getState().level))
 
   -- the board is random, so a match whose board has no such swap is aborted and another started
   local stack, panel, expectedId, board
@@ -132,7 +132,7 @@ return function(bot)
     end
     bot:log("match " .. attempt .. " had no unlocking swap, starting another")
     -- raising may already have topped the match out, which returns to character select by itself
-    if bot:state().scene == "VsSelfGameScene" and not bot:state().matchEnded then
+    if bot:getState().scene == "VsSelfGameScene" and not bot:getState().matchEnded then
       menus.abortMatch(bot, "CharacterSelectVsSelfScene")
     else
       bot:waitForScene("CharacterSelectVsSelfScene", 600)
@@ -159,8 +159,8 @@ return function(bot)
     bot:fail("the board kept changing before the swap")
   end
   bot:wait(150)
-  bot:shot("after-swap")
-  bot:log("best chain so far " .. tostring(stack.chain_counter) .. ", " .. bot:stateSummary())
+  bot:takeShot("after-swap")
+  bot:log("best chain so far " .. tostring(stack.chain_counter) .. ", " .. bot:summarizeState())
 
   local unlocked = love.filesystem.read("achievements.json")
   if unlocked then
@@ -197,6 +197,6 @@ return function(bot)
     bot:fail("the notification for " .. expectedId .. " has no icon")
   end
   bot:log("notification: " .. shown.label.text .. ", with its icon")
-  bot:shot("character-select-after-abort")
+  bot:takeShot("character-select-after-abort")
   bot:quit()
 end

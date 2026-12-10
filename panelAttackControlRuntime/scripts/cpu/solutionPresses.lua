@@ -8,17 +8,17 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 
 return function(bot)
-  local window = cpuRun.number(bot, "window", 600)
+  local window = cpuRun.getNumberArg(bot, "window", 600)
   bot:log(string.format("%-46s %7s %7s %7s %8s %7s", "mission", "moves", "swaps", "frames", "densest", "APM"))
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local worst = {}
-    for _, mission in ipairs(cpuRun.everyMission()) do
+    for _, mission in ipairs(cpuRun.loadEveryMission()) do
       local mode = mission.puzzle:toGameMode()
       local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
       local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
       stack:setMaxRunsPerFrame(1)
       match:start()
-      match.computerPlayers[1] = HeadlessMission.solutionPlayer(mission.puzzle, stack)
+      match.computerPlayers[1] = HeadlessMission.newSolutionPlayer(mission.puzzle, stack)
       local events = {}
       local moves, swaps = 0, 0
       local lastFrame = 0

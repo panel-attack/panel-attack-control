@@ -57,7 +57,7 @@ Recorder.MAX_FRAMES = MAX_FRAMES
 ---@param spec TrackSpec
 ---@param replayPath string absolute path
 ---@return Recorder
-function Recorder.forReplay(spec, replayPath)
+function Recorder.newForReplay(spec, replayPath)
   return Recorder(spec, nil, replayPath)
 end
 
@@ -120,9 +120,9 @@ function Recorder.runFrame(match)
 end
 
 -- Seats a computer player on every CPU seat of the track
-function Recorder:seatCpus()
+function Recorder:loadCpus()
   for seat, participant in ipairs(self.spec.seats) do
-    local name = Champion.cpuNameFor(participant, self.spec.entries and self.spec.entries[seat], self.working)
+    local name = Champion.prepareCpuName(participant, self.spec.entries and self.spec.entries[seat], self.working)
     local stack = self.match.stacks[seat]
     if name and stack then
       local cpu = ComputerPlayer.load(name, stack, self.match)
@@ -157,7 +157,7 @@ function Recorder:start()
   end
   self.match:start()
   if not self.replayPath then
-    self:seatCpus()
+    self:loadCpus()
   end
   self.recording.keyframes[1] = {frame = 0, state = Recorder.capture(self.match)}
   self.started = true
@@ -165,7 +165,7 @@ end
 
 -- What the finished match means for the track's own seat, or for each seat of a two-seat track
 ---@return TrackResult
-function Recorder:resultOf()
+function Recorder:getResult()
   local match = self.match
   local frame = self.recording.frames
   if self.setup and self.setup.puzzle then
@@ -201,13 +201,13 @@ function Recorder:finish(timedOut)
     self.recording.result = {outcome = "timeout", frame = self.recording.frames}
   else
     self.match:handleMatchEnd()
-    self.recording.result = self:resultOf()
+    self.recording.result = self:getResult()
   end
 end
 
 -- Whether no stack can run another frame of a replay's inputs
 ---@return boolean
-function Recorder:outOfInputs()
+function Recorder:isOutOfInputs()
   for _, stack in ipairs(self.match.stacks) do
     if stack.confirmedInput and not stack:game_ended() and #stack.confirmedInput > stack.clock then
       return false
@@ -258,7 +258,7 @@ function Recorder:stepUnprotected(budgetSeconds)
     self:start()
   end
   repeat
-    if self.replayPath and self:outOfInputs() then
+    if self.replayPath and self:isOutOfInputs() then
       self:finish(false)
       return
     end

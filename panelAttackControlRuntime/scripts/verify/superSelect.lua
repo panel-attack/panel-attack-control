@@ -2,7 +2,7 @@
 --- Gives Magellan a stage of its own before Vs Self's character select builds its buttons, as no shipped character has
 --- one, then puts the cursor on Magellan: a tap of the select key picks the character and leaves the stage, holding it
 --- for most of a second picks the character's stage as well.
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local CHARACTER = "PA_Magellan"
@@ -21,7 +21,7 @@ local function findDescendant(element, predicate)
 end
 
 -- a stage that is not a bundle and not the one the player has picked
-local function otherStage(player)
+local function findOtherStage(player)
   for _, id in ipairs(stageIds) do
     if stages[id] and not stages[id]:isBundle() and id ~= player.settings.selectedStageId then
       return id
@@ -47,7 +47,7 @@ end
 return function(bot)
   menus.toMainMenu(bot)
   local player = GAME.localPlayer
-  local stage = otherStage(player)
+  local stage = findOtherStage(player)
   if not stage or not characters[CHARACTER] then
     bot:fail("no stage to give " .. CHARACTER)
   end
@@ -56,7 +56,7 @@ return function(bot)
 
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
-  local scene = gameState.currentScene()
+  local scene = gameState.getTopScene()
   local button = findDescendant(scene.ui.characterGrid, function(element)
     return element.characterId == CHARACTER
   end)
@@ -75,7 +75,7 @@ return function(bot)
   putCursorOn(bot, scene, button)
   bot:hold(KEYS.swap, 0.9)
   bot:wait(10)
-  bot:shot("after-hold")
+  bot:takeShot("after-hold")
   bot:log("after a hold: character " .. tostring(player.settings.characterId) .. ", stage " .. tostring(player.settings.selectedStageId))
   if player.settings.selectedStageId ~= stage then
     bot:fail("holding select should pick " .. CHARACTER .. "'s stage " .. stage)

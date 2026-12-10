@@ -8,7 +8,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---@param entry string
 local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 20)
 end
@@ -23,15 +23,15 @@ local function checkLeaf(bot, path, sceneName, leave)
   end
   bot:waitForScene(sceneName, menus.SCENE_FRAMES)
   bot:wait(30)
-  bot:shot(path[#path])
-  bot:log(path[#path] .. " opened " .. sceneName .. ", highlighted: " .. tostring(bot:selectedText()))
+  bot:takeShot(path[#path])
+  bot:log(path[#path] .. " opened " .. sceneName .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   leave(bot)
   bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
   bot:wait(30)
-  if bot:selectedText() ~= path[#path] then
-    bot:fail("coming back from " .. sceneName .. " landed on " .. tostring(bot:selectedText()))
+  if bot:getSelectedEntryLabel() ~= path[#path] then
+    bot:fail("coming back from " .. sceneName .. " landed on " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:shot("back-from-" .. path[#path])
+  bot:takeShot("back-from-" .. path[#path])
   for _ = 2, #path do
     bot:tap("escape", 20)
   end

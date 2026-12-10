@@ -6,10 +6,11 @@
 --- @arg mode timeattack (the default) or training
 --- @arg preset for training: factory (the default), armageddon (the first attack file) or custom (4 wide, 2 high)
 local json = require("common.lib.dkjson")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
@@ -17,7 +18,7 @@ end
 ---@param bot ScriptBot
 ---@return table<string, boolean> unlocked
 local function logUnlocks(bot, when)
-  local unlocked = savedUnlocks()
+  local unlocked = readSavedUnlocks()
   local ids = {}
   for id in pairs(unlocked) do
     ids[#ids + 1] = id
@@ -29,17 +30,17 @@ end
 
 -- The seat the achievements watch in the match being played
 ---@return table seat
-local function watchedSeat(bot)
-  local match = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].match
+local function getWatchedSeat(bot)
+  local match = gameState.getTopScene().match
   local seat = GAME.achievements.watchedSeat
   if not seat or seat.match ~= match then
-    bot:fail("the achievements watch no seat of the match: " .. bot:stateSummary())
+    bot:fail("the achievements watch no seat of the match: " .. bot:summarizeState())
   end
   return seat
 end
 
 ---@param bot ScriptBot
-local function timeAttack(bot)
+local function checkTimeAttack(bot)
   menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
   menus.claimDevices(bot, {"z"})
 
@@ -53,7 +54,7 @@ local function timeAttack(bot)
 
   menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
   bot:log("game over with score " .. tostring(result.score))
   local unlocked = logUnlocks(bot, "after the game over")
@@ -102,11 +103,11 @@ local TRAINING_PRESETS = {
 }
 
 ---@param bot ScriptBot
-local function training(bot)
+local function checkTraining(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
-  local preset = TRAINING_PRESETS[bot:arg("preset") or "factory"]
+  local preset = TRAINING_PRESETS[bot:getArg("preset") or "factory"]
   if not preset then
-    bot:fail("no preset " .. tostring(bot:arg("preset")))
+    bot:fail("no preset " .. tostring(bot:getArg("preset")))
   end
   preset.choose(bot)
   menus.chooseEntry(bot, "go_", true)
@@ -115,13 +116,13 @@ local function training(bot)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "GameBaseScene")
   menus.checkClockRuns(bot)
 
-  local seat = watchedSeat(bot)
+  local seat = getWatchedSeat(bot)
   bot:log("watched seat: preset " .. tostring(seat.context.preset) .. ", level " .. tostring(seat.context.level))
   if seat.context.preset ~= preset.id then
     bot:fail("the watched seat plays preset " .. tostring(seat.context.preset) .. ", not " .. preset.id)
   end
-  bot:shot("training-" .. preset.id)
-  menus.topOut(bot, {"c"})
+  bot:takeShot("training-" .. preset.id)
+  menus.raiseToTopOut(bot, {"c"})
   bot:log("time alive " .. tostring(seat.player.stack.engine.stopWatch) .. " frames")
   menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   local unlocked = logUnlocks(bot, "after the game over")
@@ -137,11 +138,11 @@ return function(bot)
   love.filesystem.remove("achievements.json")
   GAME.achievements.progress.unlocked = {}
   menus.toMainMenu(bot)
-  local mode = bot:arg("mode") or "timeattack"
+  local mode = bot:getArg("mode") or "timeattack"
   if mode == "timeattack" then
-    timeAttack(bot)
+    checkTimeAttack(bot)
   elseif mode == "training" then
-    training(bot)
+    checkTraining(bot)
   else
     bot:fail("no mode " .. mode)
   end

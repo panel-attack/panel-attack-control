@@ -16,7 +16,7 @@ blockCounter.GLOBAL = "__CPU_BLOCK_COUNTER"
 ---stepped over so a keyword inside one is never taken for code.
 ---@param source string
 ---@return {text: string, line: integer, stop: integer}[]
-local function tokensOf(source)
+local function listTokens(source)
   local tokens = {}
   local position, line, length = 1, 1, #source
   local function skipTo(stop)
@@ -24,7 +24,7 @@ local function tokensOf(source)
     line = line + newlines
     position = stop + 1
   end
-  local function longBracketEnd(at)
+  local function findLongBracketEnd(at)
     local level = string.match(source, "^%[(=*)%[", at)
     if not level then
       return nil
@@ -40,9 +40,9 @@ local function tokensOf(source)
     elseif string.find(character, "%s") then
       position = position + 1
     elseif string.sub(source, position, position + 1) == "--" then
-      skipTo(longBracketEnd(position + 2) or (string.find(source, "\n", position, true) or length + 1) - 1)
-    elseif character == "[" and longBracketEnd(position) then
-      skipTo(longBracketEnd(position))
+      skipTo(findLongBracketEnd(position + 2) or (string.find(source, "\n", position, true) or length + 1) - 1)
+    elseif character == "[" and findLongBracketEnd(position) then
+      skipTo(findLongBracketEnd(position))
     elseif character == "\"" or character == "'" then
       local at = position + 1
       while at <= length do
@@ -77,15 +77,15 @@ end
 ---@param firstIndex integer the counter the file's first block takes
 ---@return string instrumented, table[] blocks each {index, kind, defined, first, last}
 function blockCounter.instrument(source, firstIndex)
-  local tokens = tokensOf(source)
+  local tokens = listTokens(source)
   local blocks, open, inserts = {}, {}, {}
-  local function opening(kind, after, defined)
+  local function openBlock(kind, after, defined)
     local block = {index = firstIndex + #blocks, kind = kind, defined = defined or after.line, first = after.line}
     blocks[#blocks + 1] = block
     open[#open + 1] = block
     inserts[#inserts + 1] = {at = after.stop, text = " " .. blockCounter.GLOBAL .. "[" .. block.index .. "]=true; "}
   end
-  local function closing(token)
+  local function closeBlock(token)
     local block = table.remove(open)
     if not block then
       error("unbalanced block closed by " .. token.text .. " on line " .. token.line)
@@ -101,15 +101,15 @@ function blockCounter.instrument(source, firstIndex)
       while tokens[params].text ~= ")" do
         params = params + 1
       end
-      opening("function", tokens[params], token.line)
+      openBlock("function", tokens[params], token.line)
       index = params
     elseif text == "then" or text == "do" or text == "repeat" then
-      opening(text, token)
+      openBlock(text, token)
     elseif text == "else" then
-      closing(token)
-      opening(text, token)
+      closeBlock(token)
+      openBlock(text, token)
     elseif text == "elseif" or text == "end" or text == "until" then
-      closing(token)
+      closeBlock(token)
     end
     index = index + 1
   end
@@ -144,7 +144,7 @@ function blockCounter.install(folder, counted)
     end
   end
 
-  local function loader(name)
+  local function loadCountedModule(name)
     if string.sub(name, 1, #prefix) ~= prefix then
       return nil
     end
@@ -158,8 +158,8 @@ function blockCounter.install(folder, counted)
 
     return assert(loadstring(instrumented, "@" .. path))
   end
-  table.insert(package.loaders, 2, loader)
-  counter.loader = loader
+  table.insert(package.loaders, 2, loadCountedModule)
+  counter.loader = loadCountedModule
 
   return counter
 end
@@ -167,8 +167,8 @@ end
 ---Stops loading modules through the counters.
 ---@param counter table what install returned
 function blockCounter.uninstall(counter)
-  for index, loader in ipairs(package.loaders) do
-    if loader == counter.loader then
+  for index, loadCountedModule in ipairs(package.loaders) do
+    if loadCountedModule == counter.loader then
       table.remove(package.loaders, index)
       break
     end
@@ -181,7 +181,7 @@ end
 ---@param path string
 ---@param executable integer[]
 ---@return integer[] hit, integer[][] functions as {defined, last}, integer[] entered
-function blockCounter.linesRun(counter, path, executable)
+function blockCounter.findLinesRun(counter, path, executable)
   local blocks = counter.files[path]
   local hit, functions, entered = {}, {}, {}
   for _, block in ipairs(blocks or {}) do

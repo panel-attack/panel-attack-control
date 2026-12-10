@@ -31,7 +31,7 @@ local MOVES = {"Left", "Right", "Up", "Down"}
 -- The key the player's own keyboard configuration uses for an action
 ---@param keyName string
 ---@return string?
-local function keyboardKeyFor(keyName)
+local function findKeyboardKey(keyName)
   for _, config in ipairs(inputManager.inputConfigurations) do
     if config.deviceType == "keyboard" and config[keyName] then
       return config[keyName]
@@ -44,7 +44,7 @@ end
 -- The pad the game would drive, along with the number its bindings are keyed on
 ---@return love.Joystick?
 ---@return integer|string|nil customId
-local function firstConfiguredPad()
+local function registerFirstPad()
   local joystick = love.joystick.getJoysticks()[1]
   if not joystick then
     return nil, nil
@@ -64,7 +64,7 @@ end
 ---@param bot InputDriverBot
 ---@return boolean repaired whether the pad can drive every action after this
 function inputDrivers.repairPad(bot)
-  local joystick, customId = firstConfiguredPad()
+  local joystick, customId = registerFirstPad()
   if not joystick or not customId then
     bot:log("no configured controller to repair")
     return false
@@ -90,7 +90,7 @@ function inputDrivers.repairPad(bot)
 
   inputManager.hasUnsavedChanges = hadUnsavedChanges
 
-  return bot:padCanDrive("Up") and bot:padCanDrive("Swap1") and bot:padCanDrive("Start")
+  return bot:canPadDriveAction("Up") and bot:canPadDriveAction("Swap1") and bot:canPadDriveAction("Start")
 end
 
 -- Builds the driver a script presses things through
@@ -104,8 +104,8 @@ function inputDrivers.create(bot, wantsPad)
 
   -- the pad is only worth using if it can actually deliver the actions, and it cannot when its
   -- directions are bound to a hat or an axis that no event can reproduce
-  local padIsUsable = wantsPad and bot:hasPad() and bot:padCanDrive("Up") and bot:padCanDrive("Swap1")
-      and bot:padCanDrive("Start")
+  local padIsUsable = wantsPad and bot:hasPad() and bot:canPadDriveAction("Up") and bot:canPadDriveAction("Swap1")
+      and bot:canPadDriveAction("Start")
   if wantsPad and not padIsUsable then
     bot:log("the controller cannot drive every action by event, playing on the keyboard instead")
   end
@@ -129,24 +129,24 @@ function inputDrivers.create(bot, wantsPad)
       return nil
     end
 
-    return {remaining = budget:remaining(bot:frame()), limit = budget.limit, window = budget.window}
+    return {remaining = budget:remaining(bot:getFrame()), limit = budget.limit, window = budget.window}
   end
 
   ---@param keyName string one of consts.KEY_NAMES
   driver.hold = function(keyName)
     if padIsUsable then
-      bot:padDown(keyName)
+      bot:sendPadDown(keyName)
     else
-      bot:keyDown(keyboardKeyFor(keyName) or "return")
+      bot:sendKeyDown(findKeyboardKey(keyName) or "return")
     end
   end
 
   ---@param keyName string
   driver.release = function(keyName)
     if padIsUsable then
-      bot:padUp(keyName)
+      bot:sendPadUp(keyName)
     else
-      bot:keyUp(keyboardKeyFor(keyName) or "return")
+      bot:sendKeyUp(findKeyboardKey(keyName) or "return")
     end
   end
 
@@ -155,17 +155,17 @@ function inputDrivers.create(bot, wantsPad)
   driver.press = function(keyName, holdFrames)
     -- an input over the allowance waits for the window to roll rather than being dropped: the CPU
     -- still wants the press, it just cannot have it yet
-    while budget and not budget:allows(bot:frame()) do
+    while budget and not budget:allows(bot:getFrame()) do
       bot:wait(1)
     end
     if budget then
-      budget:spend(bot:frame())
+      budget:spend(bot:getFrame())
     end
 
     if padIsUsable then
-      bot:padAction(keyName, holdFrames)
+      bot:pressPadAction(keyName, holdFrames)
     else
-      bot:press(keyboardKeyFor(keyName) or "return", holdFrames)
+      bot:press(findKeyboardKey(keyName) or "return", holdFrames)
     end
   end
 

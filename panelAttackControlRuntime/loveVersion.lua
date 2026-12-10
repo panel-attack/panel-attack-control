@@ -7,7 +7,7 @@ loveVersion.REQUIRED_MAJOR = 12
 ---@param major integer
 ---@param minor integer
 ---@return string?
-function loveVersion.problem(major, minor)
+function loveVersion.findProblem(major, minor)
   if major >= loveVersion.REQUIRED_MAJOR then
     return nil
   end

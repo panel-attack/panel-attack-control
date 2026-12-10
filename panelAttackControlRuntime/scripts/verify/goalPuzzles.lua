@@ -20,13 +20,13 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = menus.PLAYER_KEYS[menus.claimedKeyboard(bot)]
+  local keys = menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
 
   puzzleGames.startPuzzle(bot, COMBO_SET, COMBO_PUZZLE)
-  bot:shot("combo-start")
+  bot:takeShot("combo-start")
   -- the 4 in the middle row moved under the 4 above and over the 4 below matches three, leaving two 4s
   puzzleGames.swapAndSettle(bot, keys, 2, 3)
-  puzzleGames.cursorTo(bot, keys, 2, 4)
+  puzzleGames.movePuzzleCursorTo(bot, keys, 2, 4)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_lose"), "combo-lost")
   bot:log("a match of three left the +5 out of reach and the puzzle was lost with no swap limit")
@@ -35,7 +35,7 @@ return function(bot)
   for _, swap in ipairs({{3, 1}, {3, 2}, {2, 3}, {1, 4}}) do
     puzzleGames.swapAndSettle(bot, keys, swap[1], swap[2])
   end
-  puzzleGames.cursorTo(bot, keys, 3, 3)
+  puzzleGames.movePuzzleCursorTo(bot, keys, 3, 3)
   bot:tap(keys.swap, 10)
   menus.expectResult(bot, loc("pl_you_win"), "combo-won")
   bot:log("the solution's five swaps made the +5 and won the puzzle")
@@ -43,18 +43,18 @@ return function(bot)
   menus.abortMatch(bot, "PuzzleMenuScene")
 
   puzzleGames.startPuzzle(bot, CHAIN_COMBO_SET, 1)
-  bot:shot("chain-combo-start")
+  bot:takeShot("chain-combo-start")
   -- the 3 moved into the column of 3s clears them, and the 4 above drops between two 4s for an x2 of three, leaving two 4s
-  puzzleGames.cursorTo(bot, keys, 3, 3)
+  puzzleGames.movePuzzleCursorTo(bot, keys, 3, 3)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function()
-    local stack = puzzleGames.engineStack()
+    local stack = puzzleGames.getEngineStack()
     return stack ~= nil and stack.tally.chains[2] == 1
   end, 900) then
-    bot:fail("the x2 was never counted: " .. bot:stateSummary())
+    bot:fail("the x2 was never counted: " .. bot:summarizeState())
   end
   bot:wait(6)
-  bot:shot("chain-combo-half-pop")
+  bot:takeShot("chain-combo-half-pop")
   menus.expectResult(bot, loc("pl_you_lose"), "chain-combo-half-lost")
   bot:log("the x2 alone completed half the goal box and left the +5 out of reach")
   puzzleGames.toOfferedPuzzle(bot, keys)
@@ -66,19 +66,19 @@ return function(bot)
     swapClocks[#swapClocks + 1] = stack.clock
     return swap(stack, row, column)
   end
-  puzzleGames.cursorTo(bot, keys, 3, 3)
-  local pressClock = puzzleGames.engineStack().clock
+  puzzleGames.movePuzzleCursorTo(bot, keys, 3, 3)
+  local pressClock = puzzleGames.getEngineStack().clock
   bot:tap(keys.swap, 0)
   bot:waitForState(function()
     return #swapClocks == 1
   end, 60)
   local pressToSwapFrames = swapClocks[1] - pressClock
-  puzzleGames.cursorTo(bot, keys, 3, 2)
+  puzzleGames.movePuzzleCursorTo(bot, keys, 3, 2)
   local secondPressClock = swapClocks[1] + CHAIN_COMBO_SECOND_SWAP_FRAMES - pressToSwapFrames
   if not bot:waitForState(function()
-    return puzzleGames.engineStack().clock >= secondPressClock
+    return puzzleGames.getEngineStack().clock >= secondPressClock
   end, 300) then
-    bot:fail("the clock never reached the second swap: " .. bot:stateSummary())
+    bot:fail("the clock never reached the second swap: " .. bot:summarizeState())
   end
   bot:tap(keys.swap, 10)
   Stack.swap = swap
@@ -87,7 +87,7 @@ return function(bot)
   bot:log("the solution's second swap during the clear made the x2 a +5 and won the puzzle")
   -- the chain that wins also completes the last card, so its 0.4 second stamp plays out on the result screen
   bot:wait(30)
-  bot:shot("chain-combo-won-settled")
+  bot:takeShot("chain-combo-won-settled")
   config.puzzle_level = puzzleLevel
   bot:quit()
 end

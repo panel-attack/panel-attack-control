@@ -8,22 +8,22 @@ local SETTLE_FRAMES = 240
 return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
-  bot:shot("vs-self-character-select")
+  bot:takeShot("vs-self-character-select")
 
   if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
-    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:stateSummary())
+    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:summarizeState())
   end
   bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
-  bot:log("match started on frame " .. bot:frame())
+  bot:log("match started on frame " .. bot:getFrame())
 
   bot:wait(SETTLE_FRAMES)
   local moved = bot:waitForChange(function(state)
     return state.matchClock
   end, 120)
   if not moved then
-    bot:fail("the match clock is not advancing: " .. bot:stateSummary())
+    bot:fail("the match clock is not advancing: " .. bot:summarizeState())
   end
-  bot:log("match running, " .. bot:stateSummary())
-  bot:shot("vs-self-match")
+  bot:log("match running, " .. bot:summarizeState())
+  bot:takeShot("vs-self-match")
   bot:quit()
 end

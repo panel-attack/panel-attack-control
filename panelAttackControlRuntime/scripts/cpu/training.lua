@@ -73,21 +73,21 @@ local function play(name, seed, maxFrames, level, attackSettings)
 end
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local seedCount = cpuRun.number(bot, "seeds", 5)
-  local maxFrames = cpuRun.number(bot, "frames", 18000)
-  local level = cpuRun.number(bot, "level", 10)
-  local width = cpuRun.number(bot, "width", 6)
-  local height = cpuRun.number(bot, "height", 12)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local attackSettings = cpuRun.trainingPattern(width, height)
+  local name = bot:getArg("cpu")
+  local seedCount = cpuRun.getNumberArg(bot, "seeds", 5)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 18000)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local width = cpuRun.getNumberArg(bot, "width", 6)
+  local height = cpuRun.getNumberArg(bot, "height", 12)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local attackSettings = cpuRun.createBasicTrainingMode(width, height)
 
   bot:log(string.format("%s in training, level %d, blocks %dx%d, up to %d frames a game", name, level, width, height, maxFrames))
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local totalFrames, totalCleared, worst = 0, 0, 0
     local started = love.timer.getTime()
     for offset = 1, seedCount do
-      local seed = cpuRun.seed(startIndex + offset)
+      local seed = cpuRun.getSeed(startIndex + offset)
       local result = play(name, seed, maxFrames, level, attackSettings)
       totalFrames, totalCleared = totalFrames + result.frames, totalCleared + result.garbageCleared
       worst = math.max(worst, result.worstMillis)

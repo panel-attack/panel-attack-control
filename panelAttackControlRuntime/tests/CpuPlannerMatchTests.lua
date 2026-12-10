@@ -58,7 +58,7 @@ local function cpuInput()
       return KeyDataEncoding.raise
     end
 
-    local step = CpuPlanner.cursorStep(grid.cursorRow, grid.cursorCol, swap.row, swap.col)
+    local step = CpuPlanner.getCursorStep(grid.cursorRow, grid.cursorCol, swap.row, swap.col)
     if step then
       return DIRECTION_INPUT[step]
     elseif CpuPlanner.swapIsStillOn(grid, swap) then

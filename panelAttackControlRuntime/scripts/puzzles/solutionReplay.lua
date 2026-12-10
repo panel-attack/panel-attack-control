@@ -40,7 +40,7 @@ function solutionReplay.loadSets()
 end
 
 ---@return {puzzle: Puzzle, name: string, setName: string, ordinal: integer}[]
-function solutionReplay.bundledPuzzles()
+function solutionReplay.loadBundledPuzzles()
   local collected = {}
   for _, set in ipairs(solutionReplay.loadSets()) do
     collectPuzzles(set, {}, collected)
@@ -55,7 +55,7 @@ end
 ---and two spellings of the same goal is two answers to what the solution did.
 ---@param tally table the engine's ChainComboTally
 ---@return string[]
-function solutionReplay.goalsMade(tally)
+function solutionReplay.toGoals(tally)
   local goals = {}
   for _, kind in ipairs({{counts = tally.chains, prefix = "x"}, {counts = tally.combos, prefix = "+"}}) do
     local sizes = {}

@@ -9,7 +9,7 @@ local quietLogging = {}
 
 ---Run fn with the log level raised to WARN, putting it back afterwards even if fn fails.
 ---@param fn function
-function quietLogging.quietly(fn)
+function quietLogging.runQuietly(fn)
   local level = logger.logLevel
   logger.setLogLevel(logger.levels.WARN)
   local ok, message = pcall(fn)

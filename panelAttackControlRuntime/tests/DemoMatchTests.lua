@@ -106,7 +106,7 @@ end
 -- a board that runs out of health loses the way a game's does, so a film shows its health bar
 -- emptying and the stack dying rather than the bar going on shrinking below its frame
 local function testADemoEndsWhenItsBoardRunsOutOfHealth()
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local match = demoMatch.start(risingBoard(), {})
     assert(playFor(match, 1200), "a demo did not end when its board ran out of health")
   end)
@@ -156,7 +156,7 @@ end
 
 -- a clip about health plays where health lasts long enough to watch it drain
 local function testAClipPlaysAtTheLevelItNames()
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local match = demoMatch.start(risingBoard(), {level = 5})
     local levelData = match.stacks[1].engine.levelData
     assert(levelData.maxHealth == 51, tostring(levelData.maxHealth))
@@ -164,7 +164,7 @@ local function testAClipPlaysAtTheLevelItNames()
 end
 
 local function testAClipNamingNoLevelPlaysAtTheDemoLevel()
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local match = demoMatch.start(risingBoard(), {})
     local levelData = match.stacks[1].engine.levelData
     assert(levelData.maxHealth == 1, tostring(levelData.maxHealth))
@@ -173,7 +173,7 @@ end
 
 -- every clip shows its board on the left, as player 1, the attack engine's sender on the right
 local function testAClipWithAttacksDrawsItsBoardOnTheLeft()
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local attacks = {delayBeforeRepeat = 100000, attackPatterns = {{chain = {20}, chainEndTime = 35}}}
     local match = demoMatch.start(risingBoard(), {attacks = attacks})
     assert(match.stacks[1].renderIndex == 1, tostring(match.stacks[1].renderIndex))

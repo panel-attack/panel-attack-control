@@ -45,7 +45,7 @@ local Track = class(
 ---@param source Recorder|PlayerRecorder|string
 function Track:setSource(source)
   if type(source) == "string" then
-    source = Recorder.forReplay(self.spec, source)
+    source = Recorder.newForReplay(self.spec, source)
   end
   self:deinit()
   self.source = source
@@ -74,7 +74,7 @@ function Track:deinit()
 end
 
 ---@return Recording
-function Track:recording()
+function Track:getRecording()
   return self.source.recording
 end
 
@@ -125,7 +125,7 @@ end
 -- A player for every stack of the playback match, named after the track's seats
 ---@param replay ReplayV3
 ---@return table players
-function Track:playersFor(replay)
+function Track:createPlayers(replay)
   local players = {}
   local named = {}
   for _, metadata in ipairs(replay.metadata.stacks or {}) do
@@ -156,8 +156,8 @@ end
 
 -- Builds the client match the scene draws from the recording's replay, run by its inputs and nothing else
 function Track:buildPlayback()
-  local replay = self:recording().replay
-  local playback = ClientMatch.createFromReplay(replay, self:playersFor(replay))
+  local replay = self:getRecording().replay
+  local playback = ClientMatch.createFromReplay(replay, self:createPlayers(replay))
   local engine = playback.engine
   engine.debug.vsFramesBehind = 0
   engine:setAlwaysSaveRollbacks(false)
@@ -175,12 +175,12 @@ function Track:buildPlayback()
   end
   self.playback = playback
   self.frame = 0
-  self:restoreState(self:recording().keyframes[1].state)
+  self:restoreState(self:getRecording().keyframes[1].state)
 end
 
 -- Gives the playback stacks every input recorded since the last call
 function Track:syncInputs()
-  for i, inputs in pairs(self:recording().inputs) do
+  for i, inputs in pairs(self:getRecording().inputs) do
     local stack = self.playback.engine.stacks[i]
     local have = #stack.confirmedInput
     for frame = have + 1, #inputs do
@@ -222,8 +222,8 @@ end
 -- The latest keyframe at or before frame
 ---@param frame integer
 ---@return Keyframe
-function Track:keyframeAt(frame)
-  local keyframes = self:recording().keyframes
+function Track:getKeyframeAt(frame)
+  local keyframes = self:getRecording().keyframes
   local low, high = 1, #keyframes
   while low < high do
     local middle = math.floor((low + high + 1) / 2)
@@ -247,7 +247,7 @@ end
 -- Moves back to frame through the rewind cache, refilling it from the keyframe when frame is outside it
 ---@param frame integer
 function Track:seekBack(frame)
-  local keyframe = self:keyframeAt(frame)
+  local keyframe = self:getKeyframeAt(frame)
   local rewind = self.rewind
   if rewind.base ~= keyframe.frame or frame - rewind.base > rewind.filled then
     rewind.base = keyframe.frame
@@ -265,7 +265,7 @@ end
 -- Moves the playback match to frame, clamped to what has been recorded
 ---@param frame integer
 function Track:seek(frame)
-  if self.playbackFailure or #self:recording().keyframes == 0 then
+  if self.playbackFailure or #self:getRecording().keyframes == 0 then
     return
   end
   if not self.playback then
@@ -284,7 +284,7 @@ function Track:seek(frame)
     self:seekBack(frame)
     return
   end
-  local keyframe = self:keyframeAt(frame)
+  local keyframe = self:getKeyframeAt(frame)
   if keyframe.frame > self.frame then
     self:restoreState(keyframe.state)
     self.frame = keyframe.frame
@@ -296,8 +296,8 @@ end
 ---@param frame integer
 ---@param seat integer
 ---@return PlanFrame?
-function Track:planAt(frame, seat)
-  local plans = self:recording().plans[seat]
+function Track:findPlanAt(frame, seat)
+  local plans = self:getRecording().plans[seat]
   if not plans or #plans == 0 or plans[1].frame > frame then
     return nil
   end
@@ -318,8 +318,8 @@ end
 ---@param seat integer
 ---@return PlanFrame? decision
 ---@return boolean ranks whether this CPU recorded a decision anywhere in the track
-function Track:decisionAt(frame, seat)
-  local plans = self:recording().plans[seat] or {}
+function Track:findDecisionAt(frame, seat)
+  local plans = self:getRecording().plans[seat] or {}
   for index = #plans, 1, -1 do
     if plans[index].frame <= frame and plans[index].decided then
       return plans[index], true
@@ -335,19 +335,19 @@ end
 
 -- The client match the scene draws, its PlayerStacks in seat order
 ---@return ClientMatch?
-function Track:clientMatch()
+function Track:getClientMatch()
   return self.playback
 end
 
 -- The engine match the playback is at, so a cut can read the garbage the other seats are sending
 ---@return Match?
-function Track:engineMatch()
+function Track:getEngineMatch()
   return self.playback and self.playback.engine
 end
 
 -- The engine stacks at the current playback frame
 ---@return table[]
-function Track:stacks()
+function Track:getStacks()
   if not self.playback then
     return {}
   end

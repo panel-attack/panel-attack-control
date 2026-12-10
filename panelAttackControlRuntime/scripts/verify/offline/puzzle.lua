@@ -14,9 +14,9 @@ local WRONG_COLUMN, RIGHT_COLUMN = 3, 2
 ---@param bot ScriptBot
 ---@param keys table the player's keys
 ---@param column integer
-local function cursorTo(bot, keys, column)
+local function movePuzzleCursorToBottomRow(bot, keys, column)
   for _ = 1, 12 do
-    local state = bot:state()
+    local state = bot:getState()
     if state.cursorRow == BOTTOM_ROW and state.cursorColumn == column then
       return
     end
@@ -26,13 +26,13 @@ local function cursorTo(bot, keys, column)
       bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
     end
   end
-  bot:fail("the puzzle cursor never reached row " .. BOTTOM_ROW .. " column " .. column .. ": " .. bot:stateSummary())
+  bot:fail("the puzzle cursor never reached row " .. BOTTOM_ROW .. " column " .. column .. ": " .. bot:summarizeState())
 end
 
 -- Whether the set's menu has a row opening an Options menu of its own, holding the level and random colors
 ---@return boolean
 local function hasOptionsRow()
-  local page = menus.shownPage(GAME.navigationStack:getActiveScene())
+  local page = menus.getShownPage(GAME.navigationStack:getActiveScene())
   for _, row in ipairs(page and page.shownRows or {}) do
     if row.title == loc("mm_options") then
       return true
@@ -50,20 +50,20 @@ local function swapFor(bot, keys, expected)
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
   end, 600) then
-    bot:fail("the swap did not end the puzzle: " .. bot:stateSummary())
+    bot:fail("the swap did not end the puzzle: " .. bot:summarizeState())
   end
-  local result = bot:state().resultText
+  local result = bot:getState().resultText
   if result ~= expected then
     bot:fail("the puzzle reads '" .. tostring(result) .. "', expected '" .. expected .. "'")
   end
-  bot:shot(expected == loc("pl_you_win") and "solved" or "lost")
+  bot:takeShot(expected == loc("pl_you_win") and "solved" or "lost")
   -- the result screen ignores presses for its first second and only reads the player's own keys
   bot:wait(70)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function(state)
     return state.scene == "PuzzleGameScene" and state.resultText == nil
   end, menus.SCENE_FRAMES) then
-    bot:fail("no next puzzle after '" .. result .. "': " .. bot:stateSummary())
+    bot:fail("no next puzzle after '" .. result .. "': " .. bot:summarizeState())
   end
   bot:wait(30)
 end
@@ -72,16 +72,16 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local held = menus.claimedKeyboard(bot)
+  local held = menus.getClaimedKeyboardIndex(bot)
   local keys = menus.PLAYER_KEYS[held]
   -- the set's level slider and colors toggle only read the Left and Right of a keyboard no player holds
   local menuKeys = menus.PLAYER_KEYS[3 - held]
   bot:log("the player holds keyboard " .. held)
-  bot:shot("puzzle-sets")
+  bot:takeShot("puzzle-sets")
 
   menus.chooseEntry(bot, "Classic", true)
-  if bot:state().puzzleDepth ~= 1 then
-    bot:fail("choosing Classic did not open it: " .. bot:stateSummary())
+  if bot:getState().puzzleDepth ~= 1 then
+    bot:fail("choosing Classic did not open it: " .. bot:summarizeState())
   end
   local hasOptionsMenu = hasOptionsRow()
   if hasOptionsMenu then
@@ -90,9 +90,9 @@ return function(bot)
   menus.changeAndRestore(bot, "level", "puzzle_level", menuKeys)
   menus.changeAndRestore(bot, "randomColors", "puzzle_randomColors", menuKeys)
   if hasOptionsMenu then
-    menus.backOutOfMenu(bot)
-    if bot:state().puzzleDepth ~= 1 then
-      bot:fail("back from the Options did not return to Classic: " .. bot:stateSummary())
+    menus.leaveMenu(bot)
+    if bot:getState().puzzleDepth ~= 1 then
+      bot:fail("back from the Options did not return to Classic: " .. bot:summarizeState())
     end
   end
 
@@ -100,29 +100,29 @@ return function(bot)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
   bot:hold(keys.tauntDown, 1)
-  bot:shot("hint")
+  bot:takeShot("hint")
 
-  cursorTo(bot, keys, WRONG_COLUMN)
+  movePuzzleCursorToBottomRow(bot, keys, WRONG_COLUMN)
   bot:tap(keys.tauntUp, 30)
-  if bot:state().cursorRow ~= START_ROW then
-    bot:fail("resetting the puzzle left the cursor on row " .. tostring(bot:state().cursorRow))
+  if bot:getState().cursorRow ~= START_ROW then
+    bot:fail("resetting the puzzle left the cursor on row " .. tostring(bot:getState().cursorRow))
   end
   bot:log("reset the puzzle")
 
-  cursorTo(bot, keys, WRONG_COLUMN)
+  movePuzzleCursorToBottomRow(bot, keys, WRONG_COLUMN)
   swapFor(bot, keys, loc("pl_you_lose"))
   bot:log("the wrong swap lost the puzzle and it was offered again")
 
-  cursorTo(bot, keys, RIGHT_COLUMN)
+  movePuzzleCursorToBottomRow(bot, keys, RIGHT_COLUMN)
   swapFor(bot, keys, loc("pl_you_win"))
   bot:log("the right swap solved the puzzle")
 
   menus.abortMatch(bot, "PuzzleMenuScene")
-  menus.backOutOfMenu(bot)
-  if bot:state().puzzleDepth ~= 0 then
-    bot:fail("back inside the set did not return to the puzzle sets: " .. bot:stateSummary())
+  menus.leaveMenu(bot)
+  if bot:getState().puzzleDepth ~= 0 then
+    bot:fail("back inside the set did not return to the puzzle sets: " .. bot:summarizeState())
   end
-  menus.backOutOfMenu(bot)
+  menus.leaveMenu(bot)
   bot:waitForScene("MainMenuScene", 60)
   bot:quit()
 end

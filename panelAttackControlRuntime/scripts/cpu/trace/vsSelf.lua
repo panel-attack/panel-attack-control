@@ -18,11 +18,11 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local seed, maxFrames = cpuRun.number(bot, "seed", 1), cpuRun.number(bot, "frames", 7200)
-  local from = cpuRun.number(bot, "from", math.huge)
-  local level = LevelPresets.getModern(cpuRun.number(bot, "level", 10))
-  quietLogging.quietly(function()
+  local name = bot:getArg("cpu")
+  local seed, maxFrames = cpuRun.getNumberArg(bot, "seed", 1), cpuRun.getNumberArg(bot, "frames", 7200)
+  local from = cpuRun.getNumberArg(bot, "from", math.huge)
+  local level = LevelPresets.getModern(cpuRun.getNumberArg(bot, "level", 10))
+  quietLogging.runQuietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
     local stack = match:createStackWithSettings(level, false, "controller")
@@ -34,7 +34,7 @@ return function(bot)
     match.computerPlayers[1] = player
     local brain = player.implementation
     local Allowance = require("common.engine.computerPlayers." .. name .. ".Allowance")
-    local detailFrom, detailTo = string.match(bot:arg("detail", ""), "^(%d+)-(%d+)$")
+    local detailFrom, detailTo = string.match(bot:getArg("detail", ""), "^(%d+)-(%d+)$")
     detailFrom, detailTo = tonumber(detailFrom) or math.huge, tonumber(detailTo) or -1
     local lastInput, asked = nil, nil
     local getInput = brain.getInput
@@ -55,7 +55,7 @@ return function(bot)
                               head and string.format("left %d started %s heldSince %s relies %d", head.left, tostring(head.started),
                                                      tostring(head.heldSince), head.reliesOn and #head.reliesOn or 0) or "none",
                               stack.swapCount or 0))
-        local cell = bot:arg("cell", "")
+        local cell = bot:getArg("cell", "")
         local row, col = string.match(cell, "^(%d+),(%d+)$")
         if row then
           local parts = {}
@@ -81,7 +81,7 @@ return function(bot)
           end
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)

@@ -16,14 +16,14 @@ local FIRST_PLAYER_ID = 9001
 -- Returns the message the client reads for what ServerProtocol built
 ---@param built {messageType: table, messageText: table}
 ---@return table
-local function asRead(built)
+local function toReadMessage(built)
   return ServerMessages.sanitizeMessage(json.decode(json.encode(built.messageText)))
 end
 
 -- Queues the message as if it arrived from the server, for the net client's next update to hand to its listeners
 ---@param built {messageType: table, messageText: table}
 function serverMessages.receive(built)
-  GAME.netClient.tcpClient.receivedMessageQueue:push(asRead(built))
+  GAME.netClient.tcpClient.receivedMessageQueue:push(toReadMessage(built))
 end
 
 -- Hands the message to the listener the net client has for it in the state, as its update would once it arrived
@@ -31,7 +31,7 @@ end
 ---@param key string the message's key, such as gameAbort
 ---@param built {messageType: table, messageText: table}
 function serverMessages.handleIn(state, key, built)
-  GAME.netClient.listenersByState[state][key]:handle(asRead(built))
+  GAME.netClient.listenersByState[state][key]:handle(toReadMessage(built))
 end
 
 ---@class StagedPlayer
@@ -58,7 +58,7 @@ local ROOMS = {
 ---@param ownId integer the local player's public id
 ---@param ownName string
 ---@return {messageType: table, messageText: table}
-function serverMessages.crowdedLobby(ownId, ownName)
+function serverMessages.buildCrowdedLobby(ownId, ownName)
   local players = {[ownId] = {publicId = ownId, name = ownName, state = "lobby", ratings = {}}}
   for index, player in ipairs(PLAYERS) do
     players[player.publicPlayerID] = {publicId = player.publicPlayerID, name = player.name, state = "lobby",
@@ -90,7 +90,7 @@ local SLOW_PLAYERS = {[1] = true, [3] = true}
 -- Returns a ping update in which the local player's connection is good and the slow made up players' make rollback likely
 ---@param ownId integer
 ---@return {messageType: table, messageText: table}
-local function pings(ownId)
+local function buildPings(ownId)
   -- a slow connection's average alone is the round trip past which rollback is likely, its jitter adding half that again
   local slowAverage = math.floor(ConnectionWarning.rollbackMilliseconds())
   local slow = {current = slowAverage, average = slowAverage, jitter = math.ceil(slowAverage / 8)}
@@ -118,7 +118,7 @@ function serverMessages.keepMadeUpPings(ownId)
   local netClient = GAME.netClient
   local listener = netClient.lobbyListeners.pingUpdate
   local process = listener.subscriptionList[netClient]
-  process(netClient, asRead(pings(ownId)))
+  process(netClient, toReadMessage(buildPings(ownId)))
   listener.subscriptionList[netClient] = function()
   end
   return function()
@@ -130,7 +130,7 @@ end
 ---@param ownId integer
 ---@param ownName string
 ---@return {messageType: table, messageText: table}
-function serverMessages.incomingChallenge(ownId, ownName)
+function serverMessages.buildIncomingChallenge(ownId, ownName)
   return ServerProtocol.sendChallengeUpdate(PLAYERS[1], {publicPlayerID = ownId, name = ownName}, GameModes.IDs.TWO_PLAYER_VS,
                                             true)
 end
@@ -138,7 +138,7 @@ end
 -- Returns the leaderboard with the local player's line among the made up players'
 ---@param ownName string
 ---@return table[]
-function serverMessages.leaderboard(ownName)
+function serverMessages.buildLeaderboard(ownName)
   return {
     {user_name = PLAYERS[1].name, rating = 1612},
     {user_name = ownName, rating = 1500, is_you = true},
@@ -151,7 +151,7 @@ local ROOM_LEVEL = 5
 
 -- Returns the settings a server sends for a player of a room, playing the local player's character, stage and panels
 ---@return table
-local function localPlayersSettings()
+local function getLocalPlayerSettings()
   local settings = GAME.localPlayer.settings
   return ServerProtocol.toSettings(false, ROOM_LEVEL, "controller", settings.stageId, settings.stageId, settings.characterId,
                                    settings.characterId, settings.panelId, true, false, true, LevelPresets.getModern(ROOM_LEVEL))
@@ -164,7 +164,7 @@ function serverMessages.watchFirstRoom()
   for number, playerIndex in ipairs(ROOMS[1].players) do
     local player = PLAYERS[playerIndex]
     players[number] = {publicPlayerID = player.publicPlayerID, name = player.name, player_number = number,
-                       getSettings = localPlayersSettings}
+                       getSettings = getLocalPlayerSettings}
   end
   local room = {roomNumber = 1, gameMode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), ranked = false, players = players,
                 ratings = {}, win_counts = {0, 0}}
@@ -173,13 +173,13 @@ end
 
 -- Returns the first room becoming ranked
 ---@return {messageType: table, messageText: table}
-function serverMessages.firstRoomRanked()
+function serverMessages.buildFirstRoomRanked()
   return ServerProtocol.updateRankedStatus(1, true, {})
 end
 
 -- Returns the abort of the game the first made up player left for an unstable connection, as the server judges it
 ---@return {messageType: table, messageText: table}
-function serverMessages.unstableAbort()
+function serverMessages.buildUnstableAbort()
   return ServerProtocol.sendGameAbort(PLAYERS[1], "latency_error")
 end
 

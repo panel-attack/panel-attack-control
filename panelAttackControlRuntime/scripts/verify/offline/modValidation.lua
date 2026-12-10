@@ -2,6 +2,7 @@
 --- Shows the warning for a made-up invalid mod with a reason too long for the screen, as boot would with broken mods installed, shoots it, scrolls it down a
 --- page and shoots it again, then checks Escape returns to the main menu. A render check: the real warning needs broken
 --- mods in the save directory at boot.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local ModLoader = require("client.src.mods.ModLoader")
 local ModValidationScene = require("client.src.scenes.ModValidationScene")
@@ -19,18 +20,18 @@ return function(bot)
   ModLoader.invalidMods = invalidMods
   bot:waitForScene("ModValidationScene", 120)
   bot:wait(30)
-  bot:shot("mod-warning")
+  bot:takeShot("mod-warning")
   bot:tap("down", 10)
   bot:tap("down", 10)
   bot:tap("right", 10)
   bot:wait(10)
-  local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  local scene = gameState.getTopScene()
   local container = scene.scrollText or scene.scrollContainer
   local label = container.label or container.children[1]
   -- scrollY from the commit that gave every clipping element its scroll, scrollOffset before it
   local scrolledTo = container.scrollY or container.scrollOffset
   bot:log("scrolled to " .. scrolledTo .. ", the text is " .. label.layoutRect.height .. " high in " .. container.layoutRect.height)
-  bot:shot("mod-warning-scrolled")
+  bot:takeShot("mod-warning-scrolled")
   bot:tap("escape", 10)
   bot:waitForScene("MainMenuScene", 120)
   bot:quit()

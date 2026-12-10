@@ -6,7 +6,7 @@ io.stdout:setvbuf("line")
 
 -- loaded from this folder directly, since LÖVE before 12 cannot mount it where the requires look
 local loveVersion = love.filesystem.load("loveVersion.lua")()
-local versionProblem = loveVersion.problem(love.getVersion())
+local versionProblem = loveVersion.findProblem(love.getVersion())
 if versionProblem then
   io.stderr:write(versionProblem .. "\n")
   os.exit(1)
@@ -20,7 +20,7 @@ local runConfig = require("tools.panelAttackControlRuntime.runConfig")
 local hooks = require("tools.panelAttackControlRuntime.hooks")
 local window = require("tools.panelAttackControlRuntime.window")
 -- no script can be running this early, so a crash here only has stderr to report to
-love.errorhandler = hooks.unattendedCrash(nil, function() end)
+love.errorhandler = hooks.wrapUnattendedCrash(nil, function() end)
 -- no run ever opens one of the game's links in the player's browser
 hooks.blockLinks(love.system, function(message)
   io.stderr:write(message .. "\n")

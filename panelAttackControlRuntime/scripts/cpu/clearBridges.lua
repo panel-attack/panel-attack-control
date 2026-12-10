@@ -15,7 +15,7 @@ local CLEARING = {matched = true, popping = true, popped = true}
 ---@param panel table
 ---@return integer? row
 ---@return integer? col
-local function locate(stack, panel)
+local function findPanelPosition(stack, panel)
   for row = 1, stack.height do
     for col = 1, stack.width do
       if stack.panels[row][col] == panel then
@@ -53,7 +53,7 @@ local function reportLandings(bot, mission, stack, over, reported)
   for panel, entry in pairs(over) do
     local row, col
     if not reported[panel] then
-      row, col = locate(stack, panel)
+      row, col = findPanelPosition(stack, panel)
     end
     local under = row and row > 1 and stack.panels[row - 1][col]
     local onGround = under and under.color ~= 0 and not CLEARING[under.state] and panel.state == "normal"
@@ -70,14 +70,14 @@ end
 ---@param bot ScriptBot
 return function(bot)
   local found = 0
-  quietLogging.quietly(function()
-    for _, mission in ipairs(cpuRun.everyMission()) do
+  quietLogging.runQuietly(function()
+    for _, mission in ipairs(cpuRun.loadEveryMission()) do
       local mode = mission.puzzle:toGameMode()
       local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
       local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
       stack:setMaxRunsPerFrame(1)
       match:start()
-      match.computerPlayers[1] = HeadlessMission.solutionPlayer(mission.puzzle, stack)
+      match.computerPlayers[1] = HeadlessMission.newSolutionPlayer(mission.puzzle, stack)
       local over, reported = {}, {}
       for _ = 1, MAX_FRAMES do
         match:run()

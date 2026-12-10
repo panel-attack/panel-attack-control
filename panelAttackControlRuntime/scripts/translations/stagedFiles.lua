@@ -63,7 +63,7 @@ end
 ---@param day integer
 ---@param hour integer
 ---@return table
-local function replayOn(replay, year, month, day, hour)
+local function copyReplayToDate(replay, year, month, day, hour)
   local copy = json.decode(json.encode(replay))
   copy.metadata.timestamp = to_UTC(os.time({year = year, month = month, day = day, hour = hour}))
   return copy
@@ -78,13 +78,13 @@ local function writeDayReplay(replay, month, day, hour)
   local folder = string.format("%s/v%s/%d/%02d/%02d/Rattles-vs-Esme", stagedFiles.REPLAYS_FOLDER, consts.ENGINE_VERSION,
                                REPLAY_YEAR, month, day)
   writeJson(string.format("%s/v%s-%d-%02d-%02d-%02d-00-00.json", folder, consts.ENGINE_VERSION, REPLAY_YEAR, month, day, hour),
-            replayOn(replay, REPLAY_YEAR, month, day, hour))
+            copyReplayToDate(replay, REPLAY_YEAR, month, day, hour))
 end
 
 -- Returns the contents of a versus replay of this game version in the folder or a folder in it, nil if there is none
 ---@param folder string
 ---@return table?
-local function versusReplayIn(folder)
+local function findVersusReplayIn(folder)
   local items = love.filesystem.getDirectoryItems(folder)
   table.sort(items)
   for _, item in ipairs(items) do
@@ -92,7 +92,7 @@ local function versusReplayIn(folder)
     local info = love.filesystem.getInfo(path)
     local replay
     if info and info.type == "directory" then
-      replay = versusReplayIn(path)
+      replay = findVersusReplayIn(path)
     elseif item:match("%.json$") then
       local decoded = json.decode(love.filesystem.read(path) or "")
       if type(decoded) == "table" and decoded.metadata and decoded.metadata.gameModeName == "VS" then
@@ -108,7 +108,7 @@ end
 -- Returns the contents of a versus replay of this game version the save directory holds, as the capture's local versus saves
 ---@return table
 function stagedFiles.findVersusReplay()
-  return assert(versusReplayIn("replays/v" .. consts.ENGINE_VERSION), "the save directory holds no versus replay")
+  return assert(findVersusReplayIn("replays/v" .. consts.ENGINE_VERSION), "the save directory holds no versus replay")
 end
 
 -- Writes copies of the replay, a versus replay, saved on the mornings of the first seven days of January and at noon on the
@@ -126,11 +126,11 @@ function stagedFiles.writeDatedReplays(replay, ownName)
     writeDayReplay(replay, month, 1, NOON_HOUR)
   end
   local kept = stagedFiles.REPLAYS_FOLDER .. "/Kept"
-  local ranked = replayOn(replay, REPLAY_YEAR, 1, 1, NOON_HOUR)
+  local ranked = copyReplayToDate(replay, REPLAY_YEAR, 1, 1, NOON_HOUR)
   ranked.metadata.ranked = true
   ranked.metadata.stacks[1].name = ownName
   writeJson(kept .. "/ranked.json", ranked)
-  local newer = replayOn(replay, REPLAY_YEAR, 1, 2, NOON_HOUR)
+  local newer = copyReplayToDate(replay, REPLAY_YEAR, 1, 2, NOON_HOUR)
   newer.engineVersion = NEWER_ENGINE_VERSION
   writeJson(kept .. "/newer.json", newer)
   assert(love.filesystem.write(kept .. "/broken.json", "{ not a replay"))
@@ -141,7 +141,7 @@ end
 ---@param puzzleType string|string[]
 ---@param moves integer swaps allowed, 0 for no limit
 ---@return table
-local function puzzleEntry(puzzleType, moves)
+local function buildPuzzleEntry(puzzleType, moves)
   return {["Puzzle Type"] = puzzleType, StartTiming = "Immediately", Moves = moves, Stack = IDLE_STACK}
 end
 
@@ -150,10 +150,10 @@ end
 function stagedFiles.writePuzzles()
   madePuzzlesFolder = love.filesystem.getInfo(PUZZLES_FOLDER) == nil
   writeJson(PUZZLE_FILES[1], {Version = 3, ["Puzzle Sets"] = {{["Set Name"] = "puzzle_set_name_classic",
-                                                               Puzzles = {puzzleEntry("chain", 0)}}}})
+                                                               Puzzles = {buildPuzzleEntry("chain", 0)}}}})
   writeJson(PUZZLE_FILES[2], {Version = 4, ["Puzzle Sets"] = {{["Set Name"] = "puzzle_set_name_classic", Puzzles = {
-    puzzleEntry({"Empty Board"}, 0),
-    puzzleEntry({"Empty Board", "x2", "x2"}, 5),
+    buildPuzzleEntry({"Empty Board"}, 0),
+    buildPuzzleEntry({"Empty Board", "x2", "x2"}, 5),
   }}}})
 end
 

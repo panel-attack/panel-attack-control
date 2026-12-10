@@ -22,7 +22,7 @@ end
 -- Every replay file the identities saved, newest pairing first, then newest date, then oldest file first
 ---@param identities string[]
 ---@return ReplayFile[]
-local function replaysOf(identities)
+local function listReplays(identities)
   local files, seen = {}, {}
   for _, identity in ipairs(identities) do
     local root = OnlineReplays.saveRoot() .. "/" .. identity .. "/replays"
@@ -44,7 +44,7 @@ end
 -- What a replay's name says: the time it was saved, both players with their levels, and who won
 ---@param name string
 ---@return string
-function OnlineReplays.labelFor(name)
+function OnlineReplays.toReplayLabel(name)
   local hour, minute, second, left, leftLevel, right, rightLevel, winner =
     string.match(name, "^v%d+%-%d+%-%d+%-%d+%-(%d+)%-(%d+)%-(%d+)%-(.-)%-L(%d+)%-(.-)%-L(%d+)%-.-%-P(%d)wins$")
   if not hour then
@@ -57,7 +57,7 @@ end
 ---@param branchId string
 ---@param file ReplayFile
 ---@return TreeNode
-local function replayLeaf(branchId, file)
+local function newReplayLeaf(branchId, file)
   local id = string.format("%s/%s/%s/%s", branchId, file.pairing, file.date, file.name)
   local players = string.gsub(file.pairing, "%-vs%-", " vs ")
   local item = {
@@ -68,7 +68,7 @@ local function replayLeaf(branchId, file)
     replayPath = file.path,
     source = {kind = "replay", replayPath = file.path},
   }
-  return {id = id, label = OnlineReplays.labelFor(file.name), item = item}
+  return {id = id, label = OnlineReplays.toReplayLabel(file.name), item = item}
 end
 
 -- Groups files by a key, keeping the order keys were first seen in
@@ -93,7 +93,7 @@ end
 ---@param pairing string
 ---@param files ReplayFile[] of that pairing
 ---@return TreeNode
-local function pairingNode(branchId, pairing, files)
+local function newPairingNode(branchId, pairing, files)
   local id = branchId .. "/" .. pairing
   return {
     id = id,
@@ -111,7 +111,7 @@ local function pairingNode(branchId, pairing, files)
           children = function()
             local leaves = {}
             for _, file in ipairs(dateFiles) do
-              leaves[#leaves + 1] = replayLeaf(branchId, file)
+              leaves[#leaves + 1] = newReplayLeaf(branchId, file)
             end
             return leaves
           end,
@@ -127,12 +127,12 @@ end
 ---@param label string
 ---@param identities string[]
 ---@return TreeNode
-local function branchNode(branchId, label, identities)
+local function newBranchNode(branchId, label, identities)
   return {
     id = branchId,
     label = label,
     children = function()
-      local files = replaysOf(identities)
+      local files = listReplays(identities)
       table.sort(files, function(a, b)
         if a.date ~= b.date then
           return a.date > b.date
@@ -144,7 +144,7 @@ local function branchNode(branchId, label, identities)
       end)
       local nodes = {}
       for _, pairing in ipairs(pairings) do
-        nodes[#nodes + 1] = pairingNode(branchId, pairing, byPairing[pairing])
+        nodes[#nodes + 1] = newPairingNode(branchId, pairing, byPairing[pairing])
       end
       return nodes
     end,
@@ -153,14 +153,14 @@ end
 
 -- The "replays" node
 ---@return TreeNode
-function OnlineReplays.node()
+function OnlineReplays.newRootNode()
   return {
     id = "replays",
     label = "Online replays",
     children = function()
       return {
-        branchNode("replays/show", "Show matches", OnlineReplays.SHOW_IDENTITIES),
-        branchNode("replays/lobby", "Lobby sets", OnlineReplays.LOBBY_IDENTITIES),
+        newBranchNode("replays/show", "Show matches", OnlineReplays.SHOW_IDENTITIES),
+        newBranchNode("replays/lobby", "Lobby sets", OnlineReplays.LOBBY_IDENTITIES),
       }
     end,
   }

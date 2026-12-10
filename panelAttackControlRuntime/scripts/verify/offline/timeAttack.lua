@@ -7,19 +7,19 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
   menus.claimDevices(bot, {"z"})
-  bot:shot("time-attack-menu")
+  bot:takeShot("time-attack-menu")
 
-  local replaysBefore, folderBefore = menus.replayCount(), GAME.lastReplayPath
+  local replaysBefore, folderBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   bot:wait(240)
-  local timeLeft = bot:state().timeLeft
+  local timeLeft = bot:getState().timeLeft
   bot:wait(60)
-  if not timeLeft or not bot:state().timeLeft or bot:state().timeLeft >= timeLeft then
-    bot:fail("the time attack timer is not counting down: " .. bot:stateSummary())
+  if not timeLeft or not bot:getState().timeLeft or bot:getState().timeLeft >= timeLeft then
+    bot:fail("the time attack timer is not counting down: " .. bot:summarizeState())
   end
   menus.pauseAndResume(bot)
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
   bot:log("game over with score " .. tostring(result.score) .. " and " .. tostring(result.timeLeft) .. " frames left")
   menus.checkReplaySaved(bot, replaysBefore, folderBefore)

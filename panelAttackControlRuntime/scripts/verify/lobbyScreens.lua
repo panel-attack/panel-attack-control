@@ -10,11 +10,11 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)
-  config.name = bot:arg("name") or "LobbyScreens"
-  GAME.navigationStack:push(LobbyScene({serverIp = bot:arg("server"), serverPort = tonumber(bot:arg("port"))}))
+  config.name = bot:getArg("name") or "LobbyScreens"
+  GAME.navigationStack:push(LobbyScene({serverIp = bot:getArg("server"), serverPort = tonumber(bot:getArg("port"))}))
   bot:waitForScene("LobbyScene", 120)
   bot:wait(3)
-  bot:shot("lobby-login")
+  bot:takeShot("lobby-login")
   local loggedIn = bot:waitForState(function()
     return GAME.netClient.state ~= NetClient.STATES.LOGIN and GAME.netClient.state ~= NetClient.STATES.OFFLINE
   end, 60 * 15)
@@ -24,6 +24,6 @@ return function(bot)
     return
   end
   bot:waitSeconds(3)
-  bot:shot("lobby")
+  bot:takeShot("lobby")
   bot:quit()
 end

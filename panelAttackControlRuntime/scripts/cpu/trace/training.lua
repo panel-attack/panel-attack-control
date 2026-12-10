@@ -20,7 +20,7 @@ local ThinkBudget = require("common.engine.computerPlayers.ThinkBudget")
 ---The rows of block staged for the stack or on their way to it.
 ---@param stack table
 ---@return integer
-local function incomingRows(stack)
+local function countIncomingRows(stack)
   local rows = 0
   for _, garbage in ipairs(stack.incomingGarbage.stagedGarbage) do
     rows = rows + garbage.height
@@ -35,20 +35,20 @@ local function incomingRows(stack)
 end
 
 return function(bot)
-  local cpu = bot:arg("cpu")
+  local cpu = bot:getArg("cpu")
   -- the seed a runner's first game plays is the one counted here as 0
-  local seed = cpuRun.seed(cpuRun.number(bot, "seed", 0) + 1)
-  local maxFrames = cpuRun.number(bot, "frames", 7200)
-  local level = cpuRun.number(bot, "level", 10)
-  local width = cpuRun.number(bot, "width", 6)
-  local height = cpuRun.number(bot, "height", 12)
+  local seed = cpuRun.getSeed(cpuRun.getNumberArg(bot, "seed", 0) + 1)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 7200)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local width = cpuRun.getNumberArg(bot, "width", 6)
+  local height = cpuRun.getNumberArg(bot, "height", 12)
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING)
     local match = Match(GeneratorSource(seed, true), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(level), false, "controller")
     stack:setMaxRunsPerFrame(1)
-    local attacker = match:createSimulatedStackWithSettings(cpuRun.trainingPattern(width, height))
+    local attacker = match:createSimulatedStackWithSettings(cpuRun.createBasicTrainingMode(width, height))
     match:addTarget(attacker, stack)
     match:start()
     local player = ComputerPlayer.load(cpu, stack, match)
@@ -73,7 +73,7 @@ return function(bot)
                                 brain.scarce and " scarce" or "", plan.description))
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)
@@ -82,7 +82,7 @@ return function(bot)
       if now ~= previous then
         bot:log(string.format("clock %d  cursor %d,%d  chain %d  stop %d  pre %d  shake %d  incoming %d", stack.clock, stack.cur_row,
                               stack.cur_col, stack.chain_counter, stack.stop_time or 0, stack.pre_stop_time or 0, stack.shake_time or 0,
-                              incomingRows(stack)))
+                              countIncomingRows(stack)))
         bot:log(now)
         previous = now
       end

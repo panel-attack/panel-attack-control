@@ -149,7 +149,7 @@ local function testABadgeIsShownOnTheNodeTheTreeHolds()
   local tree = newTree()
   tree:expand("missions/cpu/bridge/1")
   tree:setBadge("missions/cpu/bridge/1", "Y+ C- W+")
-  local index = tree:rowIndexOf("missions/cpu/bridge/1")
+  local index = tree:findRowIndex("missions/cpu/bridge/1")
   assert(tree.rows[index].node.badge == "Y+ C- W+")
 end
 

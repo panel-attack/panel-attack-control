@@ -133,7 +133,7 @@ end
 ---@param handler (fun(message: string): any)?
 ---@param log fun(message: string) where the crash is reported, the running script's job for a game
 ---@return fun(message: string)
-function hooks.unattendedCrash(handler, log)
+function hooks.wrapUnattendedCrash(handler, log)
   return hooks.wrapCrash(handler, {
     log = log,
     exit = os.exit,

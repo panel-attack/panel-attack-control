@@ -13,12 +13,12 @@ end
 
 local function testLevelDataOfAnotherLevelIsNamedAsTheWrongLevel()
   local wrong = LevelPresets.getModern(1)
-  local mismatch = levelPreset.mismatchOf(wrong, 10)
+  local mismatch = levelPreset.findMismatch(wrong, 10)
   assert(mismatch and string.find(mismatch, "5 colours", 1, true) and string.find(mismatch, "6 colours", 1, true), tostring(mismatch))
 end
 
 local function testALevelsOwnPresetIsNoMismatch()
-  assert(levelPreset.mismatchOf(LevelPresets.getModern(10), 10) == nil)
+  assert(levelPreset.findMismatch(LevelPresets.getModern(10), 10) == nil)
 end
 
 testAPlayerHeldAtALevelPlaysThatLevelsPreset()

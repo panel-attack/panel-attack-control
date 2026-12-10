@@ -22,7 +22,7 @@ local function findReplay(text)
 end
 
 return function(bot)
-  local text = bot:arg("file")
+  local text = bot:getArg("file")
   local directory, filename = findReplay(text)
   if not directory then
     bot:fail("no replay under " .. REPLAYS .. " with '" .. text .. "' in its name")
@@ -44,13 +44,13 @@ return function(bot)
     bot:tap("down", 8)
   end
   bot:tap("z", 20)
-  bot:shot("replay-info")
+  bot:takeShot("replay-info")
   bot:tap("z", 20)
   bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
-  if bot:arg("shot") then
-    bot:waitSeconds(tonumber(bot:arg("shot")))
-    bot:log("screenshot at " .. tostring(bot:shot("watch")))
+  if bot:getArg("shot") then
+    bot:waitSeconds(tonumber(bot:getArg("shot")))
+    bot:log("screenshot at " .. tostring(bot:takeShot("watch")))
   end
   bot:quit()
 end

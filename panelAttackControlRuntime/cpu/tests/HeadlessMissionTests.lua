@@ -5,7 +5,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 
 -- The mission set is what a CPU is measured against, so the runner has to hand
 -- back every puzzle in it rather than whichever ones happened to parse.
-local missions = HeadlessMission.all()
+local missions = HeadlessMission.loadGameMissions()
 assert(#missions == 187, "the mission set holds 187 puzzles, the runner found " .. #missions)
 for _, mission in ipairs(missions) do
   assert(mission.puzzle, "every mission has to carry its puzzle")
@@ -31,7 +31,7 @@ end
 -- measuring something other than the game, and every CPU score it prints is fiction.
 local combo = missionNamed("puzzle_set_name_beginner_combos#1")
 local replayed = HeadlessMission.attempt(combo.puzzle,
-                                       function(_, stack) return HeadlessMission.solutionPlayer(combo.puzzle, stack) end)
+                                       function(_, stack) return HeadlessMission.newSolutionPlayer(combo.puzzle, stack) end)
 assert(replayed.solved, "the recorded solution of " .. combo.name .. " has to solve it, got " .. replayed.reason)
 
 -- and the other half of the same measurement: a runner that reports everything as solved would pass
@@ -54,15 +54,15 @@ assert(not idle.solved, "doing nothing must not count as solving " .. combo.name
 -- A CPU's score has to mean the same thing every time it is measured, or a change cannot be
 -- told apart from the noise of the harness.
 local again = HeadlessMission.attempt(combo.puzzle,
-                                    function(_, stack) return HeadlessMission.solutionPlayer(combo.puzzle, stack) end)
+                                    function(_, stack) return HeadlessMission.newSolutionPlayer(combo.puzzle, stack) end)
 assert(again.solved == replayed.solved, "the same puzzle driven the same way has to end the same way")
 assert(again.frames == replayed.frames, "the same puzzle driven the same way has to take as long")
 
 -- A named computer player is built the way a client builds one, on the puzzle's own match and
 -- stack, and held to the game's limits.
 local named = HeadlessMission.attempt(combo.puzzle,
-                                    function(match, stack) return HeadlessMission.playerFor("DummyCpu", match, stack) end, 600)
+                                    function(match, stack) return HeadlessMission.loadPlayer("DummyCpu", match, stack) end, 600)
 assert(not named.solved, "a player that presses swap and down every frame is not expected to solve a puzzle in ten seconds")
-assert(cpuRun.thinking(HeadlessMission.lastThinkBudget) >= 0,
+assert(cpuRun.getThinkingSpent(HeadlessMission.lastThinkBudget) >= 0,
        "the thinking a named player did is reported after the puzzle")
 

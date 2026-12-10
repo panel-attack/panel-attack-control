@@ -83,14 +83,14 @@ end
 ---@param cpu StateBasedCpu
 ---@param clock integer
 ---@return SbReadFacts
-function Watch:factsAt(cpu, clock)
+function Watch:readFactsAt(cpu, clock)
   local facts = self.facts[clock]
   if facts then
     return facts
   end
   local stack = cpu.stack
   local hidden = {}
-  Claims.noteHiddenColors(stack, hidden)
+  Claims.collectHiddenColors(stack, hidden)
   facts = {hidden = hidden, blocks = stack.garbageCreatedCount + #Shadow.sent(stack, cpu.match), rows = self.rowsRaised}
   if clock == stack.clock then
     self.facts[clock] = facts
@@ -104,12 +104,12 @@ end
 ---@param cpu StateBasedCpu
 ---@param reading SbDecisionReading
 ---@return SbReadFacts
-function Watch:factsOf(cpu, reading)
+function Watch:getReadingFacts(cpu, reading)
   if not reading.live and self.planned then
     return self.planned
   end
 
-  return self:factsAt(cpu, cpu.readAt)
+  return self:readFactsAt(cpu, cpu.readAt)
 end
 
 ---@param cpu StateBasedCpu
@@ -123,7 +123,7 @@ end
 function Watch:ranked(cpu, decision)
   self.rankings = self.rankings + 1
   if self.audit then
-    self.audit:ranked(cpu, decision)
+    self.audit:onRanked(cpu, decision)
   end
 end
 
@@ -131,7 +131,7 @@ end
 ---@param into string[]
 ---@param moves SbMove[]
 ---@return string[] into
-local function writtenMoves(into, moves)
+local function describeMovesInto(into, moves)
   for _, move in ipairs(moves) do
     into[#into + 1] = string.format("(r%d c%d->%d)", move.row, move.fromCol, move.toCol)
   end
@@ -143,7 +143,7 @@ end
 ---@param cpu StateBasedCpu
 ---@param decision SbDecision
 ---@return string
-local function written(cpu, decision)
+local function describeDecision(cpu, decision)
   local reading, ordered, pick, time = decision.reading, decision.ranked, decision.pick, decision.time
   ---@cast ordered -nil
   local runway = reading.runway
@@ -154,10 +154,10 @@ local function written(cpu, decision)
   local guarded = runway.blockRows > 0 or runway.waveRows > 0 or runway.heldCells > 0
   for index = 1, math.min(#ordered, 6) do
     local answer = ordered[index]
-    local moves = writtenMoves({}, answer.moves)
+    local moves = describeMovesInto({}, answer.moves)
     if answer.afterLanding then
       moves[#moves + 1] = "landed:"
-      writtenMoves(moves, answer.afterLanding)
+      describeMovesInto(moves, answer.afterLanding)
     end
     local worth = answer.worth or {}
     lines[index] = string.format("  %s%s %s garbage=%s chain=%s combo=%s touching=%s", pick and pick.answer == answer and "*" or " ",
@@ -198,7 +198,7 @@ end
 ---@param cpu StateBasedCpu
 ---@param reading SbDecisionReading
 ---@return string
-local function writtenEmpty(cpu, reading)
+local function describeEmptyDecision(cpu, reading)
   local coming = cpu.coming
 
   return string.format("DECISION read %d ended %d %s order %s, 0 ranked, nothing found, coming %s\n%s", cpu.readAt, cpu.stack.clock,
@@ -218,23 +218,23 @@ function Watch:decided(cpu, decision)
     return
   end
   if not decision.ranked then
-    self.lastDecision = writtenEmpty(cpu, decision.reading)
+    self.lastDecision = describeEmptyDecision(cpu, decision.reading)
   elseif #decision.ranked > 0 then
-    self.lastDecision = written(cpu, decision)
+    self.lastDecision = describeDecision(cpu, decision)
   end
 end
 
 ---@param cpu StateBasedCpu
 ---@param commit SbCommit
 function Watch:committed(cpu, commit)
-  self:factsAt(cpu, cpu.stack.clock)
+  self:readFactsAt(cpu, cpu.stack.clock)
   -- The claims are held to what the board the plan was made on knew, which the board the queue now leads to replaces.
   if self.claims then
-    self.claims:committed(cpu, commit)
+    self.claims:onCommitted(cpu, commit)
   end
   if commit.plan then
     self.commits = self.commits + 1
-    self.planned = self:factsOf(cpu, commit.reading)
+    self.planned = self:getReadingFacts(cpu, commit.reading)
     self.planned = {hidden = self.planned.hidden, blocks = self.planned.blocks, rows = self.rowsRaised}
   else
     self.raises = self.raises + 1
@@ -248,7 +248,7 @@ end
 ---@param from integer
 ---@param risen integer
 function Watch:projected(cpu, from, risen)
-  local facts = self:factsAt(cpu, from)
+  local facts = self:readFactsAt(cpu, from)
   self.planned = {hidden = facts.hidden, blocks = facts.blocks, rows = facts.rows + risen}
 end
 
@@ -264,7 +264,7 @@ end
 function Watch:refused(cpu, refusal)
   self.refusals = self.refusals + 1
   if self.claims then
-    self.claims:refused(cpu, refusal)
+    self.claims:onRefused(cpu, refusal)
   end
 end
 
@@ -296,11 +296,11 @@ function Watch:pressed(cpu, input, plan)
     latency.fewestFrames = math.min(latency.fewestFrames or frames, frames)
   end
   if self.claims or self.audit then
-    self:factsAt(cpu, clock)
+    self:readFactsAt(cpu, clock)
     self.facts[clock - KEPT_FRAMES] = nil
   end
   if self.claims then
-    self.claims:pressed(cpu, input, plan)
+    self.claims:onPressed(cpu, input, plan)
   end
 end
 
@@ -336,7 +336,7 @@ end
 
 ---What the player did over the game, in the shape ComputerPlayer:statistics hands a harness.
 ---@return table
-function Watch:statistics()
+function Watch:getStatistics()
   local audit = self.audit
   return {decisions = self.decisions, rankings = self.rankings, commits = self.commits, raises = self.raises, found = self.found,
           nothingFound = self.nothingFound, inputLatency = self.inputLatency, asks = self.asks, refusals = self.refusals,

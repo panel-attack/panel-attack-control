@@ -6,7 +6,7 @@
 --- @arg puzzle the puzzle's number in the set, default 2
 --- @arg row the row the first swap is on, default 1
 --- @arg column the column the first swap is on, default 1
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
@@ -19,8 +19,8 @@ local SETTLE_FRAMES = 30
 ---@param setName string
 ---@param puzzleIndex integer
 local function startPuzzle(bot, setName, puzzleIndex)
-  local menu = gameState.currentScene()
-  local indices = puzzleSetPath.indicesOf(menu.rootPuzzleSet, setName)
+  local menu = gameState.getTopScene()
+  local indices = puzzleSetPath.findSetIndices(menu.rootPuzzleSet, setName)
   if not indices then
     bot:fail("no puzzle set named " .. setName)
   end
@@ -30,28 +30,28 @@ local function startPuzzle(bot, setName, puzzleIndex)
 end
 
 return function(bot)
-  local setName = bot:arg("set", "puzzle_set_name_classic_set_2")
-  local puzzleIndex = tonumber(bot:arg("puzzle", "2"))
-  local row = tonumber(bot:arg("row", "1"))
-  local column = tonumber(bot:arg("column", "1"))
+  local setName = bot:getArg("set", "puzzle_set_name_classic_set_2")
+  local puzzleIndex = tonumber(bot:getArg("puzzle", "2"))
+  local row = tonumber(bot:getArg("row", "1"))
+  local column = tonumber(bot:getArg("column", "1"))
 
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
   startPuzzle(bot, setName, puzzleIndex)
   bot:wait(60)
-  local keys = menus.PLAYER_KEYS[menus.claimedKeyboard(bot)]
-  bot:log("before the hint: " .. bot:stateSummary())
-  bot:shot("before-hint")
+  local keys = menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
+  bot:log("before the hint: " .. bot:summarizeState())
+  bot:takeShot("before-hint")
 
   bot:hold(keys.tauntDown, 1)
   local reached = bot:waitForState(function(state)
     return state.cursorRow == row and state.cursorColumn == column
   end, HINT_FRAMES)
   bot:wait(SETTLE_FRAMES)
-  local state = bot:state()
-  bot:log("after the hint: " .. bot:stateSummary())
-  bot:shot("after-hint")
+  local state = bot:getState()
+  bot:log("after the hint: " .. bot:summarizeState())
+  bot:takeShot("after-hint")
   if not reached or state.cursorRow ~= row or state.cursorColumn ~= column then
     bot:fail("the hint left the cursor on row " .. tostring(state.cursorRow) .. " column " .. tostring(state.cursorColumn)
       .. ", the solution swaps on row " .. row .. " column " .. column)

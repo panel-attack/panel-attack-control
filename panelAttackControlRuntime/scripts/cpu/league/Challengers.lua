@@ -12,7 +12,7 @@ local Challengers = {}
 ---@param localId any this client's public id
 ---@param gameModeId any
 ---@return WaitingChallenger[]
-function Challengers.waiting(lobbyData, localId, gameModeId)
+function Challengers.listWaiting(lobbyData, localId, gameModeId)
   local waiting = {}
   for publicId, modes in pairs(lobbyData.incomingChallenges or {}) do
     local player = lobbyData.players and lobbyData.players[publicId]
@@ -45,7 +45,7 @@ end
 ---The public ids of the rivals a host plays ranked while nobody else is waiting, from a list separated by commas.
 ---@param text string?
 ---@return table<string, true>
-function Challengers.rivalIds(text)
+function Challengers.parseRivalIds(text)
   local rivals = {}
   for publicId in string.gmatch(text or "", "[^,%s]+") do
     rivals[publicId] = true
@@ -58,7 +58,7 @@ end
 ---@param endedAt string
 ---@param publicId any the rival's
 ---@return string
-function Challengers.rankedLine(endedAt, publicId)
+function Challengers.formatRankedLine(endedAt, publicId)
   return endedAt .. "\t" .. tostring(publicId)
 end
 
@@ -68,7 +68,7 @@ local RANKED_WINDOW_HOURS = 6
 ---The window of ranked games a time falls in, named by its UTC day and the hour it starts at, such as 2026-11-30T06.
 ---@param time string an ISO 8601 UTC time, such as 2026-11-30T07:15:00Z
 ---@return string? window
-function Challengers.rankedWindow(time)
+function Challengers.getRankedWindow(time)
   local day, hour = string.match(time, "^(%d+%-%d+%-%d+)T(%d%d)")
   if not day then
     return nil
@@ -81,11 +81,11 @@ end
 ---@param lines string[]
 ---@param window string as rankedWindow names it
 ---@return table<string, integer> games by public id
-function Challengers.rankedGamesIn(lines, window)
+function Challengers.countRankedGames(lines, window)
   local games = {}
   for _, line in ipairs(lines) do
     local endedAt, publicId = string.match(line, "^([^\t]+)\t(.+)$")
-    if endedAt and Challengers.rankedWindow(endedAt) == window then
+    if endedAt and Challengers.getRankedWindow(endedAt) == window then
       games[publicId] = (games[publicId] or 0) + 1
     end
   end
@@ -100,7 +100,7 @@ end
 ---@param setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
 ---@param now number
 ---@return table<string, true>
-function Challengers.playableRivals(rivals, gamesThisWindow, gamesPerWindow, setAsideUntil, now)
+function Challengers.filterPlayableRivals(rivals, gamesThisWindow, gamesPerWindow, setAsideUntil, now)
   local playable = {}
   for publicId in pairs(rivals) do
     if (gamesThisWindow[publicId] or 0) < gamesPerWindow and (setAsideUntil[publicId] or now) <= now then
@@ -116,7 +116,7 @@ local RANKED_RATING_SPREAD = 400 * 0.9
 
 ---@param lobbyPlayer table?
 ---@return number? rating the player's versus rating, which the lobby carries only for a placed player
-local function versusRating(lobbyPlayer)
+local function getVersusRating(lobbyPlayer)
   return lobbyPlayer and lobbyPlayer.ratings and lobbyPlayer.ratings.TWO_PLAYER_VS
 end
 
@@ -126,10 +126,10 @@ end
 ---@param lobbyPlayers table the lobby's players by public id
 ---@param localId any the host's public id
 ---@return table<string, true>
-function Challengers.rivalsInRatingRange(rivals, lobbyPlayers, localId)
+function Challengers.filterRivalsInRatingRange(rivals, lobbyPlayers, localId)
   local ratingsById = {}
   for publicId, player in pairs(lobbyPlayers) do
-    ratingsById[tostring(publicId)] = versusRating(player)
+    ratingsById[tostring(publicId)] = getVersusRating(player)
   end
   local hostRating = ratingsById[tostring(localId)]
   local inRange = {}
@@ -151,7 +151,7 @@ end
 ---@param playable table<string, true>
 ---@return WaitingChallenger? challenger
 ---@return boolean ranked
-function Challengers.next(waiting, lastName, rivals, playable)
+function Challengers.pickNext(waiting, lastName, rivals, playable)
   local others = {}
   for _, challenger in ipairs(waiting) do
     if not rivals[tostring(challenger.publicId)] then
@@ -178,11 +178,11 @@ end
 ---@param playable table<string, true>
 ---@param gamesThisWindow table<string, integer>
 ---@return any? publicId as the lobby keys it
-function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesThisWindow)
+function Challengers.pickRivalToChallenge(lobbyPlayers, localId, playable, gamesThisWindow)
   local hostRating
   for publicId, player in pairs(lobbyPlayers) do
     if tostring(publicId) == tostring(localId) then
-      hostRating = versusRating(player)
+      hostRating = getVersusRating(player)
     end
   end
   local candidates, ratingGap = {}, {}
@@ -190,7 +190,7 @@ function Challengers.rivalToChallenge(lobbyPlayers, localId, playable, gamesThis
     local id = tostring(publicId)
     if playable[id] and id ~= tostring(localId) and not player.roomNumber then
       candidates[#candidates + 1] = publicId
-      local rivalRating = versusRating(player)
+      local rivalRating = getVersusRating(player)
       ratingGap[publicId] = (hostRating and rivalRating) and math.abs(hostRating - rivalRating) or math.huge
     end
   end
@@ -216,7 +216,7 @@ end
 ---@param stopRequested boolean
 ---@param canReconnect boolean whether the client is offline with logins left to try
 ---@return "accept"|"stop"|"reconnect"|"outOfLobby"
-function Challengers.lobbyStep(inLobby, stopRequested, canReconnect)
+function Challengers.decideLobbyStep(inLobby, stopRequested, canReconnect)
   if stopRequested then
     return "stop"
   end
@@ -245,7 +245,7 @@ local RIVAL_FIRST_TO = 5
 ---@param rivalWins integer
 ---@param rankedGamesLeft integer
 ---@return boolean
-function Challengers.rivalRoomOver(championWins, rivalWins, rankedGamesLeft)
+function Challengers.isRivalRoomOver(championWins, rivalWins, rankedGamesLeft)
   return Challengers.setOver(RIVAL_FIRST_TO, championWins, rivalWins) or rankedGamesLeft <= 0
 end
 
@@ -255,7 +255,7 @@ local CLASSIC_STYLE = 1
 ---A player's level as the tally records it: the modern level, or the classic difficulty.
 ---@param settings table? a player's settings
 ---@return string
-function Challengers.levelOf(settings)
+function Challengers.getLevel(settings)
   if not settings then
     return "?"
   end
@@ -269,7 +269,7 @@ end
 ---Adds a level to the ones a side has played a set at, once.
 ---@param levels string[]
 ---@param level string
-function Challengers.noteLevel(levels, level)
+function Challengers.addLevel(levels, level)
   for _, seen in ipairs(levels) do
     if seen == level then
       return
@@ -280,7 +280,7 @@ end
 
 ---@param levels string[]
 ---@return string
-function Challengers.levelsText(levels)
+function Challengers.formatLevels(levels)
   return #levels > 0 and table.concat(levels, "/") or "?"
 end
 
@@ -294,7 +294,7 @@ end
 ---@param championLevel string
 ---@param challengerLevel string every level the challenger played the set at
 ---@return string
-function Challengers.tallyLine(endedAt, champion, challenger, championWins, challengerWins, finished, championLevel,
+function Challengers.formatTallyLine(endedAt, champion, challenger, championWins, challengerWins, finished, championLevel,
                                challengerLevel)
   local name = string.gsub(challenger, "[\t\r\n]", " ")
   return table.concat({endedAt, champion, name, tostring(championWins), tostring(challengerWins),

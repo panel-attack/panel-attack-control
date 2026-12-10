@@ -35,7 +35,7 @@ local watches = setmetatable({}, {__mode = "k"})
 ---the finders' tallies, the tracing switch and verifyChain alike.
 ---@param implementation table
 ---@return table
-local function checkerOf(implementation)
+local function getChecker(implementation)
   return watches[implementation] or implementation
 end
 
@@ -45,10 +45,10 @@ end
 ---@param stack Stack
 ---@param panel Panel
 ---@return boolean
-local function refusedOnUnshownColor(implementation, stack, panel)
+local function wasRefusedOnUnshownColor(implementation, stack, panel)
   local watch = watches[implementation]
   if watch then
-    return watch.claims:refusedOnUnshownColor(stack, panel)
+    return watch.claims:wasRefusedOnUnshownColor(stack, panel)
   end
 
   return type(implementation.refusedOnUnshownColor) == "function" and implementation:refusedOnUnshownColor(panel) or false
@@ -57,7 +57,7 @@ end
 ---One line per row, top first: each cell's colour and, beside it, the first letter of its state.
 ---@param stack Stack
 ---@return string
-local function frameOf(stack)
+local function describeFrame(stack)
   local rows = {}
   for row = stack.height, 1, -1 do
     local colours, states = {}, {}
@@ -109,7 +109,7 @@ end
 ---Which kind of mistake a disagreeing cell is, named the way cpu/missions names them.
 ---@param difference table
 ---@return string
-local function kindOf(difference)
+local function getMistakeKind(difference)
   if difference.why ~= "color" then
     return difference.why
   end
@@ -131,8 +131,8 @@ end
 ---@param implementation table the player, asked through refusedOnUnshownColor
 ---@return string reason
 ---@return boolean unshown whether the refusal is on such a match
-local function refusedBecause(stack, panel1, panel2, implementation)
-  local function named(panel)
+local function explainRefusal(stack, panel1, panel2, implementation)
+  local function describePanel(panel)
     if panel.dont_swap then
       return "held by dont_swap"
     end
@@ -143,8 +143,8 @@ local function refusedBecause(stack, panel1, panel2, implementation)
   end
   for _, panel in ipairs({panel1, panel2}) do
     if not panel:allowsSwap() then
-      local unshown = refusedOnUnshownColor(implementation, stack, panel)
-      return string.format("r%dc%d is %s%s", panel.row, panel.column, named(panel),
+      local unshown = wasRefusedOnUnshownColor(implementation, stack, panel)
+      return string.format("r%dc%d is %s%s", panel.row, panel.column, describePanel(panel),
                            unshown and ", with a colour a block had not shown when the plan read the board" or ""), unshown
     end
   end
@@ -228,7 +228,7 @@ end
 ---@param match Match
 ---@param findings ClaimFindings
 ---@return table player
-local function checkedPlayer(name, stack, match, findings)
+local function loadCheckedPlayer(name, stack, match, findings)
   local player = ComputerPlayer.load(name, stack, match)
   player.thinkBudget = ThinkBudget.new(math.huge)
   player.strict = false
@@ -241,7 +241,7 @@ local function checkedPlayer(name, stack, match, findings)
       return watch:verify()
     end
     player.statistics = function()
-      return watch:statistics()
+      return watch:getStatistics()
     end
   else
     checkItsOwn(name, implementation, findings)
@@ -250,8 +250,8 @@ local function checkedPlayer(name, stack, match, findings)
   stack.canSwap = function(self, panel1, panel2)
     local allowed, cost = canSwap(self, panel1, panel2)
     if not allowed and math.abs(panel1.column - panel2.column) == 1 and not self.do_countdown and self.clock > 1 then
-      local plan = tostring(checkerOf(implementation).lastSwapPlan or "no plan"):match("^[^\n]*")
-      local reason, unshown = refusedBecause(self, panel1, panel2, implementation)
+      local plan = tostring(getChecker(implementation).lastSwapPlan or "no plan"):match("^[^\n]*")
+      local reason, unshown = explainRefusal(self, panel1, panel2, implementation)
       if unshown then
         findings.refusedUnshown = findings.refusedUnshown + 1
       end
@@ -292,16 +292,16 @@ local function checkClaim(player, stack, findings, label, exampleLimit)
   findings.wrong = findings.wrong + 1
   local kinds = {}
   for _, difference in ipairs(differences) do
-    local kind = kindOf(difference)
+    local kind = getMistakeKind(difference)
     findings.kinds[kind] = (findings.kinds[kind] or 0) + 1
     kinds[kind] = true
   end
   if #findings.examples < exampleLimit then
-    local named = {}
+    local describePanel = {}
     for kind in pairs(kinds) do
-      named[#named + 1] = kind
+      describePanel[#describePanel + 1] = kind
     end
-    table.sort(named)
+    table.sort(describePanel)
     local engine = "no engine replay"
     if shadow and shadow.differences then
       engine = #shadow.differences == 0 and "the engine replay matched the game" or
@@ -309,14 +309,14 @@ local function checkClaim(player, stack, findings, label, exampleLimit)
     end
     findings.examples[#findings.examples + 1] = string.format(
       "%s frame %d, %d cells apart (%s); %s\n    planner %s\n    game    %s\n    from %s", label, stack.clock, #differences,
-      table.concat(named, ", "), engine, tostring(claimed), tostring(actual), (tostring(plan):gsub("\n", "\n    ")))
+      table.concat(describePanel, ", "), engine, tostring(claimed), tostring(actual), (tostring(plan):gsub("\n", "\n    ")))
   end
 end
 
 ---The engine's chain counter as a chain: 0 is no chain, 2 is x2.
 ---@param counter integer
 ---@return string
-local function chainName(counter)
+local function formatChain(counter)
   return counter == 0 and "no chain" or ("x" .. counter)
 end
 
@@ -327,7 +327,7 @@ end
 ---@param label string
 ---@param exampleLimit integer
 local function checkChain(implementation, stack, findings, label, exampleLimit)
-  local checker = checkerOf(implementation)
+  local checker = getChecker(implementation)
   if type(checker.verifyChain) ~= "function" then
     return
   end
@@ -340,7 +340,7 @@ local function checkChain(implementation, stack, findings, label, exampleLimit)
     return
   end
   findings.chainChecked = findings.chainChecked + 1
-  local verdict = ChainClaims.verdict(claimed, peak, replayed, unseen)
+  local verdict = ChainClaims.getVerdict(claimed, peak, replayed, unseen)
   if verdict == "right" then
     return
   end
@@ -360,9 +360,9 @@ local function checkChain(implementation, stack, findings, label, exampleLimit)
     findings.chainOver = findings.chainOver + 1
   end
   if #findings.chainExamples < exampleLimit then
-    local alone = replayed and ("; its queue alone made " .. chainName(replayed)) or ""
+    local alone = replayed and ("; its queue alone made " .. formatChain(replayed)) or ""
     findings.chainExamples[#findings.chainExamples + 1] = string.format("%s frame %d, claimed %s, the game made %s%s\n    from %s", label,
-      stack.clock, chainName(claimed), chainName(peak), alone, (tostring(plan):gsub("\n", "\n    ")))
+      stack.clock, formatChain(claimed), formatChain(peak), alone, (tostring(plan):gsub("\n", "\n    ")))
   end
 end
 
@@ -391,14 +391,14 @@ local function traceDecisions(implementation, stack)
   if not TRACE_FROM or stack.clock < TRACE_FROM or stack.clock > TRACE_TO then
     return
   end
-  local checker = checkerOf(implementation)
+  local checker = getChecker(implementation)
   checker.tracing = true
   if checker.lastDecision ~= implementation.tracedDecision then
     implementation.tracedDecision = checker.lastDecision
     traced[#traced + 1] = "TRACE " .. tostring(implementation.traceLabel) .. " " .. tostring(checker.lastDecision)
   end
   if os.getenv("CLAIMS_TRACE_BOARDS") then
-    traced[#traced + 1] = frameOf(stack)
+    traced[#traced + 1] = describeFrame(stack)
   end
   local counted = {}
   implementation.tracedFound = implementation.tracedFound or {}
@@ -431,7 +431,7 @@ local function runChecked(match, seats, maxFrames, findings, exampleLimit)
       local implementation = seat.player.implementation
       implementation.recentFrames = implementation.recentFrames or {}
       local recent = implementation.recentFrames
-      recent[#recent + 1] = frameOf(seat.stack)
+      recent[#recent + 1] = describeFrame(seat.stack)
       if #recent > FRAMES_BEFORE_REFUSAL then
         table.remove(recent, 1)
       end
@@ -459,7 +459,7 @@ end
 ---@param selfTarget boolean whether the stack's garbage comes back to it
 ---@return Match match
 ---@return table seat
-local function soloMatch(modeId, seed, level, name, findings, selfTarget)
+local function startSoloMatch(modeId, seed, level, name, findings, selfTarget)
   local mode = GameModes.getPreset(modeId)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(level), false, "controller")
@@ -468,36 +468,34 @@ local function soloMatch(modeId, seed, level, name, findings, selfTarget)
     match:addTarget(stack, stack)
   end
   match:start()
-  local player = checkedPlayer(name, stack, match, findings)
+  local player = loadCheckedPlayer(name, stack, match, findings)
   match.computerPlayers[1] = player
 
   return match, {player = player, stack = stack}
 end
 
-local modes = {}
-
-function modes.timeattack(context, findings)
+local function checkTimeAttack(context, findings)
   for index = 1, context.seeds do
-    local seed = cpuRun.seed(index)
-    local match, seat = soloMatch(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, seed, context.level, context.name, findings, false)
+    local seed = cpuRun.getSeed(index)
+    local match, seat = startSoloMatch(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, seed, context.level, context.name, findings, false)
     seat.label = "seed " .. seed
     runChecked(match, {seat}, 8000, findings, context.examples)
   end
 end
 
-function modes.vsself(context, findings)
+local function checkVsSelf(context, findings)
   for index = 1, context.seeds do
-    local seed = cpuRun.seed(index)
-    local match, seat = soloMatch(GameModes.IDs.ONE_PLAYER_VS_SELF, seed, context.level, context.name, findings, true)
+    local seed = cpuRun.getSeed(index)
+    local match, seat = startSoloMatch(GameModes.IDs.ONE_PLAYER_VS_SELF, seed, context.level, context.name, findings, true)
     seat.label = "seed " .. seed
     runChecked(match, {seat}, context.frames, findings, context.examples)
   end
 end
 
-function modes.versus(context, findings)
+local function checkVersus(context, findings)
   local level = LevelPresets.getModern(context.level)
   for index = 1, context.seeds do
-    local seed = cpuRun.seed(index)
+    local seed = cpuRun.getSeed(index)
     local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF).matchRules)
     local left = match:createStackWithSettings(level, false, "controller")
     local right = match:createStackWithSettings(level, false, "controller")
@@ -508,19 +506,19 @@ function modes.versus(context, findings)
     match:start()
     local seats = {{stack = left, label = "seed " .. seed .. " left"}, {stack = right, label = "seed " .. seed .. " right"}}
     for seatIndex, seat in ipairs(seats) do
-      seat.player = checkedPlayer(context.name, seat.stack, match, findings)
+      seat.player = loadCheckedPlayer(context.name, seat.stack, match, findings)
       match.computerPlayers[seatIndex] = seat.player
     end
     runChecked(match, seats, context.frames, findings, context.examples)
   end
 end
 
-function modes.challenge(context, findings)
+local function checkChallenge(context, findings)
   local stages = ChallengeMode.createStages(ChallengeMode, cpuRun.CHALLENGE_DIFFICULTY)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
   for index = 1, context.seeds do
     for _, stage in ipairs(stages) do
-      local seed = cpuRun.seed(index)
+      local seed = cpuRun.getSeed(index)
       local match = Match(GeneratorSource(seed, true), mode.matchRules)
       local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
       stack:setMaxRunsPerFrame(1)
@@ -528,7 +526,7 @@ function modes.challenge(context, findings)
       match:addTarget(challenger, stack)
       match:addTarget(stack, challenger)
       match:start()
-      local player = checkedPlayer(context.name, stack, match, findings)
+      local player = loadCheckedPlayer(context.name, stack, match, findings)
       match.computerPlayers[1] = player
       runChecked(match, {{player = player, stack = stack, label = string.format("stage %d seed %d", stage.index, seed)}}, 36000,
                  findings, context.examples)
@@ -540,7 +538,7 @@ end
 ---@param path string
 ---@return Match? match nil where the file is not a replay
 ---@return table? data the decoded file
-local function replayMatch(path)
+local function loadReplayMatch(path)
   local handle = io.open(path, "r")
   if not handle then
     return nil
@@ -565,7 +563,7 @@ end
 ---Which of a replay's stacks a CPU played, by its player's name.
 ---@param data table
 ---@return integer?
-local function cpuSeat(data)
+local function findCpuSeat(data)
   for index, stack in ipairs(data.metadata and data.metadata.stacks or {}) do
     if string.find(stack.name or "", "_CPU$") then
       return index
@@ -575,14 +573,14 @@ local function cpuSeat(data)
   return nil
 end
 
-function modes.replays(context, findings)
+local function checkReplays(context, findings)
   local list = context.replays and io.open(context.replays, "r")
   if not list then
     error("--replays takes a file listing replay paths one a line", 0)
   end
   for path in list:lines() do
-    local match, data = replayMatch(path)
-    local seat = data and cpuSeat(data)
+    local match, data = loadReplayMatch(path)
+    local seat = data and findCpuSeat(data)
     if match and seat then
       local stack = match.stacks[seat]
       while not match:hasEnded() do
@@ -590,7 +588,7 @@ function modes.replays(context, findings)
       end
       if stack.game_over_clock and stack.game_over_clock > 0 then
         local takeOver = math.max(1, stack.game_over_clock - context.before)
-        match = replayMatch(path)
+        match = loadReplayMatch(path)
         ---@cast match Match
         stack = match.stacks[seat]
         while stack.clock < takeOver and not match:hasEnded() do
@@ -599,7 +597,7 @@ function modes.replays(context, findings)
         for at = #stack.confirmedInput, stack.clock + 1, -1 do
           stack.confirmedInput[at] = nil
         end
-        local player = checkedPlayer(context.name, stack, match, findings)
+        local player = loadCheckedPlayer(context.name, stack, match, findings)
         match.computerPlayers[seat] = player
         local label = string.format("%s at %d", path:match("[^/]*$"), takeOver)
         runChecked(match, {{player = player, stack = stack, label = label}}, context.before * 3, findings, context.examples)
@@ -608,6 +606,14 @@ function modes.replays(context, findings)
   end
   list:close()
 end
+
+local modes = {
+  timeattack = checkTimeAttack,
+  vsself = checkVsSelf,
+  versus = checkVersus,
+  challenge = checkChallenge,
+  replays = checkReplays,
+}
 
 ---Writes out what one mode found.
 ---@param bot ScriptBot
@@ -675,23 +681,23 @@ end
 
 return function(bot)
   local context = {
-    name = bot:arg("cpu"),
-    seeds = cpuRun.number(bot, "seeds", 2),
-    frames = cpuRun.number(bot, "frames", 7200),
-    level = cpuRun.number(bot, "level", 10),
-    examples = cpuRun.number(bot, "examples", 4),
-    replays = bot:arg("replays"),
-    before = cpuRun.number(bot, "before", 600),
+    name = bot:getArg("cpu"),
+    seeds = cpuRun.getNumberArg(bot, "seeds", 2),
+    frames = cpuRun.getNumberArg(bot, "frames", 7200),
+    level = cpuRun.getNumberArg(bot, "level", 10),
+    examples = cpuRun.getNumberArg(bot, "examples", 4),
+    replays = bot:getArg("replays"),
+    before = cpuRun.getNumberArg(bot, "before", 600),
   }
   local chosen = {}
-  for mode in string.gmatch(bot:arg("modes") or table.concat(ALL_MODES, ","), "[^,]+") do
+  for mode in string.gmatch(bot:getArg("modes") or table.concat(ALL_MODES, ","), "[^,]+") do
     if not modes[mode] then
       bot:fail("--modes takes " .. table.concat(ALL_MODES, ", ") .. " or replays; got " .. mode)
     end
     chosen[#chosen + 1] = mode
   end
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     for _, mode in ipairs(chosen) do
       local started = love.timer.getTime()
       local findings = newFindings()

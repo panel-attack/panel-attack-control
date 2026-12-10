@@ -16,9 +16,9 @@ return function(bot)
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
   bot:log(challengeRuns.describe(DIFFICULTY))
-  if bot:state().continues ~= 0 then
-    bot:fail("a stage being played should not cost a continue yet: " .. bot:stateSummary())
+  if bot:getState().continues ~= 0 then
+    bot:fail("a stage being played should not cost a continue yet: " .. bot:summarizeState())
   end
-  bot:shot("stage-running")
+  bot:takeShot("stage-running")
   bot:quit()
 end

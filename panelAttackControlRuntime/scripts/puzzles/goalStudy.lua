@@ -12,7 +12,7 @@ local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.
 ---never counted that chain - it is put back here so it is proposed in size order with the rest.
 ---@param engine Stack
 ---@return table<integer, integer> size -> count
-local function chainsMade(engine)
+local function countChainsMade(engine)
   local chains = {}
   for size, count in pairs(engine.tally.chains) do
     chains[size] = count
@@ -26,26 +26,26 @@ end
 
 return function(bot)
   local collected
-  quietLogging.quietly(function()
-    collected = solutionReplay.bundledPuzzles()
+  quietLogging.runQuietly(function()
+    collected = solutionReplay.loadBundledPuzzles()
   end)
 
   bot:log(string.format("%-46s %-6s %-5s %-5s %s", "puzzle", "moves", "won", "left", "proposed Puzzle Type"))
   local studied = 0
   for _, entry in ipairs(collected) do
     local puzzle = entry.puzzle
-    if puzzle.solution and (bot:arg("all") or puzzle.puzzleType == "chain") then
+    if puzzle.solution and (bot:getArg("all") or puzzle.puzzleType == "chain") then
       studied = studied + 1
       local engine, frame
       -- one board the client cannot replay is a board to look at, not a reason to lose the study's
       -- other two hundred results
-      local ok, failure = pcall(quietLogging.quietly, function()
+      local ok, failure = pcall(quietLogging.runQuietly, function()
         engine, frame = solutionReplay.play(puzzle, InputCompression.decompressInputString2(puzzle.solution))
       end)
       if not ok then
         bot:log(string.format("%-46s %-6d %-5s %-5s %s", entry.name, puzzle.moves, "ERR", "-", tostring(failure)))
       else
-        local goals = solutionReplay.goalsMade({chains = chainsMade(engine), combos = engine.tally.combos})
+        local goals = solutionReplay.toGoals({chains = countChainsMade(engine), combos = engine.tally.combos})
         local panelsLeft = engine:matchablePanelCount()
         if panelsLeft == 0 then
           table.insert(goals, 1, "Empty Board")

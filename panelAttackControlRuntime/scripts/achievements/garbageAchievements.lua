@@ -67,14 +67,14 @@ end
 -- Which keyboard configuration the puzzle's player holds
 ---@param bot ScriptBot
 ---@return table keys
-local function claimedKeys(bot)
+local function getClaimedKeys(bot)
   local player = GAME.battleRoom and GAME.battleRoom.players[1]
   for index, configuration in ipairs(GAME.input.inputConfigurations) do
     if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
       return menus.PLAYER_KEYS[index]
     end
   end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:stateSummary())
+  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
   return menus.PLAYER_KEYS[1]
 end
 
@@ -83,9 +83,9 @@ end
 ---@param keys table
 ---@param row integer
 ---@param column integer
-local function cursorTo(bot, keys, row, column)
+local function movePuzzleCursorTo(bot, keys, row, column)
   for _ = 1, 24 do
-    local state = bot:state()
+    local state = bot:getState()
     if state.cursorRow == row and state.cursorColumn == column then
       return
     end
@@ -95,17 +95,17 @@ local function cursorTo(bot, keys, row, column)
       bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
     end
   end
-  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:stateSummary())
+  bot:fail("the puzzle cursor never reached row " .. row .. " column " .. column .. ": " .. bot:summarizeState())
 end
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
 
 return function(bot)
-  local boardName = bot:arg("board") or "chain"
+  local boardName = bot:getArg("board") or "chain"
   local board = BOARDS[boardName]
   if not board then
     bot:fail("no board " .. boardName)
@@ -118,37 +118,37 @@ return function(bot)
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = claimedKeys(bot)
+  local keys = getClaimedKeys(bot)
   menus.chooseEntry(bot, SET_NAME)
   menus.chooseEntry(bot, loc("start"), true)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
-  bot:shot(boardName .. "-start")
+  bot:takeShot(boardName .. "-start")
 
-  cursorTo(bot, keys, board.swap.row, board.swap.column)
+  movePuzzleCursorTo(bot, keys, board.swap.row, board.swap.column)
   bot:tap(keys.swap, 4)
   bot:wait(40)
-  bot:shot(boardName .. "-clearing")
-  if savedUnlocks()[board.achievement] then
+  bot:takeShot(boardName .. "-clearing")
+  if readSavedUnlocks()[board.achievement] then
     bot:fail(board.achievement .. " was saved before the puzzle ended")
   end
 
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
   end, 900) then
-    bot:fail("the puzzle never ended: " .. bot:stateSummary())
+    bot:fail("the puzzle never ended: " .. bot:summarizeState())
   end
-  bot:shot(boardName .. "-result")
+  bot:takeShot(boardName .. "-result")
   local ids = {}
-  for id in pairs(savedUnlocks()) do
+  for id in pairs(readSavedUnlocks()) do
     ids[#ids + 1] = id
   end
   table.sort(ids)
-  bot:log("result " .. tostring(bot:state().resultText) .. ", unlocked: " .. table.concat(ids, ", "))
-  if not savedUnlocks()[board.achievement] then
+  bot:log("result " .. tostring(bot:getState().resultText) .. ", unlocked: " .. table.concat(ids, ", "))
+  if not readSavedUnlocks()[board.achievement] then
     bot:fail(board.achievement .. " was not unlocked")
   end
-  if board.withheld and savedUnlocks()[board.withheld] then
+  if board.withheld and readSavedUnlocks()[board.withheld] then
     bot:fail(board.withheld .. " was unlocked")
   end
   bot:quit()

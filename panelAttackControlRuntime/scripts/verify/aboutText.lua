@@ -3,18 +3,18 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  local settle = tonumber(bot:arg("settle", "30"))
+  local settle = tonumber(bot:getArg("settle", "30"))
   menus.openOptionsPage(bot, "op_about")
   menus.chooseEntry(bot, "op_about_themes")
   bot:wait(settle)
-  bot:shot("1-Top")
+  bot:takeShot("1-Top")
   for _ = 1, 3 do
     bot:tap("down", 10)
   end
   bot:wait(settle)
-  bot:shot("2-ThreeLinesDown")
+  bot:takeShot("2-ThreeLinesDown")
   bot:tap("right", 10)
   bot:wait(settle)
-  bot:shot("3-APageFurther")
+  bot:takeShot("3-APageFurther")
   bot:quit()
 end

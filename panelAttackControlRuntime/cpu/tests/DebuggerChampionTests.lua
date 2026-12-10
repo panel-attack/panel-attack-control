@@ -39,14 +39,14 @@ end
 
 local function testTheChampionIsReadFromTheLeagueState()
   makeLeague()
-  local champion = Champion.current(ROOT .. "/league")
+  local champion = Champion.findCurrent(ROOT .. "/league")
   assert(champion and champion.entry == "Modem-99" and champion.folder == "Modem99")
-  assert(Champion.current(ROOT .. "/nowhere") == nil)
+  assert(Champion.findCurrent(ROOT .. "/nowhere") == nil)
 end
 
 local function testSeatingRewritesOwnRequiresAndAddsTheShim()
   makeLeague()
-  local folder, changed = Champion.seatEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
+  local folder, changed = Champion.installEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
   assert(folder == "Modem99" and changed)
   local seated = ROOT .. "/checkout/" .. Champion.PLAYERS .. "/Modem99"
   assert(read(seated .. "/Modem.lua") == 'local Board = require("common.engine.computerPlayers.Modem99.Board")\nreturn {}\n')
@@ -58,11 +58,11 @@ end
 
 local function testAChampionAlreadySeatedIsLeftAlone()
   makeLeague()
-  Champion.seatEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
-  local _, changed = Champion.seatEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
+  Champion.installEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
+  local _, changed = Champion.installEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
   assert(not changed, "a current seat is not written again")
   write(ROOT .. "/checkout/" .. Champion.PLAYERS .. "/Modem99/Modem.lua", "edited\n")
-  _, changed = Champion.seatEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
+  _, changed = Champion.installEntry("Modem-99", ROOT .. "/league", ROOT .. "/checkout")
   assert(changed, "a seat that differs from the sealed entry is seated again")
 end
 
@@ -73,7 +73,7 @@ local function testAnEntryIsSeatedFromTheFolderItsManifestNames()
   write(sealed .. "/manifest.lua", 'return {name = "Haste", folder = "StateBasedCPU", number = 5}\n')
   write(sealed .. "/cpu/StateBasedCPU/StateBasedCPU.lua",
         'local Board = require("common.engine.computerPlayers.StateBasedCPU.Board")\nreturn {}\n')
-  local folder = Champion.seatEntry("Haste-5", ROOT .. "/league", ROOT .. "/checkout")
+  local folder = Champion.installEntry("Haste-5", ROOT .. "/league", ROOT .. "/checkout")
   assert(folder == "Haste5", "the seat is named after the entry, got " .. tostring(folder))
   local seated = ROOT .. "/checkout/" .. Champion.PLAYERS .. "/Haste5"
   assert(read(seated .. "/StateBasedCPU.lua") == 'local Board = require("common.engine.computerPlayers.Haste5.Board")\nreturn {}\n',
@@ -95,14 +95,14 @@ local function testReloadingDropsOnlyTheWorkingCopy()
 end
 
 local function testOnlyCpuParticipantsGetAFolder()
-  assert(Champion.cpuNameFor("working", nil, WORKING) == WORKING)
-  assert(Champion.cpuNameFor("player", nil, WORKING) == nil)
-  assert(Champion.cpuNameFor("recorded", nil, WORKING) == nil)
-  assert(Champion.cpuNameFor("entry", nil, WORKING) == nil, "an entry participant needs its entry")
+  assert(Champion.prepareCpuName("working", nil, WORKING) == WORKING)
+  assert(Champion.prepareCpuName("player", nil, WORKING) == nil)
+  assert(Champion.prepareCpuName("recorded", nil, WORKING) == nil)
+  assert(Champion.prepareCpuName("entry", nil, WORKING) == nil, "an entry participant needs its entry")
 end
 
 local function testTheWorkingCopyNeedsItsCpuNamed()
-  assert(not pcall(Champion.cpuNameFor, "working"), "a working participant with no CPU named is refused, not defaulted")
+  assert(not pcall(Champion.prepareCpuName, "working"), "a working participant with no CPU named is refused, not defaulted")
 end
 
 testTheChampionIsReadFromTheLeagueState()

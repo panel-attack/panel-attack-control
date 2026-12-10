@@ -33,7 +33,7 @@ local GARBAGE_FRAMES = 10
 
 local function expect(bot, condition, message)
   if not condition then
-    bot:fail(message .. ": " .. bot:stateSummary())
+    bot:fail(message .. ": " .. bot:summarizeState())
   end
   bot:log("ok: " .. message)
 end
@@ -42,7 +42,7 @@ end
 ---@param bot ScriptBot
 ---@param out string?
 ---@return table film with caption, start(), holdClock() and stop(); doing nothing without out
-local function filmInto(bot, out)
+local function createFilm(bot, out)
   local film = {recording = false, frame = 0, caption = ""}
   if not out then
     function film.start() end
@@ -71,7 +71,7 @@ local function filmInto(bot, out)
       return
     end
     film.frame = film.frame + 1
-    bot:shot(string.format("%s/%05d.png", out, film.frame))
+    bot:takeShot(string.format("%s/%05d.png", out, film.frame))
     tsv:write(film.frame, "\t", film.caption, "\t", string.format("%.4f", love.timer.getTime()), "\n")
     if film.frame % GARBAGE_FRAMES == 0 then
       collectgarbage("collect")
@@ -84,13 +84,13 @@ end
 ---@param bot ScriptBot
 ---@param driver table
 local function playMatch(bot, driver)
-  OnlineRoom.readyUp(bot, driver)
+  OnlineRoom.pressReady(bot, driver)
   expect(bot, bot:waitForState(function()
-    return OnlineRoom.inOnlineMatch(bot)
+    return OnlineRoom.isInOnlineMatch(bot)
   end, PARTNER_FRAMES), "the match started")
 end
 
-local function notificationTexts()
+local function listNotificationTexts()
   local texts = {}
   for _, notification in ipairs(GAME.notificationCenter.notifications) do
     texts[#texts + 1] = notification.label.text
@@ -98,20 +98,20 @@ local function notificationTexts()
   return texts
 end
 
-local function host(bot, driver)
-  bot:waitForState(onlineLobby.listsPlayer, PARTNER_FRAMES)
+local function playAsHost(bot, driver)
+  bot:waitForState(onlineLobby.hasListedPlayer, PARTNER_FRAMES)
   onlineLobby.chooseVersus(bot)
   expect(bot, bot:waitForState(function()
-    return OnlineRoom.inCharacterSelect(bot)
+    return OnlineRoom.isInCharacterSelect(bot)
   end, PARTNER_FRAMES), "the guest accepted and the room opened")
-  bot:shot("host-room")
-  local film = filmInto(bot, bot:arg("out"))
+  bot:takeShot("host-room")
+  local film = createFilm(bot, bot:getArg("out"))
   if driver then
     playMatch(bot, driver)
     bot:waitForState(function(state)
       return (state.matchClock or 0) >= FILM_FROM_MATCH_FRAME
     end, PARTNER_FRAMES)
-    film.caption = "Online match against " .. bot:arg("guestName", "guest") .. ", who is about to leave"
+    film.caption = "Online match against " .. bot:getArg("guestName", "guest") .. ", who is about to leave"
   else
     film.caption = "Host in character select; the guest is about to leave"
   end
@@ -120,41 +120,41 @@ local function host(bot, driver)
   local leftOnFrame
   expect(bot, bot:waitForState(function()
     if not leftOnFrame and GAME.battleRoom == nil then
-      leftOnFrame = bot:frame()
+      leftOnFrame = bot:getFrame()
       film.holdClock()
-      film.caption = bot:arg("guestName", "guest") .. (driver and " quit" or " left")
+      film.caption = bot:getArg("guestName", "guest") .. (driver and " quit" or " left")
         .. ": straight back to the lobby with a notification, instead of the old 5 second message screen"
     end
-    return bot:scene() == "LobbyScene" and not GAME.navigationStack.transition
+    return bot:getSceneName() == "LobbyScene" and not GAME.navigationStack.transition
   end, PARTNER_FRAMES), "the host is back in the lobby after the guest left")
-  local backOnFrame = bot:frame()
+  local backOnFrame = bot:getFrame()
   bot:log("room closed on frame " .. tostring(leftOnFrame) .. ", lobby on screen with no transition on frame " .. backOnFrame)
   expect(bot, backOnFrame - (leftOnFrame or backOnFrame) <= 30, "the lobby came up within half a second of the room closing")
 
-  local texts = notificationTexts()
+  local texts = listNotificationTexts()
   bot:log("notifications: " .. table.concat(texts, " | "))
-  local guestName = bot:arg("guestName", "guest")
+  local guestName = bot:getArg("guestName", "guest")
   -- the server's reason: "<name> left", or "<name> logged out" when the guest quit
   expect(bot, #texts == 1 and texts[1]:sub(1, #guestName + 1) == guestName .. " ", "one notification names the guest and why the room closed")
   bot:wait(30)
-  bot:shot("host-lobby-notification")
+  bot:takeShot("host-lobby-notification")
 
   expect(bot, bot:waitForState(function()
     return #GAME.notificationCenter.notifications == 0
   end, 60 * 6), "the notification left on its own")
   bot:wait(TAIL_FRAMES)
   film.stop()
-  bot:shot("host-lobby-notification-gone")
+  bot:takeShot("host-lobby-notification-gone")
 end
 
-local function guest(bot, driver)
+local function playAsGuest(bot, driver)
   expect(bot, bot:waitForState(function(state)
     return (state.incomingChallenges or 0) > 0
   end, PARTNER_FRAMES * 2), "a challenge arrived")
   bot:waitSeconds(1)
   onlineLobby.chooseVersus(bot)
   expect(bot, bot:waitForState(function()
-    return OnlineRoom.inCharacterSelect(bot)
+    return OnlineRoom.isInCharacterSelect(bot)
   end, 600), "accepting opened the room")
   if driver then
     playMatch(bot, driver)
@@ -171,18 +171,18 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  config.name = bot:arg("name")
+  config.name = bot:getArg("name")
   OnlineRoom.enterLobby(bot)
   local driver
-  if bot:arg("during", "select") == "match" then
+  if bot:getArg("during", "select") == "match" then
     Controllers.ignore()
     driver = inputDrivers.create(bot, false)
   end
-  if bot:arg("role") == "host" then
-    host(bot, driver)
+  if bot:getArg("role") == "host" then
+    playAsHost(bot, driver)
   else
-    guest(bot, driver)
+    playAsGuest(bot, driver)
   end
-  bot:log(bot:stateSummary())
+  bot:log(bot:summarizeState())
   bot:quit()
 end

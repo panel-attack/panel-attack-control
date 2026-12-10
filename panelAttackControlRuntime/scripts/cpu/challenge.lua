@@ -111,7 +111,7 @@ end
 ---A game's measurements on one line, after what the line about it already says.
 ---@param result ChallengeGameResult
 ---@return string
-local function measured(result)
+local function formatMeasurements(result)
   return string.format("thin=%d close=%d low=%s long=%d stock=%d/%.0f gpm=%.1f recv=%.1f", result.thin, result.closeCalls,
                        result.lowestCover or "-", result.longestToppedOut, result.stock.min, result.stock.mean, result.gpm,
                        result.received)
@@ -163,7 +163,7 @@ local function report(bot, games, run)
                         summary.lost, summary.tied, summary["timed out"], #games, summary.thin, summary.closeCalls,
                         run.closeCover, summary.lowestCover or "-", summary.gpm, summary.frames))
 
-  local path = bot:resultsPath("challenge.json")
+  local path = bot:getResultsPath("challenge.json")
   if path then
     run.summary, run.games = summary, games
     local file = assert(io.open(path, "w"))
@@ -173,14 +173,14 @@ local function report(bot, games, run)
 end
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local difficulty = cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
-  local continuesAllowed = cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES)
-  local maxFrames = cpuRun.number(bot, "frames", 36000)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local closeCover = cpuRun.number(bot, "close", 10)
-  cpuRun.switches(bot)
-  local replays = bot:arg("replays", "")
+  local name = bot:getArg("cpu")
+  local difficulty = cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
+  local continuesAllowed = cpuRun.getNumberArg(bot, "continues", cpuRun.CHALLENGE_CONTINUES)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 36000)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local closeCover = cpuRun.getNumberArg(bot, "close", 10)
+  cpuRun.applySwitches(bot)
+  local replays = bot:getArg("replays", "")
   if replays ~= "" and replays ~= "lost" and replays ~= "all" then
     bot:fail("--replays must be lost or all")
   end
@@ -194,22 +194,22 @@ return function(bot)
   local stages = ChallengeMode.createStages(ChallengeMode, difficulty)
   bot:log(string.format("%s in challenge mode, difficulty %d, %d stages at level %d, %d continues", name, difficulty, #stages,
                         stages[1].playerLevel, continuesAllowed))
-  local seeds = cpuRun.number(bot, "seeds", 0)
+  local seeds = cpuRun.getNumberArg(bot, "seeds", 0)
   local run = {cpu = name, difficulty = difficulty, start = startIndex, frames = maxFrames, closeCover = closeCover}
   local played = {}
   if seeds > 0 then
     run.mode, run.seeds = "seeds", seeds
-    quietLogging.quietly(function()
+    quietLogging.runQuietly(function()
       local total = 0
       for _, stage in ipairs(stages) do
         local wins, frames = 0, 0
         for index = 1, seeds do
-          local seed = cpuRun.seed(startIndex + index)
+          local seed = cpuRun.getSeed(startIndex + index)
           local result = play(name, seed, stage, maxFrames, closeCover, replays)
           played[#played + 1] = result
           wins, frames = wins + (result.won and 1 or 0), frames + result.frames
           bot:log(string.format("game stage %d seed %d: %s in %d frames, toppedOut=%d %s", stage.index, seed, result.outcome,
-                                result.frames, result.toppedOut, measured(result)))
+                                result.frames, result.toppedOut, formatMeasurements(result)))
           logDeath(bot, result)
           logReproduction(bot, result, name, difficulty, stage, seed)
         end
@@ -223,14 +223,14 @@ return function(bot)
     return
   end
   run.mode, run.continues = "continues", continuesAllowed
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local continues, games, totalFrames, worst, beaten = 0, 0, 0, 0, 0
     local started = love.timer.getTime()
     for _, stage in ipairs(stages) do
       local won = false
       while not won and continues <= continuesAllowed do
         games = games + 1
-        local seed = cpuRun.seed(startIndex + games)
+        local seed = cpuRun.getSeed(startIndex + games)
         local result = play(name, seed, stage, maxFrames, closeCover, replays)
         played[#played + 1] = result
         won = result.won
@@ -241,7 +241,7 @@ return function(bot)
         local spent = continues > continuesAllowed and "no continues left" or "continues " .. continues
         bot:log(string.format("stage %2d seed %d: %s in %d frames (%.1fs), toppedOut=%d worst=%.1fms %s, %s", stage.index, seed,
                               result.outcome, result.frames, result.frames / 60, result.toppedOut, result.worstMillis,
-                              measured(result), spent))
+                              formatMeasurements(result), spent))
         logDeath(bot, result)
         logReproduction(bot, result, name, difficulty, stage, seed)
       end

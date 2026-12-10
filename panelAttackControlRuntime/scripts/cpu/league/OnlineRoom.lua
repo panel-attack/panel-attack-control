@@ -3,7 +3,7 @@
 -- room goes wrong. cpu/league/onlineSeries plays a series between two league entries with these, and
 -- cpu/league/hostChallenges plays the champion against whoever challenges it.
 local LobbyScene = require("client.src.scenes.LobbyScene")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local OnlineRoom = {}
@@ -26,7 +26,7 @@ local STALL_FRAMES = 60 * 15
 ---@param bot ScriptBot
 ---@param reason string
 function OnlineRoom.abandonRoom(bot, reason)
-  bot:log("abandoning the room: " .. reason .. " | " .. bot:stateSummary())
+  bot:log("abandoning the room: " .. reason .. " | " .. bot:summarizeState())
   if GAME and GAME.battleRoom then
     pcall(function()
       GAME.battleRoom:shutdown()
@@ -44,8 +44,8 @@ end
 
 ---@param bot ScriptBot
 ---@return boolean
-function OnlineRoom.inCharacterSelect(bot)
-  return OnlineRoom.isCharacterSelect(bot:scene())
+function OnlineRoom.isInCharacterSelect(bot)
+  return OnlineRoom.isCharacterSelect(bot:getSceneName())
 end
 
 -- The scene an online match runs in, by its exact name. Matching on "Game" instead also matches
@@ -53,8 +53,8 @@ end
 -- matches there while its opponent waits in a lobby it has left.
 ---@param bot ScriptBot
 ---@return boolean
-function OnlineRoom.inOnlineMatch(bot)
-  return bot:scene() == MATCH_SCENE
+function OnlineRoom.isInOnlineMatch(bot)
+  return bot:getSceneName() == MATCH_SCENE
 end
 
 -- Backs out of wherever a stray press landed the bot and returns it to the lobby. Pressing select
@@ -63,13 +63,13 @@ end
 -- enough.
 ---@param bot ScriptBot
 function OnlineRoom.returnToLobby(bot)
-  bot:log("unexpected scene " .. tostring(bot:scene()) .. ", returning to the lobby")
+  bot:log("unexpected scene " .. tostring(bot:getSceneName()) .. ", returning to the lobby")
   for _ = 1, 4 do
-    if bot:scene() == "LobbyScene" then
+    if bot:getSceneName() == "LobbyScene" then
       return
     end
     -- logged out: escape here quits the game, so log in again instead
-    if bot:scene() == "MainMenuScene" then
+    if bot:getSceneName() == "MainMenuScene" then
       OnlineRoom.enterLobby(bot)
       return
     end
@@ -92,8 +92,8 @@ end
 -- same presses in the lobby open its first entry, Endless, in a room the lobby never hears it leave.
 ---@param bot ScriptBot
 ---@param driver table
-function OnlineRoom.readyUp(bot, driver)
-  local function roomClosed(state)
+function OnlineRoom.pressReady(bot, driver)
+  local function isRoomClosed(state)
     return not OnlineRoom.isCharacterSelect(state.scene)
   end
 
@@ -102,7 +102,7 @@ function OnlineRoom.readyUp(bot, driver)
   bot:repeatUntil(function()
     driver.press("Start", 40)
   end, function(state)
-    return roomClosed(state) or (not state.overlayActive and state.hasDevice)
+    return isRoomClosed(state) or (not state.overlayActive and state.hasDevice)
   end, 8, 45)
 
   -- the cursor starts on the ready button but does not stay there: a match ends with it wherever
@@ -110,16 +110,16 @@ function OnlineRoom.readyUp(bot, driver)
   local onReady = bot:repeatUntil(function()
     driver.press("Up", 10)
   end, function(state)
-    return roomClosed(state) or state.cursorElement == "readyButton"
+    return isRoomClosed(state) or state.cursorElement == "readyButton"
   end, 8, 20)
   if not onReady then
-    bot:log("could not get the cursor onto the ready button: " .. bot:stateSummary())
+    bot:log("could not get the cursor onto the ready button: " .. bot:summarizeState())
   end
 
   bot:repeatUntil(function()
     driver.press("Start")
   end, function(state)
-    return roomClosed(state) or state.wantsReady == true
+    return isRoomClosed(state) or state.wantsReady == true
   end, 5, 45)
 end
 
@@ -135,10 +135,10 @@ end
 ---@param bot ScriptBot
 ---@param side string
 ---@return string
-function OnlineRoom.localMatchResult(bot, side)
-  local match = gameState.currentMatch()
+function OnlineRoom.readLocalMatchResult(bot, side)
+  local match = gameState.getCurrentMatch()
   if not match then
-    local scene = gameState.currentScene()
+    local scene = gameState.getTopScene()
     bot:log("the match could not be read: no match on the scene " .. tostring(scene and scene.name))
     return "draw"
   end
@@ -163,21 +163,21 @@ end
 
 ---@param player table a room player
 ---@return integer
-function OnlineRoom.winsOf(player)
+function OnlineRoom.getWins(player)
   return tonumber(player.wins) or 0
 end
 
 -- The server's own tally for the room, split into this client and the other one. The room score is
 -- what the server actually recorded, and it survives the match scene being popped.
 ---@return table counts
-function OnlineRoom.roomWinCounts()
+function OnlineRoom.countRoomWins()
   local counts = {localPlayer = 0, opponent = 0}
   local room = GAME and GAME.battleRoom
   if not room or not room.players then
     return counts
   end
   for _, player in ipairs(room.players) do
-    local wins = OnlineRoom.winsOf(player)
+    local wins = OnlineRoom.getWins(player)
     if player.isLocal then
       counts.localPlayer = counts.localPlayer + wins
     else
@@ -204,7 +204,7 @@ function OnlineRoom.reconcileWithRoom(bot, outcome, before, side)
 
   -- the room score arrives from the server a moment after the match ends
   for _ = 1, 180 do
-    local after = OnlineRoom.roomWinCounts()
+    local after = OnlineRoom.countRoomWins()
     local localGain = after.localPlayer - before.localPlayer
     local opponentGain = after.opponent - before.opponent
     if localGain == 1 and opponentGain == 0 then
@@ -232,31 +232,31 @@ end
 ---@return string? outcome the league result, read while the match was still on screen
 function OnlineRoom.playUntilTheMatchEnds(bot, act, side)
   local actions = 0
-  local lastClock = bot:state().matchClock
-  local lastProgressFrame = bot:frame()
+  local lastClock = bot:getState().matchClock
+  local lastProgressFrame = bot:getFrame()
   if lastClock == nil then
     -- refusing to guess: a clock that cannot be read is not a clock that has stopped, and treating
     -- it as one abandons every match that outlives the stall timeout
     bot:log("the match reports no clock, playing without a stall guard")
   end
 
-  while bot:scene() == MATCH_SCENE do
-    if bot:matchEnded() then
+  while bot:getSceneName() == MATCH_SCENE do
+    if bot:hasMatchEnded() then
       -- read the winner here, while the match is still the scene on top. The pop can beat the
       -- script to it by a few frames, and the match object goes with the scene, leaving nothing to
       -- read but a game that looks like nobody won it.
-      return actions, false, OnlineRoom.localMatchResult(bot, side)
+      return actions, false, OnlineRoom.readLocalMatchResult(bot, side)
     end
 
     actions = actions + act()
 
-    local clock = bot:state().matchClock
+    local clock = bot:getState().matchClock
     if clock == nil then
-      lastProgressFrame = bot:frame()
+      lastProgressFrame = bot:getFrame()
     elseif clock ~= lastClock then
       lastClock = clock
-      lastProgressFrame = bot:frame()
-    elseif bot:frame() - lastProgressFrame > STALL_FRAMES then
+      lastProgressFrame = bot:getFrame()
+    elseif bot:getFrame() - lastProgressFrame > STALL_FRAMES then
       return actions, true, nil
     end
   end
@@ -266,8 +266,8 @@ end
 
 -- The client stack of the local player in the match on screen, which is the seat the CPU plays.
 ---@return table? stack
-function OnlineRoom.localClientStack()
-  local match = gameState.currentMatch()
+function OnlineRoom.findLocalClientStack()
+  local match = gameState.getCurrentMatch()
   for _, player in ipairs(match and match.players or {}) do
     if player.isLocal and player.human and player.stack then
       return player.stack
@@ -283,7 +283,7 @@ end
 ---@param bot ScriptBot
 ---@param login table the loginFinished result once it has arrived
 function OnlineRoom.reportLogin(bot, login)
-  local path = bot:arg("loginFile")
+  local path = bot:getArg("loginFile")
   -- shorter than the launcher's login timeout, so this report is what it reads rather than its own
   local answered = bot:waitForState(function()
     return login.result ~= nil
@@ -316,7 +316,7 @@ function OnlineRoom.leaveResultScreen(bot, driver)
   -- the game over screen holds for a second before it will take a key
   bot:waitSeconds(1.5)
   local exits = 0
-  while OnlineRoom.inOnlineMatch(bot) and exits < 40 do
+  while OnlineRoom.isInOnlineMatch(bot) and exits < 40 do
     exits = exits + 1
     driver.press("Start")
     bot:wait(20)
@@ -329,9 +329,9 @@ end
 ---@param bot ScriptBot
 function OnlineRoom.closePlayerSubmenu(bot)
   local guard = 0
-  while SUBMENU_ENTRIES[tostring(bot:selectedText())] and guard < 12 do
+  while SUBMENU_ENTRIES[tostring(bot:getSelectedEntryLabel())] and guard < 12 do
     guard = guard + 1
-    if bot:selectedText() == "back" then
+    if bot:getSelectedEntryLabel() == "back" then
       bot:tap("z", 30)
       bot:wait(30)
     else
@@ -348,12 +348,12 @@ function OnlineRoom.enterLobby(bot)
   GAME.netClient:connectSignal("loginFinished", login, function(_, result)
     login.result = result
   end)
-  local server = bot:arg("server")
+  local server = bot:getArg("server")
   if server then
     -- The main menu only reaches the public server and, behind a persisted debug setting, beta and
     -- localhost. Pushing the lobby directly reaches any address and keeps an unattended league
     -- entirely self-contained.
-    GAME.navigationStack:push(LobbyScene({serverIp = server, serverPort = tonumber(bot:arg("port"))}))
+    GAME.navigationStack:push(LobbyScene({serverIp = server, serverPort = tonumber(bot:getArg("port"))}))
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_online")
   end

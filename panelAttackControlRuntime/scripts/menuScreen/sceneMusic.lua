@@ -34,7 +34,7 @@ end
 -- Returns the scene and, for a menu scene, its page's title
 ---@param scene table?
 ---@return string
-local function sceneName(scene)
+local function describeScene(scene)
   if not scene then
     return "no scene"
   end
@@ -72,7 +72,7 @@ local function recordMusic(bot)
   local lastLine
   bot:watch(function()
     local scenes = GAME.navigationStack.scenes
-    local line = sceneName(scenes[#scenes]) .. ": " .. trackState()
+    local line = describeScene(scenes[#scenes]) .. ": " .. trackState()
     if line ~= lastLine or #events > 0 then
       bot:log("obs " .. line .. (#events > 0 and (" (" .. table.concat(events, ", ") .. ")") or ""))
       lastLine = line
@@ -146,7 +146,7 @@ local function walkSettings(bot)
   menus.openRows(bot, {"op_about", "menu_system_info"})
   bot:tap("escape", SETTLE_FRAMES)
   bot:tap("escape", SETTLE_FRAMES)
-  menus.backToHome(bot)
+  menus.goBackToHome(bot)
 end
 
 ---@param bot ScriptBot
@@ -155,7 +155,7 @@ local function walkSinglePlayer(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
   menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "EndlessMenuScene")
   menus.leaveSetup(bot, "EndlessMenuScene")
 
@@ -176,9 +176,9 @@ end
 ---@param bot ScriptBot
 ---@param keys table
 ---@param column integer
-local function cursorTo(bot, keys, column)
+local function movePuzzleCursorToBottomRow(bot, keys, column)
   for _ = 1, 12 do
-    local state = bot:state()
+    local state = bot:getState()
     if state.cursorRow == BOTTOM_ROW and state.cursorColumn == column then
       return
     end
@@ -188,7 +188,7 @@ local function cursorTo(bot, keys, column)
       bot:tap(state.cursorColumn > column and keys.left or keys.right, 6)
     end
   end
-  bot:fail("the puzzle cursor never reached column " .. column .. ": " .. bot:stateSummary())
+  bot:fail("the puzzle cursor never reached column " .. column .. ": " .. bot:summarizeState())
 end
 
 ---@param bot ScriptBot
@@ -196,32 +196,32 @@ local function walkPuzzle(bot)
   step(bot, "Puzzles > Classic into a puzzle, lost, retried, left and back")
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
   menus.claimDevices(bot, {menus.PLAYER_KEYS[2].swap})
-  local keys = menus.PLAYER_KEYS[menus.claimedKeyboard(bot)]
+  local keys = menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
   menus.chooseEntry(bot, "Classic", true)
   menus.chooseEntry(bot, loc("start"), true)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:wait(60)
-  cursorTo(bot, keys, WRONG_COLUMN)
+  movePuzzleCursorToBottomRow(bot, keys, WRONG_COLUMN)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
   end, 600) then
-    bot:fail("the swap did not end the puzzle: " .. bot:stateSummary())
+    bot:fail("the swap did not end the puzzle: " .. bot:summarizeState())
   end
   bot:wait(menus.RESULT_LOCK_FRAMES)
   bot:tap(keys.swap, 10)
   if not bot:waitForState(function(state)
     return state.scene == "PuzzleGameScene" and state.resultText == nil
   end, menus.SCENE_FRAMES) then
-    bot:fail("the lost puzzle was not offered again: " .. bot:stateSummary())
+    bot:fail("the lost puzzle was not offered again: " .. bot:summarizeState())
   end
   bot:wait(120)
   menus.abortMatch(bot, "PuzzleMenuScene")
   bot:wait(SETTLE_FRAMES)
-  menus.backOutOfMenu(bot)
-  menus.backOutOfMenu(bot)
+  menus.leaveMenu(bot)
+  menus.leaveMenu(bot)
   bot:waitForScene("MainMenuScene", 60)
-  menus.backToHome(bot)
+  menus.goBackToHome(bot)
 end
 
 ---@param bot ScriptBot
@@ -231,14 +231,14 @@ local function walkTraining(bot)
   menus.chooseEntry(bot, "go_", true)
   bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", menus.trainingGameScene())
-  menus.topOut(bot, {"c"})
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", menus.getTrainingGameSceneName())
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
   bot:wait(SETTLE_FRAMES)
-  menus.backOutOfMenu(bot)
+  menus.leaveMenu(bot)
   bot:waitForScene("MainMenuScene", 60)
-  menus.backToHome(bot)
+  menus.goBackToHome(bot)
 end
 
 ---@param bot ScriptBot
@@ -252,13 +252,13 @@ local function walkReplays(bot)
   bot:waitForScene("ReplayBrowserScene", 120)
   bot:wait(SETTLE_FRAMES)
   menus.leaveReplayBrowser(bot)
-  menus.backToHome(bot)
+  menus.goBackToHome(bot)
 end
 
 ---@param bot ScriptBot
 return function(bot)
   menus.toMainMenu(bot)
-  if bot:arg("themeTracks") == "all" then
+  if bot:getArg("themeTracks") == "all" then
     giveThemeEveryTrack()
   end
   SoundController:setMasterVolume(100)

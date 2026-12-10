@@ -7,10 +7,10 @@ local CpuSituations = require("common.tests.engine.CpuSituations")
 local situations = require("common.tests.engine.StateBasedCPUSituations")
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local filter = bot:arg("filter", "")
+  local name = bot:getArg("cpu")
+  local filter = bot:getArg("filter", "")
   bot:log(string.format("%s through its situations, level %d", name, CpuSituations.LEVEL))
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     for _, situation in ipairs(situations) do
       if string.find(situation.name, filter, 1, true) then
         local lived, played = 0, 0

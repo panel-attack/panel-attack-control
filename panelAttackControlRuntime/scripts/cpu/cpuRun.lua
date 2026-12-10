@@ -20,9 +20,9 @@ cpuRun.CHALLENGE_CONTINUES = 10
 ---Sets the switches a CPU under ablation reads from the global CPU_SWITCHES, from --set as NAME=VALUE pairs separated
 ---by commas: the shared game is one process, so they cannot come from the environment. None given clears them.
 ---@param bot ScriptBot
-function cpuRun.switches(bot)
+function cpuRun.applySwitches(bot)
   CPU_SWITCHES = {}
-  for key, value in string.gmatch(bot:arg("set") or "", "([%w_]+)=([%w_]+)") do
+  for key, value in string.gmatch(bot:getArg("set") or "", "([%w_]+)=([%w_]+)") do
     CPU_SWITCHES[key] = value
   end
 end
@@ -32,8 +32,8 @@ end
 ---@param name string
 ---@param default number
 ---@return number
-function cpuRun.number(bot, name, default)
-  local value = bot:arg(name)
+function cpuRun.getNumberArg(bot, name, default)
+  local value = bot:getArg(name)
   if value == nil then
     return default
   end
@@ -48,7 +48,7 @@ end
 ---The seed of a run's nth game.
 ---@param index integer
 ---@return integer
-function cpuRun.seed(index)
+function cpuRun.getSeed(index)
   return FIRST_SEED + index * SEED_STEP
 end
 
@@ -74,16 +74,16 @@ cpuRun.THINK_ALLOWANCE_FRAMES = 60
 ---The level a set's name asks its missions to be played at, " at level 8" at its end; nil for the usual level.
 ---@param setName string
 ---@return integer?
-local function levelAskedBy(setName)
+local function getLevelAskedBy(setName)
   return tonumber(string.match(setName, " at level (%d+)$"))
 end
 
----Every puzzle of every set in a puzzle file, in the shape HeadlessMission.all gives the game's missions, with each
+---Every puzzle of every set in a puzzle file, in the shape HeadlessMission.loadGameMissions gives the game's missions, with each
 ---set of the file as a tier the way each set of the mission set is one. HeadlessMission only reads the game's own file,
 ---and a helper added to it would leave these commands unable to load in a branch that predates it.
 ---@param file string a path the game's filesystem can read
 ---@return table[] missions
-local function missionsInFile(file)
+local function loadMissionsFromFile(file)
   if type(Localization.init) == "function" then
     Localization:init()
   end
@@ -91,7 +91,7 @@ local function missionsInFile(file)
   local function collect(set, tier)
     for index, puzzle in ipairs(set.puzzles) do
       missions[#missions + 1] = {set = set.setName, tier = tier, index = index, name = set.setName .. "#" .. index, puzzle = puzzle,
-                                 level = levelAskedBy(set.setName)}
+                                 level = getLevelAskedBy(set.setName)}
     end
     for _, subset in ipairs(set.puzzleSets) do
       collect(subset, tier == "" and subset.setName or tier)
@@ -107,19 +107,19 @@ end
 ---The folder in the game checkout a CPU keeps missions of its own in.
 ---@param cpu string a folder under common/engine/computerPlayers
 ---@return string
-function cpuRun.missionFolder(cpu)
+function cpuRun.getMissionFolder(cpu)
   return "client/tests/" .. cpu .. "Missions"
 end
 
 -- Puzzles built for situations the game's missions never reach, kept with the state-based CPU's missions: the debugger
 -- finishes cut puzzles into it.
-cpuRun.BUILT_MISSIONS = cpuRun.missionFolder("StateBasedCPU") .. "/BuiltMissions.json"
+cpuRun.BUILT_MISSIONS = cpuRun.getMissionFolder("StateBasedCPU") .. "/BuiltMissions.json"
 
 ---The puzzle files played after the game's missions: every one in the CPU's mission folder, none for a CPU without one.
 ---@param cpu string?
 ---@return string[] files
-function cpuRun.missionFiles(cpu)
-  local folder = cpu and cpuRun.missionFolder(cpu)
+function cpuRun.listMissionFiles(cpu)
+  local folder = cpu and cpuRun.getMissionFolder(cpu)
   if not folder or not love.filesystem.getInfo(folder, "directory") then
     return {}
   end
@@ -137,12 +137,12 @@ end
 ---The game's missions followed by the CPU's own.
 ---@param cpu string? a folder under common/engine/computerPlayers
 ---@return table[] missions
-function cpuRun.everyMission(cpu)
+function cpuRun.loadEveryMission(cpu)
   -- Required here rather than at the top, because reading a command's numbers is not CPU machinery
   -- and a script that only wants that should not be unable to load in a branch without the missions.
-  local missions = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission").all()
-  for _, file in ipairs(cpuRun.missionFiles(cpu)) do
-    for _, mission in ipairs(missionsInFile(file)) do
+  local missions = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission").loadGameMissions()
+  for _, file in ipairs(cpuRun.listMissionFiles(cpu)) do
+    for _, mission in ipairs(loadMissionsFromFile(file)) do
       missions[#missions + 1] = mission
     end
   end
@@ -153,12 +153,12 @@ end
 ---Every puzzle a command plays: the file given as --file on its own, or every mission.
 ---@param bot ScriptBot
 ---@return table[] missions
-function cpuRun.allMissions(bot)
-  local file = bot:arg("file")
+function cpuRun.loadMissionsToPlay(bot)
+  local file = bot:getArg("file")
   if not file then
-    return cpuRun.everyMission(bot:arg("cpu"))
+    return cpuRun.loadEveryMission(bot:getArg("cpu"))
   end
-  local missions = missionsInFile(file)
+  local missions = loadMissionsFromFile(file)
   if #missions == 0 then
     bot:fail("no puzzles in " .. file)
   end
@@ -173,8 +173,8 @@ end
 ---@param bot ScriptBot
 ---@param filter string?
 ---@return table[] missions
-function cpuRun.missionsMatching(bot, filter)
-  local missions = cpuRun.allMissions(bot)
+function cpuRun.loadMissionsMatching(bot, filter)
+  local missions = cpuRun.loadMissionsToPlay(bot)
   if not filter then
     return missions
   end
@@ -208,7 +208,7 @@ end
 
 ---Checks before a mission is played, all clear.
 ---@return MissionChecks
-function cpuRun.noChecks()
+function cpuRun.newChecks()
   return {refusedSwaps = 0, overBudget = 0, thought = 0, late = false, unseenReads = {count = 0, sites = {}}}
 end
 
@@ -220,7 +220,7 @@ end
 ---@param stack table the mission's stack
 ---@param checks MissionChecks
 ---@return table player
-function cpuRun.checked(player, match, stack, checks)
+function cpuRun.attachChecks(player, match, stack, checks)
   if hasUnseenGuard and player.implementation then
     UnseenGuard.watch(player, match, stack, checks.unseenReads)
   end
@@ -274,7 +274,7 @@ end
 ---@return number totalSeconds
 ---@return number longestSeconds
 ---@return integer overrunFrames
-function cpuRun.thinking(budget)
+function cpuRun.getThinkingSpent(budget)
   if budget.totalThinkingSeconds then
     return budget:totalThinkingSeconds(), budget:longestThinkingSeconds(), budget:overrunFrameCount()
   end
@@ -289,7 +289,7 @@ end
 ---@param width integer
 ---@param height integer
 ---@return table
-function cpuRun.trainingPattern(width, height)
+function cpuRun.createBasicTrainingMode(width, height)
   local attackPatterns = {}
   for i = 1, 50 do
     attackPatterns[#attackPatterns + 1] = {width = width, height = height, startTime = i, metal = false, chain = false, endsChain = false}

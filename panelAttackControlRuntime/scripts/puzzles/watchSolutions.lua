@@ -8,7 +8,7 @@
 local InputCompression = require("common.data.InputCompression")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
@@ -38,7 +38,7 @@ end
 ---@param root table the menu's root PuzzleSet
 ---@param only string
 ---@return table[] each {set, indices, index}
-local function puzzlesNamed(bot, root, only)
+local function findNamedPuzzles(bot, root, only)
   local named = {}
   for fragment, number in only:gmatch("([^,#]+)#(%d+)") do
     local found = {}
@@ -58,7 +58,7 @@ end
 ---@return string verdict
 ---@return string made what the solution made, as goals
 local function watchPuzzle(bot, entry, index)
-  local menu = gameState.currentScene()
+  local menu = gameState.getTopScene()
   config.puzzle_level = SOLUTION_LEVEL
   if menu.levelSlider then
     menu.levelSlider:setValue(SOLUTION_LEVEL)
@@ -67,7 +67,7 @@ local function watchPuzzle(bot, entry, index)
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, entry.indices, index))
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 
-  local scene = gameState.currentScene()
+  local scene = gameState.getTopScene()
   local puzzle = scene:getCurrentPuzzle()
   if not puzzle.solution then
     return "no recorded solution", ""
@@ -79,10 +79,10 @@ local function watchPuzzle(bot, entry, index)
   bot:waitSeconds(1)
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
   bot:waitForMatchEnd()
-  scene = gameState.currentScene()
+  scene = gameState.getTopScene()
 
   return tostring(scene and scene.text or "no verdict"),
-         table.concat(solutionReplay.goalsMade(scene.match.stacks[1].engine.tally), ", ")
+         table.concat(solutionReplay.toGoals(scene.match.stacks[1].engine.tally), ", ")
 end
 
 return function(bot)
@@ -94,13 +94,13 @@ return function(bot)
     return state.hasDevice == true
   end, 20, 30)
 
-  local root = gameState.currentScene().rootPuzzleSet
+  local root = gameState.getTopScene().rootPuzzleSet
   local queue = {}
-  if bot:arg("only") then
-    queue = puzzlesNamed(bot, root, bot:arg("only"))
+  if bot:getArg("only") then
+    queue = findNamedPuzzles(bot, root, bot:getArg("only"))
   else
     local found = {}
-    collectSets(root, bot:arg("set", DEFAULT_SET), {}, found)
+    collectSets(root, bot:getArg("set", DEFAULT_SET), {}, found)
     for _, entry in ipairs(found) do
       for index in ipairs(entry.set.puzzles) do
         queue[#queue + 1] = {set = entry.set, indices = entry.indices, index = index}
@@ -108,10 +108,10 @@ return function(bot)
     end
   end
   if #queue == 0 then
-    bot:fail("no puzzle matches " .. tostring(bot:arg("only") or bot:arg("set", DEFAULT_SET)))
+    bot:fail("no puzzle matches " .. tostring(bot:getArg("only") or bot:getArg("set", DEFAULT_SET)))
   end
 
-  local hold = cpuRun.number(bot, "hold", 2)
+  local hold = cpuRun.getNumberArg(bot, "hold", 2)
   local lost = 0
   for _, entry in ipairs(queue) do
     local puzzle = entry.set.puzzles[entry.index]
@@ -121,12 +121,12 @@ return function(bot)
     if verdict ~= loc("pl_you_win") then
       lost = lost + 1
     end
-    if bot:arg("shots") then
-      bot:shot(entry.set.setName .. "-" .. entry.index)
+    if bot:getArg("shots") then
+      bot:takeShot(entry.set.setName .. "-" .. entry.index)
     end
     bot:waitSeconds(hold)
     -- a played solution offers the same puzzle again, which is a running match the pause menu can leave
-    while bot:scene() == "PuzzleGameScene" and bot:matchEnded() do
+    while bot:getSceneName() == "PuzzleGameScene" and bot:hasMatchEnded() do
       bot:tap("z", 30)
     end
     menus.abortMatch(bot, "PuzzleMenuScene")

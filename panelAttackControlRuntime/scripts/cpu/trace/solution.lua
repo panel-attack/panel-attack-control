@@ -10,9 +10,9 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 
 return function(bot)
-  local fragment = bot:arg("mission")
+  local fragment = bot:getArg("mission")
   local mission
-  for _, m in ipairs(cpuRun.allMissions(bot)) do
+  for _, m in ipairs(cpuRun.loadMissionsToPlay(bot)) do
     if string.find(m.name, fragment, 1, true) then mission = m break end
   end
   if not mission then
@@ -20,14 +20,14 @@ return function(bot)
   end
   bot:log(mission.name)
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local mode = mission.puzzle:toGameMode()
     local match = Match(mission.puzzle:toPanelSource(false), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
     cpuRun.seatAttacker(match, stack, mission.puzzle)
     stack:setMaxRunsPerFrame(1)
     match:start()
-    match.computerPlayers[1] = HeadlessMission.solutionPlayer(mission.puzzle, stack)
+    match.computerPlayers[1] = HeadlessMission.newSolutionPlayer(mission.puzzle, stack)
 
     local previous = nil
     for _ = 1, 3600 do

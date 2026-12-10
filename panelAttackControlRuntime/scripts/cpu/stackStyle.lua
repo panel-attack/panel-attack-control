@@ -19,7 +19,7 @@ end
 ---@param pressedAt integer[] frames an action was pressed on, in order
 ---@param window integer
 ---@return integer
-function stackStyle.mostInAWindow(pressedAt, window)
+function stackStyle.countMostInAWindow(pressedAt, window)
   local most, first = 0, 1
   for last = 1, #pressedAt do
     while pressedAt[last] - pressedAt[first] >= window do
@@ -76,14 +76,14 @@ end
 ---@param game string
 ---@param side integer|string
 ---@return string
-function stackStyle.line(tally, game, side)
+function stackStyle.formatLine(tally, game, side)
   local lengths = {}
   for length, count in pairs(tally.chains) do
     lengths[#lengths + 1] = length .. "x" .. count
   end
   local fields = {game, side, tally.frames, #tally.pressedAt}
   for _, window in ipairs(stackStyle.BURST_WINDOWS) do
-    fields[#fields + 1] = stackStyle.mostInAWindow(tally.pressedAt, window)
+    fields[#fields + 1] = stackStyle.countMostInAWindow(tally.pressedAt, window)
   end
   fields[#fields + 1] = tally.rows
   fields[#fields + 1] = tally.raises

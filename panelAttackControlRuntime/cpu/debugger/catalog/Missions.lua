@@ -12,7 +12,7 @@ Missions.CPU_FILE = cpuRun.BUILT_MISSIONS
 -- The puzzle sets of a file, read with the game's loader once the localization table it names sets with is loaded
 ---@param file string a path the game's filesystem can read
 ---@return PuzzleSet[]
-local function setsIn(file)
+local function loadSets(file)
   if type(Localization.init) == "function" then
     Localization:init()
   end
@@ -33,7 +33,7 @@ end
 ---@param path string[]
 ---@param name string
 ---@return string[]
-local function extended(path, name)
+local function copyWithSegment(path, name)
   local copy = {}
   for i, segment in ipairs(path) do
     copy[i] = segment
@@ -50,7 +50,7 @@ end
 ---@param setTitle string
 ---@param file string
 ---@return TreeNode
-local function puzzleLeaf(puzzle, position, setNodeId, setPath, setTitle, file)
+local function newPuzzleLeaf(puzzle, position, setNodeId, setPath, setTitle, file)
   local index = puzzle.fileIndex or position
   local id = setNodeId .. "/" .. index
   local item = {
@@ -58,9 +58,9 @@ local function puzzleLeaf(puzzle, position, setNodeId, setPath, setTitle, file)
     id = id,
     title = setTitle .. " #" .. index,
     puzzle = puzzle,
-    tracks = Setups.soloTracks(),
+    tracks = Setups.listSoloTracks(),
     buildMatch = function()
-      return Setups.puzzle(puzzle)
+      return Setups.buildPuzzleMatch(puzzle)
     end,
     source = {kind = "puzzle", puzzleFile = file, setPath = setPath, puzzleIndex = index},
   }
@@ -75,7 +75,7 @@ end
 ---@return TreeNode
 local function setNode(set, parentId, parentPath, file)
   local id = parentId .. "/" .. string.gsub(set.setName, "^puzzle_set_name_", "")
-  local path = extended(parentPath, set.setName)
+  local path = copyWithSegment(parentPath, set.setName)
   local label = setLabel(set)
   return {
     id = id,
@@ -83,7 +83,7 @@ local function setNode(set, parentId, parentPath, file)
     children = function()
       local nodes = {}
       for position, puzzle in ipairs(set.puzzles) do
-        nodes[#nodes + 1] = puzzleLeaf(puzzle, position, id, path, label, file)
+        nodes[#nodes + 1] = newPuzzleLeaf(puzzle, position, id, path, label, file)
       end
       for _, subset in ipairs(set.puzzleSets) do
         nodes[#nodes + 1] = setNode(subset, id, path, file)
@@ -96,10 +96,10 @@ end
 ---@param sets PuzzleSet[]
 ---@param names table<string, boolean>
 ---@return table<string, boolean>
-local function loadedNames(sets, names)
+local function collectLoadedNames(sets, names)
   for _, set in ipairs(sets) do
     names[set.setName] = true
-    loadedNames(set.puzzleSets, names)
+    collectLoadedNames(set.puzzleSets, names)
   end
   return names
 end
@@ -110,9 +110,9 @@ end
 ---@param file string
 ---@param sets PuzzleSet[]
 ---@return TreeNode[]
-local function hiddenSetLeaves(id, file, sets)
+local function listHiddenSetLeaves(id, file, sets)
   local text = love.filesystem.read(file) or ""
-  local loaded = loadedNames(sets, {})
+  local loaded = collectLoadedNames(sets, {})
   local leaves = {}
   for name in string.gmatch(text, '"Set Name"%s*:%s*"([^"]+)"') do
     if not loaded[name] then
@@ -130,17 +130,17 @@ end
 ---@param label string
 ---@param file string
 ---@return TreeNode
-local function fileNode(id, label, file)
+local function newFileNode(id, label, file)
   return {
     id = id,
     label = label,
     children = function()
       local nodes = {}
-      local sets = setsIn(file)
+      local sets = loadSets(file)
       for _, set in ipairs(sets) do
         nodes[#nodes + 1] = setNode(set, id, {}, file)
       end
-      for _, leaf in ipairs(hiddenSetLeaves(id, file, sets)) do
+      for _, leaf in ipairs(listHiddenSetLeaves(id, file, sets)) do
         nodes[#nodes + 1] = leaf
       end
       return nodes
@@ -150,14 +150,14 @@ end
 
 -- The "missions" node, its children read lazily from the puzzle files
 ---@return TreeNode
-function Missions.node()
+function Missions.newRootNode()
   return {
     id = "missions",
     label = "Missions",
     children = function()
       return {
-        fileNode("missions/builtin", "Built In", Missions.GAME_FILE),
-        fileNode("missions/cpu", "CPU", Missions.CPU_FILE),
+        newFileNode("missions/builtin", "Built In", Missions.GAME_FILE),
+        newFileNode("missions/cpu", "CPU", Missions.CPU_FILE),
       }
     end,
   }

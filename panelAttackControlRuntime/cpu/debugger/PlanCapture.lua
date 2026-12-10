@@ -15,13 +15,13 @@ local captureStates = setmetatable({}, {__mode = "k"})
 ---The CPU itself, out of the ComputerPlayer that ComputerPlayer.load hands back
 ---@param cpu table
 ---@return table
-local function implementationOf(cpu)
+local function getImplementation(cpu)
   return type(cpu.implementation) == "table" and cpu.implementation or cpu
 end
 
 ---@param cpu table
 ---@return table
-local function stateOf(cpu)
+local function ensureCaptureState(cpu)
   local state = captureStates[cpu]
   if not state then
     state = {inputs = {}, lastFrame = nil, cursorAfter = {}, pending = nil, mode = nil, coming = nil, board = nil,
@@ -35,7 +35,7 @@ end
 ---The moves of a ranked plan as text, "(r3 c2->4)" each
 ---@param moves table[]?
 ---@return string
-local function movesText(moves)
+local function formatMoves(moves)
   local out = {}
   for index, move in ipairs(moves or {}) do
     out[index] = string.format("(r%s c%s->%s)", tostring(move.row), tostring(move.fromCol), tostring(move.toCol))
@@ -47,7 +47,7 @@ end
 ---A plan's moves as the swaps that make them, a slide over several columns one swap per column, for drawing a ranked plan
 ---@param moves table[]? SbMove, {row, fromCol, toCol}
 ---@return {row: integer, col: integer}[]
-local function swapsOf(moves)
+local function toSwaps(moves)
   local swaps = {}
   for _, move in ipairs(moves or {}) do
     if move.row and move.fromCol and move.toCol then
@@ -67,7 +67,7 @@ end
 ---@param reason string?
 ---@param lasting {lasts: integer, diesOn: integer, diesPressing: boolean?}? how long the plan leaves the stack
 ---@return PlanAlternative
-local function alternativeOf(answer, picked, reason, lasting)
+local function toAlternative(answer, picked, reason, lasting)
   local worth = answer.worth or {}
   lasting = lasting or {}
 
@@ -82,10 +82,10 @@ local function alternativeOf(answer, picked, reason, lasting)
     combo = worth.combo or 0,
     picked = picked,
     reason = reason,
-    detail = movesText(answer.moves),
-    swaps = swapsOf(answer.moves),
-    expectedBoard = PlanCapture.snapshotOf(answer.board),
-    expectedBlocks = PlanCapture.blocksOf(answer.board),
+    detail = formatMoves(answer.moves),
+    swaps = toSwaps(answer.moves),
+    expectedBoard = PlanCapture.toSnapshot(answer.board),
+    expectedBlocks = PlanCapture.listBlocks(answer.board),
   }
 end
 
@@ -119,13 +119,13 @@ local function copyRanking(ranked, picked, context, passedOver, cut, lasting)
     elseif not pickedIndex then
       reason = "nothing picked"
     end
-    alternatives[index] = alternativeOf(answer, index == pickedIndex, reason, lasting[answer])
+    alternatives[index] = toAlternative(answer, index == pickedIndex, reason, lasting[answer])
   end
   if pickedIndex and pickedIndex > PlanCapture.MOST_ALTERNATIVES then
-    alternatives[#alternatives + 1] = alternativeOf(ranked[pickedIndex], true, "picked at rank " .. pickedIndex, lasting[ranked[pickedIndex]])
+    alternatives[#alternatives + 1] = toAlternative(ranked[pickedIndex], true, "picked at rank " .. pickedIndex, lasting[ranked[pickedIndex]])
   end
   for index = 1, math.min(#(cut or {}), PlanCapture.MOST_ALTERNATIVES) do
-    local alternative = alternativeOf(cut[index].answer, false, nil)
+    local alternative = toAlternative(cut[index].answer, false, nil)
     alternative.cut = cut[index].why
     alternatives[#alternatives + 1] = alternative
   end
@@ -135,7 +135,7 @@ end
 
 ---@param alternatives PlanAlternative[]
 ---@return boolean
-local function anyPicked(alternatives)
+local function hasPickedAlternative(alternatives)
   for _, alternative in ipairs(alternatives) do
     if alternative.picked then
       return true
@@ -152,7 +152,7 @@ local CPU_MODULES = "common.engine.computerPlayers.StateBasedCPU."
 ---would be with nothing watching.
 ---@param decision table the CPU's SbDecision, told before the shortlist
 ---@return table<table, {lasts: integer, diesOn: integer, diesPressing: boolean?}>?
-local function lastingOf(decision)
+local function computeLasting(decision)
   local time, route, from = decision.time, decision.route, decision.timedFrom
   if not (time and route and from) then
     return nil
@@ -195,25 +195,25 @@ end
 -- the observer, its alternatives listener
 ---@param cpu table a loaded computer player
 function PlanCapture.attach(cpu)
-  cpu = implementationOf(cpu)
-  local state = stateOf(cpu)
-  local function listen(ranked, picked, context, passedOver, cut, lasting)
+  cpu = getImplementation(cpu)
+  local state = ensureCaptureState(cpu)
+  local function onRanked(ranked, picked, context, passedOver, cut, lasting)
     state.pending = {alternatives = copyRanking(ranked, picked, context or {}, passedOver, cut, lasting), framesInHand = context and context.inHand,
                      readAt = context and context.readAt, live = context and context.live,
                      rankMode = context and context.rankMode, modeWhy = context and context.modeWhy}
   end
   if type(cpu.setObserver) ~= "function" then
-    cpu.alternativesListener = listen
+    cpu.alternativesListener = onRanked
     return
   end
   local lasting
   cpu:setObserver({ranked = function(_, _, decision)
-    lasting = lastingOf(decision)
+    lasting = computeLasting(decision)
   end, decided = function(_, decided, decision)
     if decision.ranked then
       local reading, time = decision.reading, decision.time
       -- The frames in hand as Priority.framesOf counts them.
-      listen(decision.ranked, decision.pick, {rankMode = reading.rankMode, modeWhy = reading.modeWhy, live = reading.live,
+      onRanked(decision.ranked, decision.pick, {rankMode = reading.rankMode, modeWhy = reading.modeWhy, live = reading.live,
                                               inHand = time and time.inHand + (time.rise or 0), readAt = decided.readAt},
              decision.passedOver, decision.cut, lasting)
       lasting = nil
@@ -224,7 +224,7 @@ end
 ---The board a state-based CPU plan leads to, in Board.snapshot's form (rows top first, "#" for garbage, then the clearing marks)
 ---@param board table? an SbBoard
 ---@return string?
-function PlanCapture.snapshotOf(board)
+function PlanCapture.toSnapshot(board)
   if type(board) ~= "table" or type(board.cells) ~= "table" or not board.height or not board.width then
     return nil
   end
@@ -249,7 +249,7 @@ end
 ---Each garbage block on a board as an outline in snapshot rows (1 at the top), so a ghost can draw it whole
 ---@param board table a state-based CPU board
 ---@return {top: integer, left: integer, width: integer, height: integer, metal: boolean}[]?
-function PlanCapture.blocksOf(board)
+function PlanCapture.listBlocks(board)
   if type(board) ~= "table" or type(board.cells) ~= "table" or not board.height or not board.width then
     return nil
   end
@@ -283,7 +283,7 @@ end
 ---@param cpu table
 ---@return string[] inputs
 ---@return integer heldFrom index of the first held press, past the end when none
-local function pressesAhead(cpu)
+local function listPressesAhead(cpu)
   local inputs = {}
   for index, input in ipairs(cpu.plannedInputs or {}) do
     inputs[index] = input
@@ -355,7 +355,7 @@ end
 ---@param now string[]
 ---@param elapsed integer frames since the last capture
 ---@return integer? pressed
-local function continues(before, now, elapsed)
+local function findPressedCount(before, now, elapsed)
   for pressed = math.min(elapsed, #before), 0, -1 do
     if #before - pressed == #now then
       local same = true
@@ -387,7 +387,7 @@ end
 ---@param a table?
 ---@param b table?
 ---@return boolean
-local function sameBlock(a, b)
+local function isSameBlock(a, b)
   if a == nil or b == nil then
     return a == b
   end
@@ -398,7 +398,7 @@ end
 ---What each queued plan says it is, its first line only (the rest is the board it was read on)
 ---@param cpu table
 ---@return {description: string, left: integer}[]
-local function queuedOf(cpu)
+local function listQueuedPlans(cpu)
   local out = {}
   for index, plan in ipairs(cpu.queuedPlans or {}) do
     local description = tostring(plan.description or "")
@@ -419,9 +419,9 @@ function PlanCapture.capture(cpu, stack, frame, seat)
   if not cpu or not stack then
     return nil
   end
-  cpu = implementationOf(cpu)
-  local state = stateOf(cpu)
-  local inputs, heldFrom = pressesAhead(cpu)
+  cpu = getImplementation(cpu)
+  local state = ensureCaptureState(cpu)
+  local inputs, heldFrom = listPressesAhead(cpu)
   local decided = state.pending ~= nil
   -- the mode the state-based CPU's last decision ranked its plans in, which says why; before one it keeps its mode on its
   -- stance, and older CPUs kept it on themselves
@@ -431,11 +431,11 @@ function PlanCapture.capture(cpu, stack, frame, seat)
   end
   local mode = tostring(state.rankMode or cpu.mode or cpu.stance and cpu.stance.mode or cpu.name or "none")
   local coming = copyComing(cpu.coming)
-  local board = PlanCapture.snapshotOf(cpu.plannedBoard)
-  local changed = decided or state.lastFrame == nil or mode ~= state.mode or not sameBlock(coming, state.coming)
+  local board = PlanCapture.toSnapshot(cpu.plannedBoard)
+  local changed = decided or state.lastFrame == nil or mode ~= state.mode or not isSameBlock(coming, state.coming)
                   or board ~= state.board
   if not changed then
-    local pressed = continues(state.inputs, inputs, frame - state.lastFrame)
+    local pressed = findPressedCount(state.inputs, inputs, frame - state.lastFrame)
     -- A press walked off the head of the queue moves the cursor where the route said; a row rising moves it too
     local cursor = pressed and state.cursorAfter[pressed + 1]
     changed = pressed ~= math.min(frame - state.lastFrame, #state.inputs) or not cursor
@@ -454,7 +454,7 @@ function PlanCapture.capture(cpu, stack, frame, seat)
   if decided then
     state.framesInHand = state.pending.framesInHand
     -- Nothing picked and nothing left to press: the board the CPU holds is the last plan's, not this decision's
-    state.noPlanBoard = not anyPicked(state.pending.alternatives) and #inputs == 0 and board or nil
+    state.noPlanBoard = not hasPickedAlternative(state.pending.alternatives) and #inputs == 0 and board or nil
   end
   local noPlan = state.noPlanBoard ~= nil and board == state.noPlanBoard
   if not noPlan then
@@ -472,14 +472,14 @@ function PlanCapture.capture(cpu, stack, frame, seat)
     route = route,
     noPlan = noPlan or nil,
     expectedBoard = not noPlan and board or nil,
-    expectedBlocks = not noPlan and PlanCapture.blocksOf(cpu.plannedBoard) or nil,
+    expectedBlocks = not noPlan and PlanCapture.listBlocks(cpu.plannedBoard) or nil,
     alternatives = decided and state.pending.alternatives or {},
     mode = mode,
     modeWhy = state.modeWhy,
     coming = coming,
     stopTime = (stack.stop_time or 0) + (stack.pre_stop_time or 0),
     framesInHand = state.framesInHand,
-    queued = queuedOf(cpu),
+    queued = listQueuedPlans(cpu),
     readAt = decided and state.pending.readAt or nil,
     live = live,
   }

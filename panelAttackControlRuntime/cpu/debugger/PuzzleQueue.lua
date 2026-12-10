@@ -39,7 +39,7 @@ local ATTACK_KEYS = {"delayBeforeStart", "delayBeforeRepeat", "attackPatterns", 
 -- A LÖVE path as a path on disk, for io to write; nil when the file is not on disk
 ---@param lovePath string
 ---@return string?
-function PuzzleQueue.realPath(lovePath)
+function PuzzleQueue.findRealPath(lovePath)
   local directory = love.filesystem.getRealDirectory(lovePath)
   if not directory then
     return nil
@@ -58,15 +58,15 @@ end
 
 -- BuiltMissions.json on disk
 ---@return string
-function PuzzleQueue.builtMissionsFile()
-  return assert(PuzzleQueue.realPath(PuzzleQueue.BUILT_MISSIONS), "cannot find " .. PuzzleQueue.BUILT_MISSIONS .. " on disk")
+function PuzzleQueue.getBuiltMissionsFile()
+  return assert(PuzzleQueue.findRealPath(PuzzleQueue.BUILT_MISSIONS), "cannot find " .. PuzzleQueue.BUILT_MISSIONS .. " on disk")
 end
 
 -- The queue folder on disk, in the runtime's useCases folder
 ---@return string
 function PuzzleQueue.queueDirectory()
   local useCases = PuzzleQueue.QUEUE_DIR:gsub("/[^/]+$", "")
-  return assert(PuzzleQueue.realPath(useCases), "cannot find " .. useCases .. " on disk") .. "/queue"
+  return assert(PuzzleQueue.findRealPath(useCases), "cannot find " .. useCases .. " on disk") .. "/queue"
 end
 
 ---@param path string
@@ -109,7 +109,7 @@ end
 
 ---@param path string
 ---@return string
-local function quoted(path)
+local function quote(path)
   return "'" .. path:gsub("'", "'\\''") .. "'"
 end
 
@@ -120,7 +120,7 @@ end
 function PuzzleQueue.writeDraft(draft, directory)
   directory = directory or PuzzleQueue.queueDirectory()
   if not exists(directory) then
-    os.execute("mkdir -p " .. quoted(directory))
+    os.execute("mkdir -p " .. quote(directory))
   end
   local stem = directory .. "/" .. os.date("%Y%m%d-%H%M%S") .. "-" .. (draft.slug or "cut")
   local path = stem .. ".json"
@@ -155,7 +155,7 @@ end
 function PuzzleQueue.listDrafts(directory)
   directory = directory or PuzzleQueue.queueDirectory()
   local drafts = {}
-  local listing = io.popen("ls -1 " .. quoted(directory) .. " 2>/dev/null")
+  local listing = io.popen("ls -1 " .. quote(directory) .. " 2>/dev/null")
   if not listing then
     return drafts
   end
@@ -181,7 +181,7 @@ end
 ---@param text string
 ---@param i integer the opening quote
 ---@return integer close the closing quote
-local function stringEnd(text, i)
+local function findStringEnd(text, i)
   local j = i + 1
   while true do
     local c = text:sub(j, j)
@@ -201,12 +201,12 @@ end
 ---@param text string
 ---@param i integer an opening [ or {
 ---@return integer
-local function closing(text, i)
+local function findClosing(text, i)
   local depth, j = 0, i
   while j <= #text do
     local c = text:sub(j, j)
     if c == "\"" then
-      j = stringEnd(text, j)
+      j = findStringEnd(text, j)
     elseif c == "[" or c == "{" then
       depth = depth + 1
     elseif c == "]" or c == "}" then
@@ -231,12 +231,12 @@ end
 ---@param text string
 ---@param i integer
 ---@return integer
-local function valueEnd(text, i)
+local function findValueEnd(text, i)
   local c = text:sub(i, i)
   if c == "\"" then
-    return stringEnd(text, i)
+    return findStringEnd(text, i)
   elseif c == "[" or c == "{" then
-    return closing(text, i)
+    return findClosing(text, i)
   end
 
   return (text:find("[,%]}%s]", i) or #text + 1) - 1
@@ -246,15 +246,15 @@ end
 ---@param text string
 ---@param i integer an opening {
 ---@return {key: string, keyAt: integer, from: integer, to: integer}[]
-local function members(text, i)
+local function listMembers(text, i)
   local found = {}
-  local close = closing(text, i)
+  local close = findClosing(text, i)
   local j = skipSpace(text, i + 1)
   while j < close do
-    local keyEnd = stringEnd(text, j)
+    local keyEnd = findStringEnd(text, j)
     local key = json.decode(text:sub(j, keyEnd))
     local from = skipSpace(text, skipSpace(text, keyEnd + 1) + 1)
-    local to = valueEnd(text, from)
+    local to = findValueEnd(text, from)
     found[#found + 1] = {key = key, keyAt = j, from = from, to = to}
     j = skipSpace(text, to + 1)
     if text:sub(j, j) == "," then
@@ -269,8 +269,8 @@ end
 ---@param i integer an opening {
 ---@param key string
 ---@return {key: string, keyAt: integer, from: integer, to: integer}?
-local function member(text, i, key)
-  for _, each in ipairs(members(text, i)) do
+local function findMember(text, i, key)
+  for _, each in ipairs(listMembers(text, i)) do
     if each.key == key then
       return each
     end
@@ -283,12 +283,12 @@ end
 ---@param text string
 ---@param i integer an opening [
 ---@return {from: integer, to: integer}[]
-local function elements(text, i)
+local function listElements(text, i)
   local found = {}
-  local close = closing(text, i)
+  local close = findClosing(text, i)
   local j = skipSpace(text, i + 1)
   while j < close do
-    local to = valueEnd(text, j)
+    local to = findValueEnd(text, j)
     found[#found + 1] = {from = j, to = to}
     j = skipSpace(text, to + 1)
     if text:sub(j, j) == "," then
@@ -303,7 +303,7 @@ end
 ---@param text string
 ---@param i integer
 ---@return string
-local function indentAt(text, i)
+local function getIndentAt(text, i)
   local lineStart = i
   while lineStart > 1 and text:sub(lineStart - 1, lineStart - 1) ~= "\n" do
     lineStart = lineStart - 1
@@ -318,12 +318,12 @@ end
 ---@return integer? at its opening {
 local function findSet(text, setName)
   local function search(arrayAt)
-    for _, element in ipairs(elements(text, arrayAt)) do
-      local name = member(text, element.from, "Set Name")
+    for _, element in ipairs(listElements(text, arrayAt)) do
+      local name = findMember(text, element.from, "Set Name")
       if name and json.decode(text:sub(name.from, name.to)) == setName then
         return element.from
       end
-      local nested = member(text, element.from, "Puzzle Sets")
+      local nested = findMember(text, element.from, "Puzzle Sets")
       local found = nested and search(nested.from)
       if found then
         return found
@@ -332,14 +332,14 @@ local function findSet(text, setName)
     return nil
   end
   local root = text:find("{", 1, true)
-  local sets = root and member(text, root, "Puzzle Sets")
+  local sets = root and findMember(text, root, "Puzzle Sets")
 
   return sets and search(sets.from) or nil
 end
 
 ---@param value any
 ---@return string
-local function encoded(value)
+local function encodeJson(value)
   return json.encode(value, {keyorder = ATTACK_KEYS})
 end
 
@@ -347,7 +347,7 @@ end
 ---@param entry table Version 3 puzzle keys
 ---@param indent string the indentation of the entry's braces
 ---@return string
-function PuzzleQueue.entryText(entry, indent)
+function PuzzleQueue.formatEntry(entry, indent)
   local inner = indent .. "  "
   local lines = {}
   for _, key in ipairs(ENTRY_KEYS) do
@@ -357,9 +357,9 @@ function PuzzleQueue.entryText(entry, indent)
       if key == "CursorStartLeft" then
         text = string.format("{\n%s  \"Column\": %d,\n%s  \"Row\": %d\n%s}", inner, value.Column, inner, value.Row, inner)
       else
-        text = encoded(value)
+        text = encodeJson(value)
       end
-      lines[#lines + 1] = inner .. encoded(key) .. ": " .. text
+      lines[#lines + 1] = inner .. encodeJson(key) .. ": " .. text
     end
   end
   -- keys from another game branch's puzzles, kept so a puzzle added with --allowUnread still has them
@@ -375,7 +375,7 @@ function PuzzleQueue.entryText(entry, indent)
   end
   table.sort(others)
   for _, key in ipairs(others) do
-    lines[#lines + 1] = inner .. encoded(key) .. ": " .. encoded(entry[key])
+    lines[#lines + 1] = inner .. encodeJson(key) .. ": " .. encodeJson(entry[key])
   end
 
   return "{\n" .. table.concat(lines, ",\n") .. "\n" .. indent .. "}"
@@ -391,26 +391,26 @@ end
 function PuzzleQueue.insertEntry(text, entry, setName, setDescription)
   local setAt = findSet(text, setName)
   if setAt then
-    local puzzles = assert(member(text, setAt, "Puzzles"), "set " .. setName .. " has no Puzzles")
-    local list = elements(text, puzzles.from)
+    local puzzles = assert(findMember(text, setAt, "Puzzles"), "set " .. setName .. " has no Puzzles")
+    local list = listElements(text, puzzles.from)
     if #list > 0 then
       local last = list[#list]
-      local indent = indentAt(text, last.from)
-      return text:sub(1, last.to) .. ",\n" .. indent .. PuzzleQueue.entryText(entry, indent) .. text:sub(last.to + 1), #list + 1
+      local indent = getIndentAt(text, last.from)
+      return text:sub(1, last.to) .. ",\n" .. indent .. PuzzleQueue.formatEntry(entry, indent) .. text:sub(last.to + 1), #list + 1
     end
-    local indent = indentAt(text, puzzles.keyAt) .. "  "
-    return text:sub(1, puzzles.from) .. "\n" .. indent .. PuzzleQueue.entryText(entry, indent) .. "\n"
-      .. indentAt(text, puzzles.keyAt) .. text:sub(puzzles.to), 1
+    local indent = getIndentAt(text, puzzles.keyAt) .. "  "
+    return text:sub(1, puzzles.from) .. "\n" .. indent .. PuzzleQueue.formatEntry(entry, indent) .. "\n"
+      .. getIndentAt(text, puzzles.keyAt) .. text:sub(puzzles.to), 1
   end
 
   local root = assert(text:find("{", 1, true), "not a puzzle file")
-  local sets = assert(member(text, root, "Puzzle Sets"), "the file has no Puzzle Sets")
-  local list = elements(text, sets.from)
+  local sets = assert(findMember(text, root, "Puzzle Sets"), "the file has no Puzzle Sets")
+  local list = listElements(text, sets.from)
   local last = list[#list]
-  local indent = last and indentAt(text, last.from) or (indentAt(text, sets.keyAt) .. "  ")
-  local setText = "{\n" .. indent .. "  \"Set Name\": " .. encoded(setName) .. ",\n"
-    .. indent .. "  \"Description\": " .. encoded(setDescription or "") .. ",\n"
-    .. indent .. "  \"Puzzles\": [\n" .. indent .. "    " .. PuzzleQueue.entryText(entry, indent .. "    ") .. "\n"
+  local indent = last and getIndentAt(text, last.from) or (getIndentAt(text, sets.keyAt) .. "  ")
+  local setText = "{\n" .. indent .. "  \"Set Name\": " .. encodeJson(setName) .. ",\n"
+    .. indent .. "  \"Description\": " .. encodeJson(setDescription or "") .. ",\n"
+    .. indent .. "  \"Puzzles\": [\n" .. indent .. "    " .. PuzzleQueue.formatEntry(entry, indent .. "    ") .. "\n"
     .. indent .. "  ]\n" .. indent .. "}"
   if last then
     return text:sub(1, last.to) .. ",\n" .. indent .. setText .. text:sub(last.to + 1), 1
@@ -427,30 +427,30 @@ end
 ---@return string? text nil when the set or the puzzle is not there
 function PuzzleQueue.insertSolution(text, setName, index, solution)
   local setAt = findSet(text, setName)
-  local puzzles = setAt and member(text, setAt, "Puzzles")
-  local entry = puzzles and elements(text, puzzles.from)[index]
+  local puzzles = setAt and findMember(text, setAt, "Puzzles")
+  local entry = puzzles and listElements(text, puzzles.from)[index]
   if not entry then
     return nil
   end
-  local value = encoded(solution)
-  local existing = member(text, entry.from, "Solution")
+  local value = encodeJson(solution)
+  local existing = findMember(text, entry.from, "Solution")
   if existing then
     return text:sub(1, existing.from - 1) .. value .. text:sub(existing.to + 1)
   end
-  local help = member(text, entry.from, "Help Description")
+  local help = findMember(text, entry.from, "Help Description")
   if help then
-    return text:sub(1, help.keyAt - 1) .. "\"Solution\": " .. value .. ",\n" .. indentAt(text, help.keyAt) .. text:sub(help.keyAt)
+    return text:sub(1, help.keyAt - 1) .. "\"Solution\": " .. value .. ",\n" .. getIndentAt(text, help.keyAt) .. text:sub(help.keyAt)
   end
-  local list = members(text, entry.from)
+  local list = listMembers(text, entry.from)
   local last = assert(list[#list], "the puzzle has no keys")
 
-  return text:sub(1, last.to) .. ",\n" .. indentAt(text, last.keyAt) .. "\"Solution\": " .. value .. text:sub(last.to + 1)
+  return text:sub(1, last.to) .. ",\n" .. getIndentAt(text, last.keyAt) .. "\"Solution\": " .. value .. text:sub(last.to + 1)
 end
 
 -- Puzzle keys the game this runs in does not read, which make its loader hide the whole set
 ---@param data table decoded puzzle file
 ---@return table<string, boolean>
-local function unreadKeys(data)
+local function findUnreadKeys(data)
   local unread = {}
   local function walk(sets)
     for _, set in ipairs(sets or {}) do
@@ -488,12 +488,12 @@ end
 ---@param sets table[] loaded PuzzleSets
 ---@param setName string
 ---@return table?
-local function loadedSet(sets, setName)
+local function findLoadedSet(sets, setName)
   for _, set in ipairs(sets) do
     if set.setName == setName then
       return set
     end
-    local found = loadedSet(set.puzzleSets, setName)
+    local found = findLoadedSet(set.puzzleSets, setName)
     if found then
       return found
     end
@@ -516,7 +516,7 @@ function PuzzleQueue.loadChecked(text, setName, index)
     return nil, "the file is no longer JSON", {}
   end
   local warnings = {}
-  local unread = unreadKeys(data)
+  local unread = findUnreadKeys(data)
   if next(unread) then
     local names = {}
     for key in pairs(unread) do
@@ -528,7 +528,7 @@ function PuzzleQueue.loadChecked(text, setName, index)
     text = json.encode(data, {indent = true})
   end
   love.filesystem.write(PuzzleQueue.CHECK_FILE, text)
-  local set = loadedSet(PuzzleSet.loadFromFile(PuzzleQueue.CHECK_FILE), setName)
+  local set = findLoadedSet(PuzzleSet.loadFromFile(PuzzleQueue.CHECK_FILE), setName)
   love.filesystem.remove(PuzzleQueue.CHECK_FILE)
   if not set then
     return nil, "the game's loader does not load set " .. setName, warnings
@@ -545,7 +545,7 @@ end
 -- The keys of one entry this game's loader does not read, sorted
 ---@param entry table Version 3 puzzle keys
 ---@return string[]
-local function unreadKeysOf(entry)
+local function listUnreadEntryKeys(entry)
   local names = {}
   for key in pairs(entry) do
     if not Puzzle.isValidPuzzleProperty(key) then
@@ -561,7 +561,7 @@ end
 ---@param puzzle table Version 3 puzzle keys
 ---@param text string the file's text
 ---@return table
-local function inFileVersion(puzzle, text)
+local function toFileVersion(puzzle, text)
   local version = tonumber(string.match(text, '"Version"%s*:%s*(%d+)'))
   local puzzleType = puzzle["Puzzle Type"]
   if not version or version < 4 or type(puzzleType) ~= "string" then
@@ -590,17 +590,17 @@ end
 ---@return string? problem why it was not added
 ---@return string[]? warnings
 function PuzzleQueue.appendToSet(puzzle, setName, file, setDescription, allowUnread)
-  local unread = unreadKeysOf(puzzle)
+  local unread = listUnreadEntryKeys(puzzle)
   if #unread > 0 and not allowUnread then
     return nil, "this game's loader does not read " .. table.concat(unread, ", ") .. " and would hide all of set " .. setName
       .. " (Missions > CPU and cpu/missions); take the keys out of the draft, or allow it with --allowUnread", {}
   end
-  file = file or PuzzleQueue.builtMissionsFile()
+  file = file or PuzzleQueue.getBuiltMissionsFile()
   local text = readFile(file)
   if not text then
     return nil, "cannot read " .. file
   end
-  local ok, updated, index = pcall(PuzzleQueue.insertEntry, text, inFileVersion(puzzle, text), setName, setDescription)
+  local ok, updated, index = pcall(PuzzleQueue.insertEntry, text, toFileVersion(puzzle, text), setName, setDescription)
   if not ok then
     return nil, "cannot place the puzzle in " .. file .. ": " .. tostring(updated)
   end
@@ -649,9 +649,9 @@ end
 -- Plays the puzzle's Solution the way cpu/missions plays one, through a computer player
 ---@param puzzle Puzzle loaded, with its solution
 ---@return string? problem nil when it solves the puzzle
-local function solutionProblem(puzzle)
+local function findSolutionProblem(puzzle)
   local attempt = HeadlessMission.attempt(puzzle, function(_, stack)
-    return HeadlessMission.solutionPlayer(puzzle, stack)
+    return HeadlessMission.newSolutionPlayer(puzzle, stack)
   end)
   if attempt.solved then
     return nil
@@ -669,7 +669,7 @@ end
 ---@return boolean saved
 ---@return string? problem
 function PuzzleQueue.setSolution(setName, index, solution, file)
-  file = file or PuzzleQueue.builtMissionsFile()
+  file = file or PuzzleQueue.getBuiltMissionsFile()
   local text = readFile(file)
   if not text then
     return false, "cannot read " .. file
@@ -685,7 +685,7 @@ function PuzzleQueue.setSolution(setName, index, solution, file)
   if loaded.solution ~= solution then
     return false, "the loaded puzzle's Solution is not the one written"
   end
-  local unsolved = solutionProblem(loaded)
+  local unsolved = findSolutionProblem(loaded)
   if unsolved then
     return false, unsolved
   end

@@ -11,7 +11,7 @@ garbageStill.SIZES = {{3, 1}, {4, 1}, {5, 1}, {6, 1}, {6, 2}, {6, 3}, {6, 4}}
 ---@param width integer
 ---@param height integer
 ---@return string
-function garbageStill.name(width, height)
+function garbageStill.getStillName(width, height)
   return width .. "x" .. height
 end
 
@@ -19,7 +19,7 @@ end
 ---@param width integer
 ---@param height integer
 ---@return string
-function garbageStill.stack(width, height)
+function garbageStill.buildStackString(width, height)
   assert(width == 6 or height == 1, "only a block as wide as the board is more than a row thick")
   return "[" .. string.rep("=", width * height - 2) .. "]" .. string.rep("0", 6 - width)
 end
@@ -32,7 +32,7 @@ end
 ---@return number y
 ---@return number width
 ---@return number height
-function garbageStill.box(geometry, width, height)
+function garbageStill.getBlockBox(geometry, width, height)
   local scale = geometry.scale
   local top = geometry.panelY + (BOARD_ROWS - 1 - height) * PANEL + geometry.displacement
   return geometry.panelX * scale, top * scale, width * PANEL * scale, height * PANEL * scale
@@ -41,7 +41,7 @@ end
 ---A string as one single-quoted shell argument, each quote inside it closed, escaped and reopened.
 ---@param text string
 ---@return string
-function garbageStill.shellQuoted(text)
+function garbageStill.quoteForShell(text)
   return "'" .. text:gsub("'", [['\'']]) .. "'"
 end
 

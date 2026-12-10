@@ -19,7 +19,7 @@ local PLAYERS = "common/engine/computerPlayers/"
 ---Whether a file of the CPU's folder is counted: its Lua, but not the verification it plays without.
 ---@param path string
 ---@return boolean
-local function counted(path)
+local function isCounted(path)
   return string.sub(path, -4) == ".lua" and not string.find(path, "verification", 1, true)
 end
 
@@ -27,14 +27,14 @@ end
 ---@param folder string
 ---@param files string[]?
 ---@return string[]
-local function filesUnder(folder, files)
+local function listFilesUnder(folder, files)
   files = files or {}
   for _, item in ipairs(love.filesystem.getDirectoryItems(folder)) do
     local path = folder .. "/" .. item
     local kind = love.filesystem.getInfo(path).type
     if kind == "directory" then
-      filesUnder(path, files)
-    elseif counted(path) then
+      listFilesUnder(path, files)
+    elseif isCounted(path) then
       files[#files + 1] = path
     end
   end
@@ -68,7 +68,7 @@ end
 ---The keys of a set, in order.
 ---@param set table<integer, true>
 ---@return integer[]
-local function sorted(set)
+local function listSortedKeys(set)
   local list = {}
   for key in pairs(set) do
     list[#list + 1] = key
@@ -82,13 +82,13 @@ end
 ---@param folder string
 ---@param counter table
 ---@return table<string, table>
-local function covered(folder, counter)
+local function measureCoverage(folder, counter)
   local files = {}
-  for _, path in ipairs(filesUnder(string.sub(folder, 1, -2))) do
+  for _, path in ipairs(listFilesUnder(string.sub(folder, 1, -2))) do
     local lines = {}
     walk(assert(loadstring(love.filesystem.read(path), "@" .. path)), lines)
-    local executable = sorted(lines)
-    local hit, functions, entered = blockCounter.linesRun(counter, path, executable)
+    local executable = listSortedKeys(lines)
+    local hit, functions, entered = blockCounter.findLinesRun(counter, path, executable)
     files[path] = {executable = executable, hit = hit, functions = functions, entered = entered}
   end
 
@@ -101,9 +101,9 @@ end
 ---@param args table<string, string>
 ---@param rename (fun(name: string): string)?
 ---@return ScriptBot
-local function asCommand(bot, args, rename)
+local function newCommandBot(bot, args, rename)
   local command = setmetatable({}, {__index = bot})
-  function command:arg(name, default)
+  function command:getArg(name, default)
     local value = args[name]
     if value == nil then
       return default
@@ -111,8 +111,8 @@ local function asCommand(bot, args, rename)
 
     return value
   end
-  function command:resultsPath(name)
-    return rename and bot:resultsPath(rename(name))
+  function command:getResultsPath(name)
+    return rename and bot:getResultsPath(rename(name))
   end
 
   return command
@@ -123,7 +123,7 @@ end
 ---@param what string
 ---@param command fun(bot: ScriptBot)
 ---@param commandBot ScriptBot
-local function timed(bot, what, command, commandBot)
+local function runTimed(bot, what, command, commandBot)
   local started = love.timer.getTime()
   command(commandBot)
   bot:log(string.format("coverage: %s took %.0fs", what, love.timer.getTime() - started))
@@ -133,35 +133,35 @@ end
 ---@param bot ScriptBot
 ---@param cpu string
 local function play(bot, cpu)
-  local switches = bot:arg("set")
-  local filter = bot:arg("missions", "all")
+  local switches = bot:getArg("set")
+  local filter = bot:getArg("missions", "all")
   if filter ~= "none" then
-    timed(bot, "missions", missions, asCommand(bot, {cpu = cpu, set = switches, filter = filter ~= "all" and filter or nil}))
+    runTimed(bot, "missions", missions, newCommandBot(bot, {cpu = cpu, set = switches, filter = filter ~= "all" and filter or nil}))
   end
-  local difficulties = bot:arg("difficulties", "1,2,3,4,5,6,7,8")
+  local difficulties = bot:getArg("difficulties", "1,2,3,4,5,6,7,8")
   if difficulties ~= "none" then
     for difficulty in string.gmatch(difficulties, "%d+") do
-      timed(bot, "challenge difficulty " .. difficulty, challenge,
-            asCommand(bot, {cpu = cpu, set = switches, difficulty = difficulty, seeds = bot:arg("seeds", "1")},
+      runTimed(bot, "challenge difficulty " .. difficulty, challenge,
+            newCommandBot(bot, {cpu = cpu, set = switches, difficulty = difficulty, seeds = bot:getArg("seeds", "1")},
                       function(name) return (string.gsub(name, "%.json$", "-d" .. difficulty .. ".json")) end))
     end
   end
-  local opponent = bot:arg("opponent")
+  local opponent = bot:getArg("opponent")
   if opponent then
-    timed(bot, "versus", fingerprint, asCommand(bot, {cpu = cpu, set = switches, opponent = opponent, seeds = bot:arg("versus", "2")}))
+    runTimed(bot, "versus", fingerprint, newCommandBot(bot, {cpu = cpu, set = switches, opponent = opponent, seeds = bot:getArg("versus", "2")}))
   else
     bot:log("no --opponent, so no versus games")
   end
 end
 
 return function(bot)
-  local cpu = bot:arg("cpu")
+  local cpu = bot:getArg("cpu")
   local folder = PLAYERS .. cpu .. "/"
   if not love.filesystem.getInfo(folder, "directory") then
     bot:fail(folder .. " does not exist")
   end
 
-  local counter = blockCounter.install(folder, counted)
+  local counter = blockCounter.install(folder, isCounted)
   if #counter.dropped > 0 then
     bot:log("loaded before counting, so reloaded counted: " .. table.concat(counter.dropped, ", "))
   end
@@ -172,14 +172,14 @@ return function(bot)
     bot:fail(tostring(failure))
   end
 
-  local files = covered(folder, counter)
+  local files = measureCoverage(folder, counter)
   local executable, hit = 0, 0
   for _, file in pairs(files) do
     executable, hit = executable + #file.executable, hit + #file.hit
   end
   bot:log(string.format("coverage of %s: %d of %d executable lines ran, in %.0fs", folder, hit, executable,
                         love.timer.getTime() - started))
-  local path = bot:resultsPath("coverage.json")
+  local path = bot:getResultsPath("coverage.json")
   if path then
     local file = assert(io.open(path, "w"))
     file:write(json.encode({cpu = cpu, folder = folder, files = files}, {indent = true}))

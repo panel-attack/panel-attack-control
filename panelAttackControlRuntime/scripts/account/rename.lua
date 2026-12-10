@@ -14,9 +14,9 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local LOGIN_FRAMES = 60 * 90
 
 return function(bot)
-  local userId = bot:arg("userId")
-  local name = bot:arg("name")
-  local problem = AccountLogin.nameProblem(name)
+  local userId = bot:getArg("userId")
+  local name = bot:getArg("name")
+  local problem = AccountLogin.findNameProblem(name)
   if problem then
     bot:fail("the server would refuse the name " .. name .. ": " .. problem)
   end
@@ -28,7 +28,7 @@ return function(bot)
   end)
   local restore = AccountLogin.loginAs(save, config, userId, name)
   bot:log("logging in as " .. userId .. " with the name " .. name)
-  if bot:arg("server") == "localhost" then
+  if bot:getArg("server") == "localhost" then
     GAME.navigationStack:push(LobbyScene({serverIp = "localhost"}))
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_online")

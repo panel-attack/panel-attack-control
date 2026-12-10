@@ -23,7 +23,7 @@ local logger = require("common.lib.logger")
 ---@param sequence SbMoveSequence
 ---@param read SbBoard the live board it was planned on
 ---@return integer?
-local function matchPressOf(cpu, sequence, read)
+local function findMatchPress(cpu, sequence, read)
   if sequence.pressAt then
     return nil
   end
@@ -64,7 +64,7 @@ end
 ---@param linksFallIn integer from the read, the frame the links the clears running at the read set off are over, 0 for none
 ---@param takes integer the frames after the last press the claimed board takes to stand
 ---@return SbBoard
-local function withTheBlocksDownBy(cpu, standing, read, sequence, linksFallIn, takes)
+local function landSentBlocks(cpu, standing, read, sequence, linksFallIn, takes)
   local lastPress = cpu.stack.clock + #cpu.plannedInputs
   local stands = MoveResolver.hasMatch(standing) and lastPress or lastPress + takes
   local clearsEnd = math.max(cpu.readAt + math.max(read.fallsIn or 0, linksFallIn), Board.revealsBy(read, cpu.readAt) or 0)
@@ -73,7 +73,7 @@ local function withTheBlocksDownBy(cpu, standing, read, sequence, linksFallIn, t
   end
 
   local toStopWatch = cpu.stack.stopWatch - cpu.stack.clock
-  local matchPress = matchPressOf(cpu, sequence, read)
+  local matchPress = findMatchPress(cpu, sequence, read)
   return (Coming.landSent(standing, cpu.sentAtRead, cpu.blocksOnTheStackAtRead, toStopWatch + stands, toStopWatch + clearsEnd,
                           matchPress and toStopWatch + matchPress))
 end
@@ -87,11 +87,11 @@ end
 ---@param sequence SbMoveSequence the plan
 ---@param takes integer the frames after the last press the claimed board takes to stand
 ---@return SbBoard
-local function withTheHeldBlocksDownBy(cpu, standing, read, sequence, takes)
+local function landHeldBlocks(cpu, standing, read, sequence, takes)
   local lastPress = cpu.stack.clock + #cpu.plannedInputs
   local stands = MoveResolver.hasMatch(standing) and lastPress or lastPress + takes
   local toStopWatch = cpu.stack.stopWatch - cpu.stack.clock
-  local matchPress = matchPressOf(cpu, sequence, read)
+  local matchPress = findMatchPress(cpu, sequence, read)
   return (Coming.landSent(standing, cpu.sentAtRead, cpu.sentLandedUpTo, toStopWatch + stands, cpu.plannedStillFrom,
                           matchPress and toStopWatch + matchPress))
 end
@@ -105,7 +105,7 @@ end
 ---@param commit SbCommit
 ---@return string snapshot Snapshot.of of the board
 ---@return integer takes
-local function boardClaimed(cpu, commit)
+local function getClaimedBoard(cpu, commit)
   local reading, sequence = commit.reading, commit.plan
   ---@cast reading -nil
   ---@cast sequence -nil
@@ -118,7 +118,7 @@ local function boardClaimed(cpu, commit)
   local standing = claimed
   if live then
     local untilStanding = cpu.stack.clock - cpu.readAt + #cpu.plannedInputs + takes
-    local matchPress = matchPressOf(cpu, sequence, board)
+    local matchPress = findMatchPress(cpu, sequence, board)
     local linksFallIn
     standing, linksFallIn = MoveResolver.afterPopsWithin(claimed, board, untilStanding,
                                                          claimed == sequence.leaves and sequence.leavesPastTheFall,
@@ -128,7 +128,7 @@ local function boardClaimed(cpu, commit)
     if board.revealed and Board.convertsWithin(board.revealed, untilStanding) then
       standing = GarbageRevealedPanels.landedBoard(standing, board.revealed)
     end
-    standing = withTheBlocksDownBy(cpu, standing, board, sequence, linksFallIn, takes)
+    standing = landSentBlocks(cpu, standing, board, sequence, linksFallIn, takes)
   elseif cpu.boardRevealsBy and cpu.stack.clock + #cpu.plannedInputs + takes >= cpu.boardRevealsBy
     and Board.hasClearingGarbage(standing) then
     -- A projected board keeps the blocks flashing on the board it came from, and those that have turned by the time the
@@ -136,7 +136,7 @@ local function boardClaimed(cpu, commit)
     standing = MoveResolver.afterReveal(standing, Board.stillWhole(standing, cpu.boardRevealing))
   end
   if not live and cpu.plannedStillFrom then
-    standing = withTheHeldBlocksDownBy(cpu, standing, board, sequence, takes)
+    standing = landHeldBlocks(cpu, standing, board, sequence, takes)
   end
   Board.passes = passes
 
@@ -214,7 +214,7 @@ end
 ---letter of the state, a dot for normal, a space for an empty cell.
 ---@param stack table
 ---@return string
-local function statesOf(stack)
+local function drawPanelStates(stack)
   local rows = {}
   for row = stack.height, 1, -1 do
     local cells = {}
@@ -237,7 +237,7 @@ end
 ---Notes the engine ids of the block panels on the stack whose colors the player cannot see yet.
 ---@param stack table
 ---@param hidden table<integer, boolean>
-function Claims.noteHiddenColors(stack, hidden)
+function Claims.collectHiddenColors(stack, hidden)
   for row = 1, stack.height do
     for col = 1, stack.width do
       local panel = stack.panels[row][col]
@@ -252,7 +252,7 @@ end
 ---@param stack table
 ---@param hidden table<integer, boolean>
 ---@return boolean
-local function matchesHidden(stack, hidden)
+local function isMatchingHidden(stack, hidden)
   for row = 1, stack.height do
     for col = 1, stack.width do
       local panel = stack.panels[row][col]
@@ -269,7 +269,7 @@ end
 ---@param differences SbDifference[]
 ---@param cells SbDifference[]
 ---@return SbDifference[]
-local function awayFrom(differences, cells)
+local function excludeCells(differences, cells)
   local at = {}
   for _, cell in ipairs(cells) do
     at[cell.row] = at[cell.row] or {}
@@ -290,16 +290,16 @@ end
 ---the rows have moved.
 ---@param cpu StateBasedCpu
 ---@param commit SbCommit
-function Claims:committed(cpu, commit)
+function Claims:onCommitted(cpu, commit)
   local sequence = commit.plan
   if not sequence then
     self.claim = nil
     return
   end
   local passes = Board.passes
-  local facts = self.watch:factsOf(cpu, commit.reading)
+  local facts = self.watch:getReadingFacts(cpu, commit.reading)
   self:claimChain(cpu, sequence, commit.description)
-  local snapshot, takes = boardClaimed(cpu, commit)
+  local snapshot, takes = getClaimedBoard(cpu, commit)
   local copy = {}
   Shadow.save(cpu.match, cpu.stack, copy)
   self.claim = {snapshot = snapshot, takes = takes, plan = commit.description, facts = facts, unshownClears = {}, copy = copy,
@@ -319,7 +319,7 @@ end
 ---the chain a plan pressed out is still the game's to answer when the plans after it are let go of.
 ---@param cpu StateBasedCpu
 ---@return boolean
-function Claims:claimedPlanIsQueued(cpu)
+function Claims:isClaimedPlanQueued(cpu)
   for _, queued in ipairs(cpu.queuedPlans) do
     if queued.description == self.chainClaim.plan then
       return true
@@ -332,7 +332,7 @@ end
 ---The queue is let go of: a plan abandoned is not one the game can be held to.
 ---@param cpu StateBasedCpu
 function Claims:letGo(cpu)
-  if self.chainClaim and self:claimedPlanIsQueued(cpu) then
+  if self.chainClaim and self:isClaimedPlanQueued(cpu) then
     self.chainClaim.dropped = true
   end
   self.claim = nil
@@ -343,7 +343,7 @@ end
 ---@param cpu StateBasedCpu
 ---@param input string
 ---@param plan table? the queued plan it was pressed for
-function Claims:pressed(cpu, input, plan)
+function Claims:onPressed(cpu, input, plan)
   if input ~= KeyDataEncoding.swap then
     return
   end
@@ -367,7 +367,7 @@ end
 ---@param stack table
 ---@param panel table? the engine's panel
 ---@return boolean
-function Claims:refusedOnUnshownColor(stack, panel)
+function Claims:wasRefusedOnUnshownColor(stack, panel)
   return panel ~= nil and self.lastSwapHidden ~= nil and Snapshot.matchMadeWith(stack, panel.row, panel.column, self.lastSwapHidden)
 end
 
@@ -376,15 +376,15 @@ end
 ---raised.
 ---@param cpu StateBasedCpu
 ---@param refusal string
-function Claims:refused(cpu, refusal)
+function Claims:onRefused(cpu, refusal)
   local stack = cpu.stack
   local row, col = stack.cur_row, stack.cur_col
   local swapped = stack.panels[row]
-  if swapped and (self:refusedOnUnshownColor(stack, swapped[col]) or self:refusedOnUnshownColor(stack, swapped[col + 1])) then
+  if swapped and (self:wasRefusedOnUnshownColor(stack, swapped[col]) or self:wasRefusedOnUnshownColor(stack, swapped[col + 1])) then
     refusal = refusal .. ", on a match made with a colour a block had not shown when its plan read the board"
   end
   local board = Board.fromStack(stack)
-  local report = string.format("%s\ncursor row %d col %d\n%s\n%s\nfrom the %s", refusal, row, col, board:draw(), statesOf(stack),
+  local report = string.format("%s\ncursor row %d col %d\n%s\n%s\nfrom the %s", refusal, row, col, board:draw(), drawPanelStates(stack),
                                tostring(self.watch.lastSwapPlan))
   Board.release(board)
   self.refusals[#self.refusals + 1] = report
@@ -426,7 +426,7 @@ function Claims:claimChain(cpu, sequence, plan)
   local dueAt = stack.clock + #cpu.plannedInputs
   -- What a block reveals is chosen when it is matched and shown after its flash; a link made of it was not the plan's.
   local hidden = earlier and earlier.hidden or {}
-  Claims.noteHiddenColors(stack, hidden)
+  Claims.collectHiddenColors(stack, hidden)
   -- The plan named is the one whose claim is being held to.
   if earlier and earlier.claimed >= claimed then
     earlier.peak, earlier.dueAt = peak, dueAt
@@ -447,7 +447,7 @@ end
 ---@param cpu StateBasedCpu
 ---@param claim SbChainClaim
 ---@return integer? peak nil where the engine could not be asked or the board never settled
-function Claims:chainReplayed(cpu, claim)
+function Claims:measureReplayedChain(cpu, claim)
   if not Shadow.available(cpu.match) then
     return nil
   end
@@ -476,7 +476,7 @@ function Claims:verifyChain(cpu)
   end
   local stack = cpu.stack
   local counter = stack.chain_counter or 0
-  if counter > claim.counter and matchesHidden(stack, claim.hidden) then
+  if counter > claim.counter and isMatchingHidden(stack, claim.hidden) then
     claim.unseen = true
   end
   claim.peak, claim.counter = math.max(claim.peak, counter), counter
@@ -484,7 +484,7 @@ function Claims:verifyChain(cpu)
     return nil
   end
   self.chainClaim = nil
-  local replayed = claim.peak ~= claim.claimed and not claim.dropped and self:chainReplayed(cpu, claim) or nil
+  local replayed = claim.peak ~= claim.claimed and not claim.dropped and self:measureReplayedChain(cpu, claim) or nil
 
   return claim.claimed, claim.peak, claim.plan, claim.dropped == true, replayed, claim.unseen == true and claim.peak > claim.claimed
 end
@@ -498,7 +498,7 @@ end
 ---@param differences SbDifference[]
 ---@return SbDifference[] kept
 ---@return SbDifference[] later
-local function apartFromLaterBlocks(stack, claim, differences)
+local function separateLaterBlocks(stack, claim, differences)
   local kept, later = {}, {}
   for _, difference in ipairs(differences) do
     local panel = stack.panels[difference.row][difference.col]
@@ -517,7 +517,7 @@ end
 ---@param stack table
 ---@param claim SbBoardClaim
 ---@param rowsRaised integer
-local function noteClearsWithUnshownColors(stack, claim, rowsRaised)
+local function markClearsWithUnshownColors(stack, claim, rowsRaised)
   for row = 1, stack.height do
     for col = 1, stack.width do
       if Snapshot.matchMadeWith(stack, row, col, claim.facts.hidden) then
@@ -534,7 +534,7 @@ end
 ---@param differences SbDifference[]
 ---@param rowsRaised integer
 ---@return SbDifference[]
-local function awayFromUnshownClears(claim, differences, rowsRaised)
+local function excludeUnshownClears(claim, differences, rowsRaised)
   local kept = {}
   for _, difference in ipairs(differences) do
     local noted = claim.unshownClears[difference.row - rowsRaised]
@@ -553,7 +553,7 @@ end
 ---@param at integer the frame that snapshot was taken on
 ---@param later SbDifference[] the cells of blocks that came after the claim's board, left out on that frame
 ---@return SbShadowReading?
-function Claims:shadowSaw(cpu, claim, actual, at, later)
+function Claims:checkClaimOnShadow(cpu, claim, actual, at, later)
   if not Shadow.available(cpu.match) then
     return nil
   end
@@ -570,7 +570,7 @@ function Claims:shadowSaw(cpu, claim, actual, at, later)
   local differences = nil
   if reached then
     local replayed = Snapshot.ofStack(self.verificationShadow.stack)
-    differences = awayFrom(Snapshot.differences(replayed, actual, cpu.stack.height), later)
+    differences = excludeCells(Snapshot.differences(replayed, actual, cpu.stack.height), later)
   end
 
   return {differences = differences, reached = reached, offered = claim.offered, frames = at - claim.at,
@@ -609,10 +609,10 @@ function Claims:verify(cpu)
     self.claim = nil
     return nil
   end
-  noteClearsWithUnshownColors(stack, claim, rowsRaised)
-  local seen = awayFromUnshownClears(claim, Snapshot.withoutUnshownColors(Snapshot.differences(raised, actual, stack.height), stack,
+  markClearsWithUnshownColors(stack, claim, rowsRaised)
+  local seen = excludeUnshownClears(claim, Snapshot.withoutUnshownColors(Snapshot.differences(raised, actual, stack.height), stack,
                                                                       claim.facts.hidden), rowsRaised)
-  local differences, later = apartFromLaterBlocks(stack, claim, seen)
+  local differences, later = separateLaterBlocks(stack, claim, seen)
   -- The frame the game came closest is the one reported: a claim about a board two links on is wrong at the due frame and
   -- right forty frames later. A tie goes to the later frame, the one nearer to the board coming to rest.
   if not claim.closest or #differences <= #claim.closest then
@@ -627,7 +627,7 @@ function Claims:verify(cpu)
     return nil
   end
   self.claim = nil
-  local shadow = self:shadowSaw(cpu, claim, claim.closestActual, claim.closestAt, claim.closestLater)
+  local shadow = self:checkClaimOnShadow(cpu, claim, claim.closestActual, claim.closestAt, claim.closestLater)
 
   return claim.closest, claim.closestRead, claim.closestActual, claim.plan, shadow, claim.closestLater
 end

@@ -3,20 +3,21 @@
 --- row tagged UNLOCKED and marked done and the locked x7 row's best so far, marked open. Picks Open in the filter row at
 --- the top of the list and checks the x2 row is gone, then leaves and comes back to check the UNLOCKED tag cleared.
 --- Needs a checkout whose main menu has the Achievements row.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@param bot ScriptBot
 ---@param entry string
 local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 20)
 end
 
 ---@param bot ScriptBot
 ---@return MenuLevel
-local function currentLevel(bot)
+local function getCurrentLevel(bot)
   local scenes = GAME.navigationStack.scenes
   return scenes[#scenes].menuScreen:getCurrentLevel()
 end
@@ -24,7 +25,7 @@ end
 ---@param level MenuLevel
 ---@param title string
 ---@return MenuLevelRow?
-local function rowOf(level, title)
+local function findRow(level, title)
   for _, row in ipairs(level.rows) do
     if row.title == title then
       return row
@@ -38,28 +39,28 @@ return function(bot)
   achievements.progress:unlock("x2-chain", os.time(), "endless")
   achievements.progress.seenOnPage["x2-chain"] = nil
   achievements.progress:recordBests({bestChain = 6}, {mode = "endless", level = 10}, achievements.measuresRead)
-  GAME.navigationStack.scenes[#GAME.navigationStack.scenes]:refresh()
+  gameState.getTopScene():refresh()
 
   if not bot:selectEntry("menu_achievements", {exact = true}) then
-    bot:fail("Home has no Achievements row, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("Home has no Achievements row, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:wait(10)
-  bot:shot("home-achievements")
+  bot:takeShot("home-achievements")
   bot:tap("z", 20)
-  local level = currentLevel(bot)
+  local level = getCurrentLevel(bot)
   bot:log("opened " .. level.title .. " with " .. #level.rows .. " rows")
   if level.title ~= "menu_achievements" then
     bot:fail("Achievements opened " .. level.title)
   end
-  bot:shot("achievements")
+  bot:takeShot("achievements")
 
   local chains = loc("achievement_category_chains")
   openRow(bot, chains)
-  level = currentLevel(bot)
+  level = getCurrentLevel(bot)
   local x2 = achievements.catalog.rowsById["x2-chain"].text
   local x7 = achievements.catalog.rowsById["x7-chain"].text
-  local x2Row = rowOf(level, x2)
-  local x7Row = rowOf(level, x7)
+  local x2Row = findRow(level, x2)
+  local x7Row = findRow(level, x7)
   bot:log(x2 .. ": " .. tostring(x2Row and x2Row.subtitle) .. ", tag " .. tostring(x2Row and x2Row.tag) .. ", mark "
           .. tostring(x2Row and x2Row.mark) .. "; " .. x7 .. " mark " .. tostring(x7Row and x7Row.mark))
   if not x2Row or x2Row.tag ~= loc("achievements_unlocked") then
@@ -70,25 +71,25 @@ return function(bot)
   end
   bot:selectEntry(x2, {exact = true})
   bot:wait(10)
-  bot:shot("chains-unlocked")
+  bot:takeShot("chains-unlocked")
   bot:selectEntry(x7, {exact = true})
   bot:wait(10)
-  bot:shot("chains-best")
+  bot:takeShot("chains-best")
 
   if not level.rows[1].setting then
     bot:fail("the first row of Chains is not the filter")
   end
   bot:selectEntry("achievements_filter", {exact = true})
   bot:tap("right", 20)
-  level = currentLevel(bot)
+  level = getCurrentLevel(bot)
   bot:log("filter row " .. tostring(level.rows[1].setting.get()) .. ", " .. #level.rows .. " rows")
-  if rowOf(level, x2) then
+  if findRow(level, x2) then
     bot:fail("the Open filter still lists the unlocked x2 row")
   end
-  bot:shot("chains-filter-open")
+  bot:takeShot("chains-filter-open")
   bot:tap("left", 20)
-  level = currentLevel(bot)
-  if not rowOf(level, x2) then
+  level = getCurrentLevel(bot)
+  if not findRow(level, x2) then
     bot:fail("the All filter does not list the x2 row again")
   end
 
@@ -96,14 +97,14 @@ return function(bot)
   bot:tap("escape", 20)
   openRow(bot, "menu_achievements")
   openRow(bot, chains)
-  level = currentLevel(bot)
-  x2Row = rowOf(level, x2)
+  level = getCurrentLevel(bot)
+  x2Row = findRow(level, x2)
   bot:log("after leaving, " .. x2 .. ": " .. tostring(x2Row and x2Row.subtitle) .. ", tag " .. tostring(x2Row and x2Row.tag))
   if not x2Row or x2Row.tag or not tostring(x2Row.subtitle):find(loc("achievements_done"), 1, true) then
     bot:fail("the x2 chain row should be Done with no tag after leaving the page")
   end
   bot:selectEntry(x2, {exact = true})
   bot:wait(10)
-  bot:shot("chains-done")
+  bot:takeShot("chains-done")
   bot:quit()
 end

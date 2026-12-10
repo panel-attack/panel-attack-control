@@ -3,7 +3,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.toMainMenu(bot)
-  bot:log("main menu highlighted entry: " .. tostring(bot:selectedText()))
-  bot:shot("main-menu")
+  bot:log("main menu highlighted entry: " .. tostring(bot:getSelectedEntryLabel()))
+  bot:takeShot("main-menu")
   bot:quit()
 end

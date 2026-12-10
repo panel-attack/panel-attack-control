@@ -35,7 +35,7 @@ return function(bot)
     menus.openOptionsPage(bot, "Modify User ID")
   end
   openUserIdScreen(bot, nested)
-  bot:shot("set-user-id")
+  bot:takeShot("set-user-id")
   leaveWith(bot, "escape", returnScene)
   bot:wait(30)
   openUserIdScreen(bot, nested)

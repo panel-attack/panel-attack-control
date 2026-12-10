@@ -17,7 +17,7 @@ PuzzleCut.ATTACK_HORIZON = 3600
 -- Every panel that is not at rest, as "row,col state", for the draft's warnings
 ---@param stack table
 ---@return string[]
-local function unsettledPanels(stack)
+local function listUnsettledPanels(stack)
   local found = {}
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -34,7 +34,7 @@ end
 -- The board as the puzzle file writes it, top row first, the empty rows above the top left out
 ---@param stack table
 ---@return string[] rows
-function PuzzleCut.stackRows(stack)
+function PuzzleCut.toStackRows(stack)
   local rows = {}
   for row = 1, #stack.panels do
     rows[row] = stack.panels[row]
@@ -54,7 +54,7 @@ end
 -- A generator row as colours, its shock markers read as the colour they stand for
 ---@param row string
 ---@return string
-local function plainColours(row)
+local function toPlainColors(row)
   return (row:gsub("%a", function(letter)
     return tostring(PanelGenerator.PANEL_COLOR_TO_NUMBER[letter] or 9)
   end))
@@ -64,7 +64,7 @@ end
 ---@param stack table
 ---@param count integer rows after row 0
 ---@return string
-function PuzzleCut.risingRows(stack, count)
+function PuzzleCut.getRisingRows(stack, count)
   local rows = {}
   local colours = {}
   for col = 1, stack.width do
@@ -91,7 +91,7 @@ function PuzzleCut.risingRows(stack, count)
       upcoming:growPanelBuffer(stack)
     end
     for index = 1, count do
-      rows[#rows + 1] = plainColours(upcoming.panelBuffer:sub((index - 1) * stack.width + 1, index * stack.width))
+      rows[#rows + 1] = toPlainColors(upcoming.panelBuffer:sub((index - 1) * stack.width + 1, index * stack.width))
     end
   end
   local text = table.concat(rows)
@@ -122,7 +122,7 @@ end
 -- A puzzle cut here clears the same blocks again and deals its revealed rows bottom up, so these come first.
 ---@param stack table
 ---@return string[]
-local function dealtRows(stack)
+local function listDealtRows(stack)
   local rows = {}
   for row = 1, #stack.panels do
     local line, dealt = {}, false
@@ -147,8 +147,8 @@ end
 ---@param stack table
 ---@param count integer rows after the dealt ones
 ---@return string
-function PuzzleCut.revealedRows(stack, count)
-  local rows = dealtRows(stack)
+function PuzzleCut.getRevealedRows(stack, count)
+  local rows = listDealtRows(stack)
   local upcoming = stack.panelSource:clone(stack)
   for _ = 1, count do
     rows[#rows + 1] = upcoming:getGarbagePanelRowString(stack)
@@ -160,7 +160,7 @@ end
 -- The clock a sender earns its garbage on, so the times of what it sent read relative to the cut
 ---@param sender table
 ---@return integer
-local function senderClock(sender)
+local function getSenderClock(sender)
   return sender.attackEngine and sender.attackEngine.stopWatch or sender.clock
 end
 
@@ -170,7 +170,7 @@ end
 ---@param where string "staged" (on the sender's telegraph), "transit" (handed over at arrives) or "waiting" (on the stack's own queue)
 ---@param arrives integer? frames until it is handed over, for "transit"
 ---@return table
-local function incomingPiece(garbage, clock, where, arrives)
+local function toIncomingPiece(garbage, clock, where, arrives)
   local piece = {width = garbage.width, height = garbage.height, isChain = garbage.isChain or false, isMetal = garbage.isMetal or false,
                  where = where, earned = garbage.frameEarned - clock, arrives = arrives}
   if garbage.isChain and garbage.linkTimes then
@@ -189,7 +189,7 @@ end
 ---@param stack table
 ---@param match table?
 ---@return table[]
-local function sendersOf(stack, match)
+local function listSenders(stack, match)
   local senders = {}
   if match and match.garbageTargets then
     for senderIndex, targets in pairs(match.garbageTargets) do
@@ -208,26 +208,26 @@ end
 ---@param stack table
 ---@param match table?
 ---@return table[] incoming
-function PuzzleCut.incoming(stack, match)
+function PuzzleCut.listIncoming(stack, match)
   local pieces = {}
-  for _, sender in ipairs(sendersOf(stack, match)) do
+  for _, sender in ipairs(listSenders(stack, match)) do
     local queue = sender.outgoingGarbage
-    local clock = senderClock(sender)
+    local clock = getSenderClock(sender)
     if queue then
       for index = #queue.stagedGarbage, 1, -1 do
-        pieces[#pieces + 1] = incomingPiece(queue.stagedGarbage[index], clock, "staged")
+        pieces[#pieces + 1] = toIncomingPiece(queue.stagedGarbage[index], clock, "staged")
       end
       local timers = queue.transitTimers
       for index = timers.first, timers.last do
         local at = timers[index]
         for _, garbage in ipairs(queue.garbageInTransit[at] or {}) do
-          pieces[#pieces + 1] = incomingPiece(garbage, clock, "transit", at - stack.clock)
+          pieces[#pieces + 1] = toIncomingPiece(garbage, clock, "transit", at - stack.clock)
         end
       end
     end
   end
   for index = #stack.incomingGarbage.stagedGarbage, 1, -1 do
-    pieces[#pieces + 1] = incomingPiece(stack.incomingGarbage.stagedGarbage[index], stack.clock, "waiting")
+    pieces[#pieces + 1] = toIncomingPiece(stack.incomingGarbage.stagedGarbage[index], stack.clock, "waiting")
   end
   for _, piece in ipairs(pieces) do
     local columns = stack.garbageSizeDropColumnMaps[piece.width]
@@ -241,7 +241,7 @@ end
 -- places the telegraph's attack animation, so it is left out.
 ---@param garbage table
 ---@return table
-local function gameGarbage(garbage)
+local function copyGarbage(garbage)
   local copy = {width = garbage.width, height = garbage.height, isChain = garbage.isChain or false, isMetal = garbage.isMetal or false,
                 frameEarned = garbage.frameEarned, finalized = garbage.finalized, finalizedClock = garbage.finalizedClock}
   if garbage.linkTimes then
@@ -263,11 +263,11 @@ end
 ---@return table? outgoingGarbage nil when nothing is on its way from a sender
 ---@return table? incomingGarbage nil when the stack's own queue is empty
 ---@return string[] warnings
-function PuzzleCut.garbageQueues(stack, match)
+function PuzzleCut.copyGarbageQueues(stack, match)
   local now = stack.stopWatch
   local warnings = {}
   local outgoingGarbage
-  local senders = sendersOf(stack, match)
+  local senders = listSenders(stack, match)
   if #senders > 1 then
     warnings[#warnings + 1] = "only the first of " .. #senders .. " senders' garbage queues is kept"
   end
@@ -276,7 +276,7 @@ function PuzzleCut.garbageQueues(stack, match)
     local queue = sender.outgoingGarbage
     local staged, inTransit = {}, {}
     for index, garbage in ipairs(queue.stagedGarbage) do
-      staged[index] = gameGarbage(garbage)
+      staged[index] = copyGarbage(garbage)
     end
     local timers = queue.transitTimers
     local anyInTransit = false
@@ -287,7 +287,7 @@ function PuzzleCut.garbageQueues(stack, match)
       else
         local delivery = {}
         for deliveryIndex, garbage in ipairs(queue.garbageInTransit[at] or {}) do
-          delivery[deliveryIndex] = gameGarbage(garbage)
+          delivery[deliveryIndex] = copyGarbage(garbage)
         end
         inTransit[tostring(at)] = delivery
         anyInTransit = true
@@ -302,7 +302,7 @@ function PuzzleCut.garbageQueues(stack, match)
   if #stack.incomingGarbage.stagedGarbage > 0 then
     incomingGarbage = {stagedGarbage = {}}
     for index, garbage in ipairs(stack.incomingGarbage.stagedGarbage) do
-      incomingGarbage.stagedGarbage[index] = gameGarbage(garbage)
+      incomingGarbage.stagedGarbage[index] = copyGarbage(garbage)
     end
   end
 
@@ -315,7 +315,7 @@ end
 ---@param chainGrowing boolean whether its garbage queue has a chain still growing
 ---@param now integer the stack's next frame
 ---@return table[] sends {kind = "block"|"link"|"end", pattern, at}
-local function sendsAfter(engine, chainGrowing, now)
+local function listSendsAfter(engine, chainGrowing, now)
   local patterns = engine.attackPatterns
   local sends = {}
   if #patterns == 0 then
@@ -358,14 +358,14 @@ end
 ---@param match table?
 ---@return table? attackPattern nil when nothing is sent
 ---@return string[] warnings
-function PuzzleCut.attackAfter(stack, match)
+function PuzzleCut.buildAttackAfter(stack, match)
   local now = stack.stopWatch
   local patterns, warnings = {}, {}
-  for _, sender in ipairs(sendersOf(stack, match)) do
+  for _, sender in ipairs(listSenders(stack, match)) do
     local chainGrowing = sender.outgoingGarbage.currentChain ~= nil
     if sender.attackEngine then
       local chain
-      for _, send in ipairs(sendsAfter(sender.attackEngine, chainGrowing, now)) do
+      for _, send in ipairs(listSendsAfter(sender.attackEngine, chainGrowing, now)) do
         if send.kind == "block" then
           local garbage = send.pattern.garbage
           patterns[#patterns + 1] = {width = garbage.width, height = garbage.height, startTime = send.at, metal = garbage.isMetal or nil}
@@ -433,12 +433,12 @@ end
 ---@return table puzzle
 ---@return table[] incoming
 ---@return string[] warnings what the puzzle leaves out of the board as it was
-function PuzzleCut.puzzleFrom(stack, match, sourcePuzzle)
+function PuzzleCut.buildPuzzle(stack, match, sourcePuzzle)
   local warnings = {}
-  local pieces = PuzzleCut.incoming(stack, match)
-  local lines = PuzzleCut.stackRows(stack)
+  local pieces = PuzzleCut.listIncoming(stack, match)
+  local lines = PuzzleCut.toStackRows(stack)
   local revealCount = blockRows(stack)
-  if revealCount == 0 and #dealtRows(stack) == 0 and #pieces > 0 then
+  if revealCount == 0 and #listDealtRows(stack) == 0 and #pieces > 0 then
     revealCount = 1
   end
 
@@ -472,24 +472,24 @@ function PuzzleCut.puzzleFrom(stack, match, sourcePuzzle)
     Stack = table.concat(lines, "\n"),
     CursorStartLeft = {Column = stack.cur_col, Row = stack.cur_row},
   }
-  local rising = PuzzleCut.risingRows(stack, PuzzleCut.RISING_ROWS)
+  local rising = PuzzleCut.getRisingRows(stack, PuzzleCut.RISING_ROWS)
   if rising ~= "" then
     puzzle.PanelBuffer = rising
   end
-  local revealed = PuzzleCut.revealedRows(stack, revealCount)
+  local revealed = PuzzleCut.getRevealedRows(stack, revealCount)
   if revealed ~= "" then
     puzzle.GarbagePanelBuffer = revealed
   end
   local attackWarnings
-  puzzle.AttackPattern, attackWarnings = PuzzleCut.attackAfter(stack, match)
+  puzzle.AttackPattern, attackWarnings = PuzzleCut.buildAttackAfter(stack, match)
   local queueWarnings
-  puzzle.StartClockReference, puzzle.OutgoingGarbage, puzzle.IncomingGarbage, queueWarnings = PuzzleCut.garbageQueues(stack, match)
+  puzzle.StartClockReference, puzzle.OutgoingGarbage, puzzle.IncomingGarbage, queueWarnings = PuzzleCut.copyGarbageQueues(stack, match)
   if not puzzle.OutgoingGarbage and not puzzle.IncomingGarbage then
     puzzle.StartClockReference = nil
   end
   puzzle.GarbageDropColumns = PuzzleCut.dropColumns(stack)
 
-  local unsettled = unsettledPanels(stack)
+  local unsettled = listUnsettledPanels(stack)
   if #unsettled > 0 then
     warnings[#warnings + 1] = "panels not at rest are cut as if they were: " .. table.concat(unsettled, "; ")
   end
@@ -520,7 +520,7 @@ end
 ---@param seat integer
 ---@param stack table
 ---@return table
-local function provenance(item, track, frame, seat, stack)
+local function buildProvenance(item, track, frame, seat, stack)
   local source = {}
   for key, value in pairs(item.source or {}) do
     source[key] = value
@@ -541,7 +541,7 @@ end
 -- A slug of the item's id for the draft's file name
 ---@param item DebuggerItem
 ---@return string
-function PuzzleCut.slug(item)
+function PuzzleCut.toSlug(item)
   local slug = tostring(item.id or item.kind or "cut"):lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
 
   return slug ~= "" and slug or "cut"
@@ -554,20 +554,20 @@ end
 ---@param frame integer
 ---@param seat integer
 ---@param note string?
----@return table draft PuzzleDraft, see INTERFACES.md
+---@return table draft PuzzleDraft, the draft file DESIGN.md describes
 function PuzzleCut.cut(item, track, frame, seat, note)
   track:seek(frame)
-  local stack = assert(track:stacks()[seat], "the track has no stack in seat " .. tostring(seat))
-  local match = track.engineMatch and track:engineMatch() or nil
-  local puzzle, incoming, warnings = PuzzleCut.puzzleFrom(stack, match, item.kind == "puzzle" and item.puzzle or nil)
+  local stack = assert(track:getStacks()[seat], "the track has no stack in seat " .. tostring(seat))
+  local match = track.getEngineMatch and track:getEngineMatch() or nil
+  local puzzle, incoming, warnings = PuzzleCut.buildPuzzle(stack, match, item.kind == "puzzle" and item.puzzle or nil)
 
   return {
     Version = PuzzleCut.DRAFT_VERSION,
     createdAt = os.date("%Y-%m-%dT%H:%M:%S"),
-    slug = PuzzleCut.slug(item),
+    slug = PuzzleCut.toSlug(item),
     note = note or "",
     status = "draft",
-    source = provenance(item, track, frame, seat, stack),
+    source = buildProvenance(item, track, frame, seat, stack),
     puzzle = puzzle,
     incoming = incoming,
     warnings = warnings,

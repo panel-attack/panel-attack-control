@@ -12,7 +12,7 @@ local UNSHARED_KEY = "z"
 local function logDevice(bot, label)
   local player = GAME.battleRoom.players[1]
   local index = player.inputConfiguration and player.inputConfiguration.index
-  bot:log(label .. ": configuration " .. tostring(index) .. ", " .. bot:stateSummary())
+  bot:log(label .. ": configuration " .. tostring(index) .. ", " .. bot:summarizeState())
   return index
 end
 
@@ -23,26 +23,26 @@ return function(bot)
   if logDevice(bot, "after holding j") ~= 2 then
     bot:fail("holding j should claim keyboard configuration 2")
   end
-  bot:shot("claimed-configuration-2")
+  bot:takeShot("claimed-configuration-2")
 
   bot:tap("d", 6)
   bot:wait(20)
-  if bot:state().overlayActive or logDevice(bot, "after d") ~= 2 then
+  if bot:getState().overlayActive or logDevice(bot, "after d") ~= 2 then
     bot:fail("moving with d should keep configuration 2")
   end
 
   bot:tap(SHARED_KEY, 6)
   bot:wait(30)
   local index = logDevice(bot, "after " .. SHARED_KEY)
-  bot:shot("after-shared-key")
-  if bot:state().overlayActive or index ~= 2 then
+  bot:takeShot("after-shared-key")
+  if bot:getState().overlayActive or index ~= 2 then
     bot:fail("tapping " .. SHARED_KEY .. ", a key configuration 2 binds, reopened the device overlay")
   end
 
   bot:tap(UNSHARED_KEY, 6)
   local reopened = bot:waitForState(function(state) return state.overlayActive == true end, 60)
   logDevice(bot, "after " .. UNSHARED_KEY)
-  bot:shot("after-unshared-key")
+  bot:takeShot("after-unshared-key")
   if not reopened then
     bot:fail("tapping " .. UNSHARED_KEY .. ", a key only configuration 1 binds, should reopen the device overlay")
   end

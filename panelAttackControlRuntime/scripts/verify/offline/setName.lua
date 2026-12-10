@@ -7,13 +7,13 @@ local NEW_NAME = "JamBoxBot"
 -- Opens the set name menu, clears the field with backspace and types a name
 ---@param bot ScriptBot
 ---@param name string
-local function typeName(bot, name)
+local function enterName(bot, name)
   menus.openMainMenuEntry(bot, "mm_set_name", "SetNameMenuScene")
   bot:wait(10)
-  for _ = 1, #(bot:config("name") or "") + 2 do
+  for _ = 1, #(bot:getConfig("name") or "") + 2 do
     bot:tap("backspace", 3)
   end
-  bot:type(name)
+  bot:enterText(name)
   bot:wait(10)
 end
 
@@ -28,30 +28,30 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  local original = bot:config("name") or ""
+  local original = bot:getConfig("name") or ""
 
-  typeName(bot, NEW_NAME)
-  bot:shot("typed-name")
+  enterName(bot, NEW_NAME)
+  bot:takeShot("typed-name")
   bot:tap("escape", 10)
   bot:waitForScene("MainMenuScene", 60)
-  if bot:config("name") ~= original then
-    bot:fail("escape saved the name: " .. tostring(bot:config("name")))
+  if bot:getConfig("name") ~= original then
+    bot:fail("escape saved the name: " .. tostring(bot:getConfig("name")))
   end
 
-  typeName(bot, "")
+  enterName(bot, "")
   bot:tap("return", 20)
-  if bot:scene() ~= "SetNameMenuScene" then
-    bot:fail("return accepted a blank name and left for " .. tostring(bot:scene()))
+  if bot:getSceneName() ~= "SetNameMenuScene" then
+    bot:fail("return accepted a blank name and left for " .. tostring(bot:getSceneName()))
   end
-  bot:shot("blank-name")
+  bot:takeShot("blank-name")
   bot:tap("escape", 10)
   bot:waitForScene("MainMenuScene", 60)
 
-  typeName(bot, NEW_NAME)
+  enterName(bot, NEW_NAME)
   bot:tap("return", 10)
   bot:waitForScene("MainMenuScene", 60)
-  if bot:config("name") ~= NEW_NAME then
-    bot:fail("return did not save the name, it is " .. tostring(bot:config("name")))
+  if bot:getConfig("name") ~= NEW_NAME then
+    bot:fail("return did not save the name, it is " .. tostring(bot:getConfig("name")))
   end
   bot:log("name set to " .. NEW_NAME)
 

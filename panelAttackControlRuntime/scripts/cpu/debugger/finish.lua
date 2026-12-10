@@ -10,7 +10,7 @@ local PuzzleQueue = require("tools.panelAttackControlRuntime.cpu.debugger.Puzzle
 
 ---@param path string
 ---@return string
-local function draftPath(path)
+local function resolveDraftPath(path)
   if string.sub(path, 1, 1) == "/" then
     return path
   end
@@ -19,9 +19,9 @@ end
 
 ---@param bot ScriptBot
 return function(bot)
-  local set = bot:arg("set")
-  local index, problem, warnings = PuzzleQueue.finish(draftPath(bot:arg("draft")), set, bot:arg("description"), bot:arg("file"),
-                                                      bot:arg("setDescription"), bot:arg("allowUnread") and true or false)
+  local set = bot:getArg("set")
+  local index, problem, warnings = PuzzleQueue.finish(resolveDraftPath(bot:getArg("draft")), set, bot:getArg("description"), bot:getArg("file"),
+                                                      bot:getArg("setDescription"), bot:getArg("allowUnread") and true or false)
   for _, warning in ipairs(warnings or {}) do
     bot:log("warning: " .. tostring(warning))
   end

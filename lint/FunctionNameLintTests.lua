@@ -100,6 +100,17 @@ local function testLineNumbersFollowEachHunk()
     describeProblems(problems))
 end
 
+local function testTheStateBasedObserversKeepTheNamesTheCpuCallsThemBy()
+  local observer = makeDiff("panelAttackControlRuntime/scripts/cpu/stateBased/Watch.lua", "@@ -9,0 +10,1 @@", {
+    "+function Watch:pressed(cpu, input)",
+  })
+  assert(#FunctionNameLint.findProblems(observer) == 0, describeProblems(FunctionNameLint.findProblems(observer)))
+  local elsewhere = makeDiff("panelAttackControlRuntime/scripts/cpu/Other.lua", "@@ -9,0 +10,1 @@", {
+    "+function Other:pressed(cpu, input)",
+  })
+  assert(#FunctionNameLint.findProblems(elsewhere) == 1)
+end
+
 local tests = {
   testANewFunctionNamedWithANounIsFound,
   testANewMethodNamedWithAnAdjectiveIsFound,
@@ -108,6 +119,7 @@ local tests = {
   testAnExistingFunctionThatIsEditedOrMovedIsLeftAlone,
   testTestsAndLibrariesAreLeftAlone,
   testLineNumbersFollowEachHunk,
+  testTheStateBasedObserversKeepTheNamesTheCpuCallsThemBy,
 }
 for _, test in ipairs(tests) do
   test()

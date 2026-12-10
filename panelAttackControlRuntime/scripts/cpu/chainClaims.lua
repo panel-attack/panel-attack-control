@@ -10,7 +10,7 @@ local ChainClaims = {}
 ---@param replayed integer? the engine's peak for the claimed plan's queue pressed alone
 ---@param unseen boolean? whether the chain went past the claim on colours a block had not shown when it was claimed
 ---@return "right"|"unseen"|"laterPlan"|"short"|"over"
-function ChainClaims.verdict(claimed, peak, replayed, unseen)
+function ChainClaims.getVerdict(claimed, peak, replayed, unseen)
   if peak == claimed then
     return "right"
   end

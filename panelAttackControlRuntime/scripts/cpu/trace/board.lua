@@ -18,25 +18,25 @@ local PuzzleSet = require("client.src.PuzzleSet")
 
 return function(bot)
   local puzzle
-  if bot:arg("file") then
-    puzzle = PuzzleSet.loadFromFile(bot:arg("file"))[1].puzzles[tonumber(bot:arg("puzzle", "1"))]
+  if bot:getArg("file") then
+    puzzle = PuzzleSet.loadFromFile(bot:getArg("file"))[1].puzzles[tonumber(bot:getArg("puzzle", "1"))]
   else
-    puzzle = Puzzle({stack = bot:arg("stack"), puzzleType = bot:arg("type", "chain"), moves = 0, stopTime = tonumber(bot:arg("stop"))})
+    puzzle = Puzzle({stack = bot:getArg("stack"), puzzleType = bot:getArg("type", "chain"), moves = 0, stopTime = tonumber(bot:getArg("stop"))})
   end
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local mode = puzzle:toGameMode()
     local match = Match(puzzle:toPanelSource(false), mode.matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(10), true, "controller")
     stack:setMaxRunsPerFrame(1)
     match:start()
-    local stagedWidth, stagedHeight = string.match(bot:arg("staged", ""), "^(%d+)x(%d+)$")
+    local stagedWidth, stagedHeight = string.match(bot:getArg("staged", ""), "^(%d+)x(%d+)$")
     if stagedWidth then
       stack.incomingGarbage:push({width = tonumber(stagedWidth), height = tonumber(stagedHeight), isMetal = false, isChain = true,
                                   frameEarned = 0})
     end
-    local player = bot:arg("cpu") == "solutions" and HeadlessMission.solutionPlayer(puzzle, stack)
-      or HeadlessMission.playerFor(bot:arg("cpu"), match, stack)
+    local player = bot:getArg("cpu") == "solutions" and HeadlessMission.newSolutionPlayer(puzzle, stack)
+      or HeadlessMission.loadPlayer(bot:getArg("cpu"), match, stack)
     match.computerPlayers[1] = player
     local brain = player.implementation
 
@@ -49,7 +49,7 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames): %s", stack.clock, plan.left, plan.description))
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)

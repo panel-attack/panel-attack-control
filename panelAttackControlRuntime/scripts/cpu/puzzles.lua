@@ -5,9 +5,9 @@ local puzzleStudy = require("client.src.debug.puzzleStudy")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 return function(bot)
-  local cpuName = bot:arg("cpu")
+  local cpuName = bot:getArg("cpu")
   local solved, total, bySet
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     solved, total, bySet = puzzleStudy.benchmark(cpuName)
   end)
   bot:log(string.format("%s solved %d / %d", cpuName, solved, total))

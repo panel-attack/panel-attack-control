@@ -13,45 +13,45 @@ local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietL
 local HeadlessMission = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMission")
 
 return function(bot)
-  local id = bot:arg("cpu")
-  cpuRun.switches(bot)
-  local function say(line)
+  local id = bot:getArg("cpu")
+  cpuRun.applySwitches(bot)
+  local function log(line)
     bot:log(line)
   end
 
-  local missions = cpuRun.missionsMatching(bot, bot:arg("filter"))
-  local level = bot:arg("level") and cpuRun.number(bot, "level", 10)
-  local maxFrames = bot:arg("frames") and cpuRun.number(bot, "frames", 4000)
+  local missions = cpuRun.loadMissionsMatching(bot, bot:getArg("filter"))
+  local level = bot:getArg("level") and cpuRun.getNumberArg(bot, "level", 10)
+  local maxFrames = bot:getArg("frames") and cpuRun.getNumberArg(bot, "frames", 4000)
   for _, mission in ipairs(missions) do
     mission.level = level or mission.level
   end
 
   local playerFor
-  local checks = cpuRun.noChecks()
+  local checks = cpuRun.newChecks()
   local totalRefused, totalOverBudget, totalLate = 0, 0, 0
   local unseenSites = {}
   if id == "solutions" then
-    say(id .. " = the input string recorded with each puzzle")
-    playerFor = function(mission, _, stack) return HeadlessMission.solutionPlayer(mission.puzzle, stack) end
+    log(id .. " = the input string recorded with each puzzle")
+    playerFor = function(mission, _, stack) return HeadlessMission.newSolutionPlayer(mission.puzzle, stack) end
   else
-    say(id .. " = common/engine/computerPlayers/" .. id .. ", pressing within " .. cpuRun.THINK_ALLOWANCE_FRAMES
+    log(id .. " = common/engine/computerPlayers/" .. id .. ", pressing within " .. cpuRun.THINK_ALLOWANCE_FRAMES
         .. " frames of thinking on a mission that waits for it")
     playerFor = function(_, match, stack)
-      checks = cpuRun.noChecks()
-      return cpuRun.checked(HeadlessMission.playerFor(id, match, stack), match, stack, checks)
+      checks = cpuRun.newChecks()
+      return cpuRun.attachChecks(HeadlessMission.loadPlayer(id, match, stack), match, stack, checks)
     end
   end
   local lastPlayer
-  local function driverFor(mission, match, stack)
+  local function makeDriver(mission, match, stack)
     lastPlayer = playerFor(mission, match, stack)
     return lastPlayer
   end
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local started = love.timer.getTime()
-    local score = HeadlessMission.score(missions, driverFor, maxFrames, function(mission, attempt)
-      local total, longest, overruns = cpuRun.thinking(lastPlayer.thinkBudget)
-      say(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d refused=%d overBudget=%d thought=%d unseen=%d%s",
+    local score = HeadlessMission.playMissions(missions, makeDriver, maxFrames, function(mission, attempt)
+      local total, longest, overruns = cpuRun.getThinkingSpent(lastPlayer.thinkBudget)
+      log(string.format("%-8s %-56s frames=%-5d garbage=%-3d panels=%-3d rows=%-2d think=%.0fms worst=%.1fms over=%d refused=%d overBudget=%d thought=%d unseen=%d%s",
                         attempt.reason, mission.name, attempt.frames, attempt.garbageLeft, attempt.panelsLeft, attempt.rowsRevealed,
                         total * 1000, longest * 1000, overruns, checks.refusedSwaps, checks.overBudget, checks.thought,
                         checks.unseenReads.count, checks.late and " (pressed late)" or ""))
@@ -63,30 +63,30 @@ return function(bot)
       end
       totalRefused, totalOverBudget = totalRefused + checks.refusedSwaps, totalOverBudget + checks.overBudget
       if attempt.failure then
-        say(attempt.failure)
+        log(attempt.failure)
       end
     end)
     cpuRun.reportTally(bot, score.byTier, "by tier:")
     cpuRun.reportTally(bot, score.bySet, "by set:")
-    say(string.format("%s solved %d of %d missions in %.0fs", id, score.solved, score.attempted,
+    log(string.format("%s solved %d of %d missions in %.0fs", id, score.solved, score.attempted,
                       love.timer.getTime() - started))
-    say(string.format("swaps the engine refused: %d; frames over the input budget: %d; first inputs past the allowance: %d",
+    log(string.format("swaps the engine refused: %d; frames over the input budget: %d; first inputs past the allowance: %d",
                       totalRefused, totalOverBudget, totalLate))
     local sites = {}
     for site in pairs(unseenSites) do
       sites[#sites + 1] = site
     end
     table.sort(sites)
-    say(string.format("lines that read what a player cannot see while thinking: %d", #sites))
+    log(string.format("lines that read what a player cannot see while thinking: %d", #sites))
     for _, site in ipairs(sites) do
       local fields = {}
       for field in pairs(unseenSites[site].read.fields) do
         fields[#fields + 1] = field
       end
       table.sort(fields)
-      say(string.format("  %s read %s %d times in %d missions%s", site, table.concat(fields, ", "), unseenSites[site].count,
+      log(string.format("  %s read %s %d times in %d missions%s", site, table.concat(fields, ", "), unseenSites[site].count,
                         unseenSites[site].missions, (unseenSites[site].read.traceback:gsub("\n", "\n    "))))
     end
-    say("failed: " .. table.concat(score.failures, " "))
+    log("failed: " .. table.concat(score.failures, " "))
   end)
 end

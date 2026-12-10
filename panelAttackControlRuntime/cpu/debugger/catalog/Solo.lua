@@ -5,7 +5,7 @@ local Setups = require("tools.panelAttackControlRuntime.cpu.debugger.catalog.Set
 
 local Solo = {}
 
--- the league benchmark plays each solo measurement on this many seeds from the first, cpuRun.seed(1) on
+-- the league benchmark plays each solo measurement on this many seeds from the first, cpuRun.getSeed(1) on
 Solo.SEEDS = 5
 -- the training command's default block, six wide and twelve tall
 local TRAINING_WIDTH = 6
@@ -23,7 +23,7 @@ local TRAINING_HEIGHT = 12
 ---@param spec TrackSpec
 ---@return MatchSetup
 local function buildVsSelf(seed, spec)
-  local match, stacks = Setups.generated(GameModes.IDs.ONE_PLAYER_VS_SELF, seed, Setups.LEVEL, spec)
+  local match, stacks = Setups.buildGeneratedMatch(GameModes.IDs.ONE_PLAYER_VS_SELF, seed, Setups.LEVEL, spec)
   match:addTarget(stacks[1], stacks[1])
   return {match = match, seed = seed, level = Setups.LEVEL, maxFrames = Setups.MAX_FRAMES.vsSelf}
 end
@@ -33,7 +33,7 @@ end
 ---@param spec TrackSpec
 ---@return MatchSetup
 local function buildTimeAttack(seed, spec)
-  local match = Setups.generated(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, seed, Setups.LEVEL, spec)
+  local match = Setups.buildGeneratedMatch(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, seed, Setups.LEVEL, spec)
   return {match = match, seed = seed, level = Setups.LEVEL, maxFrames = Setups.MAX_FRAMES.timeAttack}
 end
 
@@ -42,8 +42,8 @@ end
 ---@param spec TrackSpec
 ---@return MatchSetup
 local function buildTraining(seed, spec)
-  local match, stacks = Setups.generated(GameModes.IDs.ONE_PLAYER_TRAINING, seed, Setups.LEVEL, spec)
-  local attacker = match:createSimulatedStackWithSettings(cpuRun.trainingPattern(TRAINING_WIDTH, TRAINING_HEIGHT))
+  local match, stacks = Setups.buildGeneratedMatch(GameModes.IDs.ONE_PLAYER_TRAINING, seed, Setups.LEVEL, spec)
+  local attacker = match:createSimulatedStackWithSettings(cpuRun.createBasicTrainingMode(TRAINING_WIDTH, TRAINING_HEIGHT))
   match:addTarget(attacker, stacks[1])
   return {match = match, seed = seed, level = Setups.LEVEL, maxFrames = Setups.MAX_FRAMES.training}
 end
@@ -58,14 +58,14 @@ local MODES = {
 ---@param def SoloModeDef
 ---@param index integer
 ---@return TreeNode
-local function gameLeaf(def, index)
+local function newGameLeaf(def, index)
   local id = string.format("solo/%s/%d", def.mode, index)
-  local seed = cpuRun.seed(index)
+  local seed = cpuRun.getSeed(index)
   local item = {
     kind = "solo",
     id = id,
     title = string.format("%s game %d (seed %d)", def.label, index, seed),
-    tracks = Setups.soloTracks(),
+    tracks = Setups.listSoloTracks(),
     buildMatch = function(spec)
       return def.build(seed, spec)
     end,
@@ -76,14 +76,14 @@ end
 
 ---@param def SoloModeDef
 ---@return TreeNode
-local function modeNode(def)
+local function newModeNode(def)
   return {
     id = "solo/" .. def.mode,
     label = def.label,
     children = function()
       local nodes = {}
       for index = 1, Solo.SEEDS do
-        nodes[#nodes + 1] = gameLeaf(def, index)
+        nodes[#nodes + 1] = newGameLeaf(def, index)
       end
       return nodes
     end,
@@ -92,14 +92,14 @@ end
 
 -- The "solo" node
 ---@return TreeNode
-function Solo.node()
+function Solo.newRootNode()
   return {
     id = "solo",
     label = "Vs self / Time attack / Training",
     children = function()
       local nodes = {}
       for _, def in ipairs(MODES) do
-        nodes[#nodes + 1] = modeNode(def)
+        nodes[#nodes + 1] = newModeNode(def)
       end
       return nodes
     end,

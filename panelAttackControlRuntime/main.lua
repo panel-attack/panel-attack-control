@@ -36,7 +36,7 @@ local function reportCrash(message)
   end
 end
 
-local startupCrash = hooks.unattendedCrash(nil, reportCrash)
+local startupCrash = hooks.wrapUnattendedCrash(nil, reportCrash)
 love.errorhandler = startupCrash
 
 sceneNames.findOlderModules(package.loaders, love.filesystem)
@@ -45,7 +45,7 @@ sceneNames.findOlderModules(package.loaders, love.filesystem)
 assert(loadfile(repository .. "/main.lua"))()
 
 if love.errorhandler ~= startupCrash then
-  love.errorhandler = hooks.unattendedCrash(love.errorhandler, reportCrash)
+  love.errorhandler = hooks.wrapUnattendedCrash(love.errorhandler, reportCrash)
 end
 
 -- Puts the window back where the tool asked for it
@@ -60,7 +60,7 @@ end
 ---@return JobRunner
 local function createJobRunner()
   return JobRunner.new({
-    queue = JobQueue.new(JobQueue.diskFiles(run.queue), run.queue, run.jobs),
+    queue = JobQueue.new(JobQueue.mountQueueFiles(run.queue), run.queue, run.jobs),
     runner = ScriptRunner,
     slate = CleanSlate.new({
       game = function()

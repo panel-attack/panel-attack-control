@@ -8,12 +8,12 @@ local PuzzleQueue = require("tools.panelAttackControlRuntime.cpu.debugger.Puzzle
 
 ---@param bot ScriptBot
 return function(bot)
-  local set, index = bot:arg("set"), tonumber(bot:arg("index"))
+  local set, index = bot:getArg("set"), tonumber(bot:getArg("index"))
   if not index then
     bot:fail("--index has to be a number")
     return
   end
-  local saved, problem = PuzzleQueue.setSolution(set, index, bot:arg("solution"), bot:arg("file"))
+  local saved, problem = PuzzleQueue.setSolution(set, index, bot:getArg("solution"), bot:getArg("file"))
   if not saved then
     bot:fail("not saved: " .. tostring(problem))
     return

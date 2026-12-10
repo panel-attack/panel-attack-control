@@ -12,13 +12,13 @@ local LEVEL = 8
 ---@param bot ScriptBot
 ---@param wanted integer
 local function chooseLevel(bot, wanted)
-  local level = bot:state().level
+  local level = bot:getState().level
   if level ~= wanted then
     menus.moveCursorTo(bot, "levelSelection", "left")
     menus.adjustSelection(bot, level < wanted and "right" or "left", math.abs(wanted - level))
   end
-  if bot:state().level ~= wanted then
-    bot:fail("the level is " .. tostring(bot:state().level) .. ", not " .. wanted)
+  if bot:getState().level ~= wanted then
+    bot:fail("the level is " .. tostring(bot:getState().level) .. ", not " .. wanted)
   end
 end
 
@@ -36,7 +36,7 @@ local function openSinglePlayerMode(bot, mode)
     bot:tap("z", 30)
   end
   if not bot:selectEntry(mode.row, {exact = true}) then
-    bot:fail("no row " .. mode.row .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no row " .. mode.row .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 30)
   bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
@@ -45,10 +45,10 @@ end
 
 ---@param bot ScriptBot
 ---@return PlayerStack
-local function localStack(bot)
+local function getPlayerStack(bot)
   local match = GAME.battleRoom and GAME.battleRoom.match
   if not match then
-    bot:fail("no match is running: " .. bot:stateSummary())
+    bot:fail("no match is running: " .. bot:summarizeState())
   end
   return match.players[1].stack
 end
@@ -70,21 +70,21 @@ return function(bot)
   if level.title ~= "achievement_category_special_missions" then
     bot:fail("Special Missions did not open its menu, the menu is " .. tostring(level.title))
   end
-  bot:shot("special-missions")
+  bot:takeShot("special-missions")
   menus.chooseEntry(bot, "special_mission_invisible_area", true)
   bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.claimDevices(bot, {"z"})
   chooseLevel(bot, LEVEL)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "TrainingGameScene")
   menus.checkClockRuns(bot)
-  local stack = localStack(bot)
+  local stack = getPlayerStack(bot)
   bot:log("hidden columns " .. tostring(stack.hiddenColumns))
   if stack.hiddenColumns ~= 1 then
     bot:fail("Invisible Area's stack should cover one column")
   end
   bot:wait(240)
-  bot:shot("invisible-area-match")
-  menus.topOut(bot, {"c"})
+  bot:takeShot("invisible-area-match")
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   GAME.achievements.evaluate = evaluate
 
@@ -112,13 +112,13 @@ return function(bot)
     menus.claimDevices(bot, {"z"})
     menus.startMatch(bot, mode.setup, mode.game)
     menus.checkClockRuns(bot)
-    local modeStack = localStack(bot)
+    local modeStack = getPlayerStack(bot)
     bot:log(mode.game .. " hidden columns " .. tostring(modeStack.hiddenColumns))
     if modeStack.hiddenColumns ~= 0 then
       bot:fail(mode.game .. " after Invisible Area should cover nothing")
     end
     bot:wait(120)
-    bot:shot(mode.shot)
+    bot:takeShot(mode.shot)
     menus.abortMatch(bot, mode.setup)
     menus.leaveSetup(bot, mode.setup)
   end
@@ -129,11 +129,11 @@ return function(bot)
   bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "TrainingGameScene")
   menus.checkClockRuns(bot)
-  local factoryStack = localStack(bot)
+  local factoryStack = getPlayerStack(bot)
   bot:log("factory hidden columns " .. tostring(factoryStack.hiddenColumns))
   if factoryStack.hiddenColumns ~= 0 then
     bot:fail("a plain training after Invisible Area should cover nothing")
   end
-  bot:shot("factory-match")
+  bot:takeShot("factory-match")
   bot:quit()
 end

@@ -11,13 +11,13 @@ return function(bot)
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
   local scene = GAME.navigationStack:getActiveScene()
-  if not bot:arg("notSpectating") then
+  if not bot:getArg("notSpectating") then
     scene.battleRoom.spectating = true
     if scene.letSpectatorsLeave then
       scene:letSpectatorsLeave()
     end
   end
-  bot:shot("character-select")
+  bot:takeShot("character-select")
   bot:tap("escape", 10)
   bot:waitForScene("MainMenuScene", 120)
   bot:log("escape left the spectated room")

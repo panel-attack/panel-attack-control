@@ -45,7 +45,7 @@ end
 -- Moves every track to frame
 ---@param frame integer
 function Timeline:seek(frame)
-  self.frame = math.max(0, math.min(math.floor(frame), self:lastFrame()))
+  self.frame = math.max(0, math.min(math.floor(frame), self:getLastFrame()))
   self.position = self.frame
   self:seekTracks()
 end
@@ -76,7 +76,7 @@ function Timeline:isGrowing()
 end
 
 ---@return Track?
-function Timeline:liveTrack()
+function Timeline:findLiveTrack()
   for _, track in ipairs(self.tracks) do
     if track.status == "live" then
       return track
@@ -98,7 +98,7 @@ function Timeline:update(dt)
     track:update(Timeline.RECORD_BUDGET / math.max(1, recording))
   end
 
-  local live = self:liveTrack()
+  local live = self:findLiveTrack()
   if live then
     self.paused = false
     self.frame = live.recordedFrames
@@ -111,7 +111,7 @@ end
 
 -- Moves the clock by one update's worth of speed, stopping at either end
 function Timeline:advance()
-  local last = self:lastFrame()
+  local last = self:getLastFrame()
   self.position = math.max(0, math.min(self.position + self.speed, last))
   self.frame = math.floor(self.position)
   if self.frame == 0 and self.speed < 0 then
@@ -123,7 +123,7 @@ end
 
 -- The furthest frame any track can show
 ---@return integer
-function Timeline:lastFrame()
+function Timeline:getLastFrame()
   local last = 0
   for _, track in ipairs(self.tracks) do
     last = math.max(last, track.recordedFrames)

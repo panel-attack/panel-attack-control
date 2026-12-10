@@ -10,7 +10,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local WHIRLWIND = 6
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
@@ -51,8 +51,8 @@ return function(bot)
   challengeRuns.winToLastStage(challenge)
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
-  bot:shot("whirlwind-last-stage")
-  menus.topOut(bot, {"c"})
+  bot:takeShot("whirlwind-last-stage")
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
   GAME.achievements.evaluate = evaluate
 
@@ -68,9 +68,9 @@ return function(bot)
 
   challengeRuns.winStage(challenge)
   if not challenge.run.complete then
-    bot:fail("winning the last stage did not complete the challenge: " .. bot:stateSummary())
+    bot:fail("winning the last stage did not complete the challenge: " .. bot:summarizeState())
   end
-  local unlocked = savedUnlocks()
+  local unlocked = readSavedUnlocks()
   local ids = {}
   for id in pairs(unlocked) do
     ids[#ids + 1] = id

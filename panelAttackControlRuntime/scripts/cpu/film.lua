@@ -12,26 +12,26 @@ local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietL
 local Puzzle = require("common.engine.Puzzle")
 
 return function(bot)
-  local id = bot:arg("cpu")
+  local id = bot:getArg("cpu")
   -- neither of them would film the mission suite end to end, which is thousands of frames a mission
-  if not bot:arg("stack") and not bot:arg("mission") then
+  if not bot:getArg("stack") and not bot:getArg("mission") then
     bot:fail("cpu/film needs --mission=<name fragment> or --stack=<puzzle stack>")
   end
   bot:log(id .. " = common/engine/computerPlayers/" .. id)
 
   local filmed
-  quietLogging.quietly(function()
-    local withMultibar = bot:arg("multibar") and true or false
-    if bot:arg("stack") then
-      local puzzle = Puzzle({stack = bot:arg("stack"), puzzleType = "clear", moves = 0, startTiming = "firstInput",
-                             garbagePanelBuffer = bot:arg("buffer", ""), stopTime = tonumber(bot:arg("stop", "60"))})
-      filmed = cpuFilm.runPuzzle(id, bot:arg("name", "custom"), puzzle, withMultibar)
+  quietLogging.runQuietly(function()
+    local withMultibar = bot:getArg("multibar") and true or false
+    if bot:getArg("stack") then
+      local puzzle = Puzzle({stack = bot:getArg("stack"), puzzleType = "clear", moves = 0, startTiming = "firstInput",
+                             garbagePanelBuffer = bot:getArg("buffer", ""), stopTime = tonumber(bot:getArg("stop", "60"))})
+      filmed = cpuFilm.runPuzzle(id, bot:getArg("name", "custom"), puzzle, withMultibar)
     else
-      filmed = cpuFilm.run(id, bot:arg("mission"), withMultibar)
+      filmed = cpuFilm.run(id, bot:getArg("mission"), withMultibar)
     end
   end)
   if #filmed == 0 then
-    bot:fail("no mission matches " .. tostring(bot:arg("mission")))
+    bot:fail("no mission matches " .. tostring(bot:getArg("mission")))
   end
 
   bot:log("frames written under " .. love.filesystem.getSaveDirectory())

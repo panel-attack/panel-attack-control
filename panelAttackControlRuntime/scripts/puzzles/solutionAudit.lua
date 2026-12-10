@@ -8,8 +8,8 @@ local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.
 
 return function(bot)
   local collected
-  quietLogging.quietly(function()
-    collected = solutionReplay.bundledPuzzles()
+  quietLogging.runQuietly(function()
+    collected = solutionReplay.loadBundledPuzzles()
   end)
 
   local withSolution, won, failures = 0, 0, {}
@@ -20,13 +20,13 @@ return function(bot)
       -- branches before puzzle goals have no goalsToFile
       local goals = entry.puzzle.goalsToFile and table.concat(entry.puzzle:goalsToFile(), ", ") or ""
       local frame
-      quietLogging.quietly(function()
+      quietLogging.runQuietly(function()
         local _
         _, frame = solutionReplay.play(entry.puzzle, inputs)
       end)
       if frame then
         won = won + 1
-        if bot:arg("verbose") then
+        if bot:getArg("verbose") then
           bot:log(string.format("  %-46s %-12s won %4d of %4d  %s", entry.name, entry.puzzle.startTiming, frame, #inputs, goals))
         end
       else

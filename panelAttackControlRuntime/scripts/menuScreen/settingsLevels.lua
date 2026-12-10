@@ -9,7 +9,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---@param entry string
 local function selectRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
 end
 
@@ -22,7 +22,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  local language = bot:arg("language")
+  local language = bot:getArg("language")
   if language then
     GAME:setLanguage(language)
     bot:wait(5)
@@ -30,9 +30,9 @@ return function(bot)
   openRow(bot, "menu_settings")
 
   selectRow(bot, "op_general")
-  bot:shot("general-previewed")
+  bot:takeShot("general-previewed")
   bot:tap("z", 20)
-  bot:shot("general")
+  bot:takeShot("general")
   selectRow(bot, "op_fps")
   local fps = config.show_fps
   bot:tap("z", 10)
@@ -40,7 +40,7 @@ return function(bot)
   if config.show_fps == fps then
     bot:fail("select didn't flip Show FPS")
   end
-  bot:shot("general-fps-flipped")
+  bot:takeShot("general-fps-flipped")
   bot:tap("z", 10)
   selectRow(bot, "op_replay_public")
   local replays = config.save_replays_publicly
@@ -49,14 +49,14 @@ return function(bot)
   if config.save_replays_publicly == replays then
     bot:fail("right didn't change Save replays publicly")
   end
-  bot:shot("general-replays-changed")
+  bot:takeShot("general-replays-changed")
   bot:tap("left", 10)
   bot:tap("escape", 20)
 
   openRow(bot, "op_graphics")
-  bot:shot("graphics")
+  bot:takeShot("graphics")
   selectRow(bot, "op_shakeIntensity")
-  bot:shot("graphics-shake-selected")
+  bot:takeShot("graphics-shake-selected")
   bot:tap("escape", 20)
 
   openRow(bot, "op_audio")
@@ -67,7 +67,7 @@ return function(bot)
   if config.master_volume <= volume and volume < 100 then
     bot:fail("right didn't raise the master volume")
   end
-  bot:shot("audio")
+  bot:takeShot("audio")
   bot:tap("left", 10)
   bot:tap("escape", 20)
   bot:quit()

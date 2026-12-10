@@ -133,7 +133,7 @@ end
 -- The node's children, read through node.children() the first time; an error becomes one unopenable row
 ---@param node TreeNode
 ---@return TreeNode[]
-function TreeView:childrenFor(node)
+function TreeView:getChildren(node)
   local children = self.childrenOf[node.id]
   if children then
     return children
@@ -162,7 +162,7 @@ function TreeView:rebuildRows()
     for _, node in ipairs(nodes) do
       rows[#rows + 1] = {node = node, depth = depth, parentId = parentId}
       if isBranch(node) and self.expanded[node.id] then
-        add(self:childrenFor(node), depth + 1, node.id)
+        add(self:getChildren(node), depth + 1, node.id)
       end
     end
   end
@@ -173,7 +173,7 @@ end
 
 ---@param id string?
 ---@return integer?
-function TreeView:rowIndexOf(id)
+function TreeView:findRowIndex(id)
   for i, row in ipairs(self.rows) do
     if row.node.id == id then
       return i
@@ -183,22 +183,22 @@ function TreeView:rowIndexOf(id)
 end
 
 ---@return integer
-function TreeView:visibleRowCount()
+function TreeView:countVisibleRows()
   return math.max(1, math.floor(self.height / ROW_HEIGHT))
 end
 
 function TreeView:clampScroll()
-  local maxScroll = math.max(0, #self.rows - self:visibleRowCount())
+  local maxScroll = math.max(0, #self.rows - self:countVisibleRows())
   self.scrollRow = math.max(0, math.min(self.scrollRow, maxScroll))
 end
 
 -- Scrolls just enough to show the selected row
 function TreeView:scrollToSelection()
-  local index = self:rowIndexOf(self.selectedId)
+  local index = self:findRowIndex(self.selectedId)
   if not index then
     return
   end
-  local visible = self:visibleRowCount()
+  local visible = self:countVisibleRows()
   if index - 1 < self.scrollRow then
     self.scrollRow = index - 1
   elseif index > self.scrollRow + visible then
@@ -235,7 +235,7 @@ function TreeView:expand(id)
     end
     if isBranch(found) then
       self.expanded[found.id] = true
-      nodes = self:childrenFor(found)
+      nodes = self:getChildren(found)
     else
       nodes = {}
     end
@@ -322,7 +322,7 @@ function TreeView:moveSelection(delta)
   if #self.rows == 0 then
     return
   end
-  local index = self:rowIndexOf(self.selectedId) or 1
+  local index = self:findRowIndex(self.selectedId) or 1
   index = math.max(1, math.min(#self.rows, index + delta))
   self:select(self.rows[index].node.id)
 end
@@ -331,7 +331,7 @@ end
 ---@param key string
 ---@return boolean used
 function TreeView:handleHorizontal(key)
-  local index = self:rowIndexOf(self.selectedId)
+  local index = self:findRowIndex(self.selectedId)
   if not index then
     return false
   end
@@ -373,7 +373,7 @@ function TreeView:handleKey(key)
   elseif key == "left" or key == "right" then
     return self:handleHorizontal(key)
   elseif key == "return" or key == "kpenter" then
-    local index = self:rowIndexOf(self.selectedId)
+    local index = self:findRowIndex(self.selectedId)
     if not index then
       return false
     end
@@ -388,7 +388,7 @@ end
 ---@param x number
 ---@param y number
 ---@return TreeRow?
-function TreeView:rowAt(x, y)
+function TreeView:findRowAt(x, y)
   if x < self.x or x > self.x + self.width or y < self.y then
     return nil
   end
@@ -399,13 +399,13 @@ end
 ---@param x number
 ---@param y number
 function TreeView:onTouch(x, y)
-  self.touchedRow = self:rowAt(x, y)
+  self.touchedRow = self:findRowAt(x, y)
 end
 
 ---@param x number
 ---@param y number
 function TreeView:onRelease(x, y)
-  local row = self:rowAt(x, y)
+  local row = self:findRowAt(x, y)
   if row and row == self.touchedRow then
     self:activate(row)
   end
@@ -415,7 +415,7 @@ end
 ---@param node TreeNode
 ---@param expanded boolean?
 ---@return string
-local function rowText(node, expanded)
+local function formatRow(node, expanded)
   local marker = "  "
   if isBranch(node) then
     marker = expanded and "- " or "+ "
@@ -432,7 +432,7 @@ function TreeView:drawRow(row, x, y)
     local alpha = self.hasKeyboard and 0.35 or 0.2
     GraphicsUtil.drawRectangle("fill", x, y, self.width, ROW_HEIGHT, 0.4, 0.6, 1, alpha)
   end
-  local text = rowText(node, self.expanded[node.id])
+  local text = formatRow(node, self.expanded[node.id])
   local textX = x + TEXT_OFFSET + row.depth * INDENT
   local color = nil
   if node.isError then
@@ -448,7 +448,7 @@ function TreeView:drawRow(row, x, y)
 end
 
 function TreeView:drawScrollbar()
-  local visible = self:visibleRowCount()
+  local visible = self:countVisibleRows()
   if #self.rows <= visible then
     return
   end
@@ -462,7 +462,7 @@ function TreeView:draw()
   -- the scissor rather than the game's clip stack, which checkouts from before the layout solver lack
   local scissorX, scissorY, scissorWidth, scissorHeight = love.graphics.getScissor()
   love.graphics.intersectScissor(self.x, self.y, self.width, self.height)
-  local visible = self:visibleRowCount()
+  local visible = self:countVisibleRows()
   for index = self.scrollRow + 1, math.min(#self.rows, self.scrollRow + visible + 1) do
     self:drawRow(self.rows[index], self.x, self.y + (index - 1 - self.scrollRow) * ROW_HEIGHT)
   end

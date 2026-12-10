@@ -12,14 +12,14 @@ local glossaryData = require("tools.panelAttackControlRuntime.scripts.glossary.g
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 return function(bot)
-  local site = bot:arg("site")
-  local only = bot:arg("term")
-  local page = glossaryData.page(bot:arg("page"))
-  local data = glossaryData.puzzleFile(site, page.name)
+  local site = bot:getArg("site")
+  local only = bot:getArg("term")
+  local page = glossaryData.getPage(bot:getArg("page"))
+  local data = glossaryData.readPuzzleFile(site, page.name)
   local filmed = 0
 
-  for _, term in ipairs(glossaryData.terms(site, page.name)) do
-    local puzzle = (not only or term.id == only) and term.clip and glossaryData.puzzle(data, term.id)
+  for _, term in ipairs(glossaryData.readEntries(site, page.name)) do
+    local puzzle = (not only or term.id == only) and term.clip and glossaryData.loadPuzzle(data, term.id)
     if puzzle and puzzle.solution then
       local inputs = InputCompression.decompressInputString2(puzzle.solution)
         .. string.rep(KeyDataEncoding.idle, term.clip.tail or demoMatch.DEFAULT_TAIL)
@@ -29,7 +29,7 @@ return function(bot)
         love.filesystem.remove(directory .. "/" .. name)
       end
       local frames
-      quietLogging.quietly(function()
+      quietLogging.runQuietly(function()
         local match = demoMatch.start(puzzle, term.clip)
         local stack = match.stacks[1]
         local displacement = stack.engine.displacement
@@ -44,8 +44,8 @@ return function(bot)
           scale = stack.gfxScale,
           panelX = stack.panelOriginXOffset,
           panelY = stack.panelOriginYOffset,
-          above = filming.spaceAbove(filming.sender(match, stack)),
-          left = filming.spaceLeft(stack, withMultibar),
+          above = filming.getSpaceAbove(filming.findSender(match, stack)),
+          left = filming.getSpaceLeft(stack, withMultibar),
           displacement = displacement,
           events = watcher.events,
         }))

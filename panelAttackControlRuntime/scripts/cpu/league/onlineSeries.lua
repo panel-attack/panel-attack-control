@@ -88,7 +88,7 @@ end
 -- to shadow those numbers.
 ---@param player table? the ComputerPlayer, nil before the first frame
 ---@return string
-local function thinkingReport(player)
+local function describeThinking(player)
   local thinkBudget = player and player.thinkBudget
   if not thinkBudget then
     return "thinking not measured"
@@ -104,7 +104,7 @@ end
 ---first thing to look at when two copies of one version stop playing the same game.
 ---@param player table? the ComputerPlayer, nil before the first frame
 ---@return string
-local function asksReport(player)
+local function describeAsks(player)
   local implementation = player and player.implementation
   local statistics = implementation and implementation.statistics and implementation:statistics()
   local asks = statistics and statistics.asks
@@ -127,7 +127,7 @@ end
 -- What lua is holding right now. Reported per match because the suspicion is that the heap grows
 -- across a set rather than within any one match, which only a per match series can show.
 ---@return string
-local function heapReport()
+local function describeHeap()
   return string.format("heap=%.1fMB", collectgarbage("count") / 1024)
 end
 
@@ -141,20 +141,20 @@ end
 -- The computer player this run plays with, by name, or nil to mash.
 ---@param bot ScriptBot
 ---@return string? name a folder under common/engine/computerPlayers
-local function cpuNameFor(bot)
-  if bot:arg("play", "random") ~= "cpu" then
+local function prepareCpu(bot)
+  if bot:getArg("play", "random") ~= "cpu" then
     return nil
   end
 
   -- Fatal, because a league client with no CPU named is a launcher bug whose symptom is subtle: it
   -- used to fall back to the working CPU, which had both sides playing the same brain while the
   -- series looked perfectly healthy.
-  local name = bot:arg("cpu")
+  local name = bot:getArg("cpu")
   assert(name, "a league client must be given --cpu=<a folder under common/engine/computerPlayers>")
   -- Built once here on a throwaway stack so a name that does not load fails the run at startup
   -- rather than on the first frame of the first match, twenty minutes into a series.
   ComputerPlayer.load(name, {clock = 0})
-  assert(CpuSeat.seat(name), "the game has no CPU named " .. name .. " to seat")
+  assert(CpuSeat.assign(name), "the game has no CPU named " .. name .. " to seat")
   -- The only record of which CPU actually played. Two clients are launched with different names,
   -- and without this the logs could not tell you whether each loaded the one it was given.
   bot:log("playing CPU " .. name)
@@ -182,7 +182,7 @@ end
 ---@param resumedWins table<string, integer> wins carried in from a previous attempt, by side
 ---@param side string which side of the series this client is playing
 ---@return boolean
-local function serverSeriesComplete(firstTo, wins, resumedWins, side)
+local function isServerSeriesComplete(firstTo, wins, resumedWins, side)
   local room = GAME and GAME.battleRoom
   if not room or not room.players then
     return false
@@ -193,7 +193,7 @@ local function serverSeriesComplete(firstTo, wins, resumedWins, side)
   local opposite = side == "left" and "right" or "left"
   for _, player in ipairs(room.players) do
     local carried = player.isLocal and resumedWins[side] or resumedWins[opposite]
-    if OnlineRoom.winsOf(player) + carried >= firstTo then
+    if OnlineRoom.getWins(player) + carried >= firstTo then
       return true
     end
   end
@@ -202,8 +202,8 @@ end
 
 ---@param bot ScriptBot
 ---@return boolean
-local function seriesMarkerExists(bot)
-  local resultPath = bot:arg("resultFile")
+local function doesSeriesMarkerExist(bot)
+  local resultPath = bot:getArg("resultFile")
 
   return resultPath ~= nil and SeriesFile.isComplete(resultPath)
 end
@@ -213,8 +213,8 @@ end
 ---@param outcomes table
 local function recordLeagueOutcome(bot, outcome, outcomes)
   outcomes[#outcomes + 1] = outcome
-  if bot:arg("reporter", "false") == "true" then
-    local resultPath = bot:arg("resultFile")
+  if bot:getArg("reporter", "false") == "true" then
+    local resultPath = bot:getArg("resultFile")
     assert(resultPath, "a league client needs --resultFile=<path>")
     local file = assert(io.open(resultPath, "a"))
     file:write(outcome .. "\n")
@@ -226,7 +226,7 @@ end
 ---@param bot ScriptBot
 local function finishLeagueSeries(bot)
   SessionLog.flush("league game complete")
-  local logPath = bot:arg("sessionLogFile")
+  local logPath = bot:getArg("sessionLogFile")
   if logPath and SessionLog.sessionFile then
     local contents = love.filesystem.read("SessionLogs/" .. SessionLog.sessionFile)
     if contents then
@@ -235,8 +235,8 @@ local function finishLeagueSeries(bot)
       logFile:close()
     end
   end
-  if bot:arg("reporter", "false") == "true" then
-    local resultPath = bot:arg("resultFile")
+  if bot:getArg("reporter", "false") == "true" then
+    local resultPath = bot:getArg("resultFile")
     assert(resultPath, "a league client needs --resultFile=<path>")
     -- Each round was appended as it ended and none of them is rewritten here: rewriting made a late
     -- quit race with the launcher and could leave the file empty after a set the windows visibly
@@ -256,7 +256,7 @@ end
 ---@param matchNumber integer
 ---@return string outcome the league result of the match
 local function playOneMatch(bot, driver, cpuName, side, matchNumber)
-  bot:log(string.format("match %d started on frame %d | %s | %s", matchNumber, bot:frame(), heapReport(),
+  bot:log(string.format("match %d started on frame %d | %s | %s", matchNumber, bot:getFrame(), describeHeap(),
                         queueReport()))
   resetQueueWatermark()
   -- The game plays the seated CPU itself: on the match's first frame CpuProvider builds a fresh one
@@ -267,20 +267,20 @@ local function playOneMatch(bot, driver, cpuName, side, matchNumber)
   local player = nil
   local mashes = 0
   local act = cpuName and function()
-    local stack = OnlineRoom.localClientStack()
+    local stack = OnlineRoom.findLocalClientStack()
     player = stack and CpuProvider.playerFor(stack) or player
     bot:wait(1)
     return 0
   end or function()
-    mashes = mashes + cpuPlay.mashingTurn(bot, driver, mashes)
+    mashes = mashes + cpuPlay.takeMashingTurn(bot, driver, mashes)
     return 1
   end
 
-  local roomScoreBeforeMatch = OnlineRoom.roomWinCounts()
+  local roomScoreBeforeMatch = OnlineRoom.countRoomWins()
   local actions, stalled, matchOutcome = OnlineRoom.playUntilTheMatchEnds(bot, act, side)
   local played = cpuName and ("played by " .. cpuName) or string.format("after %d presses", actions)
-  bot:log(string.format("match %d ended on frame %d %s | %s | %s | %s | %s", matchNumber, bot:frame(), played,
-                        thinkingReport(player), asksReport(player), heapReport(), queueReport()))
+  bot:log(string.format("match %d ended on frame %d %s | %s | %s | %s | %s", matchNumber, bot:getFrame(), played,
+                        describeThinking(player), describeAsks(player), describeHeap(), queueReport()))
   if stalled then
     OnlineRoom.abandonRoom(bot, "the match clock stopped advancing")
     bot:waitSeconds(3)
@@ -291,18 +291,18 @@ end
 
 ---@param bot ScriptBot
 local function play(bot)
-  local opponent = bot:arg("opponent")
+  local opponent = bot:getArg("opponent")
   assert(opponent, "an online series must be given --opponent=<the player name to challenge>")
-  local wantsPad = bot:arg("input", "keyboard") == "pad"
+  local wantsPad = bot:getArg("input", "keyboard") == "pad"
   if not wantsPad then
     Controllers.ignore()
   end
   local driver = inputDrivers.create(bot, wantsPad)
-  local cpuName = cpuNameFor(bot)
-  local firstTo = tonumber(bot:arg("firstTo", ""))
-  local maxGames = tonumber(bot:arg("maxGames", "")) or math.huge
-  local side = bot:arg("side", "left")
-  local isReporter = bot:arg("reporter", "false") == "true"
+  local cpuName = prepareCpu(bot)
+  local firstTo = tonumber(bot:getArg("firstTo", ""))
+  local maxGames = tonumber(bot:getArg("maxGames", "")) or math.huge
+  local side = bot:getArg("side", "left")
+  local isReporter = bot:getArg("reporter", "false") == "true"
   -- A previous attempt at this series may have played most of it already. Those rounds were played
   -- on a public server against a live opponent and there is no way to play them again, so this
   -- client finishes the set rather than starting the count over. The launcher has already decided
@@ -311,10 +311,10 @@ local function play(bot)
   -- played here as each finishes. One list and not a score beside it, because a score kept
   -- separately is a second place to update, and the two come apart the moment a round is recorded
   -- anywhere but where the score is counted.
-  local outcomes = firstTo and SeriesFile.read(bot:arg("resultFile", "")) or {}
-  local resumedWins = SeriesFile.wins(outcomes)
+  local outcomes = firstTo and SeriesFile.read(bot:getArg("resultFile", "")) or {}
+  local resumedWins = SeriesFile.countWins(outcomes)
   local resumedRounds = #outcomes
-  bot:log("driving with the " .. driver.kind .. " playing " .. bot:arg("play", "random")
+  bot:log("driving with the " .. driver.kind .. " playing " .. bot:getArg("play", "random")
           .. ", hunting for opponent " .. opponent)
   if resumedRounds > 0 then
     bot:log(string.format("resuming a series at %d-%d after %d round(s) played by an earlier attempt",
@@ -329,53 +329,53 @@ local function play(bot)
   while true do
     -- a full trace of where the game goes and what it believed at the time, which is the only way
     -- to tell a bot that pressed the wrong thing from a room the server closed
-    local currentScene = bot:scene()
+    local currentScene = bot:getSceneName()
     if currentScene ~= lastScene then
-      bot:log(string.format("f%d scene %s -> %s | %s", bot:frame(), tostring(lastScene), tostring(currentScene),
-                            bot:stateSummary()))
+      bot:log(string.format("f%d scene %s -> %s | %s", bot:getFrame(), tostring(lastScene), tostring(currentScene),
+                            bot:summarizeState()))
       lastScene = currentScene
     end
 
     -- The reporter can finish a few frames before the other client receives the final server
     -- score. The shared marker closes that window before the room readies up for another game.
-    if firstTo and currentScene ~= OnlineRoom.MATCH_SCENE and seriesMarkerExists(bot) then
+    if firstTo and currentScene ~= OnlineRoom.MATCH_SCENE and doesSeriesMarkerExist(bot) then
       finishLeagueSeries(bot)
       return
     end
 
     -- back in the lobby means the set ended, so find the opponent and challenge again
-    if bot:scene() == "LobbyScene" then
+    if bot:getSceneName() == "LobbyScene" then
       OnlineRoom.closePlayerSubmenu(bot)
       if challengeByName(opponent) then
-        bot:log("challenged " .. opponent .. " on frame " .. bot:frame())
+        bot:log("challenged " .. opponent .. " on frame " .. bot:getFrame())
       else
-        bot:log("opponent " .. opponent .. " not in lobby data: " .. bot:stateSummary())
+        bot:log("opponent " .. opponent .. " not in lobby data: " .. bot:summarizeState())
       end
 
       -- give the other side real time to answer before proposing again
       bot:waitForState(function(state)
         return state.scene ~= "LobbyScene"
       end, 900)
-    elseif OnlineRoom.inCharacterSelect(bot) then
-      OnlineRoom.readyUp(bot, driver)
+    elseif OnlineRoom.isInCharacterSelect(bot) then
+      OnlineRoom.pressReady(bot, driver)
 
       -- both sides ready is what starts the match, so wait on the game rather than on a guess, and
       -- say what the room looked like if it never gets there
       local started = bot:waitForState(function(state)
         return not OnlineRoom.isCharacterSelect(state.scene)
       end, READY_STALL_FRAMES)
-      if not started and OnlineRoom.inCharacterSelect(bot) then
+      if not started and OnlineRoom.isInCharacterSelect(bot) then
         -- readied up and nothing happened, so the other side is not coming: leave and challenge
         -- again rather than sit here for the rest of the night
         OnlineRoom.abandonRoom(bot, "readied up but the match never started")
         bot:waitSeconds(3)
       end
-    elseif OnlineRoom.inOnlineMatch(bot) then
+    elseif OnlineRoom.isInOnlineMatch(bot) then
       matchNumber = matchNumber + 1
       local outcome = playOneMatch(bot, driver, cpuName, side, matchNumber)
       if firstTo then
         recordLeagueOutcome(bot, outcome, outcomes)
-        local wins = SeriesFile.wins(outcomes)
+        local wins = SeriesFile.countWins(outcomes)
         -- Only the reporter decides a series is over, and the other client leaves when it sees the
         -- marker the reporter writes. The two do not agree on the score: each reads its own match,
         -- most of them cannot be read at all and fall back to the room's tally, and the two clients
@@ -384,11 +384,11 @@ local function play(bot)
         -- in a room challenging somebody who had gone home, so a set that had been played out
         -- reported nothing and was replayed from the beginning.
         if isReporter and (wins.left >= firstTo or wins.right >= firstTo or #outcomes >= maxGames
-            or serverSeriesComplete(firstTo, wins, resumedWins, side)) then
+            or isServerSeriesComplete(firstTo, wins, resumedWins, side)) then
           finishLeagueSeries(bot)
           return
         end
-      elseif bot:arg("oneGame", "false") == "true" then
+      elseif bot:getArg("oneGame", "false") == "true" then
         -- Recorded before the series is finished, because finishing it writes the marker the
         -- launcher is waiting on beside a result file it expects to have something in it.
         recordLeagueOutcome(bot, outcome, outcomes)

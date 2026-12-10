@@ -39,18 +39,18 @@ local function play(bot, name, seed, level)
 end
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local seeds = cpuRun.number(bot, "seeds", 5)
-  local level = cpuRun.number(bot, "level", 10)
-  local startIndex = cpuRun.number(bot, "start", 0)
+  local name = bot:getArg("cpu")
+  local seeds = cpuRun.getNumberArg(bot, "seeds", 5)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
   if seeds <= 0 or seeds % 1 ~= 0 then
     bot:fail("--seeds must be a positive whole number")
   end
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local total = 0
     for offset = 1, seeds do
-      total = total + play(bot, name, cpuRun.seed(startIndex + offset), level)
+      total = total + play(bot, name, cpuRun.getSeed(startIndex + offset), level)
     end
     bot:log(string.format("TIME_ATTACK_TOTAL name=%s games=%d level=%d total=%d mean=%.1f",
       name, seeds, level, total, total / seeds))

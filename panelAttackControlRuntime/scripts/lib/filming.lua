@@ -26,7 +26,7 @@ local canvas = nil
 ---The player whose stack replays a recording.
 ---@param level integer
 ---@return Player
-function filming.player(level)
+function filming.createReplayPlayer(level)
   local player = Player.createLocalPlayerFromConfig()
   -- not local: a local stack sends its own inputs and would fight the recorded ones
   player.isLocal = false
@@ -43,7 +43,7 @@ end
 
 ---Makes a started match's stacks fit to be filmed outside a room.
 ---@param clientMatch ClientMatch
-function filming.dress(clientMatch)
+function filming.prepareForFilming(clientMatch)
   -- Queueing a card with pop effects on reaches for a burst image that not every character ships.
   -- The cards themselves stay: what they announce - +5, x3 - is the whole point of the board.
   config.popfx = false
@@ -77,7 +77,7 @@ end
 ---@param stack PlayerStack
 ---@return number left
 ---@return number right
-local function multibarMargins(stack)
+local function getMultibarMargins(stack)
   local absolute = stack.theme.multibar_is_absolute
   local frame = absolute and stack.assets.multibar.frameAbsolute or stack.assets.multibar.frameRelative
   local scale = absolute and stack.theme.healthbar_frame_Scale * (stack.gfxScale / 3) or stack.theme.healthbar_frame_Scale
@@ -97,7 +97,7 @@ end
 ---@param clientMatch ClientMatch
 ---@param stack PlayerStack
 ---@return PlayerStack?
-function filming.sender(clientMatch, stack)
+function filming.findSender(clientMatch, stack)
   for _, other in ipairs(clientMatch.stacks) do
     if other.garbageTarget == stack then
       return other
@@ -109,7 +109,7 @@ end
 ---telegraph of the garbage sent to it, when there is a sender.
 ---@param sender PlayerStack?
 ---@return integer
-function filming.spaceAbove(sender)
+function filming.getSpaceAbove(sender)
   return sender and TELEGRAPH_SPACE or 0
 end
 
@@ -118,8 +118,8 @@ end
 ---@param stack PlayerStack
 ---@param withMultibar boolean?
 ---@return number
-function filming.spaceLeft(stack, withMultibar)
-  return withMultibar and (multibarMargins(stack)) or 0
+function filming.getSpaceLeft(stack, withMultibar)
+  return withMultibar and (getMultibarMargins(stack)) or 0
 end
 
 ---One frame of the stack, drawn the way the game draws it, into an image of just the stack, or of
@@ -133,9 +133,9 @@ function filming.captureFrame(stack, path, withMultibar, strip, sender)
   local scale = stack.gfxScale
   local left, right = 0, 0
   if withMultibar then
-    left, right = multibarMargins(stack)
+    left, right = getMultibarMargins(stack)
   end
-  local above = filming.spaceAbove(sender) * scale
+  local above = filming.getSpaceAbove(sender) * scale
   local width, height = stack.baseWidth * scale + left + right, above + stack.baseHeight * scale + (strip and STRIP_HEIGHT or 0)
   if canvas == nil or canvas:getWidth() ~= width or canvas:getHeight() ~= height then
     canvas = love.graphics.newCanvas(width, height)
@@ -173,7 +173,7 @@ end
 ---@param stack PlayerStack
 ---@return fun(width: number, top: number) strip
 ---@return fun(input: string, clock: integer) pressed to be told every input as it is played
-local function inputStrip(stack)
+local function makeInputStrip(stack)
   local budget = InputBudget.standard()
   local ages = {}
   local function strip(width, top)
@@ -226,11 +226,11 @@ function filming.record(clientMatch, inputs, directory, options)
   stack.engine:receiveConfirmedInput(inputs)
   love.filesystem.createDirectory(directory)
 
-  local sender = options.withTelegraph and filming.sender(clientMatch, stack) or nil
+  local sender = options.withTelegraph and filming.findSender(clientMatch, stack) or nil
   local strip, pressed
   if options.withInputs then
     assert(hasInputBudget, "the strip of inputs left needs the CPU's InputBudget, which this checkout does not have")
-    strip, pressed = inputStrip(stack)
+    strip, pressed = makeInputStrip(stack)
   end
   local frames = 0
   while stack.engine.clock < to and not clientMatch.engine:hasEnded() do

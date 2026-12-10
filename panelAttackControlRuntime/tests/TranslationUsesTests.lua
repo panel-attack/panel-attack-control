@@ -20,7 +20,7 @@ end
 local function keysOfDrawn(text)
   TranslationUses.watchFrame()
   love.graphics.printf(text, 0, 0, 1280, "center")
-  return TranslationUses.watchedDrawnKeys()
+  return TranslationUses.endFrameWatch()
 end
 
 -- A result or heading is drawn as one text joining translations, as the challenge recap joins its congratulations and the

@@ -639,15 +639,15 @@ end
 local function testAnEmptyRowDoesNotCountTowardsTheStackHeight()
   local grid = gridOf({"......", "......", "ABCDEF"}, {topRow = 11})
 
-  assert(CpuPlanner.stackHeight(grid) == 1)
+  assert(CpuPlanner.getStackHeight(grid) == 1)
 end
 
 local function testTheCursorStepsOneCellTowardsTheTarget()
-  assert(CpuPlanner.cursorStep(1, 1, 4, 3) == "Up")
-  assert(CpuPlanner.cursorStep(4, 1, 1, 3) == "Down")
-  assert(CpuPlanner.cursorStep(2, 1, 2, 3) == "Right")
-  assert(CpuPlanner.cursorStep(2, 5, 2, 3) == "Left")
-  assert(CpuPlanner.cursorStep(2, 3, 2, 3) == nil)
+  assert(CpuPlanner.getCursorStep(1, 1, 4, 3) == "Up")
+  assert(CpuPlanner.getCursorStep(4, 1, 1, 3) == "Down")
+  assert(CpuPlanner.getCursorStep(2, 1, 2, 3) == "Right")
+  assert(CpuPlanner.getCursorStep(2, 5, 2, 3) == "Left")
+  assert(CpuPlanner.getCursorStep(2, 3, 2, 3) == nil)
 end
 
 testASwapThatCompletesAHorizontalThreeIsFound()

@@ -2,7 +2,7 @@
 --- Opens a puzzle in the editor, picks the garbage tool with a click, and checks a drag along a row places one block as
 --- wide as the drag with a see-through preview while dragging, a drag down two rows places a six wide block two high in
 --- place of the block it covers, and a diagonal drag with the shock garbage tool places one row of shock garbage.
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 
@@ -21,7 +21,7 @@ end
 ---@param bot ScriptBot
 ---@param x number canvas x
 ---@param y number canvas y
-local function mouseDown(bot, x, y)
+local function sendMouseDown(bot, x, y)
   local windowX, windowY = toWindow(x, y)
   isMouseDown = true
   love.event.push("mousepressed", windowX, windowY, 1, false, 1)
@@ -33,7 +33,7 @@ end
 ---@param fromY number
 ---@param toX number
 ---@param toY number
-local function mouseMove(bot, fromX, fromY, toX, toY)
+local function moveMouse(bot, fromX, fromY, toX, toY)
   for step = 1, 12 do
     local windowX, windowY = toWindow(fromX + (toX - fromX) * step / 12, fromY + (toY - fromY) * step / 12)
     love.event.push("mousemoved", windowX, windowY, 0, 0, false)
@@ -44,7 +44,7 @@ end
 ---@param bot ScriptBot
 ---@param x number
 ---@param y number
-local function mouseUp(bot, x, y)
+local function sendMouseUp(bot, x, y)
   local windowX, windowY = toWindow(x, y)
   isMouseDown = false
   love.event.push("mousereleased", windowX, windowY, 1, false, 1)
@@ -53,8 +53,8 @@ end
 
 ---@param bot ScriptBot
 local function openEditor(bot)
-  local menu = gameState.currentScene()
-  local indices = puzzleSetPath.indicesOf(menu.rootPuzzleSet, SET)
+  local menu = gameState.getTopScene()
+  local indices = puzzleSetPath.findSetIndices(menu.rootPuzzleSet, SET)
   if not indices then
     bot:fail("no set named " .. SET)
   end
@@ -73,7 +73,7 @@ end
 ---@param column integer
 ---@return number x
 ---@return number y
-local function panelPoint(bot, overlay, row, column)
+local function findPanelPoint(bot, overlay, row, column)
   local detector = overlay.touchInputDetector
   local sumX, sumY, count = 0, 0, 0
   for y = 0, 720, 4 do
@@ -101,8 +101,8 @@ local function pickTool(bot, editor, tool)
     if paletteButton.color == tool then
       local x, y = paletteButton.button:getScreenPos()
       x, y = x + paletteButton.button.layoutRect.width / 2, y + paletteButton.button.layoutRect.height / 2
-      mouseDown(bot, x, y)
-      mouseUp(bot, x, y)
+      sendMouseDown(bot, x, y)
+      sendMouseUp(bot, x, y)
       local isPicked = tool == "garbage" and editor.garbageMode or tool == "shock_garbage" and editor.shockGarbageMode
       -- a palette that shows the picked tool marks its button; an older one has no such field
       local showsPicked = paletteButton.button.isPicked
@@ -161,17 +161,17 @@ return function(bot)
     return originalIsDown(button, ...)
   end
 
-  local editor = gameState.currentScene()
+  local editor = gameState.getTopScene()
   local panels = editor.match.stacks[1].engine.panels
   local overlay = editor.puzzleStackOverlay
   pickTool(bot, editor, "garbage")
 
   -- a drag along a row shows the block it would place and places it on release
-  local fromX, fromY = panelPoint(bot, overlay, ROW, 2)
-  local toX, toY = panelPoint(bot, overlay, ROW, 4)
+  local fromX, fromY = findPanelPoint(bot, overlay, ROW, 2)
+  local toX, toY = findPanelPoint(bot, overlay, ROW, 4)
   local before = describe(panels[ROW][3])
-  mouseDown(bot, fromX, fromY)
-  mouseMove(bot, fromX, fromY, toX, toY)
+  sendMouseDown(bot, fromX, fromY)
+  moveMouse(bot, fromX, fromY, toX, toY)
   local dragEnd = editor.garbageDragCurrent
   if not editor.isDraggingGarbage or not dragEnd or dragEnd.row ~= ROW or dragEnd.column ~= 4 then
     bot:fail("the drag to column 4 is not shown as a garbage drag there")
@@ -179,28 +179,28 @@ return function(bot)
   if describe(panels[ROW][3]) ~= before then
     bot:fail("the panel under the drag became " .. describe(panels[ROW][3]) .. " before the drag was released")
   end
-  bot:shot("garbage-preview")
-  mouseUp(bot, toX, toY)
+  bot:takeShot("garbage-preview")
+  sendMouseUp(bot, toX, toY)
   expectBlock(bot, panels, {ROW, ROW}, {2, 4}, false)
   bot:log("a drag from column 2 to 4 placed a 3x1 garbage block")
 
   -- a drag down two rows places a block the board's width, replacing the block it covers
-  local belowX, belowY = panelPoint(bot, overlay, ROW + 1, 3)
-  local startX, startY = panelPoint(bot, overlay, ROW, 3)
-  mouseDown(bot, startX, startY)
-  mouseMove(bot, startX, startY, belowX, belowY)
-  mouseUp(bot, belowX, belowY)
+  local belowX, belowY = findPanelPoint(bot, overlay, ROW + 1, 3)
+  local startX, startY = findPanelPoint(bot, overlay, ROW, 3)
+  sendMouseDown(bot, startX, startY)
+  moveMouse(bot, startX, startY, belowX, belowY)
+  sendMouseUp(bot, belowX, belowY)
   expectBlock(bot, panels, {ROW, ROW + 1}, {1, 6}, false)
   bot:log("a drag down a row placed a 6x2 garbage block over the 3x1 one")
-  bot:shot("garbage-two-rows")
+  bot:takeShot("garbage-two-rows")
 
   -- shock garbage stays one row high whichever way the drag goes
   pickTool(bot, editor, "shock_garbage")
-  local shockFromX, shockFromY = panelPoint(bot, overlay, ROW + 3, 1)
-  local shockToX, shockToY = panelPoint(bot, overlay, ROW + 2, 3)
-  mouseDown(bot, shockFromX, shockFromY)
-  mouseMove(bot, shockFromX, shockFromY, shockToX, shockToY)
-  mouseUp(bot, shockToX, shockToY)
+  local shockFromX, shockFromY = findPanelPoint(bot, overlay, ROW + 3, 1)
+  local shockToX, shockToY = findPanelPoint(bot, overlay, ROW + 2, 3)
+  sendMouseDown(bot, shockFromX, shockFromY)
+  moveMouse(bot, shockFromX, shockFromY, shockToX, shockToY)
+  sendMouseUp(bot, shockToX, shockToY)
   expectBlock(bot, panels, {ROW + 3, ROW + 3}, {1, 3}, true)
   if panels[ROW + 2][1].isGarbage and panels[ROW + 2][1].metal then
     bot:fail("the shock garbage reached the row the drag ended on")
@@ -209,7 +209,7 @@ return function(bot)
   if editor.statusLabel.text ~= "* Unsaved changes" then
     bot:fail("placing garbage left the status at " .. tostring(editor.statusLabel.text))
   end
-  bot:shot("garbage-shock")
+  bot:takeShot("garbage-shock")
   love.mouse.isDown = originalIsDown
   bot:quit()
 end

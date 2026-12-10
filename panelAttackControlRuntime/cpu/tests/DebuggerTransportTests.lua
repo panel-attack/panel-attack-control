@@ -5,7 +5,7 @@ local function fakeTimeline(recorded, frameCount)
   local timeline = {frame = 0, speed = 1, paused = true, tracks = {{recordedFrames = recorded, frameCount = frameCount}}}
   function timeline:play() self.paused = false end
   function timeline:pause() self.paused = true end
-  function timeline:lastFrame() return recorded end
+  function timeline:getLastFrame() return recorded end
   function timeline:seek(frame) self.frame = math.max(0, math.min(frame, recorded)) end
   function timeline:step(frames)
     self:pause()
@@ -69,16 +69,16 @@ local function testBracketsWalkTheSpeedLadderAndStopAtItsEnds()
     transport:handleKey("[", false)
   end
   assert(timeline.speed == -8, timeline.speed)
-  assert(Transport.nextSpeed(1, -1) == 0.5)
-  assert(Transport.nextSpeed(0.25, -1) == -0.25, "slowing past the slowest forward speed plays backwards")
-  assert(Transport.nextSpeed(3, 1) == 4, "a speed off the ladder moves to the next one on it")
+  assert(Transport.getNextSpeed(1, -1) == 0.5)
+  assert(Transport.getNextSpeed(0.25, -1) == -0.25, "slowing past the slowest forward speed plays backwards")
+  assert(Transport.getNextSpeed(3, 1) == 4, "a speed off the ladder moves to the next one on it")
 end
 
 local function testNoKeyIsUsedWithNothingOpen()
   local transport = newTransport(nil)
   assert(not transport:handleKey("space", false))
   assert(not transport:handleKey("right", false))
-  assert(transport:readout() == "nothing open")
+  assert(transport:getReadout() == "nothing open")
 end
 
 local function testKeysTheTransportDoesNotUseAreLeftForOthers()
@@ -90,9 +90,9 @@ end
 local function testTheScrubberSpansTheLongestFinishedTrack()
   local timeline = fakeTimeline(300, 600)
   local transport = newTransport(timeline)
-  assert(transport:totalFrames() == 600, transport:totalFrames())
-  assert(string.find(transport:readout(), "frame 0 / 600", 1, true), transport:readout())
-  assert(string.find(transport:readout(), "recorded to 300", 1, true), transport:readout())
+  assert(transport:getTotalFrames() == 600, transport:getTotalFrames())
+  assert(string.find(transport:getReadout(), "frame 0 / 600", 1, true), transport:getReadout())
+  assert(string.find(transport:getReadout(), "recorded to 300", 1, true), transport:getReadout())
 end
 
 local function testClickingTheScrubberSeeksAndDraggingFollows()

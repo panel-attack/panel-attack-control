@@ -28,6 +28,6 @@ return function(bot)
   bot:waitForScene("GameCatchUpScene", 120)
   bot:wait(30)
   bot:log("catching up at " .. engine.clock .. " of " .. #engine.confirmedInput .. " frames, progress " .. catchUp.progress)
-  bot:shot("catch-up")
+  bot:takeShot("catch-up")
   bot:quit()
 end

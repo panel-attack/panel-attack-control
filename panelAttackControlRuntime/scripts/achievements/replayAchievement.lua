@@ -7,7 +7,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local STUDY_REPLAY = "study-a-replay-of-one-of-your-games"
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
@@ -16,9 +16,9 @@ end
 local function recordReplay(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
-  local before, folderBefore = menus.replayCount(), GAME.lastReplayPath
+  local before, folderBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "EndlessMenuScene")
   menus.checkReplaySaved(bot, before, folderBefore)
   menus.leaveSetup(bot, "EndlessMenuScene")
@@ -40,14 +40,14 @@ local function watchToTheEnd(bot, shotName)
   for _ = 1, 6 do
     bot:tap("right", 4)
   end
-  bot:log("playback speed " .. tostring(bot:state().playbackSpeed))
+  bot:log("playback speed " .. tostring(bot:getState().playbackSpeed))
   if not bot:waitForState(function(state)
     return state.matchEnded == true
   end, 3600) then
-    bot:fail("the replay never ended: " .. bot:stateSummary())
+    bot:fail("the replay never ended: " .. bot:summarizeState())
   end
   bot:wait(30)
-  bot:shot(shotName)
+  bot:takeShot(shotName)
 
   bot:tap("escape", 15)
   bot:tap("escape", 15)
@@ -69,12 +69,12 @@ return function(bot)
   GAME.localPlayer.name = "Someone Else"
   watchToTheEnd(bot, "replay-of-someone-else")
   GAME.localPlayer.name = ownName
-  if savedUnlocks()[STUDY_REPLAY] then
+  if readSavedUnlocks()[STUDY_REPLAY] then
     bot:fail("watching the replay under another name unlocked " .. STUDY_REPLAY)
   end
 
   watchToTheEnd(bot, "replay-of-own-game")
-  if not savedUnlocks()[STUDY_REPLAY] then
+  if not readSavedUnlocks()[STUDY_REPLAY] then
     bot:fail("watching a replay of the player's own game to its end did not unlock " .. STUDY_REPLAY)
   end
   bot:log("unlocked " .. STUDY_REPLAY .. " only under the player's own name")

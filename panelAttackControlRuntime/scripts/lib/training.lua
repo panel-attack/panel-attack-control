@@ -6,8 +6,8 @@ local training = {}
 -- The preset id of the pattern the highlighted Garbage Pattern entry shows
 ---@param bot ScriptBot
 ---@return string?
-function training.shownPatternPresetId(bot)
-  local value = bot:entryValue()
+function training.getShownPatternPresetId(bot)
+  local value = bot:getSelectedEntryValue()
   if type(value) == "table" then
     return value.presetId
   end
@@ -24,12 +24,12 @@ function training.choosePattern(bot, presetId)
     bot:fail("no Garbage Pattern entry")
   end
   for _ = 1, 10 do
-    if training.shownPatternPresetId(bot) == presetId then
+    if training.getShownPatternPresetId(bot) == presetId then
       return
     end
     bot:tap("right", 15)
   end
-  bot:fail("no " .. presetId .. " pattern, the entry shows " .. tostring(training.shownPatternPresetId(bot)))
+  bot:fail("no " .. presetId .. " pattern, the entry shows " .. tostring(training.getShownPatternPresetId(bot)))
 end
 
 return training

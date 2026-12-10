@@ -4,7 +4,7 @@
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 
 return function(bot)
-  local filter = bot:arg("filter")
+  local filter = bot:getArg("filter")
   local root = PuzzleLibrary(GAME.scores):getDefaultPuzzleSet()
 
   local function walk(set, depth)

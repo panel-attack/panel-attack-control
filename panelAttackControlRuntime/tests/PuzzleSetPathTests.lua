@@ -11,7 +11,7 @@ end
 local function testASetAtTheTopIsFoundByItsIndex()
   local root = setNamed("root", {setNamed("easy"), setNamed("mission"), setNamed("hard")})
 
-  local indices = puzzleSetPath.indicesOf(root, "mission")
+  local indices = puzzleSetPath.findSetIndices(root, "mission")
 
   assert(indices ~= nil, "the mission set was not found")
   assert(#indices == 1 and indices[1] == 2, "found it at " .. table.concat(indices, ","))
@@ -25,7 +25,7 @@ local function testASetTwoLevelsDownIsFoundByTheWholePath()
     setNamed("tiers", {setNamed("beginner"), setNamed("mission")}),
   })
 
-  local indices = puzzleSetPath.indicesOf(root, "mission")
+  local indices = puzzleSetPath.findSetIndices(root, "mission")
 
   assert(indices ~= nil, "the nested mission set was not found")
   assert(#indices == 2 and indices[1] == 2 and indices[2] == 2,
@@ -35,11 +35,11 @@ end
 local function testANameThatIsNotThereIsRefusedRatherThanGuessedAt()
   local root = setNamed("root", {setNamed("easy", {setNamed("basics")})})
 
-  assert(puzzleSetPath.indicesOf(root, "mission") == nil)
+  assert(puzzleSetPath.findSetIndices(root, "mission") == nil)
 end
 
 local function testASetWithNoChildrenAtAllIsNotAnError()
-  assert(puzzleSetPath.indicesOf({setName = "root"}, "mission") == nil)
+  assert(puzzleSetPath.findSetIndices({setName = "root"}, "mission") == nil)
 end
 
 -- The path handed back must not be the same table the search is still walking with, or every
@@ -50,7 +50,7 @@ local function testTheReturnedPathIsNotDisturbedByTheRestOfTheSearch()
     setNamed("second", {setNamed("other"), setNamed("another")}),
   })
 
-  local indices = puzzleSetPath.indicesOf(root, "mission")
+  local indices = puzzleSetPath.findSetIndices(root, "mission")
 
   assert(#indices == 2 and indices[1] == 1 and indices[2] == 1,
          "the path came back as " .. table.concat(indices, ","))
@@ -65,7 +65,7 @@ local function testTheFirstMatchInDepthFirstOrderWins()
     setNamed("mission"),
   })
 
-  local indices = puzzleSetPath.indicesOf(root, "mission")
+  local indices = puzzleSetPath.findSetIndices(root, "mission")
 
   assert(#indices == 3 and indices[1] == 1,
          "expected the match under the earlier sibling, got " .. table.concat(indices, ","))

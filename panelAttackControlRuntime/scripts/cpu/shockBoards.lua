@@ -37,16 +37,16 @@ local function readBoards(path)
 end
 
 return function(bot)
-  local name = bot:arg("cpu")
-  local boards = readBoards(bot:arg("file"))
-  local frames = cpuRun.number(bot, "frames", 900)
-  local level = cpuRun.number(bot, "level", 10)
-  local filter = bot:arg("filter", "")
-  cpuRun.switches(bot)
+  local name = bot:getArg("cpu")
+  local boards = readBoards(bot:getArg("file"))
+  local frames = cpuRun.getNumberArg(bot, "frames", 900)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local filter = bot:getArg("filter", "")
+  cpuRun.applySwitches(bot)
 
   bot:log(string.format("%s through %d boards at level %d for %d frames each", name, #boards, level, frames))
   bot:log("board\t" .. shockTally.HEADER .. "\talive")
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     for _, board in ipairs(boards) do
       if string.find(board.name, filter, 1, true) then
         local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING)
@@ -63,13 +63,13 @@ return function(bot)
         local tally = shockTally.new()
         for _ = 1, frames do
           match:run()
-          shockTally.frame(tally, stack)
+          shockTally.tallyFrame(tally, stack)
           if match:hasEnded() then
             break
           end
         end
         shockTally.finish(tally, stack)
-        bot:log(string.format("%s\t%s\t%s", board.name, shockTally.line(tally), stack:game_ended() and "died" or "alive"))
+        bot:log(string.format("%s\t%s\t%s", board.name, shockTally.formatLine(tally), stack:game_ended() and "died" or "alive"))
       end
     end
   end)

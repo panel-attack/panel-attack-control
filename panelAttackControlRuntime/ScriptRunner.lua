@@ -1,6 +1,7 @@
 local logger = require("common.lib.logger")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
 local LayoutDump = require("tools.panelAttackControlRuntime.LayoutDump")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local TranslationUses = require("tools.panelAttackControlRuntime.TranslationUses")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -22,7 +23,7 @@ local DEFAULT_TIMEOUT_FRAMES = 600
 
 ---@param guid string?
 ---@return table? joystick the connected controller with this guid
-local function connectedJoystick(guid)
+local function findConnectedJoystick(guid)
   for _, joystick in ipairs(love.joystick.getJoysticks()) do
     if joystick:getGUID() == guid then
       return joystick
@@ -30,18 +31,6 @@ local function connectedJoystick(guid)
   end
 
   return nil
-end
-
--- The scene on top of the navigation stack, nil while the game has none
----@return table?
-local function topScene()
-  if not GAME or not GAME.navigationStack then
-    return nil
-  end
-
-  local scenes = GAME.navigationStack.scenes
-
-  return scenes[#scenes]
 end
 
 -- Runs game scripts as coroutines. Waiting and input helpers yield to the frame loop,
@@ -63,7 +52,7 @@ local ScriptRunner = {
   quitStatus = nil,
   -- keys and pad buttons a script has down, let go of before the next script
   held = {keys = {}, pads = {}},
-  ---@type table<string, string> values passed as --<name>=<value> after the script, read via bot:arg
+  ---@type table<string, string> values passed as --<name>=<value> after the script, read via bot:getArg
   args = {},
   ---@type fun()[] functions run once per frame for the whole run, see Bot:watch
   watchers = {},
@@ -73,7 +62,7 @@ local ScriptRunner = {
 ---@param element table?
 ---@param depth integer?
 ---@return string?
-local function labelTextOf(element, depth)
+local function findLabelText(element, depth)
   depth = depth or 0
   if type(element) ~= "table" or depth > 6 then
     return nil
@@ -84,7 +73,7 @@ local function labelTextOf(element, depth)
   end
 
   for _, child in ipairs(element.children or {}) do
-    local text = labelTextOf(child, depth + 1)
+    local text = findLabelText(child, depth + 1)
     if text then
       return text
     end
@@ -92,20 +81,20 @@ local function labelTextOf(element, depth)
 
   -- menu entries arrive as plain lists of elements, so walk those too
   for i = 1, #element do
-    local text = labelTextOf(element[i], depth + 1)
+    local text = findLabelText(element[i], depth + 1)
     if text then
       return text
     end
   end
 
-  return labelTextOf(element.label, depth + 1)
+  return findLabelText(element.label, depth + 1)
 end
 
 -- The menu that takes input in a scene. Scenes name it differently: a player's submenu wins over the
 -- lobby list below it, the options menu keeps one menu per page, and the sound test names its own.
 ---@param scene table?
 ---@return table?
-function ScriptRunner.activeMenu(scene)
+function ScriptRunner.getActiveMenu(scene)
   if not scene then
     return nil
   end
@@ -115,7 +104,7 @@ function ScriptRunner.activeMenu(scene)
     return scene.pauseMenu.isVisible and scene.pauseMenu or nil
   end
 
-  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menus.shownRows(scene) or scene.menu
+  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menus.getShownRows(scene) or scene.menu
       or (scene.ui and scene.ui.menu)
 end
 
@@ -123,7 +112,7 @@ end
 -- label is the last child; entries that are only a button are named by the button.
 ---@param entry table?
 ---@return string?
-function ScriptRunner.entryLabel(entry)
+function ScriptRunner.getEntryLabel(entry)
   if type(entry) ~= "table" then
     return nil
   end
@@ -144,7 +133,7 @@ function ScriptRunner.entryLabel(entry)
     return entry.textButton.label.text
   end
 
-  return labelTextOf(entry)
+  return findLabelText(entry)
 end
 
 -- The value of the setting a menu row changes, or of the stepper, slider, toggle or button group on an older menu entry, nil for a
@@ -152,7 +141,7 @@ end
 -- configuration's slider after it.
 ---@param entry table?
 ---@return any
-function ScriptRunner.entryValue(entry)
+function ScriptRunner.getEntryValue(entry)
   if type(entry) == "table" and type(entry.get) == "function" then
     return entry.get()
   end
@@ -172,7 +161,7 @@ end
 -- What a script can see of the match on a game scene: its result, the first stack and the win counts
 ---@param scene table?
 ---@return table
-function ScriptRunner.matchState(scene)
+function ScriptRunner.getMatchState(scene)
   local snapshot = {}
   if not scene then
     return snapshot
@@ -199,7 +188,7 @@ function ScriptRunner.matchState(scene)
       snapshot.timeLeft = engine.timeLimit - stack.stopWatch
     end
     -- a puzzle shows its result text once it is over, and a solved one never topped out
-    if scene.puzzleSetIterator ~= nil or sceneNames.of(scene) == "PuzzleGameScene" then
+    if scene.puzzleSetIterator ~= nil or sceneNames.getName(scene) == "PuzzleGameScene" then
       snapshot.puzzleSolved = scene.text ~= nil and not snapshot.toppedOut and engine.aborted ~= true
     end
   end
@@ -214,8 +203,8 @@ end
 -- menu, the row cursor and the back button an input source has focused
 ---@param scene table
 ---@return ("Menu" | "Grid" | "Back")?
-function ScriptRunner.modReceiveMode(scene)
-  if scene.receiveMode or sceneNames.of(scene) ~= "ModManagementScene" or not scene.menu then
+function ScriptRunner.getModReceiveMode(scene)
+  if scene.receiveMode or sceneNames.getName(scene) ~= "ModManagementScene" or not scene.menu then
     return scene.receiveMode
   end
   local parts = {{"Menu", scene.menu}, {"Grid", scene.cursor}, {"Back", scene.backButton}}
@@ -232,11 +221,11 @@ end
 -- open level, as Settings > Controls has
 ---@param scene table
 ---@return boolean?
-function ScriptRunner.waitingForKey(scene)
+function ScriptRunner.isWaitingForKey(scene)
   if scene.settingKey ~= nil then
     return scene.settingKey
   end
-  local level = scene.menuScreen and menus.activeLevel(scene.menuScreen)
+  local level = scene.menuScreen and menus.getActiveLevel(scene.menuScreen)
   return level and level.binder and level.binder:isWaiting()
 end
 
@@ -245,13 +234,13 @@ end
 ---@param scene table the scene shown
 ---@param stack table? the navigation stack, the game's when nil
 ---@return integer?
-function ScriptRunner.puzzleDepth(scene, stack)
+function ScriptRunner.getPuzzleDepth(scene, stack)
   if scene.currentPuzzleSetIndices then
     return #scene.currentPuzzleSetIndices
   elseif scene.menuScreen then
-    local level = menus.activeLevel(scene.menuScreen)
+    local level = menus.getActiveLevel(scene.menuScreen)
     return level.puzzleSetIndices and #level.puzzleSetIndices
-  elseif not scene.page or sceneNames.of(scene) ~= "PuzzleMenuScene" then
+  elseif not scene.page or sceneNames.getName(scene) ~= "PuzzleMenuScene" then
     return nil
   end
   local owner = scene:getOwner()
@@ -270,7 +259,7 @@ end
 -- What a script can see of the battle room's own progress, which for a challenge is its stage
 ---@param room table?
 ---@return table
-function ScriptRunner.roomState(room)
+function ScriptRunner.getRoomState(room)
   if not room then
     return {}
   end
@@ -289,23 +278,23 @@ end
 -- What the runner is allowed to touch in the game, replaced wholesale by tests
 ---@class ScriptHost
 ---@field pushEvent fun(...) puts an event on love's queue
----@field currentScene fun(): string? the name of the scene on top of the navigation stack
+---@field getSceneName fun(): string? the name of the scene on top of the navigation stack
 ---@field log fun(message: string)
----@field shot fun(name: string?): string? writes a screenshot, returning its path
----@field matchEnded fun(): boolean whether the top scene has a match that has ended
----@field padButton fun(gamepadButton: string): table?, integer? the first controller and the raw button a gamepad button maps to
----@field actionButton fun(keyName: string): table?, integer? the controller and raw button a saved binding gives an action
----@field state fun(): table what a script can observe about the game, see Bot:state
----@field selectedMenuText fun(): string? the highlighted menu entry's label or localization key
----@field selectedMenuIndex (fun(): integer?)? which entry of the menu that has focus is highlighted
----@field selectedEntryValue fun(): any the value of the highlighted entry's control
----@field config fun(key: string): any a value of the game's live config
+---@field takeShot fun(name: string?): string? writes a screenshot, returning its path
+---@field hasMatchEnded fun(): boolean whether the top scene has a match that has ended
+---@field findPadButton fun(gamepadButton: string): table?, integer? the first controller and the raw button a gamepad button maps to
+---@field findActionButton fun(keyName: string): table?, integer? the controller and raw button a saved binding gives an action
+---@field getState fun(): table what a script can observe about the game, see Bot:getState
+---@field getSelectedEntryLabel fun(): string? the highlighted menu entry's label or localization key
+---@field getSelectedEntryIndex (fun(): integer?)? which entry of the menu that has focus is highlighted
+---@field getSelectedEntryValue fun(): any the value of the highlighted entry's control
+---@field getConfig fun(key: string): any a value of the game's live config
 local defaultHost
 
 -- The highlighted entry of the menu that has focus
 ---@return table?
-local function selectedEntry()
-  local menu = ScriptRunner.activeMenu(topScene())
+local function getSelectedEntry()
+  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
   if not menu or not menu.selectedIndex then
     return nil
   end
@@ -319,17 +308,17 @@ defaultHost = {
   pushEvent = function(...)
     love.event.push(...)
   end,
-  currentScene = function()
-    return sceneNames.of(topScene())
+  getSceneName = function()
+    return sceneNames.getName(gameState.getTopScene())
   end,
-  matchEnded = function()
-    local scene = topScene()
+  hasMatchEnded = function()
+    local scene = gameState.getTopScene()
 
     return scene ~= nil and scene.match ~= nil and scene.match.ended == true
   end,
   -- Resolves a love gamepad button name to the connected pad and the raw button index its events
   -- carry, which is what the input configuration is keyed on, see inputManager
-  padButton = function(gamepadButton)
+  findPadButton = function(gamepadButton)
     local joystick = love.joystick.getJoysticks()[1]
     if not joystick then
       return nil, nil
@@ -343,7 +332,7 @@ defaultHost = {
     return joystick, inputIndex
   end,
   -- Uses saved controller bindings, which may differ from LÖVE's standard gamepad mapping.
-  actionButton = function(keyName)
+  findActionButton = function(keyName)
     if not GAME or not GAME.input then
       return nil, nil
     end
@@ -353,7 +342,7 @@ defaultHost = {
       local buttonIndex = tonumber(input)
       local joystick = nil
       if config.deviceType == "controller" and buttonIndex then
-        joystick = connectedJoystick(guid)
+        joystick = findConnectedJoystick(guid)
       end
       if joystick then
         return joystick, buttonIndex
@@ -363,27 +352,27 @@ defaultHost = {
     return nil, nil
   end,
   -- Reads player, menu, match, and lobby state so scripts can check the effect of their input.
-  state = function()
+  getState = function()
     local snapshot = {}
     if not GAME then
       return snapshot
     end
 
-    local scene = topScene()
-    snapshot.scene = sceneNames.of(scene)
-    for key, value in pairs(ScriptRunner.matchState(scene)) do
+    local scene = gameState.getTopScene()
+    snapshot.scene = sceneNames.getName(scene)
+    for key, value in pairs(ScriptRunner.getMatchState(scene)) do
       snapshot[key] = value
     end
-    for key, value in pairs(ScriptRunner.roomState(GAME.battleRoom)) do
+    for key, value in pairs(ScriptRunner.getRoomState(GAME.battleRoom)) do
       snapshot[key] = value
     end
     snapshot.lastReplayPath = GAME.lastReplayPath
     snapshot.fullscreen = love.window.getFullscreen()
     if scene then
       snapshot.optionsPage = scene.activeMenuName
-      snapshot.modReceiveMode = ScriptRunner.modReceiveMode(scene)
-      snapshot.settingKey = ScriptRunner.waitingForKey(scene)
-      snapshot.puzzleDepth = ScriptRunner.puzzleDepth(scene)
+      snapshot.modReceiveMode = ScriptRunner.getModReceiveMode(scene)
+      snapshot.settingKey = ScriptRunner.isWaitingForKey(scene)
+      snapshot.puzzleDepth = ScriptRunner.getPuzzleDepth(scene)
     end
 
     -- Online rooms can use a different player object from GAME.localPlayer.
@@ -480,23 +469,23 @@ defaultHost = {
 
     return snapshot
   end,
-  selectedMenuIndex = function()
-    local menu = ScriptRunner.activeMenu(topScene())
+  getSelectedEntryIndex = function()
+    local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
 
     return menu and menu.selectedIndex
   end,
-  selectedMenuText = function()
-    return ScriptRunner.entryLabel(selectedEntry())
+  getSelectedEntryLabel = function()
+    return ScriptRunner.getEntryLabel(getSelectedEntry())
   end,
-  selectedEntryValue = function()
-    return ScriptRunner.entryValue(selectedEntry())
+  getSelectedEntryValue = function()
+    return ScriptRunner.getEntryValue(getSelectedEntry())
   end,
-  config = function(key)
+  getConfig = function(key)
     return config and config[key]
   end,
   -- Draws the game as it stands and writes it into the run's evidence folder, see DebugShot, with its layout beside it, and
   -- records the translations it shows while TranslationUses records
-  shot = function(name)
+  takeShot = function(name)
     if TranslationUses.isRecording then
       TranslationUses.beginShot()
     end
@@ -559,36 +548,36 @@ end
 ---@param key string a love key name such as "return", "up" or "z"
 ---@param holdFrames integer? how long to hold it, two frames by default
 function Bot:press(key, holdFrames)
-  self:keyDown(key)
+  self:sendKeyDown(key)
   self:wait(holdFrames or 2)
-  self:keyUp(key)
+  self:sendKeyUp(key)
 end
 
 -- Sends a key-down event without waiting. Call once when the key should become held,
 -- Then call keyUp to release it. Repeated calls send repeated key-down events.
 ---@param key string a love key name
-function Bot:keyDown(key)
+function Bot:sendKeyDown(key)
   ScriptRunner.held.keys[key] = true
   host.pushEvent("keypressed", key, key, false)
 end
 
 -- Lets a key up. A key still down when the script ends is let go of before the next script.
 ---@param key string
-function Bot:keyUp(key)
+function Bot:sendKeyUp(key)
   ScriptRunner.held.keys[key] = nil
   host.pushEvent("keyreleased", key, key)
 end
 
 ---@param joystick table
 ---@param index integer
-local function padButtonDown(joystick, index)
+local function sendPadButtonDown(joystick, index)
   ScriptRunner.held.pads[tostring(joystick) .. ":" .. index] = {joystick = joystick, index = index}
   host.pushEvent("joystickpressed", joystick, index)
 end
 
 ---@param joystick table
 ---@param index integer
-local function padButtonUp(joystick, index)
+local function sendPadButtonUp(joystick, index)
   ScriptRunner.held.pads[tostring(joystick) .. ":" .. index] = nil
   host.pushEvent("joystickreleased", joystick, index)
 end
@@ -597,8 +586,8 @@ end
 ---@param keyName string one of consts.KEY_NAMES
 ---@return table joystick
 ---@return integer index
-local function boundButton(keyName)
-  local joystick, index = host.actionButton(keyName)
+local function requireBoundButton(keyName)
+  local joystick, index = host.findActionButton(keyName)
   if not joystick then
     error("no controller configuration binds " .. tostring(keyName) .. " to a button the command can press", 0)
   end
@@ -608,14 +597,14 @@ end
 
 -- Holds the controller button bound to an action. Fails if no connected controller binds it.
 ---@param keyName string one of consts.KEY_NAMES
-function Bot:padDown(keyName)
-  padButtonDown(boundButton(keyName))
+function Bot:sendPadDown(keyName)
+  sendPadButtonDown(requireBoundButton(keyName))
 end
 
 -- Releases the controller button bound to an action. Fails if no connected controller binds it.
 ---@param keyName string
-function Bot:padUp(keyName)
-  padButtonUp(boundButton(keyName))
+function Bot:sendPadUp(keyName)
+  sendPadButtonUp(requireBoundButton(keyName))
 end
 
 -- Presses a key and then waits, which is what navigating a menu almost always needs
@@ -628,8 +617,8 @@ end
 
 -- Returns the name of the scene currently on top of the navigation stack
 ---@return string?
-function Bot:scene()
-  return host.currentScene()
+function Bot:getSceneName()
+  return host.getSceneName()
 end
 
 -- Suspends until the named scene is on top, failing the script if it never gets there.
@@ -640,7 +629,7 @@ end
 function Bot:waitForScene(name, timeoutFrames)
   local limit = timeoutFrames or DEFAULT_TIMEOUT_FRAMES
   for _ = 1, limit do
-    if host.currentScene() == name then
+    if host.getSceneName() == name then
       return
     end
     coroutine.yield()
@@ -648,7 +637,7 @@ function Bot:waitForScene(name, timeoutFrames)
 
   -- level 0: the reason is about the game, not about where in the runner it was noticed
   error(string.format("timed out after %d frames waiting for scene %s, still in %s", limit, name,
-                      tostring(host.currentScene())), 0)
+                      tostring(host.getSceneName())), 0)
 end
 
 -- Suspends until the scene on top is no longer the named one
@@ -657,7 +646,7 @@ end
 function Bot:waitForSceneToEnd(name, timeoutFrames)
   local limit = timeoutFrames or DEFAULT_TIMEOUT_FRAMES
   for _ = 1, limit do
-    if host.currentScene() ~= name then
+    if host.getSceneName() ~= name then
       return
     end
     coroutine.yield()
@@ -670,45 +659,45 @@ end
 -- Fails if the mapping is missing or uses an axis or hat instead of a button.
 ---@param gamepadButton string a love gamepad button name such as "a", "start" or "dpup"
 ---@param holdFrames integer? two frames by default
-function Bot:padPress(gamepadButton, holdFrames)
-  local joystick, index = host.padButton(gamepadButton)
+function Bot:pressPadButton(gamepadButton, holdFrames)
+  local joystick, index = host.findPadButton(gamepadButton)
   if not joystick then
     error("no connected controller maps the gamepad button " .. tostring(gamepadButton), 0)
   end
 
-  padButtonDown(joystick, index)
+  sendPadButtonDown(joystick, index)
   self:wait(holdFrames or 2)
-  padButtonUp(joystick, index)
+  sendPadButtonUp(joystick, index)
 end
 
 -- Presses the controller button bound to a game action in the saved input configuration.
 -- Fails if no connected controller has a button binding for the action.
 ---@param keyName string one of consts.KEY_NAMES, e.g. "Swap1", "Up" or "Start"
 ---@param holdFrames integer? two frames by default
-function Bot:padAction(keyName, holdFrames)
-  local joystick, index = boundButton(keyName)
-  padButtonDown(joystick, index)
+function Bot:pressPadAction(keyName, holdFrames)
+  local joystick, index = requireBoundButton(keyName)
+  sendPadButtonDown(joystick, index)
   self:wait(holdFrames or 2)
-  padButtonUp(joystick, index)
+  sendPadButtonUp(joystick, index)
 end
 
 -- Returns whether the player's controller configuration can drive an action by event at all
 ---@param keyName string
 ---@return boolean
-function Bot:padCanDrive(keyName)
-  return (host.actionButton(keyName)) ~= nil
+function Bot:canPadDriveAction(keyName)
+  return (host.findActionButton(keyName)) ~= nil
 end
 
 -- Returns whether the first connected controller maps gamepad "a" to a button.
 ---@return boolean
 function Bot:hasPad()
-  return (host.padButton("a")) ~= nil
+  return (host.findPadButton("a")) ~= nil
 end
 
 -- Returns everything the runner can see about the game right now
 ---@return table
-function Bot:state()
-  return host.state()
+function Bot:getState()
+  return host.getState()
 end
 
 -- Waits for the state to satisfy the predicate. Returns false on timeout without failing the script.
@@ -718,7 +707,7 @@ end
 function Bot:waitForState(predicate, timeoutFrames)
   local limit = timeoutFrames or DEFAULT_TIMEOUT_FRAMES
   for _ = 1, limit do
-    if predicate(host.state()) then
+    if predicate(host.getState()) then
       return true
     end
     coroutine.yield()
@@ -737,14 +726,14 @@ end
 function Bot:repeatUntil(action, predicate, attempts, waitFrames)
   local limit = attempts or 10
   for _ = 1, limit do
-    if predicate(host.state()) then
+    if predicate(host.getState()) then
       return true
     end
     action()
     self:wait(waitFrames or 30)
   end
 
-  return predicate(host.state())
+  return predicate(host.getState())
 end
 
 -- Waits for a non-nil value that differs from the initial value.
@@ -754,10 +743,10 @@ end
 ---@return boolean moved
 function Bot:waitForChange(read, timeoutFrames)
   local limit = timeoutFrames or DEFAULT_TIMEOUT_FRAMES
-  local initial = read(host.state())
+  local initial = read(host.getState())
   for _ = 1, limit do
     coroutine.yield()
-    local current = read(host.state())
+    local current = read(host.getState())
     if current ~= nil and current ~= initial then
       return true
     end
@@ -783,8 +772,8 @@ end
 -- Writes a screenshot of the game as it stands, as evidence a driver can look at after the run
 ---@param name string? file name or absolute path; .png is optional, numbered when omitted
 ---@return string? path nil if no game canvas is available or the file cannot be written
-function Bot:shot(name)
-  return host.shot(name)
+function Bot:takeShot(name)
+  return host.takeShot(name)
 end
 
 -- Ends the script as a failure: logs the reason where the tool reads it. Nothing after it runs.
@@ -797,8 +786,8 @@ end
 
 -- The same state as one line, for logging when a script cannot make progress
 ---@return string
-function Bot:stateSummary()
-  local snapshot = host.state()
+function Bot:summarizeState()
+  local snapshot = host.getState()
   local keys = {}
   for key in pairs(snapshot) do
     keys[#keys + 1] = key
@@ -817,14 +806,14 @@ end
 ---@param name string
 ---@param default string?
 ---@return string?
-function Bot:arg(name, default)
+function Bot:getArg(name, default)
   return ScriptRunner.args[name] or default
 end
 
 -- Returns the highlighted entry's raw label or localization key, or nil if none is found.
 ---@return string?
-function Bot:selectedText()
-  return host.selectedMenuText()
+function Bot:getSelectedEntryLabel()
+  return host.getSelectedEntryLabel()
 end
 
 ---@class SelectEntryOptions
@@ -839,17 +828,17 @@ end
 ---@return boolean found
 function Bot:selectEntry(text, options)
   options = options or {}
-  local startIndex = host.selectedMenuIndex and host.selectedMenuIndex()
+  local startIndex = host.getSelectedEntryIndex and host.getSelectedEntryIndex()
   local maxSteps = options.maxSteps or 30
   for step = 0, maxSteps do
-    local selected = host.selectedMenuText()
+    local selected = host.getSelectedEntryLabel()
     if selected and (selected == text or (not options.exact and string.find(selected, text, 1, true))) then
       return true
     end
     if step < maxSteps then
       self:press("down", 2)
       self:wait(8)
-      if startIndex and host.selectedMenuIndex() == startIndex then
+      if startIndex and host.getSelectedEntryIndex() == startIndex then
         return false
       end
     end
@@ -860,20 +849,20 @@ end
 
 -- Returns the value of the highlighted entry's stepper, slider or toggle, nil for a plain button
 ---@return any
-function Bot:entryValue()
-  return host.selectedEntryValue()
+function Bot:getSelectedEntryValue()
+  return host.getSelectedEntryValue()
 end
 
 -- Returns a value of the game's live config, such as "name" or "theme"
 ---@param key string
 ---@return any
-function Bot:config(key)
-  return host.config(key)
+function Bot:getConfig(key)
+  return host.getConfig(key)
 end
 
 -- Types text into the focused text field, one character a frame
 ---@param text string
-function Bot:type(text)
+function Bot:enterText(text)
   for character in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
     host.pushEvent("textinput", character)
     coroutine.yield()
@@ -889,8 +878,8 @@ end
 
 -- Returns whether the current scene's match has ended. Returns false if there is no match.
 ---@return boolean
-function Bot:matchEnded()
-  return host.matchEnded()
+function Bot:hasMatchEnded()
+  return host.hasMatchEnded()
 end
 
 -- Suspends until the match of the current scene has ended, so a script waits for the game itself
@@ -899,14 +888,14 @@ end
 function Bot:waitForMatchEnd(timeoutFrames)
   local limit = timeoutFrames or 36000
   for _ = 1, limit do
-    if host.matchEnded() then
+    if host.hasMatchEnded() then
       return
     end
     coroutine.yield()
   end
 
   error(string.format("timed out after %d frames waiting for the match in %s to end", limit,
-                      tostring(host.currentScene())), 0)
+                      tostring(host.getSceneName())), 0)
 end
 
 ---@param message string
@@ -918,7 +907,7 @@ end
 -- that writes out what it measured as well as logging it. Nil when no job is running the script.
 ---@param name string
 ---@return string?
-function Bot:resultsPath(name)
+function Bot:getResultsPath(name)
   local folder = ScriptRunner.logPath and ScriptRunner.logPath:match("^(.*)/[^/]*$")
 
   return folder and folder .. "/" .. name
@@ -926,7 +915,7 @@ end
 
 -- Returns how many frames the script has been running for
 ---@return integer
-function Bot:frame()
+function Bot:getFrame()
   return ScriptRunner.frame
 end
 

@@ -34,7 +34,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  local mode = bot:arg("mode") or "vsSelf"
+  local mode = bot:getArg("mode") or "vsSelf"
   if mode == "puzzle" then
     startPuzzle(bot)
   elseif mode == "vs2p" then
@@ -49,7 +49,7 @@ return function(bot)
     menus.startMatch(bot, setup.setup, setup.game)
   end
   bot:wait(240)
-  bot:shot(mode)
+  bot:takeShot(mode)
 
   local stacks = GAME.battleRoom.match.stacks
   for _, stack in ipairs(stacks) do
@@ -62,11 +62,11 @@ return function(bot)
     stacks[2].engine.peak_shake_time = 120
   end
   bot:wait(2)
-  bot:shot(mode .. "-stop")
+  bot:takeShot(mode .. "-stop")
 
   stacks[1].engine.stop_time = 0
   stacks[1].engine.pre_stop_time = 900
   bot:wait(2)
-  bot:shot(mode .. "-overtime")
+  bot:takeShot(mode .. "-overtime")
   bot:quit()
 end

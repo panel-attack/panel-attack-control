@@ -17,7 +17,7 @@ end
 ---@param value table
 ---@param classes table<string, table> class tables by the name to report them under
 ---@return string?
-local function instanceOf(value, classes)
+local function findClassName(value, classes)
   if isClassTable(value) then
     return nil
   end
@@ -78,7 +78,7 @@ function LeakCheck.find(classes, ignore)
   -- each queued object keeps the index of the object that reached it and the step taken, so a path is only
   -- spelled out for the few objects that turn out to be leaks
   local parents, steps = {}, {}
-  local function pathTo(index)
+  local function describePath(index)
     local parts = {}
     while index do
       table.insert(parts, 1, steps[index])
@@ -96,7 +96,7 @@ function LeakCheck.find(classes, ignore)
     queue[#queue + 1] = value
     parents[#queue], steps[#queue] = parent, step
     if valueType == "table" then
-      local class = instanceOf(value, classes)
+      local class = findClassName(value, classes)
       if class then
         findings[#findings + 1] = {class = class, object = value, index = #queue}
       end
@@ -141,7 +141,7 @@ function LeakCheck.find(classes, ignore)
   end
 
   for _, finding in ipairs(findings) do
-    finding.path = pathTo(finding.index)
+    finding.path = describePath(finding.index)
     finding.index = nil
   end
 

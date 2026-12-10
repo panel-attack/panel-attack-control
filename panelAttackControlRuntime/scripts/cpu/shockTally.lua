@@ -13,7 +13,7 @@ end
 ---Adds the frame the stack has just run to its tally.
 ---@param tally table
 ---@param stack table
-function shockTally.frame(tally, stack)
+function shockTally.tallyFrame(tally, stack)
   local standing, newlyMatched = 0, 0
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -68,7 +68,7 @@ shockTally.HEADER = "pops\tarrived\tmatches\ttaken\tstranded\trows\tleft"
 ---The tally's numbers, tab separated in HEADER's order.
 ---@param tally table
 ---@return string
-function shockTally.line(tally)
+function shockTally.formatLine(tally)
   return string.format("%d\t%d\t%d\t%d\t%d\t%d\t%d", tally.pops, tally.arrived, tally.matches, tally.taken, tally.strandedAtMatch, tally.rows,
                        tally.left)
 end

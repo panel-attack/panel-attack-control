@@ -60,7 +60,7 @@ local function readReplay(bot, path)
 end
 
 -- A seated CPU played the way cpu/claims plays it.
-local function checked(player)
+local function enableChecks(player)
   player.thinkBudget = ThinkBudget.new(math.huge)
   player.strict = false
   local brain = player.implementation
@@ -82,17 +82,17 @@ end
 local function seat(bot, match, stack, cpu, index)
   local player = ComputerPlayer.load(cpu, stack, match)
   player.strict = false
-  if bot:arg("checked") then
-    checked(player)
+  if bot:getArg("checked") then
+    enableChecks(player)
   end
   match.computerPlayers[index] = player
 end
 
 -- A mission played by the CPU to the frame, as cpu/trace/mission plays it. A puzzle has no sender, so its stack is cut
 -- as a time attack one: the rise lock and the stop time it stands on are carried as fields.
-local function missionGame(bot, cpu, fragment)
+local function startMissionGame(bot, cpu, fragment)
   local mission
-  for _, each in ipairs(cpuRun.allMissions(bot)) do
+  for _, each in ipairs(cpuRun.loadMissionsToPlay(bot)) do
     if string.find(each.name, fragment, 1, true) then
       mission = each
       break
@@ -107,7 +107,7 @@ local function missionGame(bot, cpu, fragment)
   cpuRun.seatAttacker(match, stack, mission.puzzle)
   stack:setMaxRunsPerFrame(1)
   match:start()
-  local player = HeadlessMission.playerFor(cpu, match, stack)
+  local player = HeadlessMission.loadPlayer(cpu, match, stack)
   player.strict = false
   match.computerPlayers[1] = player
 
@@ -115,17 +115,17 @@ local function missionGame(bot, cpu, fragment)
 end
 
 -- The game to cut, with the sender of the cut stack's garbage and the level it plays at.
-local function gameOf(bot, index)
-  local game, cpu, seed = bot:arg("game"), bot:arg("cpu"), cpuRun.number(bot, "seed", 1)
-  local fragment = bot:arg("mission")
+local function startGameToCut(bot, index)
+  local game, cpu, seed = bot:getArg("game"), bot:getArg("cpu"), cpuRun.getNumberArg(bot, "seed", 1)
+  local fragment = bot:getArg("mission")
   if (game or fragment) and not cpu then
     bot:fail((game and "--game" or "--mission") .. " needs --cpu=<a folder under common/engine/computerPlayers> to play it")
   end
   if fragment then
-    return missionGame(bot, cpu, fragment)
+    return startMissionGame(bot, cpu, fragment)
   end
   if not game then
-    local path = bot:arg("replay") or bot:fail("give --replay or --game")
+    local path = bot:getArg("replay") or bot:fail("give --replay or --game")
     local data = json.decode(readReplay(bot, path))
     local replay = data and ReplayV3.createFromTable(data, true)
     if not replay then
@@ -144,8 +144,8 @@ local function gameOf(bot, index)
     return {match = match, stack = stack, sender = sender, game = sender and "versus" or "timeAttack",
             seed = replay.panelSource.seed, name = path:match("[^/]+$") .. " player " .. index}
   elseif game == "challenge" then
-    local stage = ChallengeMode.createStages(ChallengeMode, cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
-      [cpuRun.number(bot, "stage", 1)]
+    local stage = ChallengeMode.createStages(ChallengeMode, cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
+      [cpuRun.getNumberArg(bot, "stage", 1)]
     local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE).matchRules)
     local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
     stack:setMaxRunsPerFrame(1)
@@ -156,7 +156,7 @@ local function gameOf(bot, index)
     seat(bot, match, stack, cpu, 1)
 
     return {match = match, stack = stack, sender = challenger, game = "versus", level = stage.playerLevel, seed = seed,
-            name = string.format("challenge stage %s seed %d", bot:arg("stage"), seed)}
+            name = string.format("challenge stage %s seed %d", bot:getArg("stage"), seed)}
   elseif game == "versus" then
     local level = LevelPresets.getModern(CpuSituations.LEVEL)
     local match = Match(GeneratorSource(seed, true), GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF).matchRules)
@@ -168,7 +168,7 @@ local function gameOf(bot, index)
     match:addTarget(right, left)
     match:start()
     seat(bot, match, left, cpu, 1)
-    local opponent = bot:arg("opponent") or bot:fail("--game=versus needs --opponent=<a folder under common/engine/computerPlayers>")
+    local opponent = bot:getArg("opponent") or bot:fail("--game=versus needs --opponent=<a folder under common/engine/computerPlayers>")
     seat(bot, match, right, opponent, 2)
     local stack = index == 1 and left or right
 
@@ -178,8 +178,8 @@ local function gameOf(bot, index)
     local make = game == "vsSelf" and CpuSituations.vsSelfMatch or CpuSituations.timeAttackMatch
     local match, stack, player = make(cpu, seed)
     player.strict = false
-    if bot:arg("checked") then
-      checked(player)
+    if bot:getArg("checked") then
+      enableChecks(player)
     end
 
     return {match = match, stack = stack, sender = game == "vsSelf" and stack or nil, game = game, seed = seed,
@@ -189,7 +189,7 @@ local function gameOf(bot, index)
 end
 
 -- The blocks on the board, letter by letter in the order of their ids, as the situation's board writes them.
-local function lettersOf(stack)
+local function getBlockLetters(stack)
   local ids, seen = {}, {}
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -210,7 +210,7 @@ local function lettersOf(stack)
 end
 
 -- The board top row first, the rows over the top included, a letter for every cell of a block.
-local function rowsOf(stack, letterOf)
+local function getBoardRows(stack, letterOf)
   local rows = {}
   for row = #stack.panels, 1, -1 do
     local line = {}
@@ -224,23 +224,9 @@ local function rowsOf(stack, letterOf)
   return rows
 end
 
--- The panels of a buffer as rows, as many as asked for.
-local function bufferRows(buffer, width, count)
-  local rows = {}
-  for index = 1, count do
-    local row = buffer:sub((index - 1) * width + 1, index * width)
-    if row:len() < width then
-      break
-    end
-    rows[#rows + 1] = row
-  end
-
-  return rows
-end
-
 -- The garbage on its way to the stack: staged pieces by the frame they were earned, relative to the cut, pieces in transit
 -- by the frames until they are handed over, and pieces handed over that wait on the stack's own queue.
-local function piecesFor(stack, sender)
+local function listIncomingPieces(stack, sender)
   local pieces = {}
   if sender then
     local queue = sender.outgoingGarbage
@@ -265,7 +251,7 @@ local function piecesFor(stack, sender)
   return pieces
 end
 
-local function literal(value)
+local function toLiteral(value)
   if type(value) == "string" then
     return string.format("%q", value)
   end
@@ -278,7 +264,7 @@ local function record(entries, order)
   local parts = {}
   for _, key in ipairs(order) do
     if entries[key] ~= nil then
-      parts[#parts + 1] = key .. " = " .. literal(entries[key])
+      parts[#parts + 1] = key .. " = " .. toLiteral(entries[key])
     end
   end
   local ordered = {}
@@ -293,7 +279,7 @@ local function record(entries, order)
   end
   table.sort(rest)
   for _, key in ipairs(rest) do
-    parts[#parts + 1] = key .. " = " .. literal(entries[key])
+    parts[#parts + 1] = key .. " = " .. toLiteral(entries[key])
   end
 
   return "{" .. table.concat(parts, ", ") .. "}"
@@ -302,14 +288,14 @@ end
 local function list(items, order)
   local parts = {}
   for _, item in ipairs(items) do
-    parts[#parts + 1] = type(item) == "table" and record(item, order) or literal(item)
+    parts[#parts + 1] = type(item) == "table" and record(item, order) or toLiteral(item)
   end
 
   return "{" .. table.concat(parts, ", ") .. "}"
 end
 
 -- Every field of every panel where the built stack differs from the game's, as cells; a block's id counts by its letter.
-local function cellsBetween(stack, built, letterOf, builtLetterOf, problems)
+local function compareCells(stack, built, letterOf, builtLetterOf, problems)
   local cells = {}
   for row = 0, #stack.panels do
     for col = 1, stack.width do
@@ -347,18 +333,18 @@ local function cellsBetween(stack, built, letterOf, builtLetterOf, problems)
 end
 
 -- Where two level data differ, by path, for a game whose level is not the one the situation builds.
-local function levelDifferences(mine, theirs, path, problems)
+local function compareLevelData(mine, theirs, path, problems)
   for key, value in pairs(mine) do
     local other = theirs[key]
     if type(value) == "table" and type(other) == "table" then
-      levelDifferences(value, other, path .. "." .. tostring(key), problems)
+      compareLevelData(value, other, path .. "." .. tostring(key), problems)
     elseif value ~= other then
       problems[#problems + 1] = string.format("level data %s.%s is %s, built %s", path, tostring(key), tostring(value), tostring(other))
     end
   end
 end
 
-local function fieldsBetween(stack, built, ids)
+local function compareFields(stack, built, ids)
   local fields = {}
   for _, field in ipairs(FIELDS) do
     local value = stack[field]
@@ -384,7 +370,7 @@ local CELL_ORDER = {"row", "col", "state", "timer", "color", "chaining"}
 local PIECE_ORDER = {"width", "height", "isChain", "growing", "earned", "arrives", "waiting"}
 local SEND_ORDER = {"at", "width", "height", "isChain", "link", "chainEnds"}
 
-local function situationText(situation)
+local function formatSituation(situation)
   local lines = {"{"}
   local head = {}
   if situation.game ~= "versus" then
@@ -422,7 +408,7 @@ local function situationText(situation)
 end
 
 -- Plays on past the cut and records what the sender sends, by frames from the cut.
-local function sendsAfter(cut, frames)
+local function recordSends(cut, frames)
   local sends = {}
   local queue = cut.sender.outgoingGarbage
   local push, addChainLink, finalize = queue.push, queue.addChainLink, queue.finalizeCurrentChain
@@ -456,7 +442,7 @@ end
 
 -- The rows the game deals next under the board and out of matched blocks, as many as asked for, dealt the way the game
 -- deals them from a copy of its panel source, so the game deals the same rows after.
-local function rowsDealt(stack, risingRows, revealedRows)
+local function peekDealtRows(stack, risingRows, revealedRows)
   local source = stack.panelSource:clone(stack)
   local generator = stack.panelSource.panelGenerator
   if generator then
@@ -490,16 +476,16 @@ local function logCut(bot, cut, sendFrames, risingRows, revealedRows)
   end
   local spent = budget:ages(stack.clock)
 
-  local letterOf, ids = lettersOf(stack)
+  local letterOf, ids = getBlockLetters(stack)
   local situation = {game = cut.game, level = cut.level, seed = cut.seed, cursor = {stack.cur_row, stack.cur_col},
-                     rows = rowsOf(stack, letterOf), fields = {}, cells = {}, pieces = piecesFor(stack, cut.sender), spent = spent}
+                     rows = getBoardRows(stack, letterOf), fields = {}, cells = {}, pieces = listIncomingPieces(stack, cut.sender), spent = spent}
   local rising = {}
   for col = 1, stack.width do
     rising[col] = tostring(stack.panels[0][col].color)
   end
   situation.rising = {table.concat(rising)}
   local nextRows
-  nextRows, situation.revealed = rowsDealt(stack, risingRows, revealedRows)
+  nextRows, situation.revealed = peekDealtRows(stack, risingRows, revealedRows)
   for _, row in ipairs(nextRows) do
     situation.rising[#situation.rising + 1] = row
   end
@@ -518,26 +504,26 @@ local function logCut(bot, cut, sendFrames, risingRows, revealedRows)
     situation.pieces = {}
   end
   local _, built = CpuSituations.encodedMatch(situation)
-  situation.fields = fieldsBetween(stack, built, ids)
+  situation.fields = compareFields(stack, built, ids)
   _, built = CpuSituations.encodedMatch(situation)
-  situation.cells = cellsBetween(stack, built, letterOf, lettersOf(built), problems)
+  situation.cells = compareCells(stack, built, letterOf, getBlockLetters(built), problems)
   _, built = CpuSituations.encodedMatch(situation)
-  local left = cellsBetween(stack, built, letterOf, lettersOf(built), problems)
+  local left = compareCells(stack, built, letterOf, getBlockLetters(built), problems)
   for _, cell in ipairs(left) do
     problems[#problems + 1] = string.format("r%d c%d still differs once built", cell.row, cell.col)
   end
-  for field, value in pairs(fieldsBetween(stack, built, ids)) do
+  for field, value in pairs(compareFields(stack, built, ids)) do
     problems[#problems + 1] = string.format("%s is %s in the game once built", field, tostring(value))
   end
-  levelDifferences(stack.levelData, built.levelData, "levelData", problems)
+  compareLevelData(stack.levelData, built.levelData, "levelData", problems)
 
   bot:log(string.format("%s, cut at clock %d", cut.name, stack.clock))
   bot:log(picture(stack, {rowDigits = 2}))
   bot:log(string.format("%d presses inside the window, %d left", #spent, budget:remaining(stack.clock)))
   if sendFrames > 0 and cut.sender and cut.sender ~= stack then
-    situation.sends = sendsAfter(cut, sendFrames)
+    situation.sends = recordSends(cut, sendFrames)
   end
-  local text = situationText(situation)
+  local text = formatSituation(situation)
   for _, problem in ipairs(problems) do
     bot:log("NOT CARRIED: " .. problem)
   end
@@ -545,19 +531,19 @@ local function logCut(bot, cut, sendFrames, risingRows, revealedRows)
 end
 
 return function(bot)
-  local frame = cpuRun.number(bot, "frame", 0)
-  local last = cpuRun.number(bot, "until", frame)
-  local every = cpuRun.number(bot, "every", 1)
-  local index = cpuRun.number(bot, "player", 1)
-  local sendFrames = cpuRun.number(bot, "sends", 0)
-  local risingRows = cpuRun.number(bot, "rising", 4)
-  local revealedRows = cpuRun.number(bot, "revealed", 6)
+  local frame = cpuRun.getNumberArg(bot, "frame", 0)
+  local last = cpuRun.getNumberArg(bot, "until", frame)
+  local every = cpuRun.getNumberArg(bot, "every", 1)
+  local index = cpuRun.getNumberArg(bot, "player", 1)
+  local sendFrames = cpuRun.getNumberArg(bot, "sends", 0)
+  local risingRows = cpuRun.getNumberArg(bot, "rising", 4)
+  local revealedRows = cpuRun.getNumberArg(bot, "revealed", 6)
   if last > frame and sendFrames > every then
     bot:fail("--sends plays the game on past the next cut; keep it within --every")
   end
 
-  quietLogging.quietly(function()
-    local cut = gameOf(bot, index)
+  quietLogging.runQuietly(function()
+    local cut = startGameToCut(bot, index)
     for at = frame, last, every do
       while cut.stack.clock < at and not cut.match:hasEnded() do
         cut.match:run()

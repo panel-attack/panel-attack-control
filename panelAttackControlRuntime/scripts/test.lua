@@ -23,11 +23,11 @@ end
 return function(bot)
   provideLfsOnMac()
   local args = {}
-  if bot:arg("debug") then
+  if bot:getArg("debug") then
     args[#args + 1] = "debug"
   end
-  if bot:arg("filter") then
-    args[#args + 1] = bot:arg("filter")
+  if bot:getArg("filter") then
+    args[#args + 1] = bot:getArg("filter")
   end
 
   -- the running game already built GAME, which testLauncher's love.load would replace

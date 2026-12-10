@@ -101,7 +101,7 @@ end
 -- Returns the text love.graphics.print or printf was given, joining the strings of a colored text
 ---@param text string|table
 ---@return string?
-local function plainText(text)
+local function toPlainText(text)
   if type(text) == "string" then
     return text
   elseif type(text) == "table" then
@@ -121,7 +121,7 @@ local function rememberDrawnText(text)
   if not drawnTexts and not watchedTexts then
     return
   end
-  local plain = plainText(text)
+  local plain = toPlainText(text)
   if plain and plain ~= "" then
     if drawnTexts then
       drawnTexts[plain] = true
@@ -192,7 +192,7 @@ end
 ---@param canvasWidth number
 ---@param canvasHeight number
 ---@return number[]?
-local function shownRect(element, canvasWidth, canvasHeight)
+local function getShownRect(element, canvasWidth, canvasHeight)
   local x, y = element:getScreenPos()
   local left, top = x, y
   local right, bottom = x + element.layoutRect.width, y + element.layoutRect.height
@@ -221,7 +221,7 @@ end
 -- itself first
 ---@param text string
 ---@return string[]
-local function keysInText(text)
+local function findKeysInText(text)
   local found = {}
   local exact = keysByText[text]
   if exact then
@@ -254,12 +254,12 @@ local function addLabelUses(element, uses, canvasWidth, canvasHeight)
   end
   local isLabel = type(element.shownText) == "string" and type(element.text) == "string"
   if isLabel and element.text ~= "" and element.layoutRect then
-    local rect = shownRect(element, canvasWidth, canvasHeight)
+    local rect = getShownRect(element, canvasWidth, canvasHeight)
     if rect then
       if element.translate then
         uses[#uses + 1] = {key = element.text, rect = rect, how = "label"}
       else
-        for _, key in ipairs(keysInText(element.shownText)) do
+        for _, key in ipairs(findKeysInText(element.shownText)) do
           uses[#uses + 1] = {key = key, rect = rect, how = "text"}
         end
       end
@@ -272,7 +272,7 @@ end
 
 -- Returns the uses on the game's screen as it stands: its visible labels' keys
 ---@return TranslationUse[]
-function TranslationUses.visibleUses()
+function TranslationUses.listVisibleUses()
   local uses = {}
   local root = GAME and GAME.uiRoot
   if root and isShown(root) then
@@ -289,14 +289,14 @@ end
 ---@param texts table<string, boolean> the texts drawn
 ---@param labelTexts table<string, boolean> the texts the visible labels show
 ---@return table<string, boolean>
-local function keysOfDrawing(keys, texts, labelTexts)
+local function findUnlabeledDrawnKeys(keys, texts, labelTexts)
   local found = {}
   for key in pairs(keys) do
     found[key] = true
   end
   for text in pairs(texts) do
     if not labelTexts[text] then
-      for _, key in ipairs(keysInText(text)) do
+      for _, key in ipairs(findKeysInText(text)) do
         found[key] = true
       end
     end
@@ -306,7 +306,7 @@ end
 
 -- Returns the texts the visible labels under the game's root show
 ---@return table<string, boolean>
-local function visibleLabelTexts()
+local function getVisibleLabelTexts()
   local texts = {}
   local function add(element)
     if element.isVisible == false then
@@ -337,8 +337,8 @@ end
 
 -- Returns the keys of text drawn without a label since watchFrame and stops watching
 ---@return string[]
-function TranslationUses.watchedDrawnKeys()
-  local found = keysOfDrawing(watchedKeys or {}, watchedTexts or {}, visibleLabelTexts())
+function TranslationUses.endFrameWatch()
+  local found = findUnlabeledDrawnKeys(watchedKeys or {}, watchedTexts or {}, getVisibleLabelTexts())
   watchedKeys, watchedTexts = nil, nil
   local keys = {}
   for key in pairs(found) do
@@ -356,13 +356,13 @@ function TranslationUses.endShot(path)
   if not path or path:sub(1, #captureDirectory + 1) ~= captureDirectory .. "/" then
     return
   end
-  local uses = TranslationUses.visibleUses()
+  local uses = TranslationUses.listVisibleUses()
   local shown = {}
   for _, use in ipairs(uses) do
     shown[use.key] = true
   end
   local drawnOnly = {}
-  for key in pairs(keysOfDrawing(keys, texts, visibleLabelTexts())) do
+  for key in pairs(findUnlabeledDrawnKeys(keys, texts, getVisibleLabelTexts())) do
     if not shown[key] then
       drawnOnly[#drawnOnly + 1] = key
     end
@@ -373,7 +373,7 @@ function TranslationUses.endShot(path)
   end
   local stack = GAME.navigationStack
   local scene = stack and stack.scenes and stack.scenes[#stack.scenes]
-  shots[#shots + 1] = {file = path:match("[^/]*$"), scene = sceneNames.of(scene) or "?", uses = uses, step = TranslationUses.shotStep}
+  shots[#shots + 1] = {file = path:match("[^/]*$"), scene = sceneNames.getName(scene) or "?", uses = uses, step = TranslationUses.shotStep}
   TranslationUses.shotStep = nil
 end
 

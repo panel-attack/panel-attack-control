@@ -11,25 +11,25 @@ local function fakeHost(scene)
   host.pushEvent = function(...)
     host.events[#host.events + 1] = {...}
   end
-  host.currentScene = function()
+  host.getSceneName = function()
     return host.scene
   end
   host.log = function(message)
     host.logs[#host.logs + 1] = message
   end
-  host.matchEnded = function()
+  host.hasMatchEnded = function()
     return host.ended == true
   end
-  host.selectedMenuText = function()
+  host.getSelectedEntryLabel = function()
     return host.menu and host.menu[host.selected or 1]
   end
-  host.state = function()
+  host.getState = function()
     return host.gameState or {scene = host.scene}
   end
   host.pad = {name = "fake pad"}
   -- which raw button the player's own configuration binds an action to, which is not the same as
   -- the button love's gamepad mapping calls it
-  host.actionButton = function(keyName)
+  host.findActionButton = function(keyName)
     local bound = {Swap1 = 2, Start = 7}
     if not bound[keyName] then
       return nil, nil
@@ -37,7 +37,7 @@ local function fakeHost(scene)
 
     return host.pad, bound[keyName]
   end
-  host.padButton = function(gamepadButton)
+  host.findPadButton = function(gamepadButton)
     -- a real pad resolves the gamepad name to the raw button index the events carry
     local indices = {a = 1, b = 2, start = 7, dpup = 12}
     if not indices[gamepadButton] then
@@ -174,9 +174,9 @@ local function testTheScriptCanAskWhetherTheMatchEnded()
   local host = fakeHost("VsSelfGameScene")
   local seenWhileRunning, seenAfter
   ScriptRunner.start(function(bot)
-    seenWhileRunning = bot:matchEnded()
+    seenWhileRunning = bot:hasMatchEnded()
     bot:wait(2)
-    seenAfter = bot:matchEnded()
+    seenAfter = bot:hasMatchEnded()
   end, host)
 
   ScriptRunner.update()
@@ -246,7 +246,7 @@ end
 local function testPadPressSendsJoystickEventsWithTheResolvedButtonIndex()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:padPress("a", 3)
+    bot:pressPadButton("a", 3)
   end, host)
 
   runFrames(20)
@@ -261,7 +261,7 @@ end
 local function testPadPressFailsLoudlyWhenNoPadMapsTheButton()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:padPress("nonsense", 2)
+    bot:pressPadButton("nonsense", 2)
   end, host)
 
   runFrames(10)
@@ -275,8 +275,8 @@ local function testTheScriptCanReadTheGameState()
 
   local seen, summary
   ScriptRunner.start(function(bot)
-    seen = bot:state()
-    summary = bot:stateSummary()
+    seen = bot:getState()
+    summary = bot:summarizeState()
   end, host)
 
   runFrames(5)
@@ -296,7 +296,7 @@ local function testTheStateReportsWhereTheCursorIsSitting()
 
   local summary
   ScriptRunner.start(function(bot)
-    summary = bot:stateSummary()
+    summary = bot:summarizeState()
   end, host)
 
   runFrames(5)
@@ -327,7 +327,7 @@ local function testTheScriptCanReadTheCurrentSceneAndLog()
   local host = fakeHost("LobbyScene")
   local seen
   ScriptRunner.start(function(bot)
-    seen = bot:scene()
+    seen = bot:getSceneName()
     bot:log("at " .. seen)
   end, host)
 
@@ -341,9 +341,9 @@ local function testResultsPathIsBesideTheLog()
   local inFolder, withoutJob
   ScriptRunner.start(function(bot)
     ScriptRunner.logPath = "/j/1/command.log"
-    inFolder = bot:resultsPath("games.json")
+    inFolder = bot:getResultsPath("games.json")
     ScriptRunner.logPath = nil
-    withoutJob = bot:resultsPath("games.json")
+    withoutJob = bot:getResultsPath("games.json")
   end, fakeHost())
 
   runFrames(2)
@@ -391,7 +391,7 @@ end
 
 local function testAMissingControllerFailsWithOnlyTheReason()
   ScriptRunner.start(function(bot)
-    bot:padAction("Raise1")
+    bot:pressPadAction("Raise1")
   end, fakeHost())
 
   runFrames(10)
@@ -422,7 +422,7 @@ end
 local function testAKeyLeftDownIsReleasedAfterTheScript()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:keyDown("z")
+    bot:sendKeyDown("z")
   end, host)
 
   runFrames(5)
@@ -434,8 +434,8 @@ end
 local function testAKeyLetUpIsNotReleasedAgain()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:keyDown("z")
-    bot:keyUp("z")
+    bot:sendKeyDown("z")
+    bot:sendKeyUp("z")
   end, host)
 
   runFrames(5)
@@ -458,7 +458,7 @@ end
 local function testAPadButtonLeftDownIsReleased()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:padDown("Swap1")
+    bot:sendPadDown("Swap1")
   end, host)
 
   runFrames(5)
@@ -546,7 +546,7 @@ end
 local function testPadActionPressesTheButtonTheConfigurationBindsTheActionTo()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:padAction("Swap1", 3)
+    bot:pressPadAction("Swap1", 3)
   end, host)
 
   runFrames(20)
@@ -563,7 +563,7 @@ end
 local function testPadActionFailsLoudlyWhenNothingBindsTheAction()
   local host = fakeHost()
   ScriptRunner.start(function(bot)
-    bot:padAction("Raise1")
+    bot:pressPadAction("Raise1")
   end, host)
 
   runFrames(5)
@@ -690,20 +690,20 @@ end
 -- a menu row that changes a setting reads it with get, and has no control child holding the value
 local function testEntryValueReadsASettingRowsSetting()
   local row = {children = {{}, {}}, get = function() return "fixed" end}
-  assert(ScriptRunner.entryValue(row) == "fixed")
+  assert(ScriptRunner.getEntryValue(row) == "fixed")
 end
 
 -- an older entry keeps its value on the control beside its label
 local function testEntryValueReadsAnOlderEntrysControl()
   local entry = {children = {{value = 3}, {text = "op_vol"}}}
-  assert(ScriptRunner.entryValue(entry) == 3)
+  assert(ScriptRunner.getEntryValue(entry) == 3)
 end
 
 -- a name field only sees typed text, never key presses
 local function testTypeSendsOneTextInputPerCharacter()
   local host = fakeHost("SetNameMenuScene")
   ScriptRunner.start(function(bot)
-    bot:type("JB 2")
+    bot:enterText("JB 2")
   end, host)
 
   runFrames(20)
@@ -767,7 +767,7 @@ end
 -- a pause menu without the entry would otherwise be walked round and round until the step limit
 local function testSelectEntryGivesUpAfterOneLapOfTheMenu()
   local host = menuHost({"continue", "restart", "back"})
-  host.selectedMenuIndex = function()
+  host.getSelectedEntryIndex = function()
     return host.selected
   end
   local downPresses = 0
@@ -792,12 +792,12 @@ end
 
 local function testEntryValueReadsTheHighlightedControl()
   local host = fakeHost("OptionsMenuScene")
-  host.selectedEntryValue = function()
+  host.getSelectedEntryValue = function()
     return 75
   end
   local value
   ScriptRunner.start(function(bot)
-    value = bot:entryValue()
+    value = bot:getSelectedEntryValue()
   end, host)
 
   runFrames(5)
@@ -806,12 +806,12 @@ end
 
 local function testConfigReadsTheLiveSetting()
   local host = fakeHost()
-  host.config = function(key)
+  host.getConfig = function(key)
     return ({name = "JamBoxTest"})[key]
   end
   local name
   ScriptRunner.start(function(bot)
-    name = bot:config("name")
+    name = bot:getConfig("name")
   end, host)
 
   runFrames(5)
@@ -825,63 +825,63 @@ end
 -- a control entry is {control, label}, so the first text found would be the control's value
 local function testAnEntryIsNamedByItsLabelNotItsControl()
   local stepper = {value = "EN", children = {label("English")}}
-  assert(ScriptRunner.entryLabel({children = {stepper, label("op_language")}}) == "op_language")
+  assert(ScriptRunner.getEntryLabel({children = {stepper, label("op_language")}}) == "op_language")
 end
 
 local function testAButtonEntryIsNamedByItsButton()
   local button = {label = label("mm_options"), children = {}}
-  assert(ScriptRunner.entryLabel({textButton = button, children = {button}}) == "mm_options")
+  assert(ScriptRunner.getEntryLabel({textButton = button, children = {button}}) == "mm_options")
 end
 
 local function testAnEntryValueIsItsControlsValue()
   local slider = {value = 40}
-  assert(ScriptRunner.entryValue({children = {slider, label("op_vol")}}) == 40)
-  assert(ScriptRunner.entryValue({children = {label("back")}}) == nil)
+  assert(ScriptRunner.getEntryValue({children = {slider, label("op_vol")}}) == 40)
+  assert(ScriptRunner.getEntryValue({children = {label("back")}}) == nil)
 end
 
 -- the input configuration menu builds its slider entry label first, control second
 local function testAnEntryValueIsFoundAfterItsLabel()
   local slider = {value = 2}
-  assert(ScriptRunner.entryValue({children = {label("configuration"), slider}}) == 2)
+  assert(ScriptRunner.getEntryValue({children = {label("configuration"), slider}}) == 2)
 end
 
 -- a toggle that is off still has a value, which is false rather than missing
 local function testAnEntryValueCanBeFalse()
-  assert(ScriptRunner.entryValue({children = {{value = false}, label("op_fps")}}) == false)
+  assert(ScriptRunner.getEntryValue({children = {{value = false}, label("op_fps")}}) == false)
 end
 
 -- the options menu keeps one menu per page and only the active one takes input
 local function testTheActiveMenuOfAnOptionsPageIsThatPage()
   local audio = {selectedIndex = 1}
-  assert(ScriptRunner.activeMenu({menus = {baseMenu = {}, audioMenu = audio}, activeMenuName = "audioMenu"}) == audio)
+  assert(ScriptRunner.getActiveMenu({menus = {baseMenu = {}, audioMenu = audio}, activeMenuName = "audioMenu"}) == audio)
 end
 
 local function testTheSoundTestMenuIsTheActiveMenu()
   local menu = {selectedIndex = 1}
-  assert(ScriptRunner.activeMenu({soundTestMenu = menu}) == menu)
+  assert(ScriptRunner.getActiveMenu({soundTestMenu = menu}) == menu)
 end
 
 local function testASubMenuWinsOverTheMenuBelowIt()
   local sub = {selectedIndex = 1}
-  assert(ScriptRunner.activeMenu({menu = {selectedIndex = 1}, playerSubMenu = sub}) == sub)
+  assert(ScriptRunner.getActiveMenu({menu = {selectedIndex = 1}, playerSubMenu = sub}) == sub)
 end
 
 -- the main menu's list of rows sits inside its menu screen, which also holds the top bar and preview
 local function testAMenuScreensListIsTheActiveMenu()
   local list = {selectedIndex = 1}
-  assert(ScriptRunner.activeMenu({menuScreen = {listWithPreview = {menu = list}}}) == list)
+  assert(ScriptRunner.getActiveMenu({menuScreen = {listWithPreview = {menu = list}}}) == list)
 end
 
 -- a menu screen of one column holds its rows itself
 local function testAOneColumnMenuScreensRowsAreTheActiveMenu()
   local rows = {selectedIndex = 1}
-  assert(ScriptRunner.activeMenu({menuScreen = {menu = rows}}) == rows)
+  assert(ScriptRunner.getActiveMenu({menuScreen = {menu = rows}}) == rows)
 end
 
 -- a scene showing a page of rows, such as a menu on a scene of its own, takes input in the page's rows
 local function testAPagesRowsAreTheActiveMenu()
   local rows = {selectedIndex = 1}
-  assert(ScriptRunner.activeMenu({page = {menu = rows}}) == rows)
+  assert(ScriptRunner.getActiveMenu({page = {menu = rows}}) == rows)
 end
 
 -- the puzzle sets a player opened are menus on scenes of their own above the puzzle menu, one per set
@@ -889,25 +889,25 @@ local function testThePuzzleDepthCountsTheMenusAboveThePuzzleMenu()
   local puzzles = {name = "PuzzleMenuScene", page = {}, getOwner = function(self) return self end}
   local classic = {name = "MenuScene", owner = puzzles, page = {}, getOwner = function(self) return self.owner end}
   local stack = {scenes = {{name = "MainMenuScene"}, puzzles, classic}}
-  assert(ScriptRunner.puzzleDepth(puzzles, stack) == 0, "the puzzle menu's own page is its list of sets")
-  assert(ScriptRunner.puzzleDepth(classic, stack) == 1, "a set opened from the list is one deep, read "
-         .. tostring(ScriptRunner.puzzleDepth(classic, stack)))
-  assert(ScriptRunner.puzzleDepth({name = "MenuScene", page = {}, getOwner = function(self) return self end}, stack) == nil,
+  assert(ScriptRunner.getPuzzleDepth(puzzles, stack) == 0, "the puzzle menu's own page is its list of sets")
+  assert(ScriptRunner.getPuzzleDepth(classic, stack) == 1, "a set opened from the list is one deep, read "
+         .. tostring(ScriptRunner.getPuzzleDepth(classic, stack)))
+  assert(ScriptRunner.getPuzzleDepth({name = "MenuScene", page = {}, getOwner = function(self) return self end}, stack) == nil,
          "another menu has no puzzle depth")
 end
 
 -- a menu row draws its texts with a layout, which keeps the localization key of each
 local function testAMenuRowIsNamedByItsTitle()
   local layout = {keys = {title = "menu_settings", subtitle = "menu_settings_sub"}}
-  assert(ScriptRunner.entryLabel({layout = layout, children = {}}) == "menu_settings")
+  assert(ScriptRunner.getEntryLabel({layout = layout, children = {}}) == "menu_settings")
 end
 
 -- the pause menu is built with the game scene but only takes input while it is shown
 local function testAShownPauseMenuIsTheActiveMenu()
   local pause = {selectedIndex = 1, isVisible = true}
-  assert(ScriptRunner.activeMenu({pauseMenu = pause}) == pause)
+  assert(ScriptRunner.getActiveMenu({pauseMenu = pause}) == pause)
   pause.isVisible = false
-  assert(ScriptRunner.activeMenu({pauseMenu = pause}) == nil)
+  assert(ScriptRunner.getActiveMenu({pauseMenu = pause}) == nil)
 end
 
 local function testTheMatchStateReportsTheResultAndTheStacks()
@@ -915,7 +915,7 @@ local function testTheMatchStateReportsTheResultAndTheStacks()
   local stack = {engine = {score = 120, chain_counter = 2, stopWatch = 200, game_over_clock = 350, swapCount = 7}}
   local scene = {text = "Game Over", match = {engine = engine, stacks = {stack}, players = {{wins = 3}}}}
 
-  local state = ScriptRunner.matchState(scene)
+  local state = ScriptRunner.getMatchState(scene)
   assert(state.resultText == "Game Over")
   assert(state.score == 120 and state.chains == 2 and state.swaps == 7)
   assert(state.timeLeft == 7000)
@@ -928,7 +928,7 @@ end
 local function testTheMatchStateReportsTheStackCursor()
   local stack = {engine = {cur_row = 7, cur_col = 3}}
   local scene = {match = {engine = {}, stacks = {stack}, players = {}}}
-  local state = ScriptRunner.matchState(scene)
+  local state = ScriptRunner.getMatchState(scene)
   assert(state.cursorRow == 7 and state.cursorColumn == 3)
 end
 
@@ -937,30 +937,30 @@ local function testThePuzzleStateSaysWhetherItWasSolved()
   local scene = {text = "You Win!", match = {engine = {clock = 90, aborted = false, winners = {}}, stacks = {stack}, players = {}}}
   scene.puzzleSetIterator = {}
 
-  assert(ScriptRunner.matchState(scene).puzzleSolved == true)
+  assert(ScriptRunner.getMatchState(scene).puzzleSolved == true)
 end
 
 -- a replay has no player to read, only the speed it is played back at
 local function testAReplayReportsItsPlaybackSpeed()
   local scene = {playbackSpeeds = {-1, 0, 0.5, 1, 2}, playbackSpeedIndex = 5, match = {engine = {}, stacks = {}, players = {}}}
-  assert(ScriptRunner.matchState(scene).playbackSpeed == 2)
+  assert(ScriptRunner.getMatchState(scene).playbackSpeed == 2)
 end
 
 local function testTheChallengeStateComesFromTheBattleRoom()
-  local state = ScriptRunner.roomState({stageIndex = 2, continues = 1, challengeComplete = false, players = {}})
+  local state = ScriptRunner.getRoomState({stageIndex = 2, continues = 1, challengeComplete = false, players = {}})
   assert(state.challengeStage == 2 and state.continues == 1 and state.challengeComplete == false)
 end
 
 -- a game that saves challenge runs keeps their progress on the run
 local function testTheChallengeStateComesFromTheRunWhenTheRoomHasOne()
-  local state = ScriptRunner.roomState({stageIndex = 3, run = {continues = 4, complete = true}, players = {}})
+  local state = ScriptRunner.getRoomState({stageIndex = 3, run = {continues = 4, complete = true}, players = {}})
   assert(state.challengeStage == 3 and state.continues == 4 and state.challengeComplete == true)
 end
 
 -- a run that counts its continues from its attempts keeps its own stage too
 local function testTheChallengeStateIsCountedByARunThatCountsItsContinues()
   local run = {stageIndex = 5, complete = false, getContinues = function() return 2 end}
-  local state = ScriptRunner.roomState({run = run, players = {}})
+  local state = ScriptRunner.getRoomState({run = run, players = {}})
   assert(state.challengeStage == 5 and state.continues == 2 and state.challengeComplete == false)
 end
 
@@ -1010,13 +1010,13 @@ end
 
 local function testShotAsksTheHostForAScreenshotAndReturnsWhereItWent()
   local host = fakeHost()
-  host.shot = function(name)
+  host.takeShot = function(name)
     host.shotName = name
     return "/evidence/" .. name .. ".png"
   end
   local path
   ScriptRunner.start(function(bot)
-    path = bot:shot("title")
+    path = bot:takeShot("title")
   end, host)
 
   runFrames(5)

@@ -19,7 +19,7 @@ local InputCompression = require("common.data.InputCompression")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
@@ -40,7 +40,7 @@ local TRAINING_WIDTH, TRAINING_HEIGHT = 6, 12
 ---@param bot ScriptBot
 ---@param sceneName string the scene being left
 local function readyUp(bot, sceneName)
-  levelPreset.hold(GAME.localPlayer, cpuRun.number(bot, "level", STANDARD_LEVEL))
+  levelPreset.hold(GAME.localPlayer, cpuRun.getNumberArg(bot, "level", STANDARD_LEVEL))
   menus.readyUp(bot, sceneName)
 end
 
@@ -50,25 +50,25 @@ end
 ---@param bot ScriptBot
 ---@param setName string
 local function startPuzzleSet(bot, setName)
-  local scene = gameState.currentScene()
+  local scene = gameState.getTopScene()
   if not scene or not scene.rootPuzzleSet then
     bot:fail("no puzzle menu to start " .. setName .. " from")
   end
 
-  local indices = puzzleSetPath.indicesOf(scene.rootPuzzleSet, setName)
+  local indices = puzzleSetPath.findSetIndices(scene.rootPuzzleSet, setName)
   if not indices then
     bot:fail("no puzzle set named " .. setName)
   end
 
   -- Set on the slider as well as in the config so the menu does not decide the level has been
   -- changed and write the config file out behind them.
-  local level = cpuRun.number(bot, "level", MISSION_LEVEL)
+  local level = cpuRun.getNumberArg(bot, "level", MISSION_LEVEL)
   config.puzzle_level = level
   if scene.levelSlider then
     scene.levelSlider:setValue(level)
   end
 
-  local startIndex = cpuRun.number(bot, "puzzle", 1)
+  local startIndex = cpuRun.getNumberArg(bot, "puzzle", 1)
   scene.currentPuzzleSetIndices = indices
   scene:startGame(scene.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(scene.rootPuzzleSet, indices, startIndex))
 end
@@ -80,9 +80,9 @@ end
 ---@param sceneName string
 local function startTraining(bot, sceneName)
   if sceneName == "TrainingMenuScene" then
-    local width = cpuRun.number(bot, "width", TRAINING_WIDTH)
-    local height = cpuRun.number(bot, "height", TRAINING_HEIGHT)
-    gameState.currentScene():goToCharacterSelect(nil, width, height)
+    local width = cpuRun.getNumberArg(bot, "width", TRAINING_WIDTH)
+    local height = cpuRun.getNumberArg(bot, "height", TRAINING_HEIGHT)
+    gameState.getTopScene():goToCharacterSelect(nil, width, height)
     bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
   end
   readyUp(bot, "CharacterSelectVsSelfScene")
@@ -94,7 +94,7 @@ end
 ---@param sceneName string
 local function startChallenge(bot, sceneName)
   if sceneName == "ChallengeModeMenuScene" then
-    gameState.currentScene():goToCharacterSelect(cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
+    gameState.getTopScene():goToCharacterSelect(cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
     bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
   end
   menus.readyUp(bot, "CharacterSelectChallengeScene")
@@ -104,10 +104,10 @@ end
 -- with its number right and its colours, speed and health from another level.
 ---@param bot ScriptBot
 local function checkLevel(bot)
-  local level = cpuRun.number(bot, "level", STANDARD_LEVEL)
+  local level = cpuRun.getNumberArg(bot, "level", STANDARD_LEVEL)
   local match = GAME.battleRoom and GAME.battleRoom.match
   for index, stack in ipairs(match and match.stacks or {}) do
-    local mismatch = levelPreset.mismatchOf(stack.engine.levelData, level)
+    local mismatch = levelPreset.findMismatch(stack.engine.levelData, level)
     if mismatch then
       bot:fail("player " .. index .. ": " .. mismatch)
     end
@@ -117,16 +117,16 @@ end
 -- Whether a challenge run is over: every stage beaten, or more continues spent than the watch allows.
 ---@param bot ScriptBot
 ---@return string? verdict nil while the run goes on
-local function challengeOver(bot)
+local function findChallengeEnd(bot)
   local room = GAME.battleRoom
-  local state = ScriptRunner.roomState(room)
+  local state = ScriptRunner.getRoomState(room)
   if state.continues == nil then
     return nil
   end
   if state.challengeComplete then
     return string.format("challenge cleared on %d continues", state.continues)
   end
-  if state.continues > cpuRun.number(bot, "continues", cpuRun.CHALLENGE_CONTINUES) then
+  if state.continues > cpuRun.getNumberArg(bot, "continues", cpuRun.CHALLENGE_CONTINUES) then
     return string.format("out of continues at stage %d of %d", state.challengeStage, #room.stages)
   end
 
@@ -145,7 +145,7 @@ end
 ---@param bot ScriptBot
 local function startLocalVersus(bot)
   for _, player in ipairs(GAME.battleRoom.players) do
-    levelPreset.hold(player, cpuRun.number(bot, "level", STANDARD_LEVEL))
+    levelPreset.hold(player, cpuRun.getNumberArg(bot, "level", STANDARD_LEVEL))
   end
   menus.readyPlayers(bot, 2, "GameBaseScene")
 end
@@ -159,9 +159,9 @@ local MODES = {
   endless = {holdsLevel = true, entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", start = readyUp},
   vs = {holdsLevel = true, entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", start = readyUp},
   training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenuScene", rematch = "CharacterSelectVsSelfScene",
-              game = menus.trainingGameScene(), start = startTraining},
+              game = menus.getTrainingGameSceneName(), start = startTraining},
   challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenuScene", rematch = "CharacterSelectChallengeScene",
-               game = "Game1pChallengeScene", start = startChallenge, over = challengeOver},
+               game = "Game1pChallengeScene", start = startChallenge, over = findChallengeEnd},
   ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2pScene", game = "GameBaseScene", start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",
@@ -175,7 +175,7 @@ local MODES = {
       end, function(state)
         return state.hasDevice == true
       end, 20, 30)
-      startPuzzleSet(bot, bot:arg("set", MISSION_SET))
+      startPuzzleSet(bot, bot:getArg("set", MISSION_SET))
     end,
   },
 }
@@ -184,20 +184,20 @@ MODES.puzzle = MODES.missions
 MODES.puzzles = MODES.missions
 
 return function(bot)
-  local modeName = bot:arg("mode", "timeattack")
+  local modeName = bot:getArg("mode", "timeattack")
   local mode = MODES[modeName]
   if not mode then
     bot:fail("no mode called " .. modeName .. " to watch a CPU in")
   end
   -- for this game only: a choice written to the config would still be seated the next time it opens
-  if not CpuProvider.setSelection(bot:arg("cpu"), false) then
-    bot:fail("no CPU named " .. bot:arg("cpu") .. " to seat")
+  if not CpuProvider.setSelection(bot:getArg("cpu"), false) then
+    bot:fail("no CPU named " .. bot:getArg("cpu") .. " to seat")
   end
-  if bot:arg("plays") and not CpuProvider.setPlays(bot:arg("plays"), false) then
-    bot:fail("the CPU cannot play as " .. bot:arg("plays") .. ", expected all or a player number")
+  if bot:getArg("plays") and not CpuProvider.setPlays(bot:getArg("plays"), false) then
+    bot:fail("the CPU cannot play as " .. bot:getArg("plays") .. ", expected all or a player number")
   end
-  if bot:arg("strength") and not CpuProvider.setDifficulty(bot:arg("strength"), false) then
-    bot:fail("no CPU difficulty called " .. bot:arg("strength"))
+  if bot:getArg("strength") and not CpuProvider.setDifficulty(bot:getArg("strength"), false) then
+    bot:fail("no CPU difficulty called " .. bot:getArg("strength"))
   end
   bot:log("watching " .. CpuProvider.selection() .. " at " .. CpuProvider.difficulty() .. " play " .. mode.setup)
 
@@ -211,24 +211,24 @@ return function(bot)
   while true do
     -- Only from the setup screen, because not every mode goes back to one. A puzzle that has been
     -- solved sets the next puzzle up itself and leaves the game sitting in PuzzleGameScene.
-    if bot:scene() == mode.setup or bot:scene() == mode.rematch then
-      mode.start(bot, bot:scene())
+    if bot:getSceneName() == mode.setup or bot:getSceneName() == mode.rematch then
+      mode.start(bot, bot:getSceneName())
     end
 
     bot:waitForScene(mode.game, menus.SCENE_FRAMES)
     matchNumber = matchNumber + 1
-    bot:log(string.format("match %d started on frame %d", matchNumber, bot:frame()))
+    bot:log(string.format("match %d started on frame %d", matchNumber, bot:getFrame()))
     if mode.holdsLevel then
       checkLevel(bot)
     end
-    if bot:arg("shot") then
-      bot:waitSeconds(tonumber(bot:arg("shot")))
-      bot:log("screenshot at " .. tostring(bot:shot("watch")))
+    if bot:getArg("shot") then
+      bot:waitSeconds(tonumber(bot:getArg("shot")))
+      bot:log("screenshot at " .. tostring(bot:takeShot("watch")))
       return
     end
     -- the check that the client ends a puzzle where the headless commands say it does
-    if bot:arg("solution") and matchNumber == 1 then
-      local scene = gameState.currentScene()
+    if bot:getArg("solution") and matchNumber == 1 then
+      local scene = gameState.getTopScene()
       local puzzle = scene and scene.getCurrentPuzzle and scene:getCurrentPuzzle()
       -- the file holds the solution compressed; the scene plays the inputs it decompresses to
       if puzzle and puzzle.solution and scene:playPuzzleSolution(InputCompression.decompressInputString2(puzzle.solution)) then
@@ -243,18 +243,18 @@ return function(bot)
     bot:waitForMatchEnd()
     -- the game over screen holds for a moment before it will take a key
     bot:waitSeconds(1.5)
-    local scene = gameState.currentScene()
-    bot:log(string.format("match %d ended on frame %d: %s", matchNumber, bot:frame(),
+    local scene = gameState.getTopScene()
+    bot:log(string.format("match %d ended on frame %d: %s", matchNumber, bot:getFrame(),
                           tostring(scene and scene.text or "no verdict")))
 
     -- a puzzle moves on to the next puzzle and everything else returns to its setup screen, so press
     -- until the game itself has left rather than assume which
-    while bot:scene() == mode.game and bot:matchEnded() do
+    while bot:getSceneName() == mode.game and bot:hasMatchEnded() do
       bot:tap("z", 30)
     end
     -- Watched again from the start: the next puzzle is set up by now, so it is left through its pause menu
     -- for the setup screen, where the start puzzle is chosen again.
-    if bot:arg("repeat") and bot:scene() == mode.game then
+    if bot:getArg("repeat") and bot:getSceneName() == mode.game then
       bot:waitForState(function(state)
         return state.matchEnded == false
       end, menus.SCENE_FRAMES)

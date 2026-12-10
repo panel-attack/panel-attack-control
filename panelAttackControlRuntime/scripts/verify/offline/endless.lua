@@ -8,19 +8,19 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
 
-  local levelBefore = bot:state().level
+  local levelBefore = bot:getState().level
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, "right", 2)
-  if bot:state().level == levelBefore then
-    bot:fail("the level did not change from " .. tostring(levelBefore) .. ": " .. bot:stateSummary())
+  if bot:getState().level == levelBefore then
+    bot:fail("the level did not change from " .. tostring(levelBefore) .. ": " .. bot:summarizeState())
   end
-  bot:shot("endless-menu")
+  bot:takeShot("endless-menu")
 
-  local replaysBefore, folderBefore = menus.replayCount(), GAME.lastReplayPath
+  local replaysBefore, folderBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
   menus.checkClockRuns(bot)
   menus.pauseAndResume(bot)
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, loc("pl_gameover"), "EndlessMenuScene")
   bot:log("game over with score " .. tostring(result.score))
   menus.checkReplaySaved(bot, replaysBefore, folderBefore)

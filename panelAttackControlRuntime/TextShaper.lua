@@ -74,7 +74,7 @@ end
 ---@param face TextShaperFace
 ---@param codepoint integer
 ---@return boolean
-local function faceHasGlyph(face, codepoint)
+local function hasGlyph(face, codepoint)
   local had = face.glyphsHad[codepoint]
   if had == nil then
     had = face.rasterizer:hasGlyphs(codepoint)
@@ -87,7 +87,7 @@ end
 ---@param face TextShaperFace
 ---@param codepoint integer
 ---@return integer
-local function unitAdvance(face, codepoint)
+local function getUnitAdvance(face, codepoint)
   local advance = face.unitAdvances[codepoint]
   if not advance then
     if face.file then
@@ -211,11 +211,11 @@ end
 ---@param codepoint integer
 ---@return boolean
 function TextShaper:hasGlyph(codepoint)
-  if faceHasGlyph(self.face, codepoint) then
+  if hasGlyph(self.face, codepoint) then
     return true
   end
   for _, fallback in ipairs(self.fallbacks) do
-    if faceHasGlyph(fallback.face, codepoint) then
+    if hasGlyph(fallback.face, codepoint) then
       return true
     end
   end
@@ -242,7 +242,7 @@ end
 ---@return number
 function TextShaper:getOwnAdvance(codepoint)
   local pixelSize = self.size * self.dpiScale
-  local pixels = unitAdvance(self.face, codepoint) * pixelSize / self.face.unitsPerEm
+  local pixels = getUnitAdvance(self.face, codepoint) * pixelSize / self.face.unitsPerEm
   return math.floor(pixels * 64 + 0.5) / 64 / self.dpiScale
 end
 
@@ -257,13 +257,13 @@ function TextShaper:getGlyphAdvance(codepoint)
   end
   if codepoint == CARRIAGE_RETURN or codepoint == NEWLINE then
     advance = 0
-  elseif codepoint == TAB and not faceHasGlyph(self.face, TAB) then
+  elseif codepoint == TAB and not hasGlyph(self.face, TAB) then
     advance = self:getGlyphAdvance(SPACE) * SPACES_PER_TAB
   else
     advance = self:getOwnAdvance(codepoint)
-    if not faceHasGlyph(self.face, codepoint) then
+    if not hasGlyph(self.face, codepoint) then
       for _, fallback in ipairs(self.fallbacks) do
-        if faceHasGlyph(fallback.face, codepoint) then
+        if hasGlyph(fallback.face, codepoint) then
           advance = fallback:getOwnAdvance(codepoint)
           break
         end

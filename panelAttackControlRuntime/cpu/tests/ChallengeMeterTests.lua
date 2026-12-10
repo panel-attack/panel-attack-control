@@ -72,7 +72,7 @@ end
 -- the snapshot of a death reads the last frames oldest first
 local function testProtectionTextShowsEachFramesCover()
   local meter = measured({toppedOut = false}, {shake_time = 2}, {active = true}, {})
-  assert(meter:protectionText() == ". K2 A0 !0", meter:protectionText())
+  assert(meter:describeProtection() == ". K2 A0 !0", meter:describeProtection())
 end
 
 testEachFrameCountsAsTheFirstCoverThatApplies()

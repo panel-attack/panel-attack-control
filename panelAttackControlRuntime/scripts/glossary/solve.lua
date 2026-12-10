@@ -32,8 +32,8 @@ local function play(puzzle, clip, steps)
   local inputs = {}
   local settled = 0
   while not match.engine:hasEnded() and #inputs < MAX_FRAMES and settled < SETTLE_FRAMES do
-    local input = driver:input(engine)
-    if driver:done() and input == KeyDataEncoding.idle then
+    local input = driver:getInput(engine)
+    if driver:isDone() and input == KeyDataEncoding.idle then
       settled = settled + 1
     else
       inputs[#inputs + 1] = input
@@ -47,16 +47,16 @@ local function play(puzzle, clip, steps)
   end
 
   local problems = driver.problems
-  if not driver:done() then
+  if not driver:isDone() then
     problems[#problems + 1] = string.format("only %d of %d steps were made", driver.next - 1, #steps)
   end
-  return table.concat(inputs), watcher.made(), problems, watcher.matches()
+  return table.concat(inputs), watcher.getGoalsMade(), problems, watcher.countMatches()
 end
 
 ---@param a string[]
 ---@param b string[]
 ---@return boolean
-local function sameGoals(a, b)
+local function areSameGoals(a, b)
   return table.concat(a, ",") == table.concat(b, ",")
 end
 
@@ -69,7 +69,7 @@ end
 ---@return string[] problems
 local function attempt(puzzle, clip, steps)
   local inputs, made, problems, matches = play(puzzle, clip, steps)
-  if clip.expect and not sameGoals(made, clip.expect) then
+  if clip.expect and not areSameGoals(made, clip.expect) then
     problems[#problems + 1] = "made " .. table.concat(made, " ") .. " where the clip expects " .. table.concat(clip.expect, " ")
   end
   -- a plain match is neither a chain nor a combo, so a demo of one says how many it makes instead
@@ -113,22 +113,22 @@ local function solveDemo(puzzle, clip)
 end
 
 return function(bot)
-  local site = bot:arg("site")
-  local only = bot:arg("term")
-  local page = glossaryData.page(bot:arg("page"))
-  local data = glossaryData.puzzleFile(site, page.name)
+  local site = bot:getArg("site")
+  local only = bot:getArg("term")
+  local page = glossaryData.getPage(bot:getArg("page"))
+  local data = glossaryData.readPuzzleFile(site, page.name)
   local solved, failed = 0, 0
 
-  for _, term in ipairs(glossaryData.terms(site, page.name)) do
+  for _, term in ipairs(glossaryData.readEntries(site, page.name)) do
     local clip = term.clip
     if clip and clip.steps and (not only or term.id == only) then
-      local puzzle = glossaryData.puzzle(data, term.id)
+      local puzzle = glossaryData.loadPuzzle(data, term.id)
       if not puzzle then
         bot:log(term.id .. ": no puzzle set named " .. term.id .. " in " .. page.puzzles)
         failed = failed + 1
       else
         local inputs, made, problems, found
-        quietLogging.quietly(function()
+        quietLogging.runQuietly(function()
           inputs, made, problems, found = solveDemo(puzzle, clip)
         end)
         if #problems == 0 then

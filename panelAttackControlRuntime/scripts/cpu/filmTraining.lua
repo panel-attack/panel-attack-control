@@ -21,7 +21,7 @@ local Match = require("common.engine.Match")
 ---Plays the game headless and returns every input pressed, and the board at the last frame.
 ---@return string[] inputs
 ---@return string board
-local function played(cpu, seed, level, pattern, frames)
+local function playHeadless(cpu, seed, level, pattern, frames)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(level), false, "controller")
@@ -48,29 +48,29 @@ end
 
 ---A client training match of the same seed and blocks, fed by recorded inputs.
 ---@return ClientMatch
-local function clientMatchFor(seed, level, pattern)
-  local player = filming.player(level)
+local function startClientMatch(seed, level, pattern)
+  local player = filming.createReplayPlayer(level)
   player:setAttackEngineSettings(pattern)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING)
   local clientMatch = ClientMatch.createFromGameMode({player}, mode, GeneratorSource(seed, true), false)
   clientMatch:start()
-  filming.dress(clientMatch)
+  filming.prepareForFilming(clientMatch)
 
   return clientMatch
 end
 
 return function(bot)
-  local cpu = bot:arg("cpu")
-  local seedIndex = cpuRun.number(bot, "seed", 0)
-  local seed = cpuRun.seed(seedIndex + 1)
-  local from, to = cpuRun.number(bot, "from", 0), cpuRun.number(bot, "to", 900)
-  local level = cpuRun.number(bot, "level", 10)
-  local pattern = cpuRun.trainingPattern(cpuRun.number(bot, "width", 6), cpuRun.number(bot, "height", 12))
+  local cpu = bot:getArg("cpu")
+  local seedIndex = cpuRun.getNumberArg(bot, "seed", 0)
+  local seed = cpuRun.getSeed(seedIndex + 1)
+  local from, to = cpuRun.getNumberArg(bot, "from", 0), cpuRun.getNumberArg(bot, "to", 900)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local pattern = cpuRun.createBasicTrainingMode(cpuRun.getNumberArg(bot, "width", 6), cpuRun.getNumberArg(bot, "height", 12))
   local directory = string.format("cpuFilm/training/%s-seed%d-%d-%d", cpu, seedIndex, from, to)
 
-  quietLogging.quietly(function()
-    local inputs, headlessBoard = played(cpu, seed, level, pattern, to)
-    local clientMatch = clientMatchFor(seed, level, pattern)
+  quietLogging.runQuietly(function()
+    local inputs, headlessBoard = playHeadless(cpu, seed, level, pattern, to)
+    local clientMatch = startClientMatch(seed, level, pattern)
     local frames = filming.record(clientMatch, table.concat(inputs), directory,
                                   {from = from, to = to, withMultibar = true, withInputs = true})
     local same = picture(clientMatch.stacks[1].engine, {converting = true, rowDigits = 2}) == headlessBoard

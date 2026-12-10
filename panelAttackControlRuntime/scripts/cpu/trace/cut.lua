@@ -14,7 +14,7 @@ local CpuSituations = require("common.tests.engine.CpuSituations")
 ---The situation a file holds: a cut's log, or Lua returning the table.
 ---@param path string
 ---@return CpuVersusSituation
-local function situationIn(path)
+local function loadSituation(path)
   local file = assert(io.open(path, "r"), "cannot open " .. path)
   local text = file:read("*a")
   file:close()
@@ -26,11 +26,11 @@ local function situationIn(path)
 end
 
 return function(bot)
-  local cpu, path, frames, boards = bot:arg("cpu"), bot:arg("file"), tonumber(bot:arg("frames", "1200")), bot:arg("boards", "") ~= ""
-  local where = tonumber(bot:arg("where", "0"))
-  local why = bot:arg("why", "") ~= ""
-  local situation = situationIn(path)
-  quietLogging.quietly(function()
+  local cpu, path, frames, boards = bot:getArg("cpu"), bot:getArg("file"), tonumber(bot:getArg("frames", "1200")), bot:getArg("boards", "") ~= ""
+  local where = tonumber(bot:getArg("where", "0"))
+  local why = bot:getArg("why", "") ~= ""
+  local situation = loadSituation(path)
+  quietLogging.runQuietly(function()
     local match, stack, opponent = CpuSituations.encodedMatch(situation)
     local player = CpuSituations.seat(cpu, match, stack, opponent, situation)
     local allowance = player.implementation and player.implementation.allowance
@@ -83,7 +83,7 @@ return function(bot)
           bot:log(string.format("PLAN at clock %d (%d frames, mode %s): %s", stack.clock, plan.left, tostring(brain.mode), plan.description))
         end
       end
-      local last = cpuWatch.lastDecision(brain)
+      local last = cpuWatch.getLastDecision(brain)
       if last and last ~= decision then
         decision = last
         bot:log(decision)

@@ -10,9 +10,9 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---@param continues integer
 ---@param what string
 local function checkProgress(bot, continues, what)
-  local state = bot:state()
+  local state = bot:getState()
   if state.challengeStage ~= 1 or state.continues ~= continues then
-    bot:fail(what .. " should leave stage 1 with " .. continues .. " continues: " .. bot:stateSummary())
+    bot:fail(what .. " should leave stage 1 with " .. continues .. " continues: " .. bot:summarizeState())
   end
 end
 
@@ -21,7 +21,7 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
 
   -- the save keeps the last difficulty played, which may already be the top one
-  local difficulty = challengeRuns.pickedDifficulty()
+  local difficulty = challengeRuns.getPickedDifficulty()
   local step = difficulty < ChallengeMode.numDifficulties and 1 or -1
   challengeRuns.pickDifficulty(bot, difficulty + step)
   challengeRuns.startNewRun(bot)
@@ -31,11 +31,11 @@ return function(bot)
   end
   menus.claimDevices(bot, {"z"})
   checkProgress(bot, 0, "starting the challenge")
-  bot:shot("challenge-select")
+  bot:takeShot("challenge-select")
 
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
   bot:log("stage 1 result: " .. tostring(result.resultText))
   checkProgress(bot, 1, "losing stage 1")

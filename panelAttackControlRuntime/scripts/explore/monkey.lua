@@ -9,6 +9,7 @@
 --- @arg minutes  how long to explore, in minutes of 60hz frames, 10 if left out
 --- @arg stuckSeconds  how long a screen may take no input before the run fails, 30 if left out
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local logger = require("common.lib.logger")
 local TcpClient = require("client.src.network.TcpClient")
 
@@ -41,19 +42,11 @@ local BACK_OUT_INTERVAL = 30
 -- leave, so one puzzle set or one menu does not take the whole run
 local SCENE_BUDGET_FRAMES = 90 * FRAMES_PER_SECOND
 
--- The scene on top of the navigation stack
----@return table?
-local function topScene()
-  local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes
-
-  return scenes and scenes[#scenes]
-end
-
 -- The entries of the menu that takes input, and that menu
 ---@return table[]? entries
 ---@return table? menu
-local function menuEntries()
-  local menu = ScriptRunner.activeMenu(topScene())
+local function getMenuEntries()
+  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
   if not menu or not menu.selectedIndex then
     return nil, menu
   end
@@ -104,12 +97,12 @@ end
 -- value, and the whole state summary, which carries the match clock, the cursors and the overlay
 ---@param bot ScriptBot
 ---@return string
-local function screenFingerprint(bot)
+local function getScreenFingerprint(bot)
   local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes or {}
-  local _, menu = menuEntries()
+  local _, menu = getMenuEntries()
 
   return table.concat({tostring(#scenes), tostring(menu), tostring(menu and menu.selectedIndex),
-                       tostring(bot:selectedText()), tostring(bot:entryValue()), bot:stateSummary()}, "|")
+                       tostring(bot:getSelectedEntryLabel()), tostring(bot:getSelectedEntryValue()), bot:summarizeState()}, "|")
 end
 
 -- Replaces what would reach outside the game while the bot explores, and returns how to put each back. A blocked call is
@@ -153,7 +146,7 @@ end
 ---@return fun() restore
 local function catchLoggedProblems(caught, frame)
   local warn, error = logger.warn, logger.error
-  local function catching(level, original)
+  local function wrapToCatch(level, original)
     return function(message)
       if caught.message == nil then
         caught.message = level .. ": " .. tostring(message)
@@ -162,8 +155,8 @@ local function catchLoggedProblems(caught, frame)
       return original(message)
     end
   end
-  logger.warn = catching("WARN", warn)
-  logger.error = catching("ERROR", error)
+  logger.warn = wrapToCatch("WARN", warn)
+  logger.error = wrapToCatch("ERROR", error)
 
   return function()
     logger.warn, logger.error = warn, error
@@ -171,9 +164,9 @@ local function catchLoggedProblems(caught, frame)
 end
 
 return function(bot)
-  local seed = tonumber(bot:arg("seed", "1"))
-  local minutes = tonumber(bot:arg("minutes", "10"))
-  local stuckSeconds = tonumber(bot:arg("stuckSeconds", "30"))
+  local seed = tonumber(bot:getArg("seed", "1"))
+  local minutes = tonumber(bot:getArg("minutes", "10"))
+  local stuckSeconds = tonumber(bot:getArg("stuckSeconds", "30"))
   if not seed or not minutes or not stuckSeconds then
     bot:fail("seed, minutes and stuckSeconds must be numbers")
     return
@@ -187,7 +180,7 @@ return function(bot)
   math.randomseed(seed)
   love.math.setRandomSeed(seed)
 
-  local inputsPath = bot:resultsPath("inputs.log")
+  local inputsPath = bot:getResultsPath("inputs.log")
   local inputs = inputsPath and io.open(inputsPath, "w")
   if inputs then
     inputs:setvbuf("line")
@@ -196,13 +189,13 @@ return function(bot)
   end
   local function note(message)
     if inputs then
-      inputs:write(string.format("%d\t%s\t%s\n", bot:frame(), tostring(bot:scene()), message))
+      inputs:write(string.format("%d\t%s\t%s\n", bot:getFrame(), tostring(bot:getSceneName()), message))
     end
   end
 
   local caught = {}
   local restoreLogger = catchLoggedProblems(caught, function()
-    return bot:frame()
+    return bot:getFrame()
   end)
   local restoreOutside = blockOutsideEffects(note)
   local function restore()
@@ -215,18 +208,18 @@ return function(bot)
   end
 
   local framesInScene, scenesInOrder = {}, {}
-  local lastFingerprint, lastChangeFrame, lastCountedFrame = nil, bot:frame(), bot:frame()
+  local lastFingerprint, lastChangeFrame, lastCountedFrame = nil, bot:getFrame(), bot:getFrame()
   local backOutPresses = 0
 
   -- Counts the frames since the last look against the scene now on top
   local function countSceneFrames()
-    local scene = tostring(bot:scene())
+    local scene = tostring(bot:getSceneName())
     if not framesInScene[scene] then
       framesInScene[scene] = 0
       scenesInOrder[#scenesInOrder + 1] = scene
     end
-    framesInScene[scene] = framesInScene[scene] + bot:frame() - lastCountedFrame
-    lastCountedFrame = bot:frame()
+    framesInScene[scene] = framesInScene[scene] + bot:getFrame() - lastCountedFrame
+    lastCountedFrame = bot:getFrame()
   end
 
   local function press(key, holdFrames, waitFrames)
@@ -235,7 +228,7 @@ return function(bot)
     bot:wait(waitFrames)
   end
 
-  local function sceneSummary()
+  local function summarizeScenes()
     local parts = {}
     for _, scene in ipairs(scenesInOrder) do
       parts[#parts + 1] = string.format("%s %.0fs", scene, framesInScene[scene] / FRAMES_PER_SECOND)
@@ -247,8 +240,8 @@ return function(bot)
   local function failWith(reason)
     countSceneFrames()
     note("FAILED " .. reason)
-    bot:shot("failure")
-    bot:log("seed " .. seed .. " visited: " .. sceneSummary())
+    bot:takeShot("failure")
+    bot:log("seed " .. seed .. " visited: " .. summarizeScenes())
     restore()
     bot:fail(reason)
   end
@@ -259,7 +252,7 @@ return function(bot)
     local direction = target < menu.selectedIndex and "up" or "down"
     local turned = false
     for _ = 1, #entries do
-      if menu.selectedIndex == target or ScriptRunner.activeMenu(topScene()) ~= menu then
+      if menu.selectedIndex == target or ScriptRunner.getActiveMenu(gameState.getTopScene()) ~= menu then
         break
       end
       local before = menu.selectedIndex
@@ -269,11 +262,11 @@ return function(bot)
         direction, turned = direction == "up" and "down" or "up", true
       end
     end
-    return ScriptRunner.activeMenu(topScene()) == menu and not isAvoided(bot:selectedText())
+    return ScriptRunner.getActiveMenu(gameState.getTopScene()) == menu and not isAvoided(bot:getSelectedEntryLabel())
   end
 
   local function useMenu(entries, menu, target)
-    if isAvoided(ScriptRunner.entryLabel(entries[target])) then
+    if isAvoided(ScriptRunner.getEntryLabel(entries[target])) then
       press("x", 2, 20)
       return
     end
@@ -281,7 +274,7 @@ return function(bot)
       return
     end
     local roll = rng:random()
-    if bot:entryValue() ~= nil and roll < 0.5 then
+    if bot:getSelectedEntryValue() ~= nil and roll < 0.5 then
       local key = rng:random() < 0.5 and "left" or "right"
       for _ = 1, rng:random(1, 4) do
         press(key, 2, 8)
@@ -302,7 +295,7 @@ return function(bot)
     elseif state.matchClock ~= nil and not state.matchPaused then
       press(pickKey(rng, MATCH_KEYS), rng:random(1, 6), rng:random(0, 6))
     else
-      local entries, menu = menuEntries()
+      local entries, menu = getMenuEntries()
       if entries and menu and rng:random() < 0.85 then
         useMenu(entries, menu, rng:random(1, #entries))
       else
@@ -315,10 +308,10 @@ return function(bot)
   -- Tries to leave the scene: a menu's last entry is its back, leave or abort, and escape leaves or pauses everything else.
   -- A menu whose last entry is one the run avoids, such as the main menu's quit, is explored instead.
   local function leave(state)
-    local entries, menu = menuEntries()
+    local entries, menu = getMenuEntries()
     if not (entries and menu) then
       press("escape", 2, 20)
-    elseif isAvoided(ScriptRunner.entryLabel(entries[#entries])) then
+    elseif isAvoided(ScriptRunner.getEntryLabel(entries[#entries])) then
       explore(state)
     elseif highlight(entries, menu, #entries) then
       press("return", 2, 20)
@@ -330,35 +323,35 @@ return function(bot)
   bot:log(string.format("exploring with seed %d for %s minutes, stuck after %ss", seed, tostring(minutes),
                         tostring(stuckSeconds)))
   local function exploreUntilTheEnd()
-    while bot:frame() < endFrame do
+    while bot:getFrame() < endFrame do
       if caught.message then
         failWith(string.format("the game logged %s (frame %d)", caught.message, caught.frame))
         return
       end
-      local stepStartFrame = bot:frame()
-      local fingerprint = screenFingerprint(bot)
+      local stepStartFrame = bot:getFrame()
+      local fingerprint = getScreenFingerprint(bot)
       if fingerprint ~= lastFingerprint then
-        lastFingerprint, lastChangeFrame, backOutPresses = fingerprint, bot:frame(), 0
+        lastFingerprint, lastChangeFrame, backOutPresses = fingerprint, bot:getFrame(), 0
       end
       countSceneFrames()
-      local overstayed = framesInScene[tostring(bot:scene())] > SCENE_BUDGET_FRAMES
-      local unchanged = bot:frame() - lastChangeFrame
+      local overstayed = framesInScene[tostring(bot:getSceneName())] > SCENE_BUDGET_FRAMES
+      local unchanged = bot:getFrame() - lastChangeFrame
       if unchanged > stuckFrames then
-        failWith(string.format("%s took no input for %ds: %s", tostring(bot:scene()), stuckSeconds, bot:stateSummary()))
+        failWith(string.format("%s took no input for %ds: %s", tostring(bot:getSceneName()), stuckSeconds, bot:summarizeState()))
         return
       end
       if unchanged > backOutFrames then
         backOutPresses = backOutPresses + 1
         press(BACK_KEYS[(backOutPresses - 1) % #BACK_KEYS + 1], 2, BACK_OUT_INTERVAL)
-      elseif bot:scene() == nil then
+      elseif bot:getSceneName() == nil then
         bot:wait(10)
       elseif overstayed then
-        leave(bot:state())
+        leave(bot:getState())
       else
-        explore(bot:state())
+        explore(bot:getState())
       end
       -- the script runs inside the game's frame, so a step that pressed nothing would spin forever and freeze the game
-      if bot:frame() == stepStartFrame then
+      if bot:getFrame() == stepStartFrame then
         bot:wait(1)
       end
     end
@@ -372,7 +365,7 @@ return function(bot)
   end
 
   countSceneFrames()
-  bot:log("seed " .. seed .. " visited: " .. sceneSummary())
+  bot:log("seed " .. seed .. " visited: " .. summarizeScenes())
   restore()
   bot:quit()
 end

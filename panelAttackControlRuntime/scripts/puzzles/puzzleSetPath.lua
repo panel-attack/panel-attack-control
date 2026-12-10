@@ -19,7 +19,7 @@ local puzzleSetPath = {}
 ---@param name string the setName to look for
 ---@param indices integer[]? the path already walked, empty when starting from the root
 ---@return integer[]? indices nil when no set under this one carries that name
-function puzzleSetPath.indicesOf(set, name, indices)
+function puzzleSetPath.findSetIndices(set, name, indices)
   indices = indices or {}
 
   for index, child in ipairs(set.puzzleSets or {}) do
@@ -29,7 +29,7 @@ function puzzleSetPath.indicesOf(set, name, indices)
       return path
     end
 
-    local found = puzzleSetPath.indicesOf(child, name, path)
+    local found = puzzleSetPath.findSetIndices(child, name, path)
     if found then
       return found
     end

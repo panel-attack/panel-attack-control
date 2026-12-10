@@ -88,7 +88,7 @@ end
 
 ---Every puzzle of the game's mission set, in the order the game presents them.
 ---@return Mission[]
-function HeadlessMission.all()
+function HeadlessMission.loadGameMissions()
   missionSet = missionSet or loadMissionSet()
   local missions = {}
   collect(missionSet, "", missions)
@@ -101,7 +101,7 @@ end
 ---@param stack table
 ---@param puzzle Puzzle
 ---@return integer rows
-local function rowsRevealed(stack, puzzle)
+local function countRowsRevealed(stack, puzzle)
   local given = 0
   if puzzle.garbageBuffer then
     given = #puzzle.garbageBuffer
@@ -117,7 +117,7 @@ end
 ---@param stack table
 ---@return integer garbage
 ---@return integer panels
-local function remainderOf(stack)
+local function countGarbageAndPanelsLeft(stack)
   local garbage, panels = 0, 0
   for row = 1, stack.height do
     for col = 1, stack.width do
@@ -162,21 +162,21 @@ function HeadlessMission.attempt(puzzle, makeDriver, maxFrames, options)
       -- a puzzle stack that never went game over ended by fulfilling its win condition, which is
       -- the same test the puzzle scene applies when it decides whether to advance to the next one
       local solved = not match.aborted and stack.game_over_clock <= 0
-      local garbage, panels = remainderOf(stack)
+      local garbage, panels = countGarbageAndPanelsLeft(stack)
       local reason = "solved"
       if not solved then
         reason = "failed"
       end
 
       return {solved = solved, frames = stack.clock, reason = reason, garbageLeft = garbage, panelsLeft = panels,
-              rowsRevealed = rowsRevealed(stack, puzzle)}
+              rowsRevealed = countRowsRevealed(stack, puzzle)}
     end
   end
 
-  local garbage, panels = remainderOf(stack)
+  local garbage, panels = countGarbageAndPanelsLeft(stack)
 
   return {solved = false, frames = stack.clock, reason = "timeout", garbageLeft = garbage,
-          panelsLeft = panels, rowsRevealed = rowsRevealed(stack, puzzle)}
+          panelsLeft = panels, rowsRevealed = countRowsRevealed(stack, puzzle)}
 end
 
 ---Presses back the input string a person solved this puzzle with.
@@ -189,7 +189,7 @@ end
 ---@param puzzle Puzzle
 ---@param stack table
 ---@return table computerPlayer
-function HeadlessMission.solutionPlayer(puzzle, stack)
+function HeadlessMission.newSolutionPlayer(puzzle, stack)
   local inputs = InputCompression.decompressInputString2(puzzle.solution or "")
   local frame = 0
 
@@ -221,7 +221,7 @@ end
 ---@param match Match the match being played
 ---@param stack table the stack it will play
 ---@return table computerPlayer
-function HeadlessMission.playerFor(name, match, stack)
+function HeadlessMission.loadPlayer(name, match, stack)
   local player = ComputerPlayer.load(name, stack, match)
   HeadlessMission.lastThinkBudget = player.thinkBudget
 
@@ -241,7 +241,7 @@ end
 ---@param maxFrames integer?
 ---@param onAttempt fun(mission: Mission, attempt: MissionAttempt)? called as each puzzle finishes
 ---@return MissionScore
-function HeadlessMission.score(missions, driverFor, maxFrames, onAttempt)
+function HeadlessMission.playMissions(missions, driverFor, maxFrames, onAttempt)
   local score = {solved = 0, attempted = 0, bySet = {}, byTier = {}, failures = {}}
 
   local function count(tally, key, solved)

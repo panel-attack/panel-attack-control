@@ -44,11 +44,11 @@ end
 ---A client match holding the puzzle, with a stack that can be drawn.
 ---@param puzzle Puzzle
 ---@return ClientMatch
-local function clientMatchFor(puzzle)
-  local player = filming.player(PUZZLE_LEVEL)
+local function startClientMatch(puzzle)
+  local player = filming.createReplayPlayer(PUZZLE_LEVEL)
   local clientMatch = ClientMatch.createFromGameMode({player}, puzzle:toGameMode(), puzzle:toPanelSource(false), false)
   clientMatch:start()
-  filming.dress(clientMatch)
+  filming.prepareForFilming(clientMatch)
 
   return clientMatch
 end
@@ -65,7 +65,7 @@ end
 ---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@return integer frames
 function puzzleCapture.film(puzzle, inputs, directory, withMultibar)
-  return filming.record(clientMatchFor(puzzle), inputs .. string.rep("A", TAIL_FRAMES), directory,
+  return filming.record(startClientMatch(puzzle), inputs .. string.rep("A", TAIL_FRAMES), directory,
                         {withMultibar = withMultibar, withInputs = withMultibar and filming.canShowInputsLeft()})
 end
 
@@ -79,7 +79,7 @@ local function capturePuzzle(puzzle, directory)
   for _, name in ipairs(love.filesystem.getDirectoryItems(directory)) do
     love.filesystem.remove(directory .. "/" .. name)
   end
-  local clientMatch = clientMatchFor(puzzle)
+  local clientMatch = startClientMatch(puzzle)
   local stack = clientMatch.stacks[1]
   stack.drawFrame = function() end
   stack.drawWall = function() end
@@ -124,7 +124,7 @@ function puzzleCapture.run(fragment, onePerSet)
       and not (onePerSet and seen[name])
     if wanted then
       seen[name] = true
-      local directory = "capture/" .. puzzlePaths.puzzlePath(entry.setPath, entry.ordinal)
+      local directory = "capture/" .. puzzlePaths.getPuzzlePath(entry.setPath, entry.ordinal)
       local ok, frames = pcall(capturePuzzle, entry.puzzle, directory)
       captured[#captured + 1] = {set = name, index = index, directory = directory,
                                  frames = ok and frames or 0, error = not ok and tostring(frames) or nil}

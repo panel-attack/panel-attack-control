@@ -25,11 +25,11 @@ local MATCH_SETTLE_FRAMES = 240
 local MATCH_SEED = 1
 
 -- Leaves the screen with player 1's back key, or escape where that does nothing, until the main menu is back on Home
-local function backToMainMenu(bot)
+local function goBackToMainMenu(bot)
   for attempt = 1, 6 do
-    if bot:scene() == "MainMenuScene" then
+    if bot:getSceneName() == "MainMenuScene" then
       if menus.isMainMenuNested() then
-        menus.backToHome(bot)
+        menus.goBackToHome(bot)
       end
       return
     end
@@ -53,20 +53,20 @@ end
 local function photographDebugSwitches(bot, settle)
   menus.openOptionsPage(bot, "op_debug")
   bot:wait(settle)
-  bot:shot("11a-DebugSwitchesOff")
+  bot:takeShot("11a-DebugSwitchesOff")
   menus.chooseEntry(bot, "Show Debug Servers")
   bot:wait(settle)
-  bot:shot("11b-DebugSwitchesOn")
+  bot:takeShot("11b-DebugSwitchesOn")
   bot:tap("z", 20)
-  backToMainMenu(bot)
+  goBackToMainMenu(bot)
 end
 
 return function(bot)
-  local settle = tonumber(bot:arg("settle", "45"))
+  local settle = tonumber(bot:getArg("settle", "45"))
   menus.toMainMenu(bot)
   fixSelections(bot)
   bot:wait(settle)
-  bot:shot("00-MainMenuScene")
+  bot:takeShot("00-MainMenuScene")
 
   for index, screen in ipairs(SCREENS) do
     local entry, scene, settingsPage = screen[1], screen[2], screen[3]
@@ -80,17 +80,17 @@ return function(bot)
     else
       menus.openMainMenuEntry(bot, entry, scene)
     end
-    if bot:state().overlayActive and nestedLocalVs then
+    if bot:getState().overlayActive and nestedLocalVs then
       menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
-    elseif bot:state().overlayActive then
+    elseif bot:getState().overlayActive then
       menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
     end
     bot:wait(settle)
-    bot:shot(string.format("%02d-%s", index, isSettingsPage and settingsPage or bot:scene()))
+    bot:takeShot(string.format("%02d-%s", index, isSettingsPage and settingsPage or bot:getSceneName()))
     if nestedLocalVs then
       menus.leaveSetup(bot, "CharacterSelect2pScene")
     end
-    backToMainMenu(bot)
+    goBackToMainMenu(bot)
   end
 
   photographDebugSwitches(bot, settle)
@@ -100,10 +100,10 @@ return function(bot)
   math.randomseed(MATCH_SEED)
   love.math.setRandomSeed(MATCH_SEED)
   if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
-    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:stateSummary())
+    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:summarizeState())
   end
   bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
   bot:wait(MATCH_SETTLE_FRAMES)
-  bot:shot(string.format("%02d-VsSelfGameScene", #SCREENS + 1))
+  bot:takeShot(string.format("%02d-VsSelfGameScene", #SCREENS + 1))
   bot:quit()
 end

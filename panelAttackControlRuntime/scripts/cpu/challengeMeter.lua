@@ -28,7 +28,7 @@ local LETTERS = {stop = "S", shake = "K", active = "A", swap = "W", none = "!"}
 ---@param stack table
 ---@return string by one of COVERS
 ---@return integer cover pre-stop and stop together, or shake, whichever is longer
-local function coverOf(stack)
+local function getCover(stack)
   local cover = math.max(stack.pre_stop_time + stack.stop_time, stack.shake_time)
   if stack.stop_time > 0 then
     return "stop", cover
@@ -47,7 +47,7 @@ end
 ---out, are not stock.
 ---@param stack table
 ---@return integer
-local function panelStock(stack)
+local function countPanelStock(stack)
   local stock = 0
   for row = 1, stack.height do
     for col = 1, stack.width do
@@ -123,12 +123,12 @@ end
 function challengeMeter:measure()
   local stack = self.stack
   self.frames = self.frames + 1
-  local stock = panelStock(stack)
+  local stock = countPanelStock(stack)
   self.stockMin, self.stockSum = math.min(self.stockMin, stock), self.stockSum + stock
 
   local by, cover
   if stack:isToppedOut() then
-    by, cover = coverOf(stack)
+    by, cover = getCover(stack)
     self.toppedOut = self.toppedOut + 1
     self.by[by] = self.by[by] + 1
     if cover > 0 then
@@ -159,7 +159,7 @@ end
 ---The last frames as one token each, oldest first: what held the stack up and the cover it had, or a dot for a
 ---frame it was not topped out.
 ---@return string
-function challengeMeter:protectionText()
+function challengeMeter:describeProtection()
   local tokens = {}
   for index, frame in ipairs(self.history) do
     tokens[index] = frame.by and (LETTERS[frame.by] .. frame.cover) or "."
@@ -173,7 +173,7 @@ end
 ---@return table
 function challengeMeter:report(died)
   local stack, health = self.stack, self.challenger.healthEngine
-  local stock = panelStock(stack)
+  local stock = countPanelStock(stack)
   local report = {
     toppedOut = self.toppedOut,
     by = self.by,
@@ -191,7 +191,7 @@ function challengeMeter:report(died)
     challengerLeft = health.framesToppedOutToLose,
   }
   if died then
-    report.death = {frame = self.frames, clock = stack.clock, protection = self:protectionText(), stock = stock,
+    report.death = {frame = self.frames, clock = stack.clock, protection = self:describeProtection(), stock = stock,
                     incoming = stack.incomingGarbage:len(), board = picture(stack)}
   end
 

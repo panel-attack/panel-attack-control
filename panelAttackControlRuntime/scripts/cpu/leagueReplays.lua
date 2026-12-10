@@ -16,7 +16,7 @@ local REPLAY_NAME = "^v%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-%d+%-(.-)%-L%d+%-(.-)%-L%d+
 
 ---@param text string NAME=FOLDER separated by commas
 ---@return table<string, string>
-local function folders(text)
+local function parseFolders(text)
   local byName = {}
   for pair in string.gmatch(text, "[^,]+") do
     local name, folder = string.match(pair, "^([^=]+)=(.+)$")
@@ -28,7 +28,7 @@ end
 
 ---@param dir string
 ---@return string[] the replay file names, oldest first
-local function replaysIn(dir)
+local function listReplays(dir)
   local names = {}
   local listing = io.popen('ls "' .. dir .. '"')
   for name in listing:lines() do
@@ -44,7 +44,7 @@ end
 
 ---@param path string
 ---@return integer seed
-local function seedOf(path)
+local function readSeed(path)
   local file = assert(io.open(path, "r"))
   local replay = json.decode(file:read("*a"))
   file:close()
@@ -53,20 +53,20 @@ local function seedOf(path)
 end
 
 return function(bot)
-  local dir = bot:arg("dir")
-  local byName = folders(bot:arg("as"))
-  local repeats = cpuRun.number(bot, "repeats", 3)
-  local maxFrames = cpuRun.number(bot, "frames", 36000)
-  local level = cpuRun.number(bot, "level", 10)
+  local dir = bot:getArg("dir")
+  local byName = parseFolders(bot:getArg("as"))
+  local repeats = cpuRun.getNumberArg(bot, "repeats", 3)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 36000)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local agreed, played = 0, 0
     local offlineWins = {}
-    for _, name in ipairs(replaysIn(dir)) do
+    for _, name in ipairs(listReplays(dir)) do
       local leftName, rightName, winnerSide = string.match(name, REPLAY_NAME)
       local left, right = byName[leftName], byName[rightName]
       assert(left and right, "no CPU folder given for " .. tostring(leftName) .. " or " .. tostring(rightName))
-      local seed = seedOf(dir .. "/" .. name)
+      local seed = readSeed(dir .. "/" .. name)
       local leagueWinner = winnerSide == "1" and left or right
       local results = {}
       for _ = 1, repeats do

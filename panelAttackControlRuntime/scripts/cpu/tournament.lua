@@ -15,25 +15,25 @@ local stackStyle = require("tools.panelAttackControlRuntime.scripts.cpu.stackSty
 local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.HeadlessMatch")
 
 return function(bot)
-  local challenger = bot:arg("cpu")
-  local champion = bot:arg("opponent")
-  local seedCount = cpuRun.number(bot, "seeds", 5)
-  local maxFrames = cpuRun.number(bot, "frames", 7200)
-  local startIndex = cpuRun.number(bot, "start", 0)
-  local level = cpuRun.number(bot, "level", 10)
-  local stacksPath = bot:arg("stacks")
-  cpuRun.switches(bot)
+  local challenger = bot:getArg("cpu")
+  local champion = bot:getArg("opponent")
+  local seedCount = cpuRun.getNumberArg(bot, "seeds", 5)
+  local maxFrames = cpuRun.getNumberArg(bot, "frames", 7200)
+  local startIndex = cpuRun.getNumberArg(bot, "start", 0)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
+  local stacksPath = bot:getArg("stacks")
+  cpuRun.applySwitches(bot)
 
   bot:log(string.format("%s vs %s from common/engine/computerPlayers at level %d", challenger, champion, level))
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local wins, losses, draws = 0, 0, 0
     local started = love.timer.getTime()
     local out = stacksPath and assert(io.open(stacksPath, "w"))
     local rows, frames = {0, 0}, {0, 0}
 
     for offset = 1, seedCount do
-      local seed = cpuRun.seed(startIndex + offset)
+      local seed = cpuRun.getSeed(startIndex + offset)
       local tallies = out and {stackStyle.newTally(), stackStyle.newTally()}
       local onFrame = tallies and function(match)
         for side, stack in ipairs(match.stacks) do
@@ -55,8 +55,8 @@ return function(bot)
       bot:log(string.format("seed %d: challenger %s", seed, result))
       if tallies then
         local game = string.format("%d:%s-vs-%s:%s", seed, challenger, champion, result)
-        out:write(stackStyle.line(tallies[1], game, challenger) .. "\n")
-        out:write(stackStyle.line(tallies[2], game, champion) .. "\n")
+        out:write(stackStyle.formatLine(tallies[1], game, challenger) .. "\n")
+        out:write(stackStyle.formatLine(tallies[2], game, champion) .. "\n")
         out:flush()
         for side = 1, 2 do
           rows[side], frames[side] = rows[side] + tallies[side].rows, frames[side] + tallies[side].frames

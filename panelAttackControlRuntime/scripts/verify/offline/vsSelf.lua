@@ -8,11 +8,11 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {"z"})
 
-  local levelBefore = bot:state().level
+  local levelBefore = bot:getState().level
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, "left", 1)
-  if bot:state().level == levelBefore then
-    bot:fail("the level did not change from " .. tostring(levelBefore) .. ": " .. bot:stateSummary())
+  if bot:getState().level == levelBefore then
+    bot:fail("the level did not change from " .. tostring(levelBefore) .. ": " .. bot:summarizeState())
   end
 
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
@@ -20,10 +20,10 @@ return function(bot)
   menus.abortMatch(bot, "CharacterSelectVsSelfScene")
   bot:log("aborted the first match from the pause menu")
 
-  local replaysBefore, folderBefore = menus.replayCount(), GAME.lastReplayPath
+  local replaysBefore, folderBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
-  menus.topOut(bot, {"c"})
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, loc("pl_gameover"), "CharacterSelectVsSelfScene")
   menus.checkReplaySaved(bot, replaysBefore, folderBefore)
 

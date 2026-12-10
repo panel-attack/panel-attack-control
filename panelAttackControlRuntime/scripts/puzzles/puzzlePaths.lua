@@ -12,7 +12,7 @@ local puzzlePaths = {}
 ---One path segment: lowercase, spaces and punctuation folded to single hyphens.
 ---@param name string
 ---@return string
-function puzzlePaths.slug(name)
+function puzzlePaths.toSlug(name)
   local out = name:lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
   return out
 end
@@ -35,7 +35,7 @@ function puzzlePaths.setPath(path)
         piece = trimmed
       end
     end
-    parts[#parts + 1] = puzzlePaths.slug(piece)
+    parts[#parts + 1] = puzzlePaths.toSlug(piece)
   end
   return table.concat(parts, "/")
 end
@@ -65,7 +65,7 @@ end
 ---@param setPath string
 ---@param ordinal integer
 ---@return string
-function puzzlePaths.puzzlePath(setPath, ordinal)
+function puzzlePaths.getPuzzlePath(setPath, ordinal)
   return string.format("%s/%02d", setPath, ordinal)
 end
 

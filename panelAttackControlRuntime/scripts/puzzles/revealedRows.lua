@@ -8,8 +8,8 @@ local PuzzleSource = require("common.engine.PuzzleSource")
 
 return function(bot)
   local collected
-  quietLogging.quietly(function()
-    collected = solutionReplay.bundledPuzzles()
+  quietLogging.runQuietly(function()
+    collected = solutionReplay.loadBundledPuzzles()
   end)
 
   local revealed = 0
@@ -24,7 +24,7 @@ return function(bot)
     if entry.puzzle.puzzleType == "clear" and entry.puzzle.solution then
       revealed = 0
       local frame
-      quietLogging.quietly(function()
+      quietLogging.runQuietly(function()
         local _
         _, frame = solutionReplay.play(entry.puzzle, InputCompression.decompressInputString2(entry.puzzle.solution))
       end)

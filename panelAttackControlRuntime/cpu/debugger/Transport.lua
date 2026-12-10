@@ -66,8 +66,8 @@ local Scrubber = class(
 -- The frame under a canvas x coordinate
 ---@param x number
 ---@return integer
-function Scrubber:frameAt(x)
-  local total = self.transport:totalFrames()
+function Scrubber:getFrameAt(x)
+  local total = self.transport:getTotalFrames()
   local fraction = math.max(0, math.min(1, (x - self.x) / self.width))
   return math.floor(fraction * total + 0.5)
 end
@@ -76,7 +76,7 @@ end
 function Scrubber:seekTo(x)
   local timeline = self.transport.timeline
   if timeline then
-    timeline:seek(self:frameAt(x))
+    timeline:seek(self:getFrameAt(x))
   end
 end
 
@@ -113,12 +113,12 @@ end
 function Scrubber:draw()
   GraphicsUtil.drawRectangle("fill", self.x, self.y, self.width, self.height, 0.2, 0.2, 0.25, 1)
   local timeline = self.transport.timeline
-  local total = self.transport:totalFrames()
+  local total = self.transport:getTotalFrames()
   if not timeline or total <= 0 then
     GraphicsUtil.setColor(1, 1, 1, 1)
     return
   end
-  local recorded = timeline:lastFrame() / total
+  local recorded = timeline:getLastFrame() / total
   GraphicsUtil.drawRectangle("fill", self.x, self.y, self.width * recorded, self.height, 0.35, 0.45, 0.6, 1)
   for _, track in ipairs(timeline.tracks) do
     if track.result and track.result.frame then
@@ -200,13 +200,13 @@ function Transport:addControls()
   local x = PADDING
   local y = PADDING
   local buttons = {
-    {"|<", function() self:keyAction("home") end},
-    {"<<", function() self:keyAction("[") end},
-    {"<", function() self:keyAction("left") end},
-    {"play", function() self:keyAction("space") end, 56},
-    {">", function() self:keyAction("right") end},
-    {">>", function() self:keyAction("]") end},
-    {">|", function() self:keyAction("end") end},
+    {"|<", function() self:performKeyAction("home") end},
+    {"<<", function() self:performKeyAction("[") end},
+    {"<", function() self:performKeyAction("left") end},
+    {"play", function() self:performKeyAction("space") end, 56},
+    {">", function() self:performKeyAction("right") end},
+    {">>", function() self:performKeyAction("]") end},
+    {">|", function() self:performKeyAction("end") end},
   }
   for _, spec in ipairs(buttons) do
     local button = self:addButton(spec[1], x, y, spec[2], spec[3] or 30)
@@ -259,12 +259,12 @@ end
 
 -- The length the scrubber spans: the longest finished track, or what has been recorded so far
 ---@return integer
-function Transport:totalFrames()
+function Transport:getTotalFrames()
   local timeline = self.timeline
   if not timeline then
     return 0
   end
-  local total = timeline:lastFrame()
+  local total = timeline:getLastFrame()
   for _, track in ipairs(timeline.tracks) do
     total = math.max(total, track.frameCount or 0)
   end
@@ -275,7 +275,7 @@ end
 ---@param speed number
 ---@param direction integer 1 faster, -1 slower
 ---@return number
-function Transport.nextSpeed(speed, direction)
+function Transport.getNextSpeed(speed, direction)
   if direction > 0 then
     for _, candidate in ipairs(SPEEDS) do
       if candidate > speed then
@@ -302,7 +302,7 @@ end
 ---@param key string
 ---@param shift boolean?
 ---@return boolean used
-function Transport:keyAction(key, shift)
+function Transport:performKeyAction(key, shift)
   local timeline = self.timeline
   if not timeline then
     return false
@@ -319,13 +319,13 @@ function Transport:keyAction(key, shift)
   elseif key == "right" then
     timeline:step(step)
   elseif key == "[" then
-    timeline:setSpeed(Transport.nextSpeed(timeline.speed, -1))
+    timeline:setSpeed(Transport.getNextSpeed(timeline.speed, -1))
   elseif key == "]" then
-    timeline:setSpeed(Transport.nextSpeed(timeline.speed, 1))
+    timeline:setSpeed(Transport.getNextSpeed(timeline.speed, 1))
   elseif key == "home" then
     timeline:seek(0)
   elseif key == "end" then
-    timeline:seek(timeline:lastFrame())
+    timeline:seek(timeline:getLastFrame())
   else
     return false
   end
@@ -340,17 +340,17 @@ function Transport:handleKey(key, shift)
   if shift == nil then
     shift = shiftHeld()
   end
-  return self:keyAction(key, shift)
+  return self:performKeyAction(key, shift)
 end
 
 ---@return string
-function Transport:readout()
+function Transport:getReadout()
   local timeline = self.timeline
   if not timeline then
     return "nothing open"
   end
-  local total = self:totalFrames()
-  local recorded = timeline:lastFrame()
+  local total = self:getTotalFrames()
+  local recorded = timeline:getLastFrame()
   local text = string.format("frame %d / %d   speed %gx", timeline.frame, total, timeline.speed)
   if recorded < total then
     text = text .. string.format("   recorded to %d", recorded)
@@ -406,7 +406,7 @@ function Transport:draw()
     drawButton(button)
   end
   self.scrubber:draw()
-  GraphicsUtil.print(self:readout(), self.x + self.readoutX, self.y + PADDING + 4)
+  GraphicsUtil.print(self:getReadout(), self.x + self.readoutX, self.y + PADDING + 4)
   if self.status then
     local limit = self.width - self.statusX - PADDING
     GraphicsUtil.printf(self.status, self.x + self.statusX, self.y + self.statusY, limit, "left", STATUS_COLOR)

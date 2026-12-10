@@ -11,7 +11,7 @@ local SPARE_KEY = "p"
 -- The first configuration whose raise2 is a keyboard key, which a script can press to bind it back
 ---@return integer? index
 ---@return string? key
-local function keyboardConfiguration()
+local function findKeyboardConfiguration()
   for index, configuration in ipairs(GAME.input.inputConfigurations) do
     local bound = configuration[KEY]
     if type(bound) == "string" and not bound:find(":", 1, true) and bound ~= SPARE_KEY then
@@ -21,7 +21,7 @@ local function keyboardConfiguration()
 end
 
 ---@return table scene the input configuration
-local function scene()
+local function getActiveScene()
   return GAME.navigationStack:getActiveScene()
 end
 
@@ -29,7 +29,7 @@ end
 -- in turn, rather than as an older menu's slider
 ---@return boolean
 local function hasRowOfConfigurations()
-  return scene().configurationRow ~= nil
+  return getActiveScene().configurationRow ~= nil
 end
 
 -- Moves the presses up to the row of configurations and picks the configuration on it
@@ -37,30 +37,30 @@ end
 ---@param index integer
 local function pickOnRowOfConfigurations(bot, index)
   for _ = 1, 4 do
-    if scene():getPart(scene().focusedPart) == scene().configurationRow then
+    if getActiveScene():getPart(getActiveScene().focusedPart) == getActiveScene().configurationRow then
       break
     end
     bot:tap("up", 8)
   end
-  if scene():getPart(scene().focusedPart) ~= scene().configurationRow then
+  if getActiveScene():getPart(getActiveScene().focusedPart) ~= getActiveScene().configurationRow then
     bot:fail("up never reached the row of configurations")
   end
   for _ = 1, 8 do
-    if scene().configIndex == index then
+    if getActiveScene().configIndex == index then
       return
     end
-    bot:tap(scene().configIndex < index and "right" or "left", 10)
+    bot:tap(getActiveScene().configIndex < index and "right" or "left", 10)
   end
-  bot:fail("the row of configurations never reached " .. index .. ", it is on " .. tostring(scene().configIndex))
+  bot:fail("the row of configurations never reached " .. index .. ", it is on " .. tostring(getActiveScene().configIndex))
 end
 
 -- Moves the presses down to the key rows and onto the raise2 row
 ---@param bot ScriptBot
 local function selectKeyRow(bot)
   for _ = 1, 40 do
-    local keys = scene().keysMenu
-    if scene():getPart(scene().focusedPart) == keys
-        and ScriptRunner.entryLabel(keys.menuItems[keys.selectedIndex]) == string.lower(KEY) then
+    local keys = getActiveScene().keysMenu
+    if getActiveScene():getPart(getActiveScene().focusedPart) == keys
+        and ScriptRunner.getEntryLabel(keys.menuItems[keys.selectedIndex]) == string.lower(KEY) then
       return
     end
     bot:tap("down", 8)
@@ -73,16 +73,16 @@ end
 ---@param index integer
 local function pickOnSlider(bot, index)
   if not bot:selectEntry("configuration", {exact = true}) then
-    bot:fail("no configuration slider, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no configuration slider, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   for _ = 1, 8 do
-    if bot:entryValue() == index then
+    if bot:getSelectedEntryValue() == index then
       break
     end
-    bot:tap(bot:entryValue() < index and "right" or "left", 10)
+    bot:tap(bot:getSelectedEntryValue() < index and "right" or "left", 10)
   end
-  if bot:entryValue() ~= index then
-    bot:fail("the configuration slider never reached " .. index .. ", it is on " .. tostring(bot:entryValue()))
+  if bot:getSelectedEntryValue() ~= index then
+    bot:fail("the configuration slider never reached " .. index .. ", it is on " .. tostring(bot:getSelectedEntryValue()))
   end
 end
 
@@ -100,7 +100,7 @@ local function bind(bot, index, key)
   if not bot:waitForState(function(state)
     return state.settingKey == true
   end, 60) then
-    bot:fail("activating " .. KEY .. " did not start listening for a key: " .. bot:stateSummary())
+    bot:fail("activating " .. KEY .. " did not start listening for a key: " .. bot:summarizeState())
   end
   -- the menu only listens once every key is let go, so the press that activated it does not bind
   bot:wait(20)
@@ -114,7 +114,7 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  local index, original = keyboardConfiguration()
+  local index, original = findKeyboardConfiguration()
   if not index then
     bot:fail("no configuration binds " .. KEY .. " to a keyboard key")
   end
@@ -129,7 +129,7 @@ return function(bot)
   end
 
   bind(bot, index, SPARE_KEY)
-  bot:shot("rebound")
+  bot:takeShot("rebound")
   bind(bot, index, original)
 
   menus.leaveInputConfiguration(bot)

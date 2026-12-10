@@ -6,10 +6,10 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 -- Switches fullscreen with Alt+Enter, as a player does on the nested main menu
 ---@param bot ScriptBot
 local function pressAltEnter(bot)
-  bot:keyDown("lalt")
+  bot:sendKeyDown("lalt")
   bot:wait(2)
   bot:press("return", 2)
-  bot:keyUp("lalt")
+  bot:sendKeyUp("lalt")
 end
 
 -- Switches fullscreen and fails unless the window ends up in the wanted mode
@@ -25,18 +25,18 @@ local function toggleTo(bot, wanted)
     return state.fullscreen == wanted
   end, 120)
   if not reached then
-    bot:fail("fullscreen should be " .. tostring(wanted) .. ": " .. bot:stateSummary())
+    bot:fail("fullscreen should be " .. tostring(wanted) .. ": " .. bot:summarizeState())
   end
   bot:wait(30)
 end
 
 return function(bot)
   menus.toMainMenu(bot)
-  if bot:state().fullscreen then
+  if bot:getState().fullscreen then
     bot:fail("the game starts in fullscreen, which the tool's window size should prevent")
   end
   toggleTo(bot, true)
-  bot:shot("fullscreen")
+  bot:takeShot("fullscreen")
   toggleTo(bot, false)
   bot:quit()
 end

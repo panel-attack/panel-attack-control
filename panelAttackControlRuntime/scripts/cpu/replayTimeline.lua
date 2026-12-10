@@ -27,7 +27,7 @@ local function readReplay(bot, path)
   return text
 end
 
-local function freshMatch(replay)
+local function startReplayMatch(replay)
   local match = Match.createFromReplay(replay)
   for _, each in ipairs(match.stacks) do
     if each.setMaxRunsPerFrame then
@@ -39,7 +39,7 @@ local function freshMatch(replay)
   return match
 end
 
-local function colours(stack)
+local function formatColors(stack)
   local cells = {}
   for row = 1, stack.height do
     for col = 1, stack.width do
@@ -52,7 +52,7 @@ local function colours(stack)
 end
 
 -- The inputs pressed over the frames, run-length encoded, idle frames left as A.
-local function inputsBetween(stack, first, last)
+local function formatInputsBetween(stack, first, last)
   local parts, previous, count = {}, nil, 0
   for clock = first, last do
     local input = stack.confirmedInput[clock] or "?"
@@ -68,7 +68,7 @@ local function inputsBetween(stack, first, last)
   return table.concat(parts)
 end
 
-local function topRow(stack)
+local function findTopRow(stack)
   for row = #stack.panels, 1, -1 do
     for col = 1, stack.width do
       if stack.panels[row][col].color ~= 0 then
@@ -84,18 +84,18 @@ local function describe(stack)
   local queued = stack.incomingGarbage and stack.incomingGarbage:len() > 0 and stack.incomingGarbage:toString():gsub("\n", " ") or "-"
   return string.format("clock %d  stop %d  pre-stop %d  shake %d  health %d  chain %d  cursor r%d c%d  rows %d  queued %s",
     stack.clock, stack.stop_time, stack.pre_stop_time or 0, stack.shake_time, stack.health or 0, stack.chain_counter or 0,
-    stack.cur_row, stack.cur_col, topRow(stack), queued)
+    stack.cur_row, stack.cur_col, findTopRow(stack), queued)
 end
 
 return function(bot)
-  local path = bot:arg("replay")
+  local path = bot:getArg("replay")
   if not path then
     bot:fail("give --replay")
   end
-  local index = cpuRun.number(bot, "player", 1)
-  local last = cpuRun.number(bot, "last", 600)
+  local index = cpuRun.getNumberArg(bot, "player", 1)
+  local last = cpuRun.getNumberArg(bot, "last", 600)
 
-  quietLogging.quietly(function()
+  quietLogging.runQuietly(function()
     local data = json.decode(readReplay(bot, path))
     local replay = data and ReplayV3.createFromTable(data, true)
     if not replay then
@@ -103,8 +103,8 @@ return function(bot)
     end
 
     -- A game played to a frame cap never ends on its own: --to stops the first pass there.
-    local cap = bot:arg("to") and tonumber(bot:arg("to")) or math.huge
-    local match = freshMatch(replay)
+    local cap = bot:getArg("to") and tonumber(bot:getArg("to")) or math.huge
+    local match = startReplayMatch(replay)
     while not match:hasEnded() and match.stacks[index].clock < cap do
       match:run()
     end
@@ -115,19 +115,19 @@ return function(bot)
     end
     bot:log(table.concat(lines, "\n"))
 
-    local from = cpuRun.number(bot, "from", math.max(0, endClock - last))
-    local to = cpuRun.number(bot, "to", endClock)
-    match = freshMatch(replay)
+    local from = cpuRun.getNumberArg(bot, "from", math.max(0, endClock - last))
+    local to = cpuRun.getNumberArg(bot, "to", endClock)
+    match = startReplayMatch(replay)
     local stack = match.stacks[index]
     while stack.clock < from and not match:hasEnded() do
       match:run()
     end
     local seen, pressedFrom = nil, stack.clock + 1
     while stack.clock <= to do
-      local now = colours(stack)
+      local now = formatColors(stack)
       if now ~= seen then
         seen = now
-        bot:log(describe(stack) .. "\n  inputs " .. inputsBetween(stack, pressedFrom, stack.clock) .. "\n" .. picture(stack, {rowDigits = 2}))
+        bot:log(describe(stack) .. "\n  inputs " .. formatInputsBetween(stack, pressedFrom, stack.clock) .. "\n" .. picture(stack, {rowDigits = 2}))
         pressedFrom = stack.clock + 1
       end
       if match:hasEnded() then
@@ -135,6 +135,6 @@ return function(bot)
       end
       match:run()
     end
-    bot:log(describe(stack) .. "\n  inputs " .. inputsBetween(stack, pressedFrom, stack.clock))
+    bot:log(describe(stack) .. "\n  inputs " .. formatInputsBetween(stack, pressedFrom, stack.clock))
   end)
 end

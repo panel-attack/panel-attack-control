@@ -13,11 +13,11 @@ local DIRECTORY = "capture/garbage"
 ---@param width integer
 ---@param height integer
 ---@return Puzzle
-local function boardOf(width, height)
+local function createGarbagePuzzle(width, height)
   return Puzzle({
     puzzleType = Puzzle.PUZZLE_TYPES.moves,
     moves = 99,
-    stack = garbageStill.stack(width, height),
+    stack = garbageStill.buildStackString(width, height),
     startTiming = Puzzle.START_TIMINGS.immediately,
     -- the cursor out of the way, above the thickest block
     cursorStartLeft = {row = 11, column = 1},
@@ -27,16 +27,16 @@ end
 ---@param width integer
 ---@param height integer
 ---@return love.ImageData
-local function still(width, height)
+local function captureStill(width, height)
   local image
-  quietLogging.quietly(function()
-    local match = demoMatch.start(boardOf(width, height), {})
+  quietLogging.runQuietly(function()
+    local match = demoMatch.start(createGarbagePuzzle(width, height), {})
     local stack = match.stacks[1]
     stack.engine:receiveConfirmedInput(KeyDataEncoding.idle)
     match:run()
     local frame = DIRECTORY .. "/board.png"
     filming.captureFrame(stack, frame)
-    local x, y, w, h = garbageStill.box({
+    local x, y, w, h = garbageStill.getBlockBox({
       scale = stack.gfxScale,
       panelX = stack.panelOriginXOffset,
       panelY = stack.panelOriginYOffset,
@@ -59,15 +59,15 @@ local function still(width, height)
 end
 
 return function(bot)
-  local site = bot:arg("site")
+  local site = bot:getArg("site")
   love.filesystem.createDirectory(DIRECTORY)
   local folder = site .. "/images/guide/garbage"
-  os.execute("mkdir -p " .. garbageStill.shellQuoted(folder))
+  os.execute("mkdir -p " .. garbageStill.quoteForShell(folder))
 
   for _, size in ipairs(garbageStill.SIZES) do
-    local path = folder .. "/" .. garbageStill.name(size[1], size[2]) .. ".png"
+    local path = folder .. "/" .. garbageStill.getStillName(size[1], size[2]) .. ".png"
     local file = assert(io.open(path, "wb"), "cannot write " .. path)
-    file:write(still(size[1], size[2]):encode("png"):getString())
+    file:write(captureStill(size[1], size[2]):encode("png"):getString())
     file:close()
     bot:log(path)
   end

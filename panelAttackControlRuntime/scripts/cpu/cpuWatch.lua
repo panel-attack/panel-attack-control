@@ -30,7 +30,7 @@ end
 ---its own.
 ---@param implementation table the player's implementation
 ---@return string?
-function cpuWatch.lastDecision(implementation)
+function cpuWatch.getLastDecision(implementation)
   if implementation.lastDecision ~= nil or not os.getenv("STATE_BASED_CPU_TRACE") then
     return implementation.lastDecision
   end

@@ -14,13 +14,13 @@ local seatedEntries = {}
 
 -- The league repository, CPU_LEAGUE, which panelAttackControl sets to its own neighbour unless already set
 ---@return string
-function Champion.leagueRoot()
+function Champion.getLeagueRoot()
   return os.getenv("CPU_LEAGUE") or ""
 end
 
 -- The checkout the game runs from, on disk, where seated folders are written
 ---@return string?
-function Champion.checkoutRoot()
+function Champion.findCheckoutRoot()
   return love.filesystem.getRealDirectory(Champion.PLAYERS .. "/computerPlayer.lua")
 end
 
@@ -54,7 +54,7 @@ end
 ---@param entry string
 ---@return string? name
 ---@return string? folder
-function Champion.folderFor(entry)
+function Champion.splitEntry(entry)
   local name, number = string.match(entry or "", "^(%a+)-(%d+)$")
   if not name then
     return nil, nil
@@ -65,8 +65,8 @@ end
 -- The league's current champion, read from the league's state.lua; nil when no league is found
 ---@param leagueRoot string?
 ---@return {entry: string, folder: string}?
-function Champion.current(leagueRoot)
-  local chunk = loadfile((leagueRoot or Champion.leagueRoot()) .. "/state.lua")
+function Champion.findCurrent(leagueRoot)
+  local chunk = loadfile((leagueRoot or Champion.getLeagueRoot()) .. "/state.lua")
   if not chunk then
     return nil
   end
@@ -74,7 +74,7 @@ function Champion.current(leagueRoot)
   if not ok or type(state) ~= "table" or type(state.champion) ~= "string" then
     return nil
   end
-  local _, folder = Champion.folderFor(state.champion)
+  local _, folder = Champion.splitEntry(state.champion)
   if not folder then
     return nil
   end
@@ -86,7 +86,7 @@ end
 ---@param entryDir string the entry's folder under sealed/
 ---@param name string the entry's name, e.g. Modem for Modem-36
 ---@return string
-local function cpuFolderOf(entryDir, name)
+local function readCpuFolder(entryDir, name)
   local chunk = loadfile(entryDir .. "/manifest.lua")
   local ok, manifest = pcall(chunk or error)
   if ok and type(manifest) == "table" and type(manifest.folder) == "string" then
@@ -101,7 +101,7 @@ end
 ---@param name string the CPU's own folder name, e.g. Modem or StateBasedCPU
 ---@param folder string e.g. Modem36
 ---@return table<string, string> files relative path -> text
-function Champion.seatedFiles(sealedDir, name, folder)
+function Champion.buildSeatedFiles(sealedDir, name, folder)
   local files = {}
   local own = (MODULE_PREFIX .. name .. "."):gsub("%p", "%%%0")
   local pipe = assert(io.popen("cd " .. quote(sealedDir) .. " && find . -type f"))
@@ -153,14 +153,14 @@ end
 ---@param checkoutRoot string?
 ---@return string folder
 ---@return boolean changed whether files were written
-function Champion.seatEntry(entry, leagueRoot, checkoutRoot)
-  local name, folder = Champion.folderFor(entry)
+function Champion.installEntry(entry, leagueRoot, checkoutRoot)
+  local name, folder = Champion.splitEntry(entry)
   assert(name and folder, "an entry looks like Modem-36, got " .. tostring(entry))
-  local entryDir = (leagueRoot or Champion.leagueRoot()) .. "/sealed/" .. entry
-  local cpuFolder = cpuFolderOf(entryDir, name)
-  checkoutRoot = checkoutRoot or assert(Champion.checkoutRoot(), "cannot find the checkout on disk")
+  local entryDir = (leagueRoot or Champion.getLeagueRoot()) .. "/sealed/" .. entry
+  local cpuFolder = readCpuFolder(entryDir, name)
+  checkoutRoot = checkoutRoot or assert(Champion.findCheckoutRoot(), "cannot find the checkout on disk")
   local target = checkoutRoot .. "/" .. Champion.PLAYERS .. "/" .. folder
-  local files = Champion.seatedFiles(entryDir .. "/cpu/" .. cpuFolder, cpuFolder, folder)
+  local files = Champion.buildSeatedFiles(entryDir .. "/cpu/" .. cpuFolder, cpuFolder, folder)
   if isCurrent(target, files) then
     return folder, false
   end
@@ -178,15 +178,15 @@ end
 
 -- Installs the champion's sealed CPU as computerPlayers/<folder> when it is not there yet
 ---@return string? folder nil when there is no champion to seat
-function Champion.seat()
+function Champion.installChampion()
   if seatedFolder then
     return seatedFolder
   end
-  local champion = Champion.current()
+  local champion = Champion.findCurrent()
   if not champion then
     return nil
   end
-  seatedFolder = Champion.seatEntry(champion.entry)
+  seatedFolder = Champion.installEntry(champion.entry)
   return seatedFolder
 end
 
@@ -195,13 +195,13 @@ end
 ---@param entry string? the sealed entry an "entry" participant plays, e.g. Modem-35
 ---@param working string? the working copy's folder under common/engine/computerPlayers, which a "working" participant needs
 ---@return string?
-function Champion.cpuNameFor(participant, entry, working)
+function Champion.prepareCpuName(participant, entry, working)
   if participant == "working" then
     return assert(working, "the working copy plays no CPU until the debugger is given --cpu=<a folder under computerPlayers>")
   elseif participant == "champion" then
-    return Champion.seat()
+    return Champion.installChampion()
   elseif participant == "entry" and entry then
-    seatedEntries[entry] = seatedEntries[entry] or Champion.seatEntry(entry)
+    seatedEntries[entry] = seatedEntries[entry] or Champion.installEntry(entry)
     return seatedEntries[entry]
   end
   return nil

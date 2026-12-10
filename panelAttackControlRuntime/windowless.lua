@@ -22,7 +22,7 @@ end
 ---@param height number
 ---@param scale number? the DPI scale, 1 unless given
 ---@return table
-local function standIn(kind, width, height, scale)
+local function newStandIn(kind, width, height, scale)
   scale = scale or 1
   local object = {}
   -- LÖVE's default filter, until the game sets another
@@ -60,7 +60,7 @@ end
 ---The strings of text LÖVE takes as a string, a number, or colored text: a table of colors each followed by a string
 ---@param held string|number|table|nil
 ---@return string
-local function textString(held)
+local function toPlainText(held)
   if type(held) ~= "table" then
     return tostring(held or "")
   end
@@ -76,11 +76,11 @@ end
 ---A font that measures text as the real font would, see TextShaper
 ---@param shaper TextShaper
 ---@return table
-local function font(shaper)
-  local object = standIn("Font", 0, shaper:getHeight(), shaper:getDPIScale())
+local function newStandInFont(shaper)
+  local object = newStandIn("Font", 0, shaper:getHeight(), shaper:getDPIScale())
   local index = getmetatable(object).__index
   local answers = {
-    getWidth = function(_, text) return shaper:getWidth(textString(text)) end,
+    getWidth = function(_, newStandInText) return shaper:getWidth(toPlainText(newStandInText)) end,
     getHeight = function() return shaper:getHeight() end,
     getLineHeight = function() return shaper:getLineHeight() end,
     setLineHeight = function(_, lineHeight) shaper:setLineHeight(lineHeight) end,
@@ -103,7 +103,7 @@ local function font(shaper)
       end
       return true
     end,
-    getWrap = function(_, text, limit) return shaper:getWrap(textString(text), limit) end,
+    getWrap = function(_, newStandInText, limit) return shaper:getWrap(toPlainText(newStandInText), limit) end,
     setFallbacks = function(_, ...)
       local fallbacks = {}
       for i, fallback in ipairs({...}) do
@@ -125,8 +125,8 @@ end
 ---@param textFont table
 ---@param contents string|table|nil
 ---@return table
-local function text(kind, textFont, contents)
-  local object = standIn(kind, 0, 0)
+local function newStandInText(kind, textFont, contents)
+  local object = newStandIn(kind, 0, 0)
   local index = getmetatable(object).__index
   -- each string held, with its wrap limit if it was given one, and its width and height
   local held = {}
@@ -139,19 +139,19 @@ local function text(kind, textFont, contents)
     end
   end
   local function add(contents, limit)
-    local entry = {text = textString(contents), limit = limit}
+    local entry = {text = toPlainText(contents), limit = limit}
     measure(entry)
     held[#held + 1] = entry
     return #held
   end
   local function set(contents, limit)
     held = {}
-    if textString(contents) ~= "" then
+    if toPlainText(contents) ~= "" then
       add(contents, limit)
     end
   end
   -- the entry numbered, the last one if not given
-  local function entryAt(number)
+  local function getHeldEntry(number)
     return held[number or #held]
   end
   set(contents)
@@ -165,15 +165,15 @@ local function text(kind, textFont, contents)
       end
     end,
     getWidth = function(_, number)
-      local entry = entryAt(number)
+      local entry = getHeldEntry(number)
       return entry and entry.width or 0
     end,
     getHeight = function(_, number)
-      local entry = entryAt(number)
+      local entry = getHeldEntry(number)
       return entry and entry.height or 0
     end,
     getDimensions = function(_, number)
-      local entry = entryAt(number)
+      local entry = getHeldEntry(number)
       return entry and entry.width or 0, entry and entry.height or 0
     end,
     set = function(_, contents) set(contents) end,
@@ -194,7 +194,7 @@ end
 ---@param source string|table a path, or decoded pixels
 ---@param settings table?
 ---@return table
-local function image(images, source, settings)
+local function newStandInImage(images, source, settings)
   local data = type(source) == "string" and images.newImageData(source) or source
   local pixelWidth, pixelHeight = data:getDimensions()
   if type(source) == "string" then
@@ -203,16 +203,16 @@ local function image(images, source, settings)
   local scale = settings and settings.dpiscale
     or tonumber(type(source) == "string" and string.match(source, "@(%d+)x%.[^/]*$")) or 1
 
-  return standIn("Image", pixelWidth / scale, pixelHeight / scale, scale)
+  return newStandIn("Image", pixelWidth / scale, pixelHeight / scale, scale)
 end
 
 ---love.graphics for a game with no window
 ---@param images table love.image or a stand in
 ---@param fonts table love.font, which works without a window
 ---@return table
-function windowless.graphics(images, fonts)
+function windowless.newGraphics(images, fonts)
   local function newFont(...)
-    return font(TextShaper.fromNewFontArguments(fonts, DPI_SCALE, ...))
+    return newStandInFont(TextShaper.fromNewFontArguments(fonts, DPI_SCALE, ...))
   end
   -- LÖVE's default font, made the first time it is in use
   local defaultFont = nil
@@ -262,15 +262,15 @@ function windowless.graphics(images, fonts)
     getBlendMode = function() return "alpha", "alphamultiply" end,
     getStats = function() return {drawcalls = 0, texturememory = 0, images = 0, canvases = 0, fonts = 0} end,
     getRendererInfo = function() return "none", "0", "none", "none" end,
-    newImage = function(source, settings) return image(images, source, settings) end,
-    newCanvas = function(width, height) return standIn("Canvas", width or WIDTH, height or HEIGHT) end,
+    newImage = function(source, settings) return newStandInImage(images, source, settings) end,
+    newCanvas = function(width, height) return newStandIn("Canvas", width or WIDTH, height or HEIGHT) end,
     newFont = newFont,
-    newQuad = function(_, _, width, height) return standIn("Quad", width or 0, height or 0) end,
-    newText = function(textFont, contents) return text("Text", textFont or getFont(), contents) end,
-    newTextBatch = function(textFont, contents) return text("TextBatch", textFont or getFont(), contents) end,
-    newSpriteBatch = function() return standIn("SpriteBatch", 0, 0) end,
-    newShader = function() return standIn("Shader", 0, 0) end,
-    newMesh = function() return standIn("Mesh", 0, 0) end,
+    newQuad = function(_, _, width, height) return newStandIn("Quad", width or 0, height or 0) end,
+    newText = function(textFont, contents) return newStandInText("Text", textFont or getFont(), contents) end,
+    newTextBatch = function(textFont, contents) return newStandInText("TextBatch", textFont or getFont(), contents) end,
+    newSpriteBatch = function() return newStandIn("SpriteBatch", 0, 0) end,
+    newShader = function() return newStandIn("Shader", 0, 0) end,
+    newMesh = function() return newStandIn("Mesh", 0, 0) end,
   }
 
   return setmetatable(graphics, {__index = function()
@@ -280,7 +280,7 @@ end
 
 ---love.window for a game with no window
 ---@return table
-function windowless.window()
+function windowless.newWindow()
   -- the mode the game last asked for, which its fullscreen toggle reads back to flip
   local fullscreen = false
   local function takeMode(_, _, flags)
@@ -337,8 +337,8 @@ end
 ---Puts the stand-ins in place of LÖVE's own, before the game loads
 ---@param love table
 function windowless.install(love)
-  love.graphics = windowless.graphics(love.image, love.font)
-  love.window = windowless.window()
+  love.graphics = windowless.newGraphics(love.image, love.font)
+  love.window = windowless.newWindow()
   windowless.ignoreControllers(love.joystick, love.handlers)
 end
 

@@ -35,14 +35,14 @@ require("common.engine.Puzzle")
 local SETTLE_LIMIT = 600
 
 -- A mission played by the CPU to the frame, with the stack it plays and the puzzle it came from.
-local function missionGame(bot)
-  local cpu, fragment = bot:arg("cpu"), bot:arg("mission")
+local function startMissionGame(bot)
+  local cpu, fragment = bot:getArg("cpu"), bot:getArg("mission")
   if not cpu then
     bot:fail("--mission needs --cpu to play it")
   end
-  cpuRun.switches(bot)
+  cpuRun.applySwitches(bot)
   local mission
-  for _, m in ipairs(cpuRun.allMissions(bot)) do
+  for _, m in ipairs(cpuRun.loadMissionsToPlay(bot)) do
     if string.find(m.name, fragment, 1, true) then mission = m break end
   end
   if not mission then
@@ -54,7 +54,7 @@ local function missionGame(bot)
   cpuRun.seatAttacker(match, stack, mission.puzzle)
   stack:setMaxRunsPerFrame(1)
   match:start()
-  local player = HeadlessMission.playerFor(cpu, match, stack)
+  local player = HeadlessMission.loadPlayer(cpu, match, stack)
   player.strict = false
   match.computerPlayers[1] = player
 
@@ -62,14 +62,14 @@ local function missionGame(bot)
 end
 
 -- A challenge stage played by the CPU to the frame, as cpu/challenge plays it.
-local function challengeGame(bot)
-  local cpu = bot:arg("cpu")
+local function startChallengeGame(bot)
+  local cpu = bot:getArg("cpu")
   if not cpu then
     bot:fail("--stage needs --cpu to play it")
   end
-  local difficulty = cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
-  local stageIndex = cpuRun.number(bot, "stage", 1)
-  local seed = cpuRun.number(bot, "seed", 1)
+  local difficulty = cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
+  local stageIndex = cpuRun.getNumberArg(bot, "stage", 1)
+  local seed = cpuRun.getNumberArg(bot, "seed", 1)
   local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[stageIndex]
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
@@ -112,9 +112,9 @@ local function readReplay(bot, path)
 end
 
 -- A saved replay played to the frame, with the stack of the player being cut.
-local function replayGame(bot)
-  local path = bot:arg("replay")
-  local index = cpuRun.number(bot, "player", 1)
+local function startReplayGame(bot)
+  local path = bot:getArg("replay")
+  local index = cpuRun.getNumberArg(bot, "player", 1)
   local data = json.decode(readReplay(bot, path))
   local replay = data and ReplayV3.createFromTable(data, true)
   if not replay then
@@ -136,7 +136,7 @@ local function replayGame(bot)
 end
 
 -- Every panel on the board that is not at rest, as "row,col state".
-local function unsettledPanels(stack)
+local function listUnsettledPanels(stack)
   local found = {}
   for row = 1, #stack.panels do
     for col = 1, stack.width do
@@ -162,13 +162,13 @@ local function settle(game)
     game.match.computerPlayers[game.index] = IDLE_PLAYER
   end
   local limit = game.stack.clock + SETTLE_LIMIT
-  while #unsettledPanels(game.stack) > 0 and game.stack.clock < limit and not game.match:hasEnded() do
+  while #listUnsettledPanels(game.stack) > 0 and game.stack.clock < limit and not game.match:hasEnded() do
     game.match:run()
   end
 end
 
 -- The stack as the puzzle file writes it: top row first, six to a line, the empty rows above the top left out.
-local function stackRows(stack)
+local function formatStackRows(stack)
   local rows = {}
   for row = 1, #stack.panels do
     rows[row] = stack.panels[row]
@@ -186,7 +186,7 @@ local function stackRows(stack)
 end
 
 -- The row under the board, which rises in first; nil when it is only filler.
-local function risingRow(stack)
+local function getRisingRow(stack)
   local colours = {}
   for col = 1, stack.width do
     colours[col] = tostring(stack.panels[0][col].color)
@@ -197,7 +197,7 @@ local function risingRow(stack)
 end
 
 -- The puzzle entry as it reads in BuiltMissions.json, with the stack one row to a line.
-local function entryText(entry, lines)
+local function formatEntry(entry, lines)
   local fields = {
     string.format("\"Puzzle Type\": \"clear\""),
     string.format("\"StartTiming\": %q", entry.startTiming),
@@ -221,7 +221,7 @@ local function entryText(entry, lines)
 end
 
 local function writeFile(bot, path, entry, lines)
-  local body = entryText(entry, lines):gsub("\n", "\n        ")
+  local body = formatEntry(entry, lines):gsub("\n", "\n        ")
   local text = "{\n  \"Version\": 3,\n  \"Puzzle Sets\": [\n    {\n      \"Set Name\": \"cut\",\n      \"Puzzles\": [\n        "
     .. body .. "\n      ]\n    }\n  ]\n}\n"
   local handle = io.open(path, "w")
@@ -236,7 +236,7 @@ end
 ---@return string path
 local function writeDraft(bot, game, note)
   local stack, match = game.stack, game.match
-  local puzzle, incoming, warnings = PuzzleCut.puzzleFrom(stack, match, game.puzzle)
+  local puzzle, incoming, warnings = PuzzleCut.buildPuzzle(stack, match, game.puzzle)
   local source = {title = game.name, frame = stack.clock, clock = stack.clock, seat = game.index}
   for key, value in pairs(game.source or {}) do
     source[key] = value
@@ -253,14 +253,14 @@ local function writeDraft(bot, game, note)
 end
 
 return function(bot)
-  local frame = cpuRun.number(bot, "frame", 0)
-  local reveals = cpuRun.number(bot, "reveals", 2)
-  if not bot:arg("mission") and not bot:arg("replay") and not bot:arg("stage") then
+  local frame = cpuRun.getNumberArg(bot, "frame", 0)
+  local reveals = cpuRun.getNumberArg(bot, "reveals", 2)
+  if not bot:getArg("mission") and not bot:getArg("replay") and not bot:getArg("stage") then
     bot:fail("give --mission or --stage (with --cpu) or --replay")
   end
 
-  quietLogging.quietly(function()
-    local game = (bot:arg("replay") and replayGame(bot)) or (bot:arg("stage") and challengeGame(bot)) or missionGame(bot)
+  quietLogging.runQuietly(function()
+    local game = (bot:getArg("replay") and startReplayGame(bot)) or (bot:getArg("stage") and startChallengeGame(bot)) or startMissionGame(bot)
     local stack, match = game.stack, game.match
     while stack.clock < frame and not match:hasEnded() do
       match:run()
@@ -268,7 +268,7 @@ return function(bot)
     if stack.clock < frame then
       bot:log(string.format("WARNING: the game ended at clock %d, before frame %d; cut at the end", stack.clock, frame))
     end
-    if bot:arg("settled", "") ~= "" then
+    if bot:getArg("settled", "") ~= "" then
       local from = stack.clock
       settle(game)
       bot:log(string.format("settled from clock %d to %d%s", from, stack.clock, game.replaying and " (the replay's own inputs kept playing)" or " (the CPU held still)"))
@@ -277,7 +277,7 @@ return function(bot)
     bot:log(game.name .. ", cut at clock " .. stack.clock)
     bot:log(picture(stack, {rowDigits = 2}))
 
-    local unsettled = unsettledPanels(stack)
+    local unsettled = listUnsettledPanels(stack)
     if #unsettled > 0 then
       bot:log("WARNING: panels not at rest are cut as if they were, clearing ones come back and a clearing block is cut whole: "
         .. table.concat(unsettled, "; ") .. ". --settled cuts where the board comes to rest")
@@ -298,7 +298,7 @@ return function(bot)
       shake = stack.shake_time,
       row = stack.cur_row,
       column = stack.cur_col,
-      panelBuffer = risingRow(stack),
+      panelBuffer = getRisingRow(stack),
       help = "Cut from " .. game.name .. " at clock " .. stack.clock,
     }
     if source and source.moves > 0 then
@@ -308,11 +308,11 @@ return function(bot)
       entry.garbagePanelBuffer = stack.panelSource.garbagePanelBuffer
     end
 
-    local lines = stackRows(stack)
+    local lines = formatStackRows(stack)
     if not table.concat(lines):find("[%[{]") then
       bot:log("WARNING: no block on the board, so a clear puzzle of it is won before the first press")
     end
-    bot:log(entryText(entry, lines))
+    bot:log(formatEntry(entry, lines))
 
     local revealed = {}
     local upcoming = stack.panelSource:clone(stack)
@@ -330,13 +330,13 @@ return function(bot)
       bot:log("round trip: " .. (cut:gsub("^0+", "") == original:gsub("^0+", "") and "the cut stack is the puzzle's own" or ("DIFFERS from the puzzle's " .. original)))
     end
 
-    local out = bot:arg("out")
+    local out = bot:getArg("out")
     if out then
       writeFile(bot, out, entry, lines)
       bot:log("written to " .. out)
     end
 
-    local note = bot:arg("draft")
+    local note = bot:getArg("draft")
     if note then
       bot:log("draft written to " .. writeDraft(bot, game, note))
     end

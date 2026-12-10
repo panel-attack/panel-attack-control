@@ -8,8 +8,8 @@ local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.
 
 return function(bot)
   local collected
-  quietLogging.quietly(function()
-    collected = solutionReplay.bundledPuzzles()
+  quietLogging.runQuietly(function()
+    collected = solutionReplay.loadBundledPuzzles()
   end)
 
   for _, entry in ipairs(collected) do

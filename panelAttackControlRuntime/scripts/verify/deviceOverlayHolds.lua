@@ -2,7 +2,7 @@
 --- Opens Vs Self, whose overlay asks for a device, and holds Escape until it is left for the main menu. Opens it again,
 --- presses a finger on player one's slot for a few frames, which is too short, then holds it there until touch is
 --- claimed and the overlay closes.
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local finger = {down = false, x = 0, y = 0}
@@ -41,7 +41,7 @@ end
 
 local function waitForOverlay(bot)
   if not bot:waitForState(function(state) return state.overlayActive == true end, 60) then
-    bot:fail("the input device overlay did not open: " .. bot:stateSummary())
+    bot:fail("the input device overlay did not open: " .. bot:summarizeState())
   end
 end
 
@@ -51,11 +51,11 @@ return function(bot)
   waitForOverlay(bot)
   bot:hold("escape", 0.5)
   bot:waitForScene("MainMenuScene", 60)
-  bot:log("Escape held: left for " .. bot:scene())
+  bot:log("Escape held: left for " .. bot:getSceneName())
 
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   waitForOverlay(bot)
-  local overlay = gameState.currentScene().inputDeviceOverlay
+  local overlay = gameState.getTopScene().inputDeviceOverlay
   local slot = overlay.playerSlots[1]
   local x, y = slot:getScreenPos()
   useFinger()
@@ -73,6 +73,6 @@ return function(bot)
   if overlay:isActive() or method ~= "touch" then
     bot:fail("a finger held on the slot should claim touch and close the overlay")
   end
-  bot:shot("touch-claimed")
+  bot:takeShot("touch-claimed")
   bot:quit()
 end

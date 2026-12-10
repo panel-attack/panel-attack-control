@@ -59,7 +59,7 @@ end
 ---@param bytes string
 ---@param map integer where the map starts
 ---@return fun(codepoint: integer): integer
-local function segmentLookup(bytes, map)
+local function makeSegmentLookup(bytes, map)
   local segmentCount = readUnsigned(bytes, map + 6, 2) / 2
   local ends = map + 14
   local starts = ends + segmentCount * 2 + 2
@@ -93,7 +93,7 @@ end
 ---@param bytes string
 ---@param map integer where the map starts
 ---@return fun(codepoint: integer): integer
-local function groupLookup(bytes, map)
+local function makeGroupLookup(bytes, map)
   local groupCount = readUnsigned(bytes, map + 12, 4)
   local groups = map + 16
   return function(codepoint)
@@ -131,9 +131,9 @@ local function readGlyphLookup(bytes, mapsOffset)
     if map then
       local format = readUnsigned(bytes, map, 2)
       if format == 12 then
-        return groupLookup(bytes, map)
+        return makeGroupLookup(bytes, map)
       elseif format == 4 then
-        return segmentLookup(bytes, map)
+        return makeSegmentLookup(bytes, map)
       end
     end
   end

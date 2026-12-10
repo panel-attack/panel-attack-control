@@ -11,7 +11,7 @@ local training = require("tools.panelAttackControlRuntime.scripts.lib.training")
 local DEFAULT_LEVEL = 10
 
 -- the one UI system plays training in a scene of its own, the earlier menus in the plain game scene
-local TRAINING_GAME = menus.trainingGameScene()
+local TRAINING_GAME = menus.getTrainingGameSceneName()
 
 local MEASUREMENTS = {
   "combosOfFourOrMore", "combosOfEightOrMore", "sevenOrElevenPlusCombos", "chainSteps", "exactThreeChainsInTenMinutes",
@@ -36,10 +36,10 @@ local MODES = {
 ---@param value integer
 local function setSlider(bot, entry, value)
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no " .. entry .. " entry: " .. tostring(bot:selectedText()))
+    bot:fail("no " .. entry .. " entry: " .. tostring(bot:getSelectedEntryLabel()))
   end
   for _ = 1, 20 do
-    local current = bot:entryValue()
+    local current = bot:getSelectedEntryValue()
     if current == value then
       return
     end
@@ -65,32 +65,32 @@ end
 -- Switches a classic setup to modern with the style toggle, so the level selection shows
 ---@param bot ScriptBot
 local function chooseModernStyle(bot)
-  if bot:state().style ~= 1 then
+  if bot:getState().style ~= 1 then
     return
   end
   menus.moveCursorTo(bot, "styleSelection", "left")
   bot:tap(menus.PLAYER_KEYS[1].swap, 10)
-  if bot:state().style ~= 2 then
-    bot:fail("the style toggle did not switch to modern: " .. bot:stateSummary())
+  if bot:getState().style ~= 2 then
+    bot:fail("the style toggle did not switch to modern: " .. bot:summarizeState())
   end
 end
 
 ---@param bot ScriptBot
 ---@param wanted integer
 local function chooseLevel(bot, wanted)
-  local level = bot:state().level
+  local level = bot:getState().level
   if level == wanted then
     return
   end
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, level < wanted and "right" or "left", math.abs(wanted - level))
-  if bot:state().level ~= wanted then
-    bot:fail("the level is " .. tostring(bot:state().level) .. ", not " .. wanted)
+  if bot:getState().level ~= wanted then
+    bot:fail("the level is " .. tostring(bot:getState().level) .. ", not " .. wanted)
   end
 end
 
 return function(bot)
-  local modeName = bot:arg("mode") or "timeattack"
+  local modeName = bot:getArg("mode") or "timeattack"
   local setup = MODES[modeName]
   if not setup then
     bot:fail("no mode " .. modeName)
@@ -116,10 +116,10 @@ return function(bot)
   chooseLevel(bot, level)
   menus.startMatch(bot, setup.setup, setup.game)
   -- held from the countdown, so every frame of play has raise down
-  bot:keyDown("c")
+  bot:sendKeyDown("c")
   menus.checkClockRuns(bot)
-  bot:shot(modeName .. "-match")
-  menus.topOut(bot, {"c"})
+  bot:takeShot(modeName .. "-match")
+  menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, setup.setup)
   GAME.achievements.evaluate = evaluate
 

@@ -37,7 +37,7 @@ local UNEVEN_EXPECTED = {[5] = {[FIVE_NIL] = false, [GAME_9] = false, [AGAINST_A
 
 local function expect(bot, condition, message)
   if not condition then
-    bot:fail(message .. ": " .. bot:stateSummary())
+    bot:fail(message .. ": " .. bot:summarizeState())
   end
   bot:log("ok: " .. message)
 end
@@ -46,17 +46,17 @@ local function isUnlocked(id)
   return GAME.achievements.progress:isUnlocked(id)
 end
 
-local function roomWins()
+local function describeRoomWins()
   local wins = {}
   for _, player in ipairs(GAME.battleRoom and GAME.battleRoom.players or {}) do
-    wins[#wins + 1] = player.name .. " " .. OnlineRoom.winsOf(player)
+    wins[#wins + 1] = player.name .. " " .. OnlineRoom.getWins(player)
   end
   return table.concat(wins, ", ")
 end
 
 local function openRoom(bot, role)
   if role == "host" then
-    expect(bot, bot:waitForState(onlineLobby.listsPlayer, PARTNER_FRAMES), "the guest is in the lobby")
+    expect(bot, bot:waitForState(onlineLobby.hasListedPlayer, PARTNER_FRAMES), "the guest is in the lobby")
   else
     expect(bot, bot:waitForState(function(state)
       return (state.incomingChallenges or 0) > 0
@@ -65,7 +65,7 @@ local function openRoom(bot, role)
   end
   onlineLobby.chooseVersus(bot)
   expect(bot, bot:waitForState(function()
-    return OnlineRoom.inCharacterSelect(bot)
+    return OnlineRoom.isInCharacterSelect(bot)
   end, PARTNER_FRAMES), "the room opened")
   -- a press before character select has settled is lost and leaves the seat without a device
   bot:waitSeconds(2)
@@ -73,27 +73,27 @@ end
 
 -- Plays one game, holding raise until this side tops out when it is the one to lose
 local function playGame(bot, driver, loses)
-  OnlineRoom.readyUp(bot, driver)
+  OnlineRoom.pressReady(bot, driver)
   expect(bot, bot:waitForState(function()
-    return OnlineRoom.inOnlineMatch(bot)
+    return OnlineRoom.isInOnlineMatch(bot)
   end, PARTNER_FRAMES), "the match started")
   if loses then
     bot:wait(200)
     driver.hold("Raise1")
   end
   bot:waitForState(function(state)
-    return state.matchEnded == true or not OnlineRoom.inOnlineMatch(bot)
+    return state.matchEnded == true or not OnlineRoom.isInOnlineMatch(bot)
   end, menus.TOP_OUT_FRAMES)
   if loses then
     driver.release("Raise1")
   end
   OnlineRoom.leaveResultScreen(bot, driver)
   bot:waitForState(function()
-    return OnlineRoom.inCharacterSelect(bot)
+    return OnlineRoom.isInCharacterSelect(bot)
   end, PARTNER_FRAMES)
 end
 
-local function roomLevels()
+local function describeRoomLevels()
   local levels = {}
   for _, player in ipairs(GAME.battleRoom and GAME.battleRoom.players or {}) do
     levels[#levels + 1] = player.name .. " " .. tostring(player.settings.level)
@@ -103,7 +103,7 @@ end
 
 local function checkHost(bot, game, expected)
   bot:log(string.format("after game %d: wins %s, levels %s | game 9 %s, 5-0 %s, non-provisional rank %s, rating %s, league %s",
-                        game, roomWins(), roomLevels(), tostring(isUnlocked(GAME_9)), tostring(isUnlocked(FIVE_NIL)),
+                        game, describeRoomWins(), describeRoomLevels(), tostring(isUnlocked(GAME_9)), tostring(isUnlocked(FIVE_NIL)),
                         tostring(isUnlocked(RATED)), tostring(GAME.localPlayer.rating), tostring(GAME.localPlayer.league)))
   for id, unlocked in pairs(expected[game] or {}) do
     expect(bot, isUnlocked(id) == unlocked, string.format("after game %d %s is %s", game, id,
@@ -113,15 +113,15 @@ end
 
 return function(bot)
   menus.toMainMenu(bot)
-  config.name = bot:arg("name")
+  config.name = bot:getArg("name")
   -- the room finds its local player by this name, so a profile that booted with another name gets no seat to claim
   GAME.localPlayer.name = config.name
-  local level = tonumber(bot:arg("level", "5"))
+  local level = tonumber(bot:getArg("level", "5"))
   config.level = level
   GAME.localPlayer:setLevelData(LevelPresets.getModern(level))
   GAME.localPlayer:setLevel(level)
-  local role = bot:arg("role")
-  local uneven = bot:arg("uneven", "false") == "true"
+  local role = bot:getArg("role")
+  local uneven = bot:getArg("uneven", "false") == "true"
   local games = uneven and UNEVEN_GAMES or GAMES
   local expected = uneven and UNEVEN_EXPECTED or EXPECTED
   OnlineRoom.enterLobby(bot)
@@ -144,7 +144,7 @@ return function(bot)
     end
   end
   if role == "host" then
-    bot:shot(uneven and "host-room-after-the-uneven-set" or "host-room-after-both-sets")
+    bot:takeShot(uneven and "host-room-after-the-uneven-set" or "host-room-after-both-sets")
   end
   bot:quit()
 end

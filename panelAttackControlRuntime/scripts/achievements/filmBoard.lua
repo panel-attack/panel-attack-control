@@ -33,7 +33,7 @@ local TOKEN_BITS = {r = 1, l = 2, d = 4, u = 8, s = 16, R = 32}
 ---@param plan string
 ---@return string inputs
 ---@return integer swaps
-local function inputsFor(plan)
+local function toInputs(plan)
   local inputs, swaps = {}, 0
   for token in plan:gmatch("%S+") do
     local waits = token:match("^w(%d+)$")
@@ -59,7 +59,7 @@ end
 
 ---@param level integer
 ---@return Player
-local function filmedPlayer(level)
+local function createFilmedPlayer(level)
   local player = Player.createLocalPlayerFromConfig()
   -- not local: a local stack sends its own inputs and would fight the scripted ones
   player.isLocal = false
@@ -78,7 +78,7 @@ local function startMatch(puzzle, level)
   local mode = puzzle:toGameMode()
   -- a board with nothing left to match would end the match while the chain it shows is still popping
   mode.matchRules.stackWinConditions = {}
-  local clientMatch = ClientMatch.createFromGameMode({filmedPlayer(level)}, mode, puzzle:toPanelSource(false), false)
+  local clientMatch = ClientMatch.createFromGameMode({createFilmedPlayer(level)}, mode, puzzle:toPanelSource(false), false)
   clientMatch:start()
   local stack = clientMatch.stacks[1]
   if stack.character and not next(stack.character.garbagePrerenders or {}) then
@@ -118,14 +118,14 @@ end
 ---@return string[] events
 local function watch(engine)
   local events = {}
-  local function note(event)
+  local function recordEvent(event)
     events[#events + 1] = "frame " .. engine.clock .. ": " .. event
   end
   engine:connectSignal("panelsSwapped", events, function()
-    note("swap")
+    recordEvent("swap")
   end)
   engine:connectSignal("matched", events, function(_, _, _, isChainLink, comboSize, metalCount, garbageCount)
-    note("match of " .. comboSize .. (isChainLink and (", chain link, counter x" .. engine.chain_counter) or "")
+    recordEvent("match of " .. comboSize .. (isChainLink and (", chain link, counter x" .. engine.chain_counter) or "")
          .. (garbageCount > 0 and (", clears " .. garbageCount .. " garbage panels") or ""))
   end)
   return events
@@ -135,7 +135,7 @@ end
 ---@param engine Stack
 ---@param columns integer[]
 ---@return string
-local function columnStates(engine, columns)
+local function describeColumns(engine, columns)
   local lines = {}
   for _, column in ipairs(columns) do
     local cells = {}
@@ -171,7 +171,7 @@ local function record(clientMatch, inputs, directory, watchColumns, events)
   while stack.engine.clock < #inputs and not clientMatch.engine:hasEnded() do
     local clock = stack.engine.clock
     if #watchColumns > 0 then
-      local states = columnStates(stack.engine, watchColumns)
+      local states = describeColumns(stack.engine, watchColumns)
       if states ~= lastStates then
         events[#events + 1] = "frame " .. clock .. ": " .. states
         lastStates = states
@@ -210,8 +210,8 @@ end
 ---@param bot ScriptBot
 ---@return Puzzle puzzle
 ---@return string inputs
-local function puzzleAndInputs(bot)
-  local puzzleArg = bot:arg("puzzle")
+local function preparePuzzleAndInputs(bot)
+  local puzzleArg = bot:getArg("puzzle")
   if puzzleArg then
     local setName, index = puzzleArg:match("^(.+):(%d+)$")
     local puzzle = setName and findPuzzle(PuzzleLibrary():puzzleSetFromPath(consts.PUZZLES_LOAD_DIRECTORY), setName, tonumber(index))
@@ -222,29 +222,29 @@ local function puzzleAndInputs(bot)
     return puzzle, InputCompression.decompressInputString2(puzzle.solution)
   end
 
-  local row, column = (bot:arg("cursor") or "1,1"):match("(%d+),(%d+)")
-  local inputs, swaps = inputsFor(bot:arg("plan") or "w2 s")
-  local puzzle = Puzzle({puzzleType = "moves", moves = math.max(swaps, 1), stack = bot:arg("stack"),
-                         garbagePanelBuffer = bot:arg("garbageBuffer"),
+  local row, column = (bot:getArg("cursor") or "1,1"):match("(%d+),(%d+)")
+  local inputs, swaps = toInputs(bot:getArg("plan") or "w2 s")
+  local puzzle = Puzzle({puzzleType = "moves", moves = math.max(swaps, 1), stack = bot:getArg("stack"),
+                         garbagePanelBuffer = bot:getArg("garbageBuffer"),
                          cursorStartLeft = {row = tonumber(row), column = tonumber(column)}})
   return puzzle, inputs
 end
 
 return function(bot)
-  local puzzle, inputs = puzzleAndInputs(bot)
-  inputs = inputs .. string.rep(KeyDataEncoding.idle, tonumber(bot:arg("tail") or 180))
-  local name = bot:arg("name") or "board"
+  local puzzle, inputs = preparePuzzleAndInputs(bot)
+  inputs = inputs .. string.rep(KeyDataEncoding.idle, tonumber(bot:getArg("tail") or 180))
+  local name = bot:getArg("name") or "board"
   local directory = "capture/achievements/" .. name
   for _, file in ipairs(love.filesystem.getDirectoryItems(directory)) do
     love.filesystem.remove(directory .. "/" .. file)
   end
 
   local frames, events
-  quietLogging.quietly(function()
-    local match = startMatch(puzzle, tonumber(bot:arg("level") or 10))
+  quietLogging.runQuietly(function()
+    local match = startMatch(puzzle, tonumber(bot:getArg("level") or 10))
     events = watch(match.stacks[1].engine)
     local watchColumns = {}
-    for column in (bot:arg("watch") or ""):gmatch("%d+") do
+    for column in (bot:getArg("watch") or ""):gmatch("%d+") do
       watchColumns[#watchColumns + 1] = tonumber(column)
     end
     frames = record(match, inputs, directory, watchColumns, events)

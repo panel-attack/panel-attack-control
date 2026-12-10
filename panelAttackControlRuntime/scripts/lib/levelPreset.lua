@@ -19,7 +19,7 @@ end
 ---@param levelData LevelData
 ---@param level integer
 ---@return string?
-function levelPreset.mismatchOf(levelData, level)
+function levelPreset.findMismatch(levelData, level)
   local preset = LevelPresets.getModern(level)
   if levelData == preset then
     return nil

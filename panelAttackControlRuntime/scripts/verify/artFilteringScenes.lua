@@ -14,7 +14,7 @@
 --- @arg scale  canvas scale the run has to be at, fails otherwise; any scale if left out
 local fileUtils = require("client.src.FileUtils")
 local save = require("client.src.save")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -44,15 +44,15 @@ local function logRect(bot, name, stack, x, y, width, height)
   bot:log(string.format("rect %s %d %d %d %d", name, x * scale, y * scale, width * scale, height * scale))
 end
 
-local function currentMatch()
-  return gameState.currentScene().match
+local function getCurrentMatch()
+  return gameState.getTopScene().match
 end
 
 local function logTextures(bot)
-  local player = currentMatch().players[1]
+  local player = getCurrentMatch().players[1]
   local panelSet = panels[player.settings.panelId]
   local character = characters[player.settings.characterId]
-  local stage = stages[currentMatch().stageId]
+  local stage = stages[getCurrentMatch().stageId]
   bot:log("panels " .. panelSet.id .. ", character " .. character.id .. ", stage " .. tostring(stage and stage.id) .. ", theme " .. config.theme)
   bot:log(describe("panel sheet", panelSet.sheets[1]))
   bot:log(describe("metal end", panelSet.images.metals.left))
@@ -67,7 +67,7 @@ local function logTextures(bot)
   bot:log(describe("combo card 4", GAME.theme.images.IMG_cards[false][4]))
 end
 
-local function risenCard(stack, isChain)
+local function findRisenCard(stack, isChain)
   if not stack.card_q then
     return
   end
@@ -79,7 +79,7 @@ local function risenCard(stack, isChain)
   end
 end
 
-local function shownTelegraph(sender, isMetal)
+local function findShownTelegraph(sender, isMetal)
   if not sender.engine.outgoingGarbage then
     return
   end
@@ -90,7 +90,7 @@ local function shownTelegraph(sender, isMetal)
   end
 end
 
-local function metalPanel(stack, state)
+local function findMetalPanel(stack, state)
   local engine = stack.engine
   if not engine.panels then
     return
@@ -109,38 +109,38 @@ end
 -- check returns the canvas rectangle of what it found, or nothing.
 local MOMENTS = {
   {name = "chain-card", check = function(stack)
-    local card = risenCard(stack, true)
+    local card = findRisenCard(stack, true)
     if card then
       return stack.panelOriginX + (card.x - 1) * PANEL, stack.panelOriginY + (11 - card.y) * PANEL + stack.engine.displacement - 10, PANEL, PANEL
     end
   end},
   {name = "combo-card", check = function(stack)
-    local card = risenCard(stack, false)
+    local card = findRisenCard(stack, false)
     if card then
       return stack.panelOriginX + (card.x - 1) * PANEL, stack.panelOriginY + (11 - card.y) * PANEL + stack.engine.displacement - 10, PANEL, PANEL
     end
   end},
   {name = "telegraph", check = function(stack)
-    if shownTelegraph(stack, false) then
+    if findShownTelegraph(stack, false) then
       -- the icons sit in a strip above the stack the garbage is headed for
       local receiver = stack.garbageTarget or stack
       return receiver.frameOriginX, receiver.frameOriginY - 20, receiver:canvasWidth() / receiver.gfxScale, 20
     end
   end},
   {name = "telegraph-metal", check = function(stack)
-    if shownTelegraph(stack, true) then
+    if findShownTelegraph(stack, true) then
       local receiver = stack.garbageTarget or stack
       return receiver.frameOriginX, receiver.frameOriginY - 20, receiver:canvasWidth() / receiver.gfxScale, 20
     end
   end},
   {name = "metal-garbage", check = function(stack)
-    local row, col = metalPanel(stack, "normal")
+    local row, col = findMetalPanel(stack, "normal")
     if row then
       return stack.panelOriginX, stack.panelOriginY + (11 - row) * PANEL + stack.engine.displacement, 6 * PANEL, PANEL
     end
   end},
   {name = "metal-flash", check = function(stack)
-    local row = metalPanel(stack, "matched")
+    local row = findMetalPanel(stack, "matched")
     if row then
       local panel
       for col = 1, stack.engine.width do
@@ -170,7 +170,7 @@ end
 -- checkout the current level of the menu screen holding the folders
 ---@param scene table the scene shown
 ---@return table
-local function shownReplayFolder(scene)
+local function getShownReplayFolder(scene)
   if scene.menuScreen then
     return scene.menuScreen:getCurrentLevel()
   end
@@ -182,9 +182,9 @@ end
 ---@param directory string
 ---@param filename string
 ---@return integer?
-local function replayRowOffset(directory, filename)
-  local scene = gameState.currentScene()
-  if not menus.shownPage(scene) then
+local function findReplayRowOffset(directory, filename)
+  local scene = gameState.getTopScene()
+  if not menus.getShownPage(scene) then
     for i, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
       if item == filename then
         -- the old browser's info screen comes after this, which openSelectedReplay steps through from the row above
@@ -193,7 +193,7 @@ local function replayRowOffset(directory, filename)
     end
     return nil
   end
-  local folder = shownReplayFolder(scene)
+  local folder = getShownReplayFolder(scene)
   for i = 1, folder.listed do
     if folder.files[i]:sub(-#filename) == filename then
       return i - 1
@@ -202,15 +202,15 @@ local function replayRowOffset(directory, filename)
 end
 
 local function startReplay(bot)
-  local directory, filename = findReplay(bot:arg("file"))
+  local directory, filename = findReplay(bot:getArg("file"))
   if not directory then
-    bot:fail("no replay with '" .. bot:arg("file") .. "' in its name")
+    bot:fail("no replay with '" .. bot:getArg("file") .. "' in its name")
   end
   bot:log("replay " .. directory .. "/" .. filename)
   -- The browser opens on the folder of the last replay saved
   GAME.lastReplayPath = directory
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
-  local downs = replayRowOffset(directory, filename)
+  local downs = findReplayRowOffset(directory, filename)
   if not downs then
     bot:fail("the browser does not list " .. filename .. " in " .. directory)
   end
@@ -221,15 +221,15 @@ local function startReplay(bot)
 end
 
 local function choosePlayerMods(bot, player)
-  player:setPanels(bot:arg("panels"))
-  if player.settings.panelId ~= bot:arg("panels") then
-    bot:fail("no panel set " .. tostring(bot:arg("panels")))
+  player:setPanels(bot:getArg("panels"))
+  if player.settings.panelId ~= bot:getArg("panels") then
+    bot:fail("no panel set " .. tostring(bot:getArg("panels")))
   end
-  if bot:arg("character") then
-    player:setCharacter(bot:arg("character"))
+  if bot:getArg("character") then
+    player:setCharacter(bot:getArg("character"))
   end
-  if bot:arg("stage") then
-    player:setStage(bot:arg("stage"))
+  if bot:getArg("stage") then
+    player:setStage(bot:getArg("stage"))
   end
 end
 
@@ -244,13 +244,13 @@ local function startTraining(bot)
   if not pattern then
     bot:fail("no training pattern called " .. TRAINING_PATTERN)
   end
-  gameState.currentScene():goToCharacterSelect(pattern)
+  gameState.getTopScene():goToCharacterSelect(pattern)
   bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
   choosePlayerMods(bot, GAME.localPlayer)
   bot:wait(30)
   menus.readyUp(bot, "CharacterSelectVsSelfScene")
-  bot:waitForScene(menus.trainingGameScene(), menus.SCENE_FRAMES)
+  bot:waitForScene(menus.getTrainingGameSceneName(), menus.SCENE_FRAMES)
 end
 
 local function startPuzzle(bot)
@@ -262,8 +262,8 @@ local function startPuzzle(bot)
   end, function(state)
     return state.hasDevice == true
   end, 20, 30)
-  local scene = gameState.currentScene()
-  local indices = puzzleSetPath.indicesOf(scene.rootPuzzleSet, METAL_PUZZLE_SET)
+  local scene = gameState.getTopScene()
+  local indices = puzzleSetPath.findSetIndices(scene.rootPuzzleSet, METAL_PUZZLE_SET)
   if not indices then
     bot:fail("no puzzle set named " .. METAL_PUZZLE_SET)
   end
@@ -281,13 +281,13 @@ local SOURCES = {
 }
 
 return function(bot)
-  local source = SOURCES[bot:arg("source")]
+  local source = SOURCES[bot:getArg("source")]
   if not source then
     bot:fail("--source has to be replay, training or puzzle")
   end
   menus.toMainMenu(bot)
   bot:log("canvas scale " .. GAME.canvasXScale)
-  local scale = tonumber(bot:arg("scale"))
+  local scale = tonumber(bot:getArg("scale"))
   if scale and GAME.canvasXScale ~= scale then
     bot:fail("the canvas is at " .. GAME.canvasXScale .. "x, not " .. scale .. "x")
   end
@@ -295,14 +295,14 @@ return function(bot)
   source.start(bot)
   menus.checkClockRuns(bot)
   logTextures(bot)
-  local stack = currentMatch().stacks[1]
+  local stack = getCurrentMatch().stacks[1]
   logRect(bot, "board", stack, stack.frameOriginX, stack.frameOriginY, stack:canvasWidth() / stack.gfxScale, stack.baseHeight)
-  bot:shot("board")
+  bot:takeShot("board")
 
   local moments = source.moments
-  if bot:arg("moments") then
+  if bot:getArg("moments") then
     moments = {}
-    for name in bot:arg("moments"):gmatch("[^,]+") do
+    for name in bot:getArg("moments"):gmatch("[^,]+") do
       moments[#moments + 1] = name
     end
   end
@@ -314,18 +314,18 @@ return function(bot)
   -- a clear puzzle is won as soon as its last garbage is matched, before that garbage has flashed
   local framesAfterEnd = 0
   while framesAfterEnd < AFTER_END_FRAMES and missing > 0 do
-    if bot:matchEnded() then
+    if bot:hasMatchEnded() then
       framesAfterEnd = framesAfterEnd + 1
     end
     for _, moment in ipairs(MOMENTS) do
-      for _, matchStack in ipairs(currentMatch().stacks) do
+      for _, matchStack in ipairs(getCurrentMatch().stacks) do
         if wanted[moment.name] then
           local x, y, width, height = moment.check(matchStack)
           if x then
             wanted[moment.name] = nil
             missing = missing - 1
             logRect(bot, moment.name, matchStack, x, y, width, height)
-            bot:shot(moment.name)
+            bot:takeShot(moment.name)
           end
         end
       end

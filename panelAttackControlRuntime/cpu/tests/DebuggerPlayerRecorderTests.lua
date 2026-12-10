@@ -28,15 +28,15 @@ local function recorderPlaying(puzzle)
 end
 
 local function testNothingIsRecordedBeforeTheStart()
-  local recorder = recorderPlaying(HeadlessMission.all()[1].puzzle)
+  local recorder = recorderPlaying(HeadlessMission.loadGameMissions()[1].puzzle)
   local track = Track(recorder.spec, recorder)
   track:update(0)
   assert(track.status == "waiting", track.status)
-  assert(recorder:solution() == nil)
+  assert(recorder:getSolution() == nil)
 end
 
 local function testAPlayedSolutionSolvesAndComesBackAsTheSolution()
-  local puzzle = HeadlessMission.all()[1].puzzle
+  local puzzle = HeadlessMission.loadGameMissions()[1].puzzle
   local recorder, inputs = recorderPlaying(puzzle)
   local track = Track(recorder.spec, recorder)
   track:startLive()
@@ -49,23 +49,23 @@ local function testAPlayedSolutionSolvesAndComesBackAsTheSolution()
   end
   assert(track.status == "ready", track.status)
   assert(track.result.outcome == "solved", "the mission's own solution solves it, got " .. track.result.outcome)
-  local played = InputCompression.decompressInputString2(recorder:solution())
+  local played = InputCompression.decompressInputString2(recorder:getSolution())
   assert(#played == track.recordedFrames, "one input per frame played")
   local pressed = string.sub(inputs .. string.rep(KeyDataEncoding.idle, #played), 1, #played)
   assert(pressed == played, "the solution is what was pressed")
   assert(track.frame == track.recordedFrames, "playback followed the live run")
   track:seek(0)
   track:seek(track.recordedFrames)
-  assert(track:clientMatch().engine.stacks[1].game_over_clock <= 0, "playing it back reaches the same end")
+  assert(track:getClientMatch().engine.stacks[1].game_over_clock <= 0, "playing it back reaches the same end")
   local saved = puzzle.solution
-  puzzle.solution = recorder:solution()
-  local attempt = HeadlessMission.attempt(puzzle, function(_, stack) return HeadlessMission.solutionPlayer(puzzle, stack) end)
+  puzzle.solution = recorder:getSolution()
+  local attempt = HeadlessMission.attempt(puzzle, function(_, stack) return HeadlessMission.newSolutionPlayer(puzzle, stack) end)
   puzzle.solution = saved
   assert(attempt.solved, "the run played back as cpu/missions plays solutions does not solve: " .. tostring(attempt.reason))
 end
 
 local function testStoppingEndsTheRunWithoutAResultOfItsOwn()
-  local recorder = recorderPlaying(HeadlessMission.all()[1].puzzle)
+  local recorder = recorderPlaying(HeadlessMission.loadGameMissions()[1].puzzle)
   recorder:start()
   recorder:update()
   recorder:stop()
@@ -75,22 +75,22 @@ local function testStoppingEndsTheRunWithoutAResultOfItsOwn()
 end
 
 local function testTheBoardShowsBeforeTheStart()
-  local recorder = recorderPlaying(HeadlessMission.all()[1].puzzle)
+  local recorder = recorderPlaying(HeadlessMission.loadGameMissions()[1].puzzle)
   local track = Track(recorder.spec, recorder)
   track:update(0)
   track:seek(0)
   assert(track.status == "waiting", track.status)
-  assert(track:clientMatch(), "nothing to draw until the player starts")
+  assert(track:getClientMatch(), "nothing to draw until the player starts")
   assert(recorder.recording.frames == 0, "showing the board played a frame")
 end
 
 local function testTheBoardShowsBeforeTheStart()
-  local recorder = recorderPlaying(HeadlessMission.all()[1].puzzle)
+  local recorder = recorderPlaying(HeadlessMission.loadGameMissions()[1].puzzle)
   local track = Track(recorder.spec, recorder)
   track:update(0)
   track:seek(0)
   assert(track.status == "waiting", track.status)
-  assert(track:clientMatch(), "nothing to draw until the player starts")
+  assert(track:getClientMatch(), "nothing to draw until the player starts")
   assert(recorder.recording.frames == 0, "showing the board played a frame")
 end
 

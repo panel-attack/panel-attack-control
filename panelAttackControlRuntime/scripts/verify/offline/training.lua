@@ -22,7 +22,7 @@ local function selectPattern(bot)
       return
     end
   end
-  bot:fail("no garbage pattern entry: " .. tostring(bot:selectedText()))
+  bot:fail("no garbage pattern entry: " .. tostring(bot:getSelectedEntryLabel()))
 end
 
 -- Plays one training match from the training menu's go entry back to character select's leave
@@ -31,10 +31,10 @@ local function playMatch(bot)
   menus.chooseEntry(bot, "go_", true)
   bot:waitForScene("CharacterSelectVsSelfScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", menus.trainingGameScene())
+  menus.startMatch(bot, "CharacterSelectVsSelfScene", menus.getTrainingGameSceneName())
   menus.checkClockRuns(bot)
-  bot:shot("training-match")
-  menus.topOut(bot, {"c"})
+  bot:takeShot("training-match")
+  menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   bot:log("training result: " .. tostring(result.resultText))
   menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
@@ -45,32 +45,32 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
 
   selectPattern(bot)
-  if not isCustom(bot:entryValue()) then
+  if not isCustom(bot:getSelectedEntryValue()) then
     bot:fail("the garbage pattern does not start on Custom")
   end
   bot:tap("right", 15)
   bot:tap("right", 15)
-  if isCustom(bot:entryValue()) then
+  if isCustom(bot:getSelectedEntryValue()) then
     bot:fail("stepping the garbage pattern right stayed on Custom")
   end
 
   if not bot:selectEntry("width", {exact = true}) then
-    bot:fail("no width entry: " .. tostring(bot:selectedText()))
+    bot:fail("no width entry: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  local width = bot:entryValue()
+  local width = bot:getSelectedEntryValue()
   bot:tap("right", 15)
-  if bot:entryValue() ~= width + 1 then
+  if bot:getSelectedEntryValue() ~= width + 1 then
     bot:fail("the width slider did not move from " .. tostring(width) .. " to " .. tostring(width + 1))
   end
   selectPattern(bot)
-  if not isCustom(bot:entryValue()) then
+  if not isCustom(bot:getSelectedEntryValue()) then
     bot:fail("moving the width slider did not switch the garbage pattern back to Custom")
   end
   bot:tap("right", 15)
-  bot:shot("training-menu")
+  bot:takeShot("training-menu")
 
   playMatch(bot)
-  menus.backOutOfMenu(bot)
+  menus.leaveMenu(bot)
   bot:waitForScene("MainMenuScene", 60)
   bot:quit()
 end

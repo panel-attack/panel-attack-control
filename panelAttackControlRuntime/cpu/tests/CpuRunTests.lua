@@ -6,7 +6,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 ---@param args table<string, string>
 local function fakeBot(args)
   return {
-    arg = function(_, name)
+    getArg = function(_, name)
       return args[name]
     end,
     fail = function(_, reason)
@@ -16,46 +16,46 @@ local function fakeBot(args)
 end
 
 local function testANumberNotGivenIsTheDefault()
-  assert(cpuRun.number(fakeBot({}), "seeds", 5) == 5)
+  assert(cpuRun.getNumberArg(fakeBot({}), "seeds", 5) == 5)
 end
 
 local function testANumberGivenIsRead()
-  assert(cpuRun.number(fakeBot({seeds = "20"}), "seeds", 5) == 20)
+  assert(cpuRun.getNumberArg(fakeBot({seeds = "20"}), "seeds", 5) == 20)
 end
 
 local function testSomethingOtherThanANumberFailsTheCommand()
-  local ok, err = pcall(cpuRun.number, fakeBot({seeds = "many"}), "seeds", 5)
+  local ok, err = pcall(cpuRun.getNumberArg, fakeBot({seeds = "many"}), "seeds", 5)
   assert(not ok and err.failed == "--seeds must be a number, got many", tostring(ok and "passed" or err.failed))
 end
 
 local function testTheFirstSeedOfARunIsTheOneEveryRunnerStartsFrom()
-  assert(cpuRun.seed(1) == 20260927)
-  assert(cpuRun.seed(3) == 20261129)
+  assert(cpuRun.getSeed(1) == 20260927)
+  assert(cpuRun.getSeed(3) == 20261129)
 end
 
 local function testACpuWithItsOwnMissionsIsScoredOnTheGamesFollowedByThem()
-  local missions = cpuRun.allMissions(fakeBot({cpu = "StateBasedCPU"}))
-  local game = HeadlessMission.all()
-  local files = cpuRun.missionFiles("StateBasedCPU")
+  local missions = cpuRun.loadMissionsToPlay(fakeBot({cpu = "StateBasedCPU"}))
+  local game = HeadlessMission.loadGameMissions()
+  local files = cpuRun.listMissionFiles("StateBasedCPU")
   assert(string.find(files[1], "client/tests/StateBasedCPUMissions/", 1, true), files[1])
   assert(missions[1].name == game[1].name, missions[1].name)
   assert(missions[#game + 1] and missions[#game + 1].name == "bridge#1", tostring(missions[#game + 1] and missions[#game + 1].name))
 end
 
 local function testACpuWithoutMissionsOfItsOwnIsScoredOnTheGamesAlone()
-  assert(#cpuRun.missionFiles("DummyCpu") == 0)
-  assert(#cpuRun.allMissions(fakeBot({cpu = "DummyCpu"})) == #HeadlessMission.all())
+  assert(#cpuRun.listMissionFiles("DummyCpu") == 0)
+  assert(#cpuRun.loadMissionsToPlay(fakeBot({cpu = "DummyCpu"})) == #HeadlessMission.loadGameMissions())
 end
 
 -- A set named for a level is played at it, the rest at the level the missions were recorded at.
 local function testASetNamedForALevelIsPlayedAtIt()
-  for _, mission in ipairs(cpuRun.allMissions(fakeBot({cpu = "StateBasedCPU"}))) do
+  for _, mission in ipairs(cpuRun.loadMissionsToPlay(fakeBot({cpu = "StateBasedCPU"}))) do
     local asked = string.match(mission.set, " at level (%d+)$")
     assert(mission.level == tonumber(asked), mission.name .. " " .. tostring(mission.level))
   end
 end
 
----A player that presses `input` from its frame `from` on, and nothing before.
+---A player that presses `getInput` from its frame `from` on, and nothing before.
 ---@param from integer
 ---@param input string
 local function pressingFrom(from, input)
@@ -70,10 +70,10 @@ end
 ---@param player table
 ---@return MissionChecks
 local function checksOn(player)
-  local mission = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS}))[1]
-  local checks = cpuRun.noChecks()
+  local mission = cpuRun.loadMissionsToPlay(fakeBot({file = cpuRun.BUILT_MISSIONS}))[1]
+  local checks = cpuRun.newChecks()
   HeadlessMission.attempt(mission.puzzle, function(match, stack)
-    return cpuRun.checked(player, match, stack, checks)
+    return cpuRun.attachChecks(player, match, stack, checks)
   end, 200)
 
   return checks
@@ -121,12 +121,12 @@ local function testNothingUnseenIsCountedForACpuThatDoesNotLook()
 end
 
 local function testAFileGivenIsPlayedOnItsOwn()
-  local missions = cpuRun.allMissions(fakeBot({file = cpuRun.BUILT_MISSIONS}))
+  local missions = cpuRun.loadMissionsToPlay(fakeBot({file = cpuRun.BUILT_MISSIONS}))
   assert(missions[1].name == "bridge#1", missions[1].name)
 end
 
 local function testAFileWithNoPuzzlesFailsTheCommand()
-  local ok, err = pcall(cpuRun.allMissions, fakeBot({file = "no/such/file.json"}))
+  local ok, err = pcall(cpuRun.loadMissionsToPlay, fakeBot({file = "no/such/file.json"}))
   assert(not ok and err.failed == "no puzzles in no/such/file.json", tostring(ok and "passed" or err.failed))
 end
 
@@ -142,7 +142,7 @@ local function testThinkingIsReadFromEitherShapeOfThinkBudget()
     overruns = function() return 3 end,
   }
   for _, budget in ipairs({current, older}) do
-    local total, longest, overruns = cpuRun.thinking(budget)
+    local total, longest, overruns = cpuRun.getThinkingSpent(budget)
     assert(total == 2, tostring(total))
     assert(longest == 0.5, tostring(longest))
     assert(overruns == 3, tostring(overruns))

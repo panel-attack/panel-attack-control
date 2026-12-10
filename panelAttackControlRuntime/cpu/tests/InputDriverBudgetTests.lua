@@ -8,10 +8,10 @@ local frame = 0
 local pressed = {}
 local bot = {
   hasPad = function() return false end,
-  padCanDrive = function() return false end,
-  padAction = function() end,
+  canPadDriveAction = function() return false end,
+  pressPadAction = function() end,
   log = function() end,
-  frame = function() return frame end,
+  getFrame = function() return frame end,
   wait = function(_, frames)
     frame = frame + math.max(0, frames or 0)
   end,

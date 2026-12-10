@@ -5,9 +5,9 @@ local inputManager = require("client.src.inputManager")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
 
 -- whether the game registered any controller key as down or held during a press of Swap1
-local function heardPad(bot)
+local function pressPadAndListen(bot)
   local heard = false
-  bot:padDown("Swap1")
+  bot:sendPadDown("Swap1")
   for _ = 1, 3 do
     bot:wait(1)
     for key, state in pairs(inputManager.allKeys.isDown) do
@@ -21,7 +21,7 @@ local function heardPad(bot)
       end
     end
   end
-  bot:padUp("Swap1")
+  bot:sendPadUp("Swap1")
   bot:wait(5)
 
   return heard
@@ -31,9 +31,9 @@ return function(bot)
   if not bot:hasPad() then
     bot:fail("no controller is connected")
   end
-  local before = heardPad(bot)
+  local before = pressPadAndListen(bot)
   Controllers.ignore()
-  local after = heardPad(bot)
+  local after = pressPadAndListen(bot)
   bot:log(string.format("pad heard before ignoring: %s, after: %s", tostring(before), tostring(after)))
   if not before or after then
     bot:fail("expected the pad heard before ignoring and not after")

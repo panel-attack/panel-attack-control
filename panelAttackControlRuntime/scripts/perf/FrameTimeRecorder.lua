@@ -20,7 +20,7 @@ FrameTimeRecorder.__index = FrameTimeRecorder
 ---@param sorted number[]
 ---@param q number between 0 and 1
 ---@return number
-function FrameTimeRecorder.quantile(sorted, q)
+function FrameTimeRecorder.getQuantile(sorted, q)
   if #sorted == 0 then
     return 0
   end
@@ -65,7 +65,7 @@ end
 
 ---Frame time percentiles, in milliseconds.
 ---@return {frames: integer, p50: number, p99: number, max: number, mean: number}
-function FrameTimeRecorder:frameStats()
+function FrameTimeRecorder:getFrameStats()
   local sorted = {}
   local total = 0
   for index, millis in ipairs(self.frameMillis) do
@@ -76,8 +76,8 @@ function FrameTimeRecorder:frameStats()
 
   return {
     frames = #sorted,
-    p50 = FrameTimeRecorder.quantile(sorted, 0.5),
-    p99 = FrameTimeRecorder.quantile(sorted, 0.99),
+    p50 = FrameTimeRecorder.getQuantile(sorted, 0.5),
+    p99 = FrameTimeRecorder.getQuantile(sorted, 0.99),
     max = sorted[#sorted] or 0,
     mean = total / math.max(1, #sorted),
   }
@@ -87,7 +87,7 @@ end
 ---Samples are kept.
 ---@return {frames: integer, p50: number, p99: number, max: number, mean: number}
 function FrameTimeRecorder:takeFrameStats()
-  local stats = self:frameStats()
+  local stats = self:getFrameStats()
   self.frameMillis = {}
 
   return stats
@@ -98,7 +98,7 @@ end
 ---@param total integer
 ---@param limit integer?
 ---@return {name: string, share: number}[]
-local function sharesOf(counts, total, limit)
+local function listShares(counts, total, limit)
   local rows = {}
   for name, count in pairs(counts) do
     rows[#rows + 1] = {name = name, count = count}
@@ -122,17 +122,17 @@ end
 
 ---The most sampled functions and what the VM was doing, as shares of the samples taken.
 ---@return {samples: integer, topFunctions: {name: string, share: number}[], vmStates: {name: string, share: number}[]}
-function FrameTimeRecorder:sampleSummary()
+function FrameTimeRecorder:summarizeSamples()
   return {
     samples = self.sampleCount,
-    topFunctions = sharesOf(self.functionSamples, self.sampleCount, TOP_FUNCTIONS),
-    vmStates = sharesOf(self.stateSamples, self.sampleCount),
+    topFunctions = listShares(self.functionSamples, self.sampleCount, TOP_FUNCTIONS),
+    vmStates = listShares(self.stateSamples, self.sampleCount),
   }
 end
 
 ---The Lua heap after two full collections, in MB, so garbage waiting to be collected is not counted.
 ---@return number
-function FrameTimeRecorder.settledLuaHeapMB()
+function FrameTimeRecorder.measureSettledLuaHeapMB()
   collectgarbage("collect")
   collectgarbage("collect")
 
@@ -142,7 +142,7 @@ end
 local footprintBuffer
 ---The process's physical footprint in MB, as Activity Monitor counts it, or nil off macOS.
 ---@return number?
-function FrameTimeRecorder.footprintMB()
+function FrameTimeRecorder.measureFootprintMB()
   local ffi = require("ffi")
   if ffi.os ~= "OSX" then
     return nil

@@ -20,8 +20,8 @@ end
 
 local function playUntilDone(driver, stack, limit)
   local inputs = {}
-  while not driver:done() and #inputs < (limit or 200) do
-    local input = driver:input(stack)
+  while not driver:isDone() and #inputs < (limit or 200) do
+    local input = driver:getInput(stack)
     inputs[#inputs + 1] = input
     stack:play(input)
   end
@@ -102,7 +102,7 @@ local function testOnceEverySwapIsMadeTheDriverIdles()
   local stack = fakeStack(1, 1)
   playUntilDone(driver, stack)
 
-  assert(driver:input(stack) == KeyDataEncoding.idle)
+  assert(driver:getInput(stack) == KeyDataEncoding.idle)
 end
 
 -- DAS is the direction held down, which a walk of single steps never shows

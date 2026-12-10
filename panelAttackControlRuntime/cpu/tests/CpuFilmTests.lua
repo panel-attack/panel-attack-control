@@ -7,9 +7,9 @@ local cpuFilm = require("tools.panelAttackControlRuntime.scripts.cpu.cpuFilm")
 
 -- A mission's name becomes a directory name. Every mission carries the puzzle set prefix, which
 -- says nothing about which puzzle it is and only makes the directories harder to tell apart.
-assert(cpuFilm.slug("puzzle_set_name_mission") == "mission", "the puzzle set prefix is dropped")
-assert(cpuFilm.slug("Tier 3: Chains") == "Tier-3-Chains", "a run of anything but letters and digits is one dash")
-assert(cpuFilm.slug("!leading and trailing!") == "leading-and-trailing", "a name neither starts nor ends with a dash")
+assert(cpuFilm.toSlug("puzzle_set_name_mission") == "mission", "the puzzle set prefix is dropped")
+assert(cpuFilm.toSlug("Tier 3: Chains") == "Tier-3-Chains", "a run of anything but letters and digits is one dash")
+assert(cpuFilm.toSlug("!leading and trailing!") == "leading-and-trailing", "a name neither starts nor ends with a dash")
 
 -- Only the frames the swap button was down on are decisions; everything else is the cursor
 -- travelling, and a film of a version standing still is what those frames look like.

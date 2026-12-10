@@ -3,6 +3,7 @@
 --- presses Escape: in the frame the scene handles it, the match is aborted and the navigation stack drops towards the
 --- lobby, here the main menu as there is none. A behaviour check: watching a match takes two other games in an online
 --- room, and the offline Vs Self room starts its next game after the abort, so the leave is read in the frame it happens.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 local inputManager = require("client.src.inputManager")
@@ -14,7 +15,7 @@ return function(bot)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
 
-  local game = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  local game = gameState.getTopScene()
   -- a watched online match has no local player and never pauses
   for _, player in ipairs(game.match.players) do
     player.isLocal = false
@@ -30,10 +31,10 @@ return function(bot)
     dispatchPresses(scene, dt)
     if inputManager.allKeys.isDown.escape and not left then
       local scenes = GAME.navigationStack.scenes
-      left = {aborted = scene.match.engine.aborted, top = sceneNames.of(scenes[#scenes])}
+      left = {aborted = scene.match.engine.aborted, top = sceneNames.getName(scenes[#scenes])}
     end
   end
-  bot:shot("watched-match")
+  bot:takeShot("watched-match")
   bot:tap("escape", 10)
   game.dispatchPresses = dispatchPresses
   if not left then

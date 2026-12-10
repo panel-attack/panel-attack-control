@@ -10,6 +10,7 @@
 --- @required out the absolute directory the frames go into
 --- @required clip menu, leave, quitBefore, quitAfter, nextStage, finish, lastPlayedBefore or lastPlayedAfter
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DIFFICULTY = 1
@@ -21,32 +22,32 @@ local LOOK_FRAMES = 150
 -- frames as minutes, seconds and hundredths
 ---@param frames integer
 ---@return string
-local function clock(frames)
+local function formatClock(frames)
   local seconds = frames / 60
   return string.format("%d:%05.2f", math.floor(seconds / 60), seconds % 60)
 end
 
 -- The run being played, or else the saved unfinished run of the difficulty
 ---@return table?
-local function currentRun()
+local function getCurrentRun()
   local room = GAME.battleRoom
   if room and room.run then
     return room.run
   end
-  return challengeRuns.savedRun(DIFFICULTY)
+  return challengeRuns.getSavedRun(DIFFICULTY)
 end
 
 -- One line of the run's records: its stage and continues, then the time and continues of each stage played
 ---@return string
-local function readout()
-  local run = currentRun()
+local function describeRunRecords()
+  local run = getCurrentRun()
   if not run then
     return "Breezy: no unfinished run"
   end
   local parts = {string.format("Breezy run: stage %d, %d continues", run.stageIndex, run.continues)}
   for index, stage in ipairs(run.stages) do
     if #stage.attempts > 0 then
-      parts[#parts + 1] = string.format("stage %d: %s, %d continues, %d attempts", index, clock(stage.expendedTime), stage.continues,
+      parts[#parts + 1] = string.format("stage %d: %s, %d continues, %d attempts", index, formatClock(stage.expendedTime), stage.continues,
                                         #stage.attempts)
     end
   end
@@ -64,7 +65,7 @@ end
 ---@param bot ScriptBot
 local function continueRun(bot)
   if not challengeRuns.selectContinue(bot) then
-    bot:fail("no challenge_continue entry, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no challenge_continue entry, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 20)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
@@ -77,7 +78,7 @@ local function waitForCountdown(bot)
   if not bot:waitForState(function(state)
     return (state.matchClock or 0) > COUNTDOWN_FRAMES
   end, 600) then
-    bot:fail("the challenge stage never got past its countdown: " .. bot:stateSummary())
+    bot:fail("the challenge stage never got past its countdown: " .. bot:summarizeState())
   end
 end
 
@@ -90,7 +91,7 @@ end
 
 -- Ends the running stage in the player's favour by emptying the simulated opponent's health
 local function emptyOpponentsHealth()
-  local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
+  local scene = gameState.getTopScene()
   for _, stack in ipairs(scene.match.stacks) do
     local health = stack.engine.healthEngine
     if health then
@@ -110,11 +111,9 @@ local function startNewRunsFirstStage(bot)
   waitForCountdown(bot)
 end
 
-local clips = {}
-
-function clips.menu(bot, film)
+local function filmMenu(bot, film)
   openChallengeMenu(bot)
-  if not challengeRuns.savedRun(DIFFICULTY) then
+  if not challengeRuns.getSavedRun(DIFFICULTY) then
     bot:fail("the menu clip needs an unfinished Breezy run: " .. challengeRuns.describe(DIFFICULTY))
   end
   film.caption = "Breezy has an unfinished run: Continue and New Game, with the run's records"
@@ -133,11 +132,11 @@ function clips.menu(bot, film)
   menus.chooseEntry(bot, "challenge_new_game", true)
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "Back keeps the run"
-  menus.backOutOfMenu(bot)
+  menus.leaveMenu(bot)
   bot:wait(LOOK_FRAMES)
 end
 
-function clips.leave(bot, film)
+local function filmLeave(bot, film)
   openChallengeMenu(bot)
   film.caption = "Continuing the saved Breezy run"
   bot:wait(LOOK_FRAMES)
@@ -161,7 +160,7 @@ function clips.leave(bot, film)
   bot:wait(LOOK_FRAMES * 2)
 end
 
-function clips.quitBefore(bot, film)
+local function filmQuitBefore(bot, film)
   openChallengeMenu(bot)
   film.caption = "Continuing the saved Breezy run"
   bot:wait(LOOK_FRAMES)
@@ -172,19 +171,19 @@ function clips.quitBefore(bot, film)
   bot:wait(LOOK_FRAMES * 2)
 end
 
-function clips.quitAfter(bot, film)
+local function filmQuitAfter(bot, film)
   film.caption = "Relaunched after kill -9 mid-stage: the abandoned stage cost a continue"
   openChallengeMenu(bot)
   challengeRuns.selectContinue(bot)
   bot:wait(LOOK_FRAMES * 2)
 end
 
-function clips.nextStage(bot, film)
+local function filmNextStage(bot, film)
   openChallengeMenu(bot)
   film.caption = "Continuing the saved Breezy run"
   bot:wait(LOOK_FRAMES)
   continueRun(bot)
-  local stage = currentRun().stageIndex
+  local stage = getCurrentRun().stageIndex
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   waitForCountdown(bot)
   film.caption = "Playing the saved stage " .. stage
@@ -213,7 +212,7 @@ function clips.nextStage(bot, film)
   bot:wait(LOOK_FRAMES * 2)
 end
 
-function clips.finish(bot, film)
+local function filmFinish(bot, film)
   openChallengeMenu(bot)
   challengeRuns.pickDifficulty(bot, DIFFICULTY)
   film.caption = "Breezy before it is beaten: no best time"
@@ -244,7 +243,7 @@ function clips.finish(bot, film)
   bot:wait(LOOK_FRAMES * 3)
 end
 
-function clips.lastPlayedBefore(bot, film)
+local function filmLastPlayedBefore(bot, film)
   openChallengeMenu(bot)
   film.caption = "Playing difficulty " .. LAST_PLAYED_DIFFICULTY
   challengeRuns.pickDifficulty(bot, LAST_PLAYED_DIFFICULTY)
@@ -258,21 +257,32 @@ function clips.lastPlayedBefore(bot, film)
   bot:wait(LOOK_FRAMES)
 end
 
-function clips.lastPlayedAfter(bot, film)
+local function filmLastPlayedAfter(bot, film)
   film.caption = "Relaunched: Challenge Mode opens on difficulty " .. LAST_PLAYED_DIFFICULTY .. ", the one played last"
   openChallengeMenu(bot)
-  if challengeRuns.pickedDifficulty() ~= LAST_PLAYED_DIFFICULTY then
-    bot:fail("the menu opened on difficulty " .. tostring(challengeRuns.pickedDifficulty()) .. ", not " .. LAST_PLAYED_DIFFICULTY)
+  if challengeRuns.getPickedDifficulty() ~= LAST_PLAYED_DIFFICULTY then
+    bot:fail("the menu opened on difficulty " .. tostring(challengeRuns.getPickedDifficulty()) .. ", not " .. LAST_PLAYED_DIFFICULTY)
   end
   bot:wait(LOOK_FRAMES * 3)
 end
 
+local clips = {
+  menu = filmMenu,
+  leave = filmLeave,
+  quitBefore = filmQuitBefore,
+  quitAfter = filmQuitAfter,
+  nextStage = filmNextStage,
+  finish = filmFinish,
+  lastPlayedBefore = filmLastPlayedBefore,
+  lastPlayedAfter = filmLastPlayedAfter,
+}
+
 return function(bot)
-  local out = bot:arg("out")
+  local out = bot:getArg("out")
   if not out or out:sub(1, 1) ~= "/" then
     bot:fail("--out must be an absolute directory")
   end
-  local clip = clips[bot:arg("clip", "")]
+  local clip = clips[bot:getArg("clip", "")]
   if not clip then
     bot:fail("--clip must be menu, leave, quitBefore, quitAfter, nextStage, finish, lastPlayedBefore or lastPlayedAfter")
   end
@@ -285,8 +295,8 @@ return function(bot)
       return
     end
     film.frame = film.frame + 1
-    bot:shot(string.format("%s/%05d.png", out, film.frame))
-    tsv:write(film.frame, "\t", film.caption, "\t", readout(), "\t", string.format("%.4f", love.timer.getTime()), "\n")
+    bot:takeShot(string.format("%s/%05d.png", out, film.frame))
+    tsv:write(film.frame, "\t", film.caption, "\t", describeRunRecords(), "\t", string.format("%.4f", love.timer.getTime()), "\n")
     -- each shot leaves a large image the collector cannot see the size of
     if film.frame % GARBAGE_FRAMES == 0 then
       collectgarbage("collect")

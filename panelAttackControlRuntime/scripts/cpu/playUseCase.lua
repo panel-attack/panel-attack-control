@@ -8,7 +8,7 @@ local InputCompression = require("common.data.InputCompression")
 local PuzzleSet = require("client.src.PuzzleSet")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
-local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local DEFAULT_FILE = "tools/panelAttackControlRuntime/cpu/useCases/ModemBlockStagedUseCases.json"
@@ -16,11 +16,11 @@ local DEFAULT_FILE = "tools/panelAttackControlRuntime/cpu/useCases/ModemBlockSta
 local PATIENCE_FRAMES = 60 * 60 * 60
 
 return function(bot)
-  local sets = PuzzleSet.loadFromFile(bot:arg("file", DEFAULT_FILE))
-  local index = cpuRun.number(bot, "puzzle", 1)
-  local level = cpuRun.number(bot, "level", 10)
+  local sets = PuzzleSet.loadFromFile(bot:getArg("file", DEFAULT_FILE))
+  local index = cpuRun.getNumberArg(bot, "puzzle", 1)
+  local level = cpuRun.getNumberArg(bot, "level", 10)
   if not sets or not sets[1] or not sets[1].puzzles[index] then
-    bot:fail("no puzzle " .. index .. " in " .. bot:arg("file", DEFAULT_FILE))
+    bot:fail("no puzzle " .. index .. " in " .. bot:getArg("file", DEFAULT_FILE))
   end
 
   menus.openMainMenuEntry(bot, "mm_1_puzzle", "PuzzleMenuScene")
@@ -29,7 +29,7 @@ return function(bot)
     return state.hasDevice == true and not state.overlayActive
   end, PATIENCE_FRAMES)
 
-  local menu = gameState.currentScene()
+  local menu = gameState.getTopScene()
   config.puzzle_level = level
   if menu.levelSlider then
     menu.levelSlider:setValue(level)
@@ -39,19 +39,19 @@ return function(bot)
   menu:startGame(root, PuzzleSetIterator.makePuzzleSetIterator(root, {1}, index))
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
 
-  local stagedWidth, stagedHeight = string.match(bot:arg("staged", "6x12"), "^(%d+)x(%d+)$")
+  local stagedWidth, stagedHeight = string.match(bot:getArg("staged", "6x12"), "^(%d+)x(%d+)$")
   local attempt = 0
   while true do
     bot:waitForState(function()
-      return bot:scene() == "PuzzleGameScene" and not bot:matchEnded()
+      return bot:getSceneName() == "PuzzleGameScene" and not bot:hasMatchEnded()
     end, PATIENCE_FRAMES)
     if stagedWidth then
-      gameState.currentScene().match.stacks[1].engine.incomingGarbage:push({width = tonumber(stagedWidth), height = tonumber(stagedHeight),
+      gameState.getTopScene().match.stacks[1].engine.incomingGarbage:push({width = tonumber(stagedWidth), height = tonumber(stagedHeight),
                                                                             isMetal = false, isChain = true, frameEarned = 0})
     end
     bot:waitForMatchEnd(PATIENCE_FRAMES)
     attempt = attempt + 1
-    local scene = gameState.currentScene()
+    local scene = gameState.getTopScene()
     local engine = scene.match.stacks[1].engine
     local inputs = table.concat(engine.confirmedInput)
     bot:log(string.format("attempt %d: %s after %d frames", attempt, tostring(scene.text or "no verdict"), engine.clock))

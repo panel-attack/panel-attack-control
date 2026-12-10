@@ -57,7 +57,7 @@ local UNRANKED_RIVAL_SECONDS = 60 * 60
 
 ---@param path string?
 ---@return boolean
-local function fileExists(path)
+local function doesFileExist(path)
   local file = path and io.open(path, "r")
   if file then
     file:close()
@@ -80,15 +80,15 @@ end
 ---@param bot ScriptBot
 ---@return Rivals
 local function readRivals(bot)
-  return {ids = Challengers.rivalIds(bot:arg("rankedRivals")),
-          gamesPerWindow = assert(tonumber(bot:arg("rankedGamesPerWindow", "20")), "--rankedGamesPerWindow must be a number"),
-          logPath = bot:arg("rankedLog"), setAsideUntil = {}, unansweredUntil = {}, othersFirstUntil = 0}
+  return {ids = Challengers.parseRivalIds(bot:getArg("rankedRivals")),
+          gamesPerWindow = assert(tonumber(bot:getArg("rankedGamesPerWindow", "20")), "--rankedGamesPerWindow must be a number"),
+          logPath = bot:getArg("rankedLog"), setAsideUntil = {}, unansweredUntil = {}, othersFirstUntil = 0}
 end
 
 ---The ranked games played against each rival in the current six hour window.
 ---@param rivals Rivals
 ---@return table<string, integer>
-local function rankedGamesThisWindow(rivals)
+local function countRankedGamesThisWindow(rivals)
   local lines = {}
   local file = rivals.logPath and io.open(rivals.logPath, "r")
   if file then
@@ -98,14 +98,14 @@ local function rankedGamesThisWindow(rivals)
     file:close()
   end
 
-  return Challengers.rankedGamesIn(lines, Challengers.rankedWindow(os.date("!%Y-%m-%dT%H:%M:%SZ")))
+  return Challengers.countRankedGames(lines, Challengers.getRankedWindow(os.date("!%Y-%m-%dT%H:%M:%SZ")))
 end
 
 ---@param rivals Rivals
 ---@param publicId string
 local function logRankedGame(rivals, publicId)
   local file = assert(io.open(assert(rivals.logPath, "playing rivals ranked needs --rankedLog=<path>"), "a"))
-  file:write(Challengers.rankedLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), publicId) .. "\n")
+  file:write(Challengers.formatRankedLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), publicId) .. "\n")
   file:close()
 end
 
@@ -119,7 +119,7 @@ end
 local function recordSet(bot, set, finished, rivals)
   bot:log(string.format("set against %s %s at %d-%d, levels %s and %s", set.challenger,
                         finished and "finished" or "left", set.championWins, set.challengerWins,
-                        Challengers.levelsText(set.championLevels), Challengers.levelsText(set.challengerLevels)))
+                        Challengers.formatLevels(set.championLevels), Challengers.formatLevels(set.challengerLevels)))
   if set.rivalId then
     rivals.othersFirstUntil = os.time() + OTHERS_FIRST_SECONDS
     return
@@ -128,12 +128,12 @@ local function recordSet(bot, set, finished, rivals)
     return
   end
 
-  local path = assert(bot:arg("tallyFile"), "hosting challenges needs --tallyFile=<path>")
+  local path = assert(bot:getArg("tallyFile"), "hosting challenges needs --tallyFile=<path>")
   local file = assert(io.open(path, "a"))
-  file:write(Challengers.tallyLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), bot:arg("entry", "unknown"), set.challenger,
+  file:write(Challengers.formatTallyLine(os.date("!%Y-%m-%dT%H:%M:%SZ"), bot:getArg("entry", "unknown"), set.challenger,
                                    set.championWins, set.challengerWins, finished,
-                                   Challengers.levelsText(set.championLevels),
-                                   Challengers.levelsText(set.challengerLevels)) .. "\n")
+                                   Challengers.formatLevels(set.championLevels),
+                                   Challengers.formatLevels(set.challengerLevels)) .. "\n")
   file:close()
 end
 
@@ -174,13 +174,13 @@ end
 local function openNextRoom(bot, lastChallenger, rivals)
   local lobby = GAME.netClient.lobbyDataV2
   local localId = GAME.localPlayer.publicId
-  local waiting = Challengers.waiting(lobby, localId, GameModes.IDs.TWO_PLAYER_VS)
+  local waiting = Challengers.listWaiting(lobby, localId, GameModes.IDs.TWO_PLAYER_VS)
   local now = os.time()
-  local gamesThisWindow = rankedGamesThisWindow(rivals)
-  local rankable = Challengers.rivalsInRatingRange(rivals.ids, lobby.players or {}, localId)
+  local gamesThisWindow = countRankedGamesThisWindow(rivals)
+  local rankable = Challengers.filterRivalsInRatingRange(rivals.ids, lobby.players or {}, localId)
   local playable = now < rivals.othersFirstUntil and {}
-                   or Challengers.playableRivals(rankable, gamesThisWindow, rivals.gamesPerWindow, rivals.setAsideUntil, now)
-  local challenger, ranked = Challengers.next(waiting, lastChallenger, rivals.ids, playable)
+                   or Challengers.filterPlayableRivals(rankable, gamesThisWindow, rivals.gamesPerWindow, rivals.setAsideUntil, now)
+  local challenger, ranked = Challengers.pickNext(waiting, lastChallenger, rivals.ids, playable)
   if challenger then
     bot:log(string.format("accepting %s%s, %d waiting", challenger.name, ranked and " ranked" or "", #waiting))
     if not openRoomWith(bot, challenger.publicId, challenger.name) then
@@ -196,8 +196,8 @@ local function openNextRoom(bot, lastChallenger, rivals)
     return nil
   end
 
-  local challengeable = Challengers.playableRivals(playable, gamesThisWindow, rivals.gamesPerWindow, rivals.unansweredUntil, now)
-  local rivalKey = Challengers.rivalToChallenge(lobby.players or {}, localId, challengeable, gamesThisWindow)
+  local challengeable = Challengers.filterPlayableRivals(playable, gamesThisWindow, rivals.gamesPerWindow, rivals.unansweredUntil, now)
+  local rivalKey = Challengers.pickRivalToChallenge(lobby.players or {}, localId, challengeable, gamesThisWindow)
   if not rivalKey then
     return nil
   end
@@ -222,11 +222,11 @@ end
 
 ---Notes the level each side is playing the match on screen at.
 ---@param set ChallengeSetInProgress
-local function noteLevels(set)
+local function addMatchLevels(set)
   local room = GAME.battleRoom
   for _, player in ipairs(room and room.players or {}) do
     local levels = player.isLocal and set.championLevels or set.challengerLevels
-    Challengers.noteLevel(levels, Challengers.levelOf(player.settings))
+    Challengers.addLevel(levels, Challengers.getLevel(player.settings))
   end
 end
 
@@ -254,16 +254,16 @@ end
 ---@param rivals Rivals
 local function playGame(bot, set, rivals)
   local act = function()
-    local stack = OnlineRoom.localClientStack()
+    local stack = OnlineRoom.findLocalClientStack()
     if stack then
       CpuProvider.playerFor(stack)
     end
     bot:wait(1)
     return 0
   end
-  noteLevels(set)
+  addMatchLevels(set)
   local ranked = GAME.battleRoom ~= nil and GAME.battleRoom.ranked == true
-  local before = OnlineRoom.roomWinCounts()
+  local before = OnlineRoom.countRoomWins()
   local _, stalled, outcome = OnlineRoom.playUntilTheMatchEnds(bot, act, CHAMPION)
   if stalled then
     OnlineRoom.abandonRoom(bot, "the match clock stopped advancing")
@@ -278,7 +278,7 @@ local function playGame(bot, set, rivals)
     set.challengerWins = set.challengerWins + 1
   end
   bot:log(string.format("against %s: %d-%d, levels %s and %s%s", set.challenger, set.championWins, set.challengerWins,
-                        Challengers.levelsText(set.championLevels), Challengers.levelsText(set.challengerLevels),
+                        Challengers.formatLevels(set.championLevels), Challengers.formatLevels(set.challengerLevels),
                         ranked and ", ranked" or ""))
   if set.rivalId then
     countRivalGame(bot, set, rivals, ranked)
@@ -300,17 +300,17 @@ local function logInAgain(bot, attempt)
 end
 
 ---@param bot ScriptBot
-local function host(bot)
-  local cpuName = assert(bot:arg("cpu"), "hosting challenges needs --cpu=<a folder under common/engine/computerPlayers>")
-  local firstTo = tonumber(bot:arg("firstTo", "10"))
-  local level = assert(tonumber(bot:arg("level", "10")), "--level must be a number")
-  local stopFile = bot:arg("stopFile")
+local function playChallengers(bot)
+  local cpuName = assert(bot:getArg("cpu"), "hosting challenges needs --cpu=<a folder under common/engine/computerPlayers>")
+  local firstTo = tonumber(bot:getArg("firstTo", "10"))
+  local level = assert(tonumber(bot:getArg("level", "10")), "--level must be a number")
+  local stopFile = bot:getArg("stopFile")
   Controllers.ignore()
   local driver = inputDrivers.create(bot, false)
   CpuSeat.build(cpuName, level)
-  local difficulty = bot:arg("difficulty")
+  local difficulty = bot:getArg("difficulty")
   assert(not difficulty or CpuProvider.setDifficulty(difficulty, false), "the game has no CPU difficulty named " .. tostring(difficulty))
-  assert(CpuSeat.seat(cpuName), "the game has no CPU named " .. cpuName .. " to seat")
+  assert(CpuSeat.assign(cpuName), "the game has no CPU named " .. cpuName .. " to seat")
   bot:log("hosting challengers with CPU " .. cpuName .. " at difficulty " .. tostring(difficulty or "full") .. ", level " .. level
           .. ", first to " .. firstTo)
 
@@ -322,7 +322,7 @@ local function host(bot)
   local lastChallenger = nil
   local relogins = 0
   while true do
-    local scene = bot:scene()
+    local scene = bot:getSceneName()
     if scene == "LobbyScene" then
       if set then
         -- back in the lobby with the set undecided: the challenger left the room
@@ -333,7 +333,7 @@ local function host(bot)
         return GAME.netClient.state == NetClient.STATES.ONLINE
       end, LOBBY_RETURN_FRAMES)
       local offline = GAME.netClient.state == NetClient.STATES.OFFLINE
-      local step = Challengers.lobbyStep(inLobby, fileExists(stopFile), offline and relogins < RELOGINS)
+      local step = Challengers.decideLobbyStep(inLobby, doesFileExist(stopFile), offline and relogins < RELOGINS)
       if step == "stop" then
         bot:log("asked to stop; leaving the lobby")
         bot:quit()
@@ -356,26 +356,26 @@ local function host(bot)
           bot:waitSeconds(2)
         end
       end
-    elseif OnlineRoom.inCharacterSelect(bot) then
+    elseif OnlineRoom.isInCharacterSelect(bot) then
       holdLevel(level)
       -- the identity is prepared unranked; every room asks for ranked, which the server grants when both players do
       GAME.localPlayer:setWantsRanked(true)
-      OnlineRoom.readyUp(bot, driver)
+      OnlineRoom.pressReady(bot, driver)
       local started = bot:waitForState(function(state)
         return not OnlineRoom.isCharacterSelect(state.scene)
       end, HUMAN_READY_FRAMES)
-      if not started and OnlineRoom.inCharacterSelect(bot) then
+      if not started and OnlineRoom.isInCharacterSelect(bot) then
         OnlineRoom.abandonRoom(bot, "the challenger never readied up")
         bot:waitSeconds(3)
       end
-    elseif OnlineRoom.inOnlineMatch(bot) and not set then
+    elseif OnlineRoom.isInOnlineMatch(bot) and not set then
       OnlineRoom.abandonRoom(bot, "a match with no set being played")
       bot:waitSeconds(3)
-    elseif OnlineRoom.inOnlineMatch(bot) then
+    elseif OnlineRoom.isInOnlineMatch(bot) then
       ---@cast set ChallengeSetInProgress
       playGame(bot, set, rivals)
       local rivalRoomOver = set.rivalId ~= nil
-                            and Challengers.rivalRoomOver(set.championWins, set.challengerWins, set.rankedGamesLeft)
+                            and Challengers.isRivalRoomOver(set.championWins, set.challengerWins, set.rankedGamesLeft)
       if rivalRoomOver or Challengers.setOver(firstTo, set.championWins, set.challengerWins) then
         recordSet(bot, set, true, rivals)
         set = nil
@@ -393,7 +393,7 @@ end
 
 -- Any other error ends the client instead of leaving its window open with nothing driving it.
 return function(bot)
-  local ok, failure = xpcall(host, debug.traceback, bot)
+  local ok, failure = xpcall(playChallengers, debug.traceback, bot)
   if not ok then
     bot:fail(tostring(failure))
   end

@@ -26,7 +26,7 @@ return function(bot)
   fade.newScene = scenes[#scenes]
   GAME.navigationStack.transition = fade
   bot:wait(30)
-  bot:shot("fade")
+  bot:takeShot("fade")
   GAME.navigationStack.transition = nil
   bot:quit()
 end

@@ -1,5 +1,6 @@
 -- Shares menu navigation, character select and match flows between verification scripts.
 local Localization = require("client.src.localization")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
 ---@class VerifyMenus
@@ -55,23 +56,17 @@ local NEW_LOCAL_MODE_PATHS = {
   rp_browser_info_time_trial = {"menu_multiplayer", "menu_time_attack"},
 }
 
----@return table? scene the scene on top of the navigation stack
-local function topScene()
-  local scenes = GAME.navigationStack.scenes
-  return scenes[#scenes]
-end
-
 -- Returns whether the main menu is nested menus rather than the old flat menu: a page for each menu, on a scene of its own or on a
 -- menu screen holding the menus on older checkouts
 ---@return boolean
 function menus.isMainMenuNested()
-  local top = topScene()
+  local top = gameState.getTopScene()
   return top ~= nil and (top.menuScreen ~= nil or top.page ~= nil)
 end
 
 -- Returns the scene a training match plays in: its own scene where the checkout has one, the plain game scene before that
 ---@return string
-function menus.trainingGameScene()
+function menus.getTrainingGameSceneName()
   if sceneNames.exists("TrainingGameScene") then
     return "TrainingGameScene"
   end
@@ -84,7 +79,7 @@ end
 function menus.openRows(bot, path)
   for _, entry in ipairs(path) do
     if not bot:selectEntry(entry, {exact = true}) then
-      bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:selectedText()))
+      bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
     end
     bot:tap("z", 30)
   end
@@ -116,7 +111,7 @@ end
 -- scenes hold their menus on a menu screen, the screen's page, or the screen itself where it shows every menu on itself
 ---@param scene table
 ---@return table?
-function menus.shownPage(scene)
+function menus.getShownPage(scene)
   local menuScreen = scene.menuScreen
   if menuScreen then
     return menuScreen.page or menuScreen
@@ -128,30 +123,30 @@ end
 -- pane, the list's rows or the pane's once the player entered the pane
 ---@param scene table
 ---@return table?
-function menus.shownRows(scene)
+function menus.getShownRows(scene)
   local list = scene.menuScreen and scene.menuScreen.listWithPreview
   if list then
     return menus.isPaneEntered(list) and list.paneMenu or list.menu
   end
-  local page = menus.shownPage(scene)
+  local page = menus.getShownPage(scene)
   return page and page.menu
 end
 
 -- Returns whether the player is on Home, the first menu of the nested main menu
 ---@return boolean
 function menus.isOnHome()
-  local top = topScene()
+  local top = gameState.getTopScene()
   local menuScreen = top.menuScreen
   if menuScreen then
     local list = menuScreen.listWithPreview
     return #menuScreen.levels == 1 and not (list and menus.isPaneEntered(list))
   end
-  return sceneNames.of(top) == "MainMenuScene" and top:getOwner() == top
+  return sceneNames.getName(top) == "MainMenuScene" and top:getOwner() == top
 end
 
 -- Backs the nested main menu out to Home, as leaving a scene lands on the menu it was opened from
 ---@param bot ScriptBot
-function menus.backToHome(bot)
+function menus.goBackToHome(bot)
   for _ = 1, 10 do
     if menus.isOnHome() then
       return
@@ -177,11 +172,11 @@ end
 function menus.openMainMenuEntry(bot, entryText, sceneName)
   local path = menus.isMainMenuNested() and NEW_MENU_PATHS[entryText]
   if path then
-    menus.backToHome(bot)
+    menus.goBackToHome(bot)
     menus.openRows(bot, path)
   else
     if not bot:selectEntry(entryText) then
-      bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:selectedText()))
+      bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:getSelectedEntryLabel()))
     end
     bot:tap("z", 30)
   end
@@ -201,7 +196,7 @@ function menus.openOptionsPage(bot, entry)
   if page and page.settingsPage then
     menus.openSettingsPage(bot, page.settingsPage)
   elseif page then
-    menus.backToHome(bot)
+    menus.goBackToHome(bot)
     menus.openRows(bot, page.path)
     bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
     bot:waitForScene(page.scene, 60)
@@ -215,17 +210,17 @@ end
 -- of one column has no panes, so its current level is the one the player is in.
 ---@param menuScreen table a MenuScreen
 ---@return table
-function menus.activeLevel(menuScreen)
+function menus.getActiveLevel(menuScreen)
   return menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
 end
 
 -- The title key of the menu the player is in, such as op_audio: the shown page's, or on an older checkout the active level's of
 -- the menu screen holding the menus
 ---@return string?
-function menus.shownMenuTitle()
-  local top = topScene()
+function menus.getShownMenuTitle()
+  local top = gameState.getTopScene()
   if top.menuScreen then
-    return menus.activeLevel(top.menuScreen).title
+    return menus.getActiveLevel(top.menuScreen).title
   end
   return top.page and top.page.options.title
 end
@@ -235,21 +230,21 @@ end
 ---@param bot ScriptBot
 ---@param title string the Settings row's title key, such as op_general or menu_controls
 function menus.openSettingsPage(bot, title)
-  menus.backToHome(bot)
+  menus.goBackToHome(bot)
   menus.openRows(bot, {"menu_settings", title})
   -- a row such as Controls opens a scene of its own rather than a menu of the main menu
-  if bot:scene() ~= "MainMenuScene" then
+  if bot:getSceneName() ~= "MainMenuScene" then
     return
   end
-  if menus.shownMenuTitle() ~= title then
-    bot:fail("opening " .. title .. " in Settings didn't show its page, the player is on " .. tostring(menus.shownMenuTitle()))
+  if menus.getShownMenuTitle() ~= title then
+    bot:fail("opening " .. title .. " in Settings didn't show its page, the player is on " .. tostring(menus.getShownMenuTitle()))
   end
 end
 
 -- Returns a language's name in itself, which is how its row in Settings > Language reads
 ---@param code string
 ---@return string
-local function languageName(code)
+local function getLanguageName(code)
   return Localization.data[code]["LANG"]
 end
 
@@ -257,13 +252,13 @@ end
 ---@param bot ScriptBot
 ---@param code string
 local function pickLanguage(bot, code)
-  local name = languageName(code)
+  local name = getLanguageName(code)
   if not bot:selectEntry(name, {exact = true}) then
-    bot:fail("no " .. name .. " row in Language, highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no " .. name .. " row in Language, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 30)
-  if config.language_code ~= code or bot:scene() ~= "MainMenuScene" then
-    bot:fail("choosing " .. name .. " did not change the language in place: " .. bot:stateSummary())
+  if config.language_code ~= code or bot:getSceneName() ~= "MainMenuScene" then
+    bot:fail("choosing " .. name .. " did not change the language in place: " .. bot:summarizeState())
   end
 end
 
@@ -285,7 +280,7 @@ function menus.switchLanguageAndBack(bot, shotName)
   pickLanguage(bot, other)
   bot:log("Language " .. tostring(start) .. " -> " .. tostring(other))
   if shotName then
-    bot:shot(shotName)
+    bot:takeShot(shotName)
   end
   pickLanguage(bot, start)
 end
@@ -297,7 +292,7 @@ function menus.openSelectedReplay(bot)
   if not menus.isMainMenuNested() then
     bot:tap("down", 10)
     bot:tap("z", 20)
-    bot:shot("replay-info")
+    bot:takeShot("replay-info")
   end
   bot:tap("z", 20)
   bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
@@ -305,26 +300,26 @@ end
 
 -- Goes up a folder in the replay browser with Backspace, failing if it stayed in the same one
 ---@param bot ScriptBot
-function menus.replayFolderUp(bot)
+function menus.goUpReplayFolder(bot)
   if not menus.isMainMenuNested() then
     -- the old browser comes back on the replay's info screen, one escape away from its file list
     bot:tap("escape", 15)
     bot:tap("backspace", 15)
     return
   end
-  local before = menus.shownMenuTitle()
+  local before = menus.getShownMenuTitle()
   bot:tap("backspace", 15)
-  if menus.shownMenuTitle() == before then
+  if menus.getShownMenuTitle() == before then
     bot:fail("backspace did not go up from the folder " .. tostring(before))
   end
-  bot:log("backspace went up from " .. tostring(before) .. " to " .. tostring(menus.shownMenuTitle()))
+  bot:log("backspace went up from " .. tostring(before) .. " to " .. tostring(menus.getShownMenuTitle()))
 end
 
 -- Leaves the replay browser for the main menu, with escape from each folder it is in
 ---@param bot ScriptBot
 function menus.leaveReplayBrowser(bot)
   for _ = 1, 8 do
-    if bot:scene() == "MainMenuScene" then
+    if bot:getSceneName() == "MainMenuScene" then
       return
     end
     bot:tap("escape", 15)
@@ -345,20 +340,20 @@ end
 -- Leaves the input configuration for the main menu, which saves its bindings
 ---@param bot ScriptBot
 function menus.leaveInputConfiguration(bot)
-  if bot:scene() == "MainMenuScene" then
+  if bot:getSceneName() == "MainMenuScene" then
     bot:tap("escape", 20)
-    if menus.shownMenuTitle() == "menu_controls" then
-      bot:fail("escape did not leave Controls: " .. bot:stateSummary())
+    if menus.getShownMenuTitle() == "menu_controls" then
+      bot:fail("escape did not leave Controls: " .. bot:summarizeState())
     end
   else
     -- back leaves at once from the screen whose Back is in a row of buttons, and goes to the back entry first on the older one
     for _ = 1, 2 do
       bot:tap("escape", 20)
-      if bot:scene() == "MainMenuScene" then
+      if bot:getSceneName() == "MainMenuScene" then
         return
       end
     end
-    bot:fail("back did not leave the input configuration: " .. bot:stateSummary())
+    bot:fail("back did not leave the input configuration: " .. bot:summarizeState())
   end
 end
 
@@ -377,8 +372,8 @@ end
 
 -- Goes back one menu: escape on a menu page, which has no back entry, the back entry on an older menu
 ---@param bot ScriptBot
-function menus.backOutOfMenu(bot)
-  if menus.shownPage(topScene()) then
+function menus.leaveMenu(bot)
+  if menus.getShownPage(gameState.getTopScene()) then
     bot:tap("escape", 20)
   else
     menus.chooseEntry(bot, "back", true)
@@ -392,7 +387,7 @@ end
 ---@param exact boolean? the whole label must match
 function menus.chooseEntry(bot, entryText, exact)
   if not bot:selectEntry(entryText, {exact = exact}) then
-    bot:fail("no entry '" .. entryText .. "' in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no entry '" .. entryText .. "' in " .. tostring(bot:getSceneName()) .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tap("z", 20)
 end
@@ -406,31 +401,31 @@ end
 ---@param keys table? the keys whose right, left and swap move the control, the arrows and z by default
 function menus.changeAndRestore(bot, entry, configKey, keys)
   if not bot:selectEntry(entry, {exact = true}) then
-    bot:fail("no " .. entry .. " entry in " .. tostring(bot:scene()) .. ", highlighted: " .. tostring(bot:selectedText()))
+    bot:fail("no " .. entry .. " entry in " .. tostring(bot:getSceneName()) .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  local before, configBefore = bot:entryValue(), configKey and bot:config(configKey)
+  local before, configBefore = bot:getSelectedEntryValue(), configKey and bot:getConfig(configKey)
   local keySet = keys or menus.PLAYER_KEYS[1]
   local key, undo = keySet.right, keySet.left
   bot:tap(key, 15)
-  if bot:entryValue() == before then
+  if bot:getSelectedEntryValue() == before then
     key, undo = undo, key
     bot:tap(key, 15)
   end
-  if bot:entryValue() == before then
+  if bot:getSelectedEntryValue() == before then
     key, undo = keySet.swap, keySet.swap
     bot:tap(key, 15)
   end
-  local after = bot:entryValue()
+  local after = bot:getSelectedEntryValue()
   if after == before then
     bot:fail(entry .. " did not change from " .. tostring(before))
   end
-  if configKey and bot:config(configKey) == configBefore then
+  if configKey and bot:getConfig(configKey) == configBefore then
     bot:fail(entry .. " changed to " .. tostring(after) .. " but config." .. configKey .. " stayed " .. tostring(configBefore))
   end
   bot:log(entry .. " " .. tostring(before) .. " -> " .. tostring(after))
   bot:tap(undo, 15)
-  if bot:entryValue() ~= before or (configKey and bot:config(configKey) ~= configBefore) then
-    bot:fail(entry .. " did not go back to " .. tostring(before) .. ", it is " .. tostring(bot:entryValue()))
+  if bot:getSelectedEntryValue() ~= before or (configKey and bot:getConfig(configKey) ~= configBefore) then
+    bot:fail(entry .. " did not go back to " .. tostring(before) .. ", it is " .. tostring(bot:getSelectedEntryValue()))
   end
 end
 
@@ -441,13 +436,13 @@ end
 ---@return boolean left whether the scene was actually left
 function menus.readyUp(bot, sceneName)
   local attempts = 0
-  while bot:scene() == sceneName and attempts < 20 do
+  while bot:getSceneName() == sceneName and attempts < 20 do
     attempts = attempts + 1
     bot:press("z", 40)
     bot:wait(60)
   end
 
-  return bot:scene() ~= sceneName
+  return bot:getSceneName() ~= sceneName
 end
 
 -- Claims one keyboard configuration per player by holding a key of each, in player order, and waits
@@ -469,7 +464,7 @@ function menus.claimDevices(bot, keys)
     return state.overlayActive ~= true
   end, 120)
   if not closed then
-    bot:fail("the input device overlay stayed open after claiming " .. table.concat(keys, ", ") .. ": " .. bot:stateSummary())
+    bot:fail("the input device overlay stayed open after claiming " .. table.concat(keys, ", ") .. ": " .. bot:summarizeState())
   end
 end
 
@@ -477,14 +472,14 @@ end
 -- ran a one player mode hands the player the keyboard it used then, without asking.
 ---@param bot ScriptBot
 ---@return integer
-function menus.claimedKeyboard(bot)
+function menus.getClaimedKeyboardIndex(bot)
   local player = GAME.battleRoom and GAME.battleRoom.players[1]
   for index, configuration in ipairs(GAME.input.inputConfigurations) do
     if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
       return index
     end
   end
-  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:stateSummary())
+  bot:fail("the puzzle player holds no keyboard configuration: " .. bot:summarizeState())
 
   return 1
 end
@@ -495,13 +490,13 @@ end
 ---@param key string the direction key to press
 function menus.moveCursorTo(bot, element, key)
   for _ = 1, 12 do
-    if bot:state().cursorElement == element then
+    if bot:getState().cursorElement == element then
       return
     end
     bot:tap(key, 8)
   end
-  if bot:state().cursorElement ~= element then
-    bot:fail("the cursor never reached " .. element .. ": " .. bot:stateSummary())
+  if bot:getState().cursorElement ~= element then
+    bot:fail("the cursor never reached " .. element .. ": " .. bot:summarizeState())
   end
 end
 
@@ -527,7 +522,7 @@ end
 function menus.startMatch(bot, setupScene, gameScene)
   menus.moveCursorTo(bot, "readyButton", "right")
   if not menus.readyUp(bot, setupScene) then
-    bot:fail("could not ready up on " .. setupScene .. ": " .. bot:stateSummary())
+    bot:fail("could not ready up on " .. setupScene .. ": " .. bot:summarizeState())
   end
   bot:waitForScene(gameScene, menus.SCENE_FRAMES)
 end
@@ -539,7 +534,7 @@ function menus.checkClockRuns(bot)
     return state.matchClock
   end, 300)
   if not moved then
-    bot:fail("the match clock is not advancing: " .. bot:stateSummary())
+    bot:fail("the match clock is not advancing: " .. bot:summarizeState())
   end
 end
 
@@ -551,20 +546,20 @@ function menus.pauseAndResume(bot)
     return state.matchPaused == true
   end, 60)
   if not paused then
-    bot:fail("start did not pause the match: " .. bot:stateSummary())
+    bot:fail("start did not pause the match: " .. bot:summarizeState())
   end
-  local clock = bot:state().matchClock
+  local clock = bot:getState().matchClock
   bot:wait(30)
-  if bot:state().matchClock ~= clock then
-    bot:fail("the match clock moved while paused: " .. bot:stateSummary())
+  if bot:getState().matchClock ~= clock then
+    bot:fail("the match clock moved while paused: " .. bot:summarizeState())
   end
-  bot:shot("paused")
+  bot:takeShot("paused")
   menus.chooseEntry(bot, "pause_resume", true)
   local resumed = bot:waitForState(function(state)
     return state.matchPaused ~= true
   end, 60)
   if not resumed then
-    bot:fail("pause_resume did not resume the match: " .. bot:stateSummary())
+    bot:fail("pause_resume did not resume the match: " .. bot:summarizeState())
   end
   menus.checkClockRuns(bot)
 end
@@ -577,7 +572,7 @@ function menus.abortMatch(bot, setupScene)
   if not bot:waitForState(function(state)
     return state.matchPaused == true
   end, 60) then
-    bot:fail("start did not pause the match: " .. bot:stateSummary())
+    bot:fail("start did not pause the match: " .. bot:summarizeState())
   end
   -- a mode that counts leaving as a loss offers "leave" in place of "back" and warns before it leaves
   if bot:selectEntry("leave", {exact = true}) then
@@ -592,18 +587,18 @@ end
 -- Holds each player's raise key until the match ends, which a stack pushed to the top always does
 ---@param bot ScriptBot
 ---@param raiseKeys string[]
-function menus.topOut(bot, raiseKeys)
+function menus.raiseToTopOut(bot, raiseKeys)
   for _, key in ipairs(raiseKeys) do
-    bot:keyDown(key)
+    bot:sendKeyDown(key)
   end
   local ended = bot:waitForState(function(state)
     return state.matchEnded == true
   end, menus.TOP_OUT_FRAMES)
   for _, key in ipairs(raiseKeys) do
-    bot:keyUp(key)
+    bot:sendKeyUp(key)
   end
   if not ended then
-    bot:fail("the match did not end while raising: " .. bot:stateSummary())
+    bot:fail("the match did not end while raising: " .. bot:summarizeState())
   end
 end
 
@@ -618,13 +613,13 @@ function menus.expectResult(bot, expectedText, shotName)
   if not bot:waitForState(function(state)
     return state.resultText ~= nil
   end, RESULT_FRAMES) then
-    bot:fail("no result screen after the match: " .. bot:stateSummary())
+    bot:fail("no result screen after the match: " .. bot:summarizeState())
   end
-  local result = bot:state()
+  local result = bot:getState()
   if expectedText and result.resultText ~= expectedText then
     bot:fail("the result reads '" .. tostring(result.resultText) .. "', expected '" .. expectedText .. "'")
   end
-  bot:shot(shotName)
+  bot:takeShot(shotName)
 
   return result
 end
@@ -648,7 +643,7 @@ end
 
 -- How many replays the folder of the last saved replay holds, 0 before any was saved
 ---@return integer
-function menus.replayCount()
+function menus.countReplays()
   local folder = GAME.lastReplayPath
   if not folder then
     return 0
@@ -663,7 +658,7 @@ end
 ---@param folderBefore string? GAME.lastReplayPath before the match
 function menus.checkReplaySaved(bot, before, folderBefore)
   local folder = GAME.lastReplayPath
-  if not folder or (folder == folderBefore and menus.replayCount() <= before) then
+  if not folder or (folder == folderBefore and menus.countReplays() <= before) then
     bot:fail("the match saved no replay: last replay folder " .. tostring(folder))
   end
   bot:log("replay saved in " .. folder)
@@ -690,13 +685,13 @@ end
 function menus.leaveSetup(bot, setupScene, destination, backKey)
   backKey = backKey or menus.PLAYER_KEYS[1].back
   for _ = 1, 3 do
-    if bot:state().cursorElement == "leaveButton" then
+    if bot:getState().cursorElement == "leaveButton" then
       break
     end
     bot:tap(backKey, 15)
   end
-  if bot:state().cursorElement ~= "leaveButton" then
-    bot:fail("the back key never reached leave: " .. bot:stateSummary())
+  if bot:getState().cursorElement ~= "leaveButton" then
+    bot:fail("the back key never reached leave: " .. bot:summarizeState())
   end
   bot:tap(backKey, 30)
   bot:waitForSceneToEnd(setupScene, menus.SCENE_FRAMES)
@@ -708,7 +703,7 @@ end
 ---@param modeEntry string the local mode menu entry
 function menus.openLocalMode(bot, modeEntry)
   if menus.isMainMenuNested() then
-    menus.backToHome(bot)
+    menus.goBackToHome(bot)
     menus.openRows(bot, NEW_LOCAL_MODE_PATHS[modeEntry])
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
@@ -727,11 +722,11 @@ function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   menus.openLocalMode(bot, modeEntry)
   bot:waitForScene("CharacterSelect2pScene", 60)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
-  bot:shot("character-select-2p")
+  bot:takeShot("character-select-2p")
 
   menus.readyPlayers(bot, 2, gameScene)
   menus.checkClockRuns(bot)
-  menus.topOut(bot, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise})
+  menus.raiseToTopOut(bot, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise})
   local result = menus.dismissResult(bot, nil, "CharacterSelect2pScene")
   local winners = result.winners or 0
   if winners == 1 and not string.find(result.resultText, loc("ss_p_wins", ""), 1, true) then

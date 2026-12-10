@@ -40,7 +40,7 @@ end
 ---@return string path on disk
 ---@return string text the original's text
 local function missionsCopy()
-  local handle = assert(io.open(PuzzleQueue.builtMissionsFile(), "r"))
+  local handle = assert(io.open(PuzzleQueue.getBuiltMissionsFile(), "r"))
   local text = handle:read("*a")
   handle:close()
   local path = scratchDirectory() .. "/BuiltMissions.json"

@@ -47,8 +47,8 @@ local function logFilters(bot)
 end
 
 return function(bot)
-  local panelId = bot:arg("panels")
-  local scale = tonumber(bot:arg("scale"))
+  local panelId = bot:getArg("panels")
+  local scale = tonumber(bot:getArg("scale"))
   menus.toMainMenu(bot)
   bot:log("canvas scale " .. GAME.canvasXScale)
   if scale and GAME.canvasXScale ~= scale then
@@ -58,13 +58,13 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
   menus.claimDevices(bot, {KEYS.swap})
   pickPanels(bot, panelId)
-  bot:shot("character-select")
+  bot:takeShot("character-select")
 
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   bot:wait(SETTLE_FRAMES)
   menus.checkClockRuns(bot)
   logFilters(bot)
-  bot:log(bot:stateSummary())
-  bot:shot("match")
+  bot:log(bot:summarizeState())
+  bot:takeShot("match")
   bot:quit()
 end

@@ -35,13 +35,13 @@ local function chooseBronze(bot)
     bot:fail("no Garbage Pattern entry")
   end
   for _ = 1, 10 do
-    local pattern = bot:entryValue()
+    local pattern = bot:getSelectedEntryValue()
     if pattern and pattern.presetId == PRESET then
       break
     end
     bot:tap("right", 15)
   end
-  if (bot:entryValue() or {}).presetId ~= PRESET then
+  if (bot:getSelectedEntryValue() or {}).presetId ~= PRESET then
     bot:fail("no " .. PRESET .. " pattern")
   end
   menus.chooseEntry(bot, "go_", true)
@@ -50,19 +50,19 @@ end
 
 ---@param bot ScriptBot
 local function chooseLevel(bot)
-  local level = bot:state().level
+  local level = bot:getState().level
   if level ~= LEVEL then
     menus.moveCursorTo(bot, "levelSelection", "left")
     menus.adjustSelection(bot, level < LEVEL and "right" or "left", math.abs(LEVEL - level))
   end
-  if bot:state().level ~= LEVEL then
-    bot:fail("the level is " .. tostring(bot:state().level))
+  if bot:getState().level ~= LEVEL then
+    bot:fail("the level is " .. tostring(bot:getState().level))
   end
 end
 
 return function(bot)
-  local seconds = tonumber(bot:arg("seconds", "12"))
-  local every = tonumber(bot:arg("every", "3"))
+  local seconds = tonumber(bot:getArg("seconds", "12"))
+  local every = tonumber(bot:getArg("every", "3"))
   coverLeftColumn()
   menus.toMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
@@ -71,14 +71,14 @@ return function(bot)
   chooseLevel(bot)
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "GameBaseScene")
   for frame = 1, seconds * 60 / every do
-    bot:shot(string.format("frame-%05d", frame))
+    bot:takeShot(string.format("frame-%05d", frame))
     -- parks the cursor on the hidden column a second in, so the clip shows it is drawn over the cover
     if frame >= 60 / every and frame < 60 / every + 3 then
       bot:tap("left", every)
     else
       bot:wait(every)
     end
-    if bot:matchEnded() then
+    if bot:hasMatchEnded() then
       break
     end
   end

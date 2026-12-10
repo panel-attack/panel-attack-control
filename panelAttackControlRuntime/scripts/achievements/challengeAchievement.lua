@@ -7,7 +7,7 @@ local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.chall
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 ---@return table<string, boolean> unlocked
-local function savedUnlocks()
+local function readSavedUnlocks()
   local saved = json.decode(love.filesystem.read("achievements.json") or "{}") or {}
   return saved.unlocked or {}
 end
@@ -34,10 +34,10 @@ return function(bot)
   challengeRuns.winToLastStage(challenge)
   challengeRuns.winStage(challenge)
   if not challenge.run.complete then
-    bot:fail("winning the last stage did not complete the challenge: " .. bot:stateSummary())
+    bot:fail("winning the last stage did not complete the challenge: " .. bot:summarizeState())
   end
 
-  local unlocked = savedUnlocks()
+  local unlocked = readSavedUnlocks()
   local ids = {}
   for id in pairs(unlocked) do
     ids[#ids + 1] = id

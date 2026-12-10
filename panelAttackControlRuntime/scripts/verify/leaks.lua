@@ -53,7 +53,7 @@ local function reportLeaks(bot, name)
 end
 
 return function(bot)
-  local only = bot:arg("only")
+  local only = bot:getArg("only")
   local failures = {}
   for _, name in ipairs(SCRIPTS) do
     if not only or name:find(only, 1, true) then

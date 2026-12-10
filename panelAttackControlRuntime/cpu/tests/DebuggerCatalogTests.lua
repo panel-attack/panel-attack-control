@@ -13,7 +13,7 @@ local PuzzleSet = require("client.src.PuzzleSet")
 local SCRATCH = os.tmpname()
 os.remove(SCRATCH)
 SCRATCH = SCRATCH .. "-debuggerCatalog"
-local realResultsDir, realSaveRoot = Versus.resultsDir, OnlineReplays.saveRoot
+local realResultsDir, realSaveRoot = Versus.getResultsDir, OnlineReplays.saveRoot
 
 ---@param path string
 ---@param text string
@@ -27,7 +27,7 @@ end
 -- Points the league branches at a scratch league: one offline series of two games, and replays saved by both show
 -- clients and one lobby client
 local function useScratchLeague()
-  Versus.resultsDir = function()
+  Versus.getResultsDir = function()
     return SCRATCH .. "/results"
   end
   OnlineReplays.saveRoot = function()
@@ -95,7 +95,7 @@ end
 
 local function testTheRootsAreTheFiveBranchesInOrder()
   local ids = {}
-  for _, root in ipairs(Catalog.roots()) do
+  for _, root in ipairs(Catalog.getRoots()) do
     ids[#ids + 1] = root.id
   end
   assert(table.concat(ids, ",") == "missions,challenge,versus,solo,replays", table.concat(ids, ","))
@@ -104,7 +104,7 @@ end
 local function testBuiltInHoldsEveryMissionTheGameRuns()
   local mission = found("missions/builtin/mission")
   local count = leavesUnder(mission)
-  assert(count == #HeadlessMission.all(), count .. " leaves, " .. #HeadlessMission.all() .. " missions")
+  assert(count == #HeadlessMission.loadGameMissions(), count .. " leaves, " .. #HeadlessMission.loadGameMissions() .. " missions")
   assert(found("missions/builtin/mission/beginner/beginner_combos/1").item.kind == "puzzle")
 end
 
@@ -141,9 +141,9 @@ end
 
 local function testAChallengeStagePlaysAgainstItsChallenger()
   local item = found("challenge/6/3/5").item
-  assert(item.source.difficulty == 6 and item.source.stage == 3 and item.source.seed == cpuRun.seed(5))
+  assert(item.source.difficulty == 6 and item.source.stage == 3 and item.source.seed == cpuRun.getSeed(5))
   local setup = playBriefly(item, item.tracks[3])
-  assert(#setup.match.stacks == 2 and setup.seed == cpuRun.seed(5), "challenger")
+  assert(#setup.match.stacks == 2 and setup.seed == cpuRun.getSeed(5), "challenger")
 end
 
 -- a stage is played on any seed the league's climb can reach it on after a loss, and on the seeds mode's seeds
@@ -152,7 +152,7 @@ local function testAChallengeStageListsEverySeedTheLeagueCanPlayItOn()
   local games = found("challenge/6/" .. #stages).children()
   assert(#games >= #stages + cpuRun.CHALLENGE_CONTINUES, #games .. " games under the last stage")
   for number, game in ipairs(games) do
-    assert(game.item.source.seed == cpuRun.seed(number), game.id)
+    assert(game.item.source.seed == cpuRun.getSeed(number), game.id)
   end
 end
 
@@ -162,18 +162,18 @@ local function testAKeepDrawIsListedWithItsOwnSeeds()
   local file = assert(io.open(log, "w"))
   file:write("2026-10-07\tr7 keep cc2\t5000\t480\n2026-10-07\tr7 deaths\t9000\t60\n")
   file:close()
-  local seedLogPath = Versus.seedLogPath
-  Versus.seedLogPath = function()
+  local seedLogPath = Versus.getSeedLogPath
+  Versus.getSeedLogPath = function()
     return log
   end
   Catalog.reload()
   local draw = found("versus/keep/5000")
-  Versus.seedLogPath = seedLogPath
+  Versus.getSeedLogPath = seedLogPath
   os.remove(log)
   Catalog.reload()
   assert(draw, "the keep draw is listed")
   local leaf = draw.children()[1].children()[1]
-  assert(leaf.item.source.seed == cpuRun.seed(5001), "its first game is the tournament's first game from --start=5000")
+  assert(leaf.item.source.seed == cpuRun.getSeed(5001), "its first game is the tournament's first game from --start=5000")
 end
 
 local function testKeepTestSeedsAreTheTournamentsWorkingCopyAgainstChampion()
@@ -185,12 +185,12 @@ local function testKeepTestSeedsAreTheTournamentsWorkingCopyAgainstChampion()
   end
   assert(#pages * Versus.KEEP_PAGE >= Versus.KEEP_SEEDS and Versus.KEEP_SEEDS >= 480, #pages .. " pages")
   local last = pages[#pages].children()
-  assert(last[#last].item.source.seed == cpuRun.seed(Versus.KEEP_SEEDS), "the last page ends on the last keep seed")
+  assert(last[#last].item.source.seed == cpuRun.getSeed(Versus.KEEP_SEEDS), "the last page ends on the last keep seed")
   local item = found("versus/keep/1-60/1").item
   local spec = item.tracks[1]
   assert(#item.tracks == 1 and spec.seats[1] == "working" and spec.seats[2] == "champion")
   local setup = playBriefly(item, spec)
-  assert(#setup.match.stacks == 2 and setup.seed == cpuRun.seed(1))
+  assert(#setup.match.stacks == 2 and setup.seed == cpuRun.getSeed(1))
 end
 
 local function testASeriesGameSeatsItsEntriesAsTheyPlayed()
@@ -209,7 +209,7 @@ local function testSoloModesPlayTheLeagueSeeds()
   for _, mode in ipairs({"vsSelf", "timeAttack", "training"}) do
     assert(#found("solo/" .. mode).children() == Solo.SEEDS, mode)
     local item = found("solo/" .. mode .. "/2").item
-    assert(item.source.mode == mode and item.source.seed == cpuRun.seed(2), mode)
+    assert(item.source.mode == mode and item.source.seed == cpuRun.getSeed(2), mode)
     local setup = playBriefly(item, item.tracks[2])
     assert(#setup.match.stacks == (mode == "training" and 2 or 1), mode .. " stacks")
   end
@@ -294,6 +294,6 @@ testMarkedTreeIdsAreBadgedAndTheirBranchesCountThem()
 testAMissingIdIsNotFound()
 testTheSaveRootHoldsThisGamesSaveDirectory()
 testTheLeagueResultsAreInTheLeaguesSaveDirectory()
-Versus.resultsDir, OnlineReplays.saveRoot = realResultsDir, realSaveRoot
+Versus.getResultsDir, OnlineReplays.saveRoot = realResultsDir, realSaveRoot
 Catalog.reload()
 os.execute('rm -rf "' .. SCRATCH .. '"')

@@ -1,7 +1,7 @@
 local puzzlePaths = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzlePaths")
 
 local function testASetNameBecomesOnePathSegment()
-  local slug = puzzlePaths.slug("Mission: Advanced!")
+  local slug = puzzlePaths.toSlug("Mission: Advanced!")
 
   assert(slug == "mission-advanced", slug)
 end
@@ -52,8 +52,8 @@ local function testTheOrderTheyWereCollectedInIsKept()
 end
 
 local function testAPuzzleIsFiledUnderItsSetByNumber()
-  assert(puzzlePaths.puzzlePath("classic/set-1", 3) == "classic/set-1/03")
-  assert(puzzlePaths.puzzlePath("classic/set-1", 12) == "classic/set-1/12")
+  assert(puzzlePaths.getPuzzlePath("classic/set-1", 3) == "classic/set-1/03")
+  assert(puzzlePaths.getPuzzlePath("classic/set-1", 12) == "classic/set-1/12")
 end
 
 testASetNameBecomesOnePathSegment()

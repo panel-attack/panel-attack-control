@@ -47,7 +47,7 @@ local QUIT = {}
 
 ---The ids of the stages the game ships with, by their folder's name.
 ---@return string[]
-local function builtInStageIds()
+local function listBuiltInStageIds()
   local ids = {}
   local folders = love.filesystem.getDirectoryItems(BUILT_IN_STAGES)
   table.sort(folders)
@@ -69,16 +69,16 @@ end
 ---@param recorder FrameTimeRecorder
 ---@param luaBefore number
 ---@return PerfScenario
-local function scenarioEntry(name, kind, updateMs, recorder, luaBefore)
-  local luaAfter = FrameTimeRecorder.settledLuaHeapMB()
-  local sampleSummary = recorder:sampleSummary()
+local function buildScenarioEntry(name, kind, updateMs, recorder, luaBefore)
+  local luaAfter = FrameTimeRecorder.measureSettledLuaHeapMB()
+  local sampleSummary = recorder:summarizeSamples()
 
   return {
     name = name,
     kind = kind,
     updateMs = updateMs,
     memoryMB = {luaBefore = luaBefore, luaAfter = luaAfter, luaGrowth = luaAfter - luaBefore,
-                footprintAfter = FrameTimeRecorder.footprintMB()},
+                footprintAfter = FrameTimeRecorder.measureFootprintMB()},
     samples = sampleSummary.samples,
     topFunctions = sampleSummary.topFunctions,
     vmStates = sampleSummary.vmStates,
@@ -93,8 +93,8 @@ end
 ---@param repeats integer
 ---@param playOnce fun(recorder: FrameTimeRecorder) plays the scenario once, measuring its frames through the recorder
 ---@return PerfScenario
-local function measuredScenario(name, kind, repeats, playOnce)
-  local luaBefore = FrameTimeRecorder.settledLuaHeapMB()
+local function measureScenario(name, kind, repeats, playOnce)
+  local luaBefore = FrameTimeRecorder.measureSettledLuaHeapMB()
   local recorder = FrameTimeRecorder.new()
   local plays = {}
   for _ = 1, repeats do
@@ -113,15 +113,15 @@ local function measuredScenario(name, kind, repeats, playOnce)
     return a.p99 < b.p99
   end)
 
-  return scenarioEntry(name, kind, plays[math.ceil(#plays / 2)], recorder, luaBefore)
+  return buildScenarioEntry(name, kind, plays[math.ceil(#plays / 2)], recorder, luaBefore)
 end
 
 ---Plays a headless scenario with the log turned down, since a replay logs every frame.
 ---@param play fun(recorder: FrameTimeRecorder)
 ---@return fun(recorder: FrameTimeRecorder)
-local function quietly(play)
+local function wrapQuietly(play)
   return function(recorder)
-    quietLogging.quietly(function()
+    quietLogging.runQuietly(function()
       play(recorder)
     end)
   end
@@ -146,7 +146,7 @@ end
 ---checkout with ComputerPlayer.load asks it through the match, an older one is run by hand before each frame.
 ---@param cpu string
 ---@return fun(recorder: FrameTimeRecorder)
-local function cpuMatchPlayer(cpu)
+local function makeCpuMatchPlayer(cpu)
   return function(recorder)
     -- an older checkout's module sets the global instead of returning the class
     local returned = require("common.engine.computerPlayers.computerPlayer")
@@ -207,10 +207,10 @@ end
 ---Runs verify/screenTour in this game with its photographs left out and its quit handed back here, then aborts the
 ---Vs Self match it ends in and returns to the main menu.
 ---@param bot ScriptBot
-local function tourScreens(bot)
+local function runScreenTour(bot)
   local screenTour = require("tools.panelAttackControlRuntime.scripts.verify.screenTour")
   local tourBot = setmetatable({
-    shot = function()
+    takeShot = function()
     end,
     quit = function(_, status)
       error({[QUIT] = status or 0}, 0)
@@ -241,7 +241,7 @@ local function playVsSelf(bot, recorder, stageId, matchFrames)
   math.randomseed(SEED)
   love.math.setRandomSeed(SEED)
   if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
-    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:stateSummary())
+    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:summarizeState())
   end
   bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
   measureGameUpdates(recorder, function()
@@ -267,11 +267,11 @@ local function logScenario(bot, scenario)
 end
 
 return function(bot)
-  local only = bot:arg("only")
-  local cpu = bot:arg("cpu", "DummyCpu")
-  local repeats = math.max(1, tonumber(bot:arg("repeats", "3")) or 3)
-  local matchFrames = tonumber(bot:arg("matchFrames", "1200")) or 1200
-  local out = bot:arg("out") or bot:resultsPath("perf.json")
+  local only = bot:getArg("only")
+  local cpu = bot:getArg("cpu", "DummyCpu")
+  local repeats = math.max(1, tonumber(bot:getArg("repeats", "3")) or 3)
+  local matchFrames = tonumber(bot:getArg("matchFrames", "1200")) or 1200
+  local out = bot:getArg("out") or bot:getResultsPath("perf.json")
   if not out then
     bot:fail("no --out given and no results folder to write perf.json to")
   end
@@ -291,23 +291,23 @@ return function(bot)
   -- the main menu is still settling when it opens, and the first scenario's heap before would count that
   bot:wait(STARTUP_SETTLE_FRAMES)
   run("replay10min", function()
-    return measuredScenario("replay10min", "headless", repeats, quietly(playTenMinuteReplay))
+    return measureScenario("replay10min", "headless", repeats, wrapQuietly(playTenMinuteReplay))
   end)
   run("cpuMatch-" .. cpu, function()
-    return measuredScenario("cpuMatch-" .. cpu, "headless", repeats, quietly(cpuMatchPlayer(cpu)))
+    return measureScenario("cpuMatch-" .. cpu, "headless", repeats, wrapQuietly(makeCpuMatchPlayer(cpu)))
   end)
   -- Each tour takes a minute, and its p99 held within 5% across passes when timed once.
   run("screenTour", function()
-    return measuredScenario("screenTour", "client", 1, function(recorder)
+    return measureScenario("screenTour", "client", 1, function(recorder)
       measureGameUpdates(recorder, function()
-        tourScreens(bot)
+        runScreenTour(bot)
       end)
     end)
   end)
-  for _, stageId in ipairs(builtInStageIds()) do
+  for _, stageId in ipairs(listBuiltInStageIds()) do
     local name = "vsSelf-" .. stageId
     run(name, function()
-      return measuredScenario(name, "client", repeats, function(recorder)
+      return measureScenario(name, "client", repeats, function(recorder)
         playVsSelf(bot, recorder, stageId, matchFrames)
       end)
     end)

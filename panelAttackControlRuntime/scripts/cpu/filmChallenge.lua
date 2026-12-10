@@ -22,7 +22,7 @@ local Match = require("common.engine.Match")
 ---Plays the game headless and returns every input pressed, and the board at the last frame.
 ---@return string[] inputs
 ---@return string board
-local function played(cpu, seed, stage, frames)
+local function playHeadless(cpu, seed, stage, frames)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
   local match = Match(GeneratorSource(seed, true), mode.matchRules)
   local stack = match:createStackWithSettings(LevelPresets.getModern(stage.playerLevel), false, "controller")
@@ -51,8 +51,8 @@ end
 ---A client challenge match of the same seed and stage, fed by recorded inputs: the player, and the stage as the
 ---second player the way ChallengeMode seats it.
 ---@return ClientMatch
-local function clientMatchFor(seed, stage, stageIndex)
-  local player = filming.player(stage.playerLevel)
+local function startClientMatch(seed, stage, stageIndex)
+  local player = filming.createReplayPlayer(stage.playerLevel)
   local challenger = ChallengeModePlayer(2)
   challenger:setAttackEngineSettings(stage.attackSettings)
   challenger.settings.healthSettings = stage.healthSettings
@@ -62,23 +62,23 @@ local function clientMatchFor(seed, stage, stageIndex)
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE)
   local clientMatch = ClientMatch.createFromGameMode({player, challenger}, mode, GeneratorSource(seed, true), false)
   clientMatch:start()
-  filming.dress(clientMatch)
+  filming.prepareForFilming(clientMatch)
 
   return clientMatch
 end
 
 return function(bot)
-  local cpu = bot:arg("cpu")
-  local difficulty = cpuRun.number(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
-  local stageIndex = cpuRun.number(bot, "stage", 1)
+  local cpu = bot:getArg("cpu")
+  local difficulty = cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY)
+  local stageIndex = cpuRun.getNumberArg(bot, "stage", 1)
   local stage = ChallengeMode.createStages(ChallengeMode, difficulty)[stageIndex]
-  local seed = cpuRun.number(bot, "seed", 1)
-  local from, to = cpuRun.number(bot, "from", 0), cpuRun.number(bot, "to", 900)
+  local seed = cpuRun.getNumberArg(bot, "seed", 1)
+  local from, to = cpuRun.getNumberArg(bot, "from", 0), cpuRun.getNumberArg(bot, "to", 900)
   local directory = string.format("cpuFilm/challenge/%s-d%d-s%d-seed%d-%d-%d", cpu, difficulty, stageIndex, seed, from, to)
 
-  quietLogging.quietly(function()
-    local inputs, headlessBoard = played(cpu, seed, stage, to)
-    local clientMatch = clientMatchFor(seed, stage, stageIndex)
+  quietLogging.runQuietly(function()
+    local inputs, headlessBoard = playHeadless(cpu, seed, stage, to)
+    local clientMatch = startClientMatch(seed, stage, stageIndex)
     local frames = filming.record(clientMatch, table.concat(inputs), directory,
                                   {from = from, to = to, withMultibar = true, withInputs = true})
     local same = picture(clientMatch.stacks[1].engine, {converting = true, rowDigits = 2}) == headlessBoard

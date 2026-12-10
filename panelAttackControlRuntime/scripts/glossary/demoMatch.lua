@@ -22,7 +22,7 @@ function demoMatch.start(puzzle, clip)
   -- the gentlest shake the game's settings allow, so a board that shakes can still be read
   config.shakeIntensity = 0.5
   local mode = puzzle:toGameMode()
-  local player = filming.player(clip and clip.level or demoMatch.LEVEL)
+  local player = filming.createReplayPlayer(clip and clip.level or demoMatch.LEVEL)
   if clip and clip.vsSelf then
     mode.stackInteraction = GameModes.StackInteractions.SELF
   elseif clip and clip.attacks then
@@ -45,7 +45,7 @@ function demoMatch.start(puzzle, clip)
   for index, stack in ipairs(clientMatch.stacks) do
     stack:moveForRenderIndex(index == 1 and 1 or 2)
   end
-  filming.dress(clientMatch)
+  filming.prepareForFilming(clientMatch)
   -- garbage is drawn in its sender's art, and the attack engine's stack is a random character
   for _, stack in ipairs(clientMatch.stacks) do
     stack.character = clientMatch.stacks[1].character
@@ -99,7 +99,7 @@ function demoMatch.watch(engine)
 
   ---Every chain by the size it reached and every combo by its size, as goals are written: chains
   ---first, each kind in size order.
-  function watcher.made()
+  function watcher.getGoalsMade()
     local chains, combos = {}, {}
     local chain = 0
     for _, noted in ipairs(watcher.events) do
@@ -130,7 +130,7 @@ function demoMatch.watch(engine)
   end
 
   ---How many matches were made, of any kind.
-  function watcher.matches()
+  function watcher.countMatches()
     local count = 0
     for _, noted in ipairs(watcher.events) do
       if noted.event == "match" then

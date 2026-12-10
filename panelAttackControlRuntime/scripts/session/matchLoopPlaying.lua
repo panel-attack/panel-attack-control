@@ -7,9 +7,9 @@ local cpuPlay = require("tools.panelAttackControlRuntime.scripts.session.cpuPlay
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
-  local driver = inputDrivers.create(bot, bot:arg("input", "keyboard") == "pad")
-  local takeTurn = bot:arg("play", "random") == "cpu" and cpuPlay.turn or cpuPlay.mashingTurn
-  bot:log("driving with the " .. driver.kind .. " playing " .. bot:arg("play", "random"))
+  local driver = inputDrivers.create(bot, bot:getArg("input", "keyboard") == "pad")
+  local takeTurn = bot:getArg("play", "random") == "cpu" and cpuPlay.turn or cpuPlay.takeMashingTurn
+  bot:log("driving with the " .. driver.kind .. " playing " .. bot:getArg("play", "random"))
 
   menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
 
@@ -33,7 +33,7 @@ return function(bot)
       return state.cursorElement == "readyButton"
     end, 8, 20)
     if not onReady then
-      bot:log("could not get the cursor onto the ready button: " .. bot:stateSummary())
+      bot:log("could not get the cursor onto the ready button: " .. bot:summarizeState())
     end
 
     bot:repeatUntil(function()
@@ -42,24 +42,24 @@ return function(bot)
       return state.wantsReady == true
     end, 5, 45)
 
-    if bot:scene() == "CharacterSelectVsSelfScene" then
+    if bot:getSceneName() == "CharacterSelectVsSelfScene" then
       bot:waitForState(function(state)
         return state.scene ~= "CharacterSelectVsSelfScene"
       end, 600)
     end
 
     bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
-    bot:log(string.format("match %d started on frame %d | %s", matchNumber, bot:frame(), bot:stateSummary()))
+    bot:log(string.format("match %d started on frame %d | %s", matchNumber, bot:getFrame(), bot:summarizeState()))
 
     local swaps = 0
-    while bot:scene() == "VsSelfGameScene" and not bot:matchEnded() do
+    while bot:getSceneName() == "VsSelfGameScene" and not bot:hasMatchEnded() do
       swaps = swaps + takeTurn(bot, driver, swaps)
     end
 
-    bot:log(string.format("match %d ended on frame %d after %d swaps", matchNumber, bot:frame(), swaps))
+    bot:log(string.format("match %d ended on frame %d after %d swaps", matchNumber, bot:getFrame(), swaps))
 
     bot:waitSeconds(1.5)
-    while bot:scene() == "VsSelfGameScene" do
+    while bot:getSceneName() == "VsSelfGameScene" do
       bot:tap("z", 30)
     end
 

@@ -55,7 +55,7 @@ end
 
 ---@param status any what os.exit or love.event.quit was given
 ---@return integer
-local function exitCode(status)
+local function toExitCode(status)
   if status == nil or status == true then
     return 0
   elseif status == false then
@@ -83,7 +83,7 @@ function Launcher.run(bot, path, args, options)
 
   local event = setmetatable({quit = function(quitStatus)
     if status == nil then
-      status = exitCode(quitStatus)
+      status = toExitCode(quitStatus)
       quitRequested = true
     end
   end}, {__index = realLove.event})
@@ -99,7 +99,7 @@ function Launcher.run(bot, path, args, options)
     end,
   })
   local osView = setmetatable({exit = function(exitStatus)
-    error({[EXIT] = exitCode(exitStatus)}, 0)
+    error({[EXIT] = toExitCode(exitStatus)}, 0)
   end}, {__index = os})
   local argView = {path}
   for i, value in ipairs(args) do

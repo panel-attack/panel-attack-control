@@ -39,7 +39,7 @@ local PREVIEW_COLOR = {0.45, 0.85, 1, 1}
 ---@param scale number
 ---@return number
 ---@return number
-local function cellCentre(stack, row, col, x, y, scale)
+local function getCellCenter(stack, row, col, x, y, scale)
   local height = stack.height or 12
   local cx = FRAME_INSET + (col - 1) * PANEL + PANEL / 2
   local cy = FRAME_INSET + (height - 1 - row) * PANEL + (stack.displacement or 0) + PANEL / 2
@@ -51,7 +51,7 @@ end
 ---@param x number
 ---@param y number
 ---@param color number[]
-local function label(text, x, y, color)
+local function drawLabel(text, x, y, color)
   love.graphics.setColor(0, 0, 0, 0.8)
   for dx = -BORDER, BORDER do
     for dy = -BORDER, BORDER do
@@ -84,7 +84,7 @@ function PlanOverlay.drawRoute(plan, stack, x, y, scale)
   if #path > 1 then
     local points = {}
     for _, at in ipairs(path) do
-      local px, py = cellCentre(stack, at.row, at.col + 0.5, x, y, scale)
+      local px, py = getCellCenter(stack, at.row, at.col + 0.5, x, y, scale)
       points[#points + 1] = px
       points[#points + 1] = py
     end
@@ -96,14 +96,14 @@ function PlanOverlay.drawRoute(plan, stack, x, y, scale)
   for number, swap in ipairs(plan.route.swaps or {}) do
     if not swap.at or swap.at >= elapsed then
       local color = swap.held and HELD_COLOR or ROUTE_COLOR
-      local cx, ly = cellCentre(stack, swap.row, swap.col + 0.5, x, y, scale)
+      local cx, ly = getCellCenter(stack, swap.row, swap.col + 0.5, x, y, scale)
       local lx, rx = cx - PANEL * 0.4 * scale, cx + PANEL * 0.4 * scale
       love.graphics.setColor(color[1], color[2], color[3], 0.9)
       love.graphics.line(lx, ly, rx, ly)
       love.graphics.polygon("fill", lx - 2 * scale, ly, lx + half / 2, ly - half / 2, lx + half / 2, ly + half / 2)
       love.graphics.polygon("fill", rx + 2 * scale, ly, rx - half / 2, ly - half / 2, rx - half / 2, ly + half / 2)
       local text = tostring(number)
-      label(text, cx - font:getWidth(text) / 2, ly - half - font:getHeight(), color)
+      drawLabel(text, cx - font:getWidth(text) / 2, ly - half - font:getHeight(), color)
     end
   end
   love.graphics.pop()
@@ -123,7 +123,7 @@ end
 ---The rows of a Board.snapshot string, top row first, each {colors, clearing}
 ---@param snapshot string
 ---@return {colors: string, clearing: string}[]
-function PlanOverlay.rowsOf(snapshot)
+function PlanOverlay.parseSnapshotRows(snapshot)
   local colors, clearing = string.match(snapshot or "", "^(.*)|(.*)$")
   local rows = {}
   for line in string.gmatch(colors or "", "[^/]+") do
@@ -178,14 +178,14 @@ function PlanOverlay.drawGhost(plan, x, y, scale, panelSet, character)
   if plan and plan.noPlan then
     love.graphics.push("all")
     love.graphics.setFont(GraphicsUtil.getGlobalFontWithSize(TEXT_SIZE))
-    label("No plan", x, y, ROUTE_COLOR)
+    drawLabel("No plan", x, y, ROUTE_COLOR)
     love.graphics.pop()
     return
   end
   if not plan or not plan.expectedBoard then
     return
   end
-  local rows = PlanOverlay.rowsOf(plan.expectedBoard)
+  local rows = PlanOverlay.parseSnapshotRows(plan.expectedBoard)
   local cell = PANEL / 2 * scale
   local width = rows[1] and #rows[1].colors or 6
   love.graphics.push("all")
@@ -222,7 +222,7 @@ end
 ---@param alternative PlanAlternative
 ---@param decision PlanFrame the decision that ranked it
 ---@return PlanFrame
-function PlanOverlay.previewOf(alternative, decision)
+function PlanOverlay.toPreview(alternative, decision)
   return {
     frame = decision.frame,
     seat = decision.seat,
@@ -251,7 +251,7 @@ local PREVIEW_BAR = {0.45, 0.85, 1, 0.18}
 ---@param count integer
 ---@param one string
 ---@return string
-local function counted(count, one)
+local function formatCount(count, one)
   return count .. " " .. one .. (count == 1 and "" or "s")
 end
 
@@ -263,7 +263,7 @@ end
 ---@return string[] lines
 ---@return table<integer, integer> owners the plan each line describes, by line: its index in the decision's alternatives
 ---@return table<integer, string> styles each line's style, a key of STYLE_COLORS
-function PlanOverlay.linesOf(plan, decision, ranks)
+function PlanOverlay.buildPanelLines(plan, decision, ranks)
   local lines, owners, styles = {}, {}, {}
   local function add(text, style, owner)
     lines[#lines + 1] = text
@@ -285,8 +285,8 @@ function PlanOverlay.linesOf(plan, decision, ranks)
     add("No plan: nothing was picked, so the CPU stands still and reads the board again", "note")
   end
   local route = plan.route or {}
-  add(string.format("Route: %s, %s%s", counted(#(route.swaps or {}), "swap"), counted(math.max(#(route.cursorPath or {}) - 1, 0), "cursor step"),
-                    (route.raises or 0) > 0 and (", " .. counted(route.raises, "raise press")) or ""), "fact")
+  add(string.format("Route: %s, %s%s", formatCount(#(route.swaps or {}), "swap"), formatCount(math.max(#(route.cursorPath or {}) - 1, 0), "cursor step"),
+                    (route.raises or 0) > 0 and (", " .. formatCount(route.raises, "raise press")) or ""), "fact")
   for _, queued in ipairs(plan.queued or {}) do
     add(string.format("  queued (%d frames left at frame %d): %s", queued.left or 0, plan.frame, queued.description), "detail")
   end
@@ -313,7 +313,7 @@ function PlanOverlay.linesOf(plan, decision, ranks)
     elseif alternative.lasts then
       lasts = string.format("  lasts %d, dies on %d", alternative.lasts, alternative.diesOn)
     end
-    add(string.format("%s %s  %s  %d / %d / %d%s", marker, alternative.name, counted(alternative.moves, "move"), alternative.garbage,
+    add(string.format("%s %s  %s  %d / %d / %d%s", marker, alternative.name, formatCount(alternative.moves, "move"), alternative.garbage,
                       alternative.chain, alternative.combo, lasts), style, index)
     if alternative.detail and alternative.detail ~= "" then
       add("      " .. alternative.detail, "detail", index)
@@ -360,7 +360,7 @@ end
 ---@param inset {width: number, bottom: number}? the board drawn at the panel's top left
 ---@param wrap fun(text: string, width: number): string[] how a line breaks at a width
 ---@return {index: integer, x: number, width: number, top: number, bottom: number, parts: string[]}[]
-function PlanOverlay.layoutOf(lines, styles, x, y, width, height, inset, wrap)
+function PlanOverlay.placeLines(lines, styles, x, y, width, height, inset, wrap)
   local placed = {}
   local lineY = y + 6
   for index, line in ipairs(lines) do
@@ -414,12 +414,12 @@ function PlanOverlay.drawPanel(plan, x, y, width, height, decision, ranks, previ
   love.graphics.setScissor(x, y, width, height)
   local font = GraphicsUtil.getGlobalFontWithSize(TEXT_SIZE)
   love.graphics.setFont(font)
-  local lines, owners, styles = PlanOverlay.linesOf(plan, decision, ranks)
+  local lines, owners, styles = PlanOverlay.buildPanelLines(plan, decision, ranks)
   local function wrap(text, across)
     local _, wrapped = font:getWrap(text, across)
     return wrapped
   end
-  for _, line in ipairs(PlanOverlay.layoutOf(lines, styles, x, y, width, height, inset, wrap)) do
+  for _, line in ipairs(PlanOverlay.placeLines(lines, styles, x, y, width, height, inset, wrap)) do
     local index = line.index
     local owner, style = owners[index], styles[index]
     if style == "heading" and index > 1 then

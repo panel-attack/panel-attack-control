@@ -12,7 +12,7 @@ return function(bot)
   GAME.navigationStack:push(DesignHelperScene())
   bot:waitForScene("DesignHelperScene", 120)
   bot:wait(30)
-  bot:shot("design-helper")
+  bot:takeShot("design-helper")
   bot:tap("escape", 10)
   bot:wait(30)
   local stillOpen = getmetatable(GAME.navigationStack:getActiveScene()) == DesignHelperScene
@@ -35,7 +35,7 @@ return function(bot)
     bot:fail("Return skipped the message before a fifth of it had shown")
   end
   bot:wait(75)
-  bot:shot("message")
+  bot:takeShot("message")
   bot:tap("z", 5)
   bot:wait(10)
   if GAME.navigationStack.transition then

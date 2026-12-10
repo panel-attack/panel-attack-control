@@ -114,12 +114,12 @@ function CleanSlate:update()
     game.battleRoom:shutdown()
     return false
   end
-  if sceneNames.of(top) == "TitleScreenScene" then
+  if sceneNames.getName(top) == "TitleScreenScene" then
     self:pressThroughTitle()
     return false
   end
   self:releaseReturn()
-  if sceneNames.of(top) ~= "MainMenuScene" then
+  if sceneNames.getName(top) ~= "MainMenuScene" then
     return false
   end
   if not self.rebuilt then
