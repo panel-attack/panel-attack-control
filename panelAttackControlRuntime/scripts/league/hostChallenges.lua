@@ -42,7 +42,7 @@ local RELOGIN_FRAMES = 60 * 60
 local RELOGINS = 3
 -- after playing a rival, how long the host takes only others in the lobby, so a person has time to challenge it
 local OTHERS_FIRST_SECONDS = 30
--- how long a rival that did not answer a challenge is left alone, and one the server would not rank
+-- how long a rival that did not answer a challenge goes unchallenged, and one the server would not rank is not played
 local UNANSWERED_RIVAL_SECONDS = 120
 local UNRANKED_RIVAL_SECONDS = 60 * 60
 
@@ -73,6 +73,8 @@ end
 ---@field gamesPerDay integer
 ---@field logPath string?
 ---@field setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
+---@field unansweredUntil table<string, number> when each rival that left a challenge unanswered may be challenged again;
+---its own challenge is still taken before then, as it was most likely challenging the host meanwhile
 ---@field othersFirstUntil number until when, in os.time seconds, only others are taken from the lobby
 
 ---@param bot ScriptBot
@@ -80,7 +82,7 @@ end
 local function readRivals(bot)
   return {ids = Challengers.rivalIds(bot:arg("rankedRivals")),
           gamesPerDay = assert(tonumber(bot:arg("rankedGamesPerDay", "20")), "--rankedGamesPerDay must be a number"),
-          logPath = bot:arg("rankedLog"), setAsideUntil = {}, othersFirstUntil = 0}
+          logPath = bot:arg("rankedLog"), setAsideUntil = {}, unansweredUntil = {}, othersFirstUntil = 0}
 end
 
 ---The ranked games played against each rival today, a UTC day.
@@ -194,7 +196,8 @@ local function openNextRoom(bot, lastChallenger, rivals)
     return nil
   end
 
-  local rivalKey = Challengers.rivalToChallenge(lobby.players or {}, localId, playable, gamesToday)
+  local challengeable = Challengers.playableRivals(playable, gamesToday, rivals.gamesPerDay, rivals.unansweredUntil, now)
+  local rivalKey = Challengers.rivalToChallenge(lobby.players or {}, localId, challengeable, gamesToday)
   if not rivalKey then
     return nil
   end
@@ -202,7 +205,7 @@ local function openNextRoom(bot, lastChallenger, rivals)
   local name = tostring(lobby.players[rivalKey].name)
   bot:log(string.format("challenging %s ranked, %d ranked games played today", name, gamesToday[rivalId] or 0))
   if not openRoomWith(bot, rivalKey, name) then
-    rivals.setAsideUntil[rivalId] = now + UNANSWERED_RIVAL_SECONDS
+    rivals.unansweredUntil[rivalId] = now + UNANSWERED_RIVAL_SECONDS
     return nil
   end
 
