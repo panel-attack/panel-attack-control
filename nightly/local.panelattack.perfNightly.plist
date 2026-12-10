@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Runs nightly/perfNightly.py at 3:00 every night, after the exploration run is done. CHECKOUT is a game checkout kept
-     for this, since it is moved to upstream/beta each night. Copy to ~/Library/LaunchAgents/, replace HARNESS and
-     CHECKOUT with absolute paths, then: launchctl bootstrap gui/$UID ~/Library/LaunchAgents/local.panelattack.perfNightly.plist -->
+<!-- A template: runs nightly/perfNightly.py at 3:00 every night, after the exploration run is done. HARNESS is this
+     repo and CHECKOUT a game checkout kept for this, since it is moved to upstream/beta each night. Copy to
+     ~/Library/LaunchAgents/, replace HARNESS and CHECKOUT with absolute paths and check LOVE and PATH, then:
+     launchctl bootstrap gui/$UID ~/Library/LaunchAgents/local.panelattack.perfNightly.plist
+     nightly/README.md has the details. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
