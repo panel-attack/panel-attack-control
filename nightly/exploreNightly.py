@@ -11,6 +11,8 @@ nothing failed.
 
 import argparse
 import datetime
+import importlib.machinery
+import importlib.util
 import os
 import re
 import shlex
@@ -21,9 +23,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TOOL = HERE.parent / "panelAttackControl"
+# the tool itself, for the save and state folders it plays the game's profiles in on this platform
+_loader = importlib.machinery.SourceFileLoader("panelAttackControl", str(TOOL))
+tool = importlib.util.module_from_spec(importlib.util.spec_from_loader("panelAttackControl", _loader))
+_loader.exec_module(tool)
 RESULTS_ROOT = Path.home() / "Library/Logs/PanelAttackNightly/explore"
-LOVE_SAVE_ROOT = Path.home() / "Library/Application Support/LOVE"
-STATE_ROOT = Path("/tmp/panel-verify")
+LOVE_SAVE_ROOT = tool.LOVE_SAVE_ROOT
+STATE_ROOT = tool.STATE_ROOT
 PROFILE_PREFIX = "panel-attack-testing-explore-"
 # the game's logger writes "<date> <time>.<ms> <level>:<message>", with WARN padded to ERROR's width
 LOGGED_PROBLEM = re.compile(r"\d\d:\d\d:\d\d\.\d{3} ( WARN|ERROR):")

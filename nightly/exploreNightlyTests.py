@@ -29,6 +29,12 @@ FAILED on frame 263: fullscreen should be true
 """
 
 
+class SaveFolderTests(unittest.TestCase):
+    def test_reads_the_tools_save_and_state_folders_for_this_platform(self):
+        self.assertEqual(nightly.LOVE_SAVE_ROOT, nightly.tool.LOVE_SAVE_ROOT)
+        self.assertEqual(nightly.STATE_ROOT, nightly.tool.STATE_ROOT)
+
+
 class LoggedProblemTests(unittest.TestCase):
     def test_finds_the_games_error_and_warn_lines_and_crashes_but_not_the_runtimes_own_warning(self):
         self.assertEqual(nightly.logged_problems(GAME_LOG), [
