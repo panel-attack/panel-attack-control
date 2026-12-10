@@ -4,7 +4,7 @@
 --- After the game's missions come the CPU's own, every file in client/tests/<cpu>Missions, or the built ones for a CPU without that folder.
 --- @required cpu  A folder under common/engine/computerPlayers, or solutions to replay each puzzle's recorded input
 --- @arg filter  Only the puzzles whose name, set or tier contains this text
---- @arg file  A puzzle file to score on its own instead of the game's missions and the built ones, e.g. tools/panelAttackControlRuntime/useCases/BuiltMissions.json
+--- @arg file  A puzzle file to score on its own instead of the game's missions and the built ones, e.g. tools/panelAttackControlRuntime/cpu/useCases/BuiltMissions.json
 --- @arg level  The level every mission is played at, instead of 10 or the level its set's name asks for (" at level 8")
 --- @arg frames  The longest a mission may run before it counts as a timeout, 4000 by default
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES

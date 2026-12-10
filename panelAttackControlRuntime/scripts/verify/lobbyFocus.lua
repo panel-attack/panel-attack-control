@@ -8,7 +8,7 @@
 --- @required name  the name to log in with, different for the two games
 --- @arg server  localhost to play on a local server instead of the public one
 local InputSource = require("client.src.input.InputSource")
-local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
+local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")

@@ -54,11 +54,13 @@ which is what tests and measurements want.
 - `panelAttackControlRuntime/` - the Lua runtime that runs inside the game, and its commands under `scripts/`: a
   Lua file whose first lines are a `---` description is a command, named by its path (`verify/offline/options`).
   `CLAUDE.md` says what each folder is for.
-- `panelAttackControlRuntime/debugger/` - a window for watching computer player games and puzzles frame by frame.
+- `panelAttackControlRuntime/cpu/` - the computer player work: the CPU debugger, a window for watching CPU games and
+  puzzles frame by frame, and the CPU tests. The CPU commands are under `scripts/cpu/`.
+- `cpu/` - Python reports over CPU sweeps and reviews (`cpu/README.md`).
+- `guides/` - building the media and pages of the website's guides.
 - `regressionChecks/` - unattended checks of a game checkout: update time and memory against the last run, and
   exploration for crashes (`regressionChecks/README.md`).
 - `cloud/` - setting up a Claude Code cloud environment that runs the game (`cloud/README.md`).
-- `tools/`, `glossaryClips/`, `puzzleGuide/`, `guideAchievements/` - reports and media for the website's guides.
 
 ## Its own tests
 
@@ -72,6 +74,6 @@ to load elsewhere.
 
 ## License
 
-The code is under the zlib license in `LICENSE`, as the game's code is. `glossaryClips/fonts/Oswald-Bold.ttf` is
+The code is under the zlib license in `LICENSE`, as the game's code is. `guides/glossaryClips/fonts/Oswald-Bold.ttf` is
 Copyright (C) 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont), under the SIL Open Font
 License.

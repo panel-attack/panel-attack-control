@@ -521,10 +521,10 @@ class ToolOptionTests(unittest.TestCase):
         self.assertEqual(window, "fit")
 
     def test_the_debugger_fills_the_screen_unless_told_otherwise(self):
-        self.assertEqual(tool.default_window(None, ["debugger", "--cpu=StateBasedCPU"]), "fit")
+        self.assertEqual(tool.default_window(None, ["cpu/debugger", "--cpu=StateBasedCPU"]), "fit")
 
     def test_an_asked_for_window_is_kept_for_the_debugger(self):
-        self.assertEqual(tool.default_window("800x600", ["debugger"]), "800x600")
+        self.assertEqual(tool.default_window("800x600", ["cpu/debugger"]), "800x600")
 
     def test_other_commands_keep_the_default_window(self):
         self.assertIsNone(tool.default_window(None, ["test"]))

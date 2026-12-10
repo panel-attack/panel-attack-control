@@ -10,9 +10,9 @@
 --- @arg server  localhost to play on a local server instead of the public one
 --- @arg level  the modern level this side plays at, 5 by default
 --- @flag uneven  play the one 5-0 set the host must not be credited with, the two sides given different levels
-local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
+local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
-local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
+local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local LevelPresets = require("common.data.LevelPresets")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")

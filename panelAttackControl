@@ -625,7 +625,7 @@ def load_script(name, scripts=SCRIPTS):
 
 def default_window(window, args):
     """The debugger gets the biggest window the screen holds unless a window was asked for."""
-    if window is None and args and args[0] == "debugger":
+    if window is None and args and args[0] == "cpu/debugger":
         return "fit"
 
     return window

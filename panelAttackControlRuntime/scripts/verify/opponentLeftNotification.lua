@@ -12,9 +12,9 @@
 ---   frame's caption and game time. The match is filmed on the real clock, since holding the host's clock would
 ---   leave it far enough behind for the guest to abort for latency; from the room closing the clock is held to
 ---   the film's, one 60th of a second a frame, so the notification is filmed smoothly
-local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.league.OnlineRoom")
+local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
-local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
+local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")

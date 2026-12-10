@@ -2,7 +2,7 @@
 --- Presses the pad button bound to Swap1 before and after league/Controllers.ignore and fails unless the
 --- game saw the first press and not the second. Needs a controller connected and configured.
 local inputManager = require("client.src.inputManager")
-local Controllers = require("tools.panelAttackControlRuntime.scripts.league.Controllers")
+local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
 
 -- whether the game registered any controller key as down or held during a press of Swap1
 local function heardPad(bot)

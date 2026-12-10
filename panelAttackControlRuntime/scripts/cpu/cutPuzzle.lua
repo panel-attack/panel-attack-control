@@ -27,8 +27,8 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")
-local PuzzleCut = require("tools.panelAttackControlRuntime.debugger.PuzzleCut")
-local PuzzleQueue = require("tools.panelAttackControlRuntime.debugger.PuzzleQueue")
+local PuzzleCut = require("tools.panelAttackControlRuntime.cpu.debugger.PuzzleCut")
+local PuzzleQueue = require("tools.panelAttackControlRuntime.cpu.debugger.PuzzleQueue")
 require("common.engine.Puzzle")
 
 -- how long --settled waits for the board to come to rest before cutting it anyway

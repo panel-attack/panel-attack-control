@@ -1,6 +1,6 @@
 --- Open a use case puzzle for a person to play, and log what they pressed as a Solution
 --- Walks to the puzzle menu and waits there for a device to be claimed - press a button on the controller you want. The puzzle then opens as it would from the menu. Every attempt is logged as won or lost with its inputs compressed the way a puzzle file's Solution is. Close the game to end.
---- @arg file  The puzzle file, tools/panelAttackControlRuntime/useCases/ModemBlockStagedUseCases.json by default
+--- @arg file  The puzzle file, tools/panelAttackControlRuntime/cpu/useCases/ModemBlockStagedUseCases.json by default
 --- @arg puzzle  Which puzzle of its first set, 1 by default
 --- @arg level  The level it is played at, 10 by default
 --- @arg staged  A block already waiting to drop as each attempt begins, as widthxheight, 6x12 by default; none for no block
@@ -11,7 +11,7 @@ local cpuRun = require("tools.panelAttackControlRuntime.scripts.cpu.cpuRun")
 local gameState = require("tools.panelAttackControlRuntime.scripts.session.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
-local DEFAULT_FILE = "tools/panelAttackControlRuntime/useCases/ModemBlockStagedUseCases.json"
+local DEFAULT_FILE = "tools/panelAttackControlRuntime/cpu/useCases/ModemBlockStagedUseCases.json"
 -- a person takes as long as they take
 local PATIENCE_FRAMES = 60 * 60 * 60
 
