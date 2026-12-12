@@ -121,12 +121,15 @@ local function getVersusRating(lobbyPlayer)
 end
 
 ---The rivals the server would rank against the host by the ratings in the lobby: all but those rated further
----from the host than the server allows. A rival is kept when either side has no rating there.
+---from the host than the server allows. A rival is kept when either side has no rating there, and a rival played
+---unranked is always kept.
 ---@param rivals table<string, true>
 ---@param lobbyPlayers table the lobby's players by public id
 ---@param localId any the host's public id
+---@param unrankedRivals table<string, true>? rivals played whether or not the server ranks the game
 ---@return table<string, true>
-function Challengers.filterRivalsInRatingRange(rivals, lobbyPlayers, localId)
+function Challengers.filterRivalsInRatingRange(rivals, lobbyPlayers, localId, unrankedRivals)
+  unrankedRivals = unrankedRivals or {}
   local ratingsById = {}
   for publicId, player in pairs(lobbyPlayers) do
     ratingsById[tostring(publicId)] = getVersusRating(player)
@@ -135,7 +138,8 @@ function Challengers.filterRivalsInRatingRange(rivals, lobbyPlayers, localId)
   local inRange = {}
   for publicId in pairs(rivals) do
     local rivalRating = ratingsById[publicId]
-    if not hostRating or not rivalRating or math.abs(hostRating - rivalRating) <= RANKED_RATING_SPREAD then
+    if unrankedRivals[publicId] or not hostRating or not rivalRating
+       or math.abs(hostRating - rivalRating) <= RANKED_RATING_SPREAD then
       inRange[publicId] = true
     end
   end

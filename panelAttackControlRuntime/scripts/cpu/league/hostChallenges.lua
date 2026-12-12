@@ -18,6 +18,8 @@
 --- @arg rankedRivals  The public ids of the players the host plays ranked while nobody else is waiting, separated by commas
 --- @arg rankedGamesPerWindow  The most ranked games the host plays against one rival in a six hour window, 20 by default
 --- @arg rankedLog  The file each ranked game's line is appended to, and the window's games are counted from
+--- @arg unrankedRivals  The public ids of rivals the host plays even when the server will not rank the game, separated by
+---   commas; their games count toward the same cap
 
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
@@ -64,7 +66,8 @@ end
 
 ---Who the host plays ranked while nobody else is waiting, and what it has played them.
 ---@class Rivals
----@field ids table<string, true>
+---@field ids table<string, true> every rival, ranked or not
+---@field unranked table<string, true> the rivals played even when the server does not rank the game
 ---@field gamesPerWindow integer
 ---@field logPath string?
 ---@field setAsideUntil table<string, number> when each rival set aside may be played again, in os.time seconds
@@ -75,7 +78,13 @@ end
 ---@param bot ScriptBot
 ---@return Rivals
 local function readRivals(bot)
-  return {ids = Challengers.parseRivalIds(bot:getArg("rankedRivals")),
+  local ids = Challengers.parseRivalIds(bot:getArg("rankedRivals"))
+  local unranked = Challengers.parseRivalIds(bot:getArg("unrankedRivals"))
+  for publicId in pairs(unranked) do
+    ids[publicId] = true
+  end
+
+  return {ids = ids, unranked = unranked,
           gamesPerWindow = assert(tonumber(bot:getArg("rankedGamesPerWindow", "20")), "--rankedGamesPerWindow must be a number"),
           logPath = bot:getArg("rankedLog"), setAsideUntil = {}, unansweredUntil = {}, othersFirstUntil = 0}
 end
@@ -172,12 +181,13 @@ local function openNextRoom(bot, lastChallenger, rivals)
   local waiting = Challengers.listWaiting(lobby, localId, GameModes.IDs.TWO_PLAYER_VS)
   local now = os.time()
   local gamesThisWindow = countRankedGamesThisWindow(rivals)
-  local rankable = Challengers.filterRivalsInRatingRange(rivals.ids, lobby.players or {}, localId)
+  local rankable = Challengers.filterRivalsInRatingRange(rivals.ids, lobby.players or {}, localId, rivals.unranked)
   local playable = now < rivals.othersFirstUntil and {}
                    or Challengers.filterPlayableRivals(rankable, gamesThisWindow, rivals.gamesPerWindow, rivals.setAsideUntil, now)
   local challenger, ranked = Challengers.pickNext(waiting, lastChallenger, rivals.ids, playable)
   if challenger then
-    bot:log(string.format("accepting %s%s, %d waiting", challenger.name, ranked and " ranked" or "", #waiting))
+    local isRankedRival = ranked and not rivals.unranked[tostring(challenger.publicId)]
+    bot:log(string.format("accepting %s%s, %d waiting", challenger.name, isRankedRival and " ranked" or "", #waiting))
     if not openRoomWith(bot, challenger.publicId, challenger.name) then
       return nil
     end
@@ -198,7 +208,8 @@ local function openNextRoom(bot, lastChallenger, rivals)
   end
   local rivalId = tostring(rivalKey)
   local name = tostring(lobby.players[rivalKey].name)
-  bot:log(string.format("challenging %s ranked, %d ranked games played this window", name, gamesThisWindow[rivalId] or 0))
+  bot:log(string.format("challenging %s%s, %d games played this window", name, rivals.unranked[rivalId] and "" or " ranked",
+                        gamesThisWindow[rivalId] or 0))
   if not openRoomWith(bot, rivalKey, name) then
     rivals.unansweredUntil[rivalId] = now + UNANSWERED_RIVAL_SECONDS
     return nil
@@ -225,14 +236,15 @@ local function addMatchLevels(set)
   end
 end
 
----Counts a game just played against a rival toward the window's ranked games. A game the server did not rank
----ends the room and sets the rival aside for a while: ratings too far apart, or a rival not asking for ranked.
+---Counts a game just played against a rival toward the window's games. A game the server did not rank against a
+---rival meant to be played ranked ends the room and sets the rival aside for a while: ratings too far apart, or a
+---rival not asking for ranked.
 ---@param bot ScriptBot
 ---@param set ChallengeSetInProgress
 ---@param rivals Rivals
 ---@param ranked boolean
 local function countRivalGame(bot, set, rivals, ranked)
-  if ranked then
+  if ranked or rivals.unranked[set.rivalId] then
     logRankedGame(rivals, set.rivalId)
     set.rankedGamesLeft = set.rankedGamesLeft - 1
     return

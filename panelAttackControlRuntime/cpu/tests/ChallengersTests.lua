@@ -157,6 +157,10 @@ assert(not rankable["11984"], "a rival past the server's rating spread is not pl
 assert(rankable["12090"], "a rival with no rating is still tried")
 rankable = Challengers.filterRivalsInRatingRange(everyone, {["11984"] = {ratings = {TWO_PLAYER_VS = 2400}}}, "11961")
 assert(rankable["11984"], "a host with no rating of its own tries every rival")
+-- A rival played unranked is played whatever the gap, as the server's ranking does not matter to it.
+rankable = Challengers.filterRivalsInRatingRange(everyone, rated, "11961", {["11984"] = true})
+assert(rankable["11984"], "a rival played unranked is played past the server's rating spread")
+assert(rankable["11962"], "the other rivals are judged as before")
 
 -- The rival rated closest to the host goes first, as the even game is worth the most rating; one with no rating goes
 -- after every rated one.
