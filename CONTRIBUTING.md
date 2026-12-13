@@ -59,6 +59,11 @@ write images (`guides/glossaryClips/encode.py`, `guides/puzzleGuide/`), which ne
 `python3 panelAttackControlTests.py`. A change to a file that has none yet (`cpu/challengeSweep.py`,
 `cpu/compareSweeps.py`, `cpu/coverageReport.py`) starts its tests.
 
+## Commits
+
+A commit is one logical change, its message in the sections of `.gitmessage`: Problem, Solution, Why this approach and
+Testing, which become the pull request's description. `sh lint/setupHooks.sh` makes git start each message from it.
+
 ## Pull requests
 
 `.github/workflows/checks.yml` runs on every pull request: the Python tests, Lua syntax, the function names,

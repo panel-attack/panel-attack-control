@@ -1,0 +1,21 @@
+; Summary line: one logical change, imperative, under ~72 chars
+
+## Problem
+; The problem this solves. Link the issue if there is one: Closes #123
+
+## Solution
+; An overview of the mechanism, so a reviewer knows the shape of the diff before reading it.
+
+## Why this approach
+; What else you considered and why this one won.
+
+## Testing
+; What you ran and results: tests, runs in the game, measurements.
+
+; Lines starting with ; are notes and are stripped at commit time; the ## headings stay and render in the pull request.
+
+; Before committing:
+; - I reviewed the diff fully
+; - One logical change - no unrelated edits ride along
+; - The Python tests, selfTest and diagnostics --runtime pass, as CONTRIBUTING.md describes
+; - New tests added where it makes sense

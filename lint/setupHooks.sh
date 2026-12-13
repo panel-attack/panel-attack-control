@@ -1,5 +1,6 @@
 #!/bin/sh
-# Makes git check the names of new functions before each commit in this clone and all its worktrees:
+# Makes git check the names of new functions before each commit, and start each commit message from .gitmessage, in this
+# clone and all its worktrees:
 #   sh lint/setupHooks.sh
 # A pre-commit hook of your own is kept, with the check added as its first step; running this again changes nothing.
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -23,6 +24,11 @@ else
   echo "Added the function name check to the start of $hook"
 fi
 chmod +x "$hook"
+
+# the template's notes start with ;, so the ## headings it keeps are not taken for comments
+git config core.commentChar ";"
+git config commit.template .gitmessage
+echo "Commit messages start from .gitmessage, with ; marking the notes stripped at commit time"
 
 if ! command -v luajit > /dev/null 2>&1 && ! command -v lua > /dev/null 2>&1; then
   echo "Install luajit or lua for the check to run; until then commits go on unchecked"
