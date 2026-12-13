@@ -34,6 +34,8 @@ local RESULT_KEYS = {
 }
 -- the input device overlay claims a keyboard for a key held a quarter of a second
 local CLAIM_FRAMES = 24
+-- a match two local players finished leaves its result screen only on a key held half a second
+local RESULT_HOLD_FRAMES = 40
 -- the keys that back out of a screen, tried in turn once a screen stops taking input
 local BACK_KEYS = {"escape", "x", "backspace", "return"}
 -- frames between back out presses, long enough for a scene transition to start
@@ -93,8 +95,34 @@ local function pickKey(rng, keys)
   return keys[#keys].key
 end
 
+-- The highlight on a screen built of parts that take the presses in turn, which no menu the bot reads shows: the input
+-- configuration's row of configurations, its key rows and its row of buttons
+---@return string?
+local function getFocusedPartSelection()
+  local scene = gameState.getTopScene()
+  if not (scene and scene.getPart and scene.focusedPart) then
+    return nil
+  end
+  local part = scene:getPart(scene.focusedPart)
+  local group = part.buttonGroup
+
+  return table.concat({tostring(scene.focusedPart), tostring(part.selectedIndex or part.selectedButtonIndex
+                       or (group and group.selectedIndex)), tostring(scene.configIndex)}, ":")
+end
+
+-- Whether the screen is the input configuration with its picked configuration partly bound, whose back stays shut until the
+-- configuration is finished, cleared or reset
+---@return boolean
+local function isInputConfigurationPartlyBound()
+  local scene = gameState.getTopScene()
+  local configuration = scene and scene.configIndex and GAME.input.inputConfigurations[scene.configIndex]
+
+  return configuration ~= nil and not configuration:isEmpty() and not configuration:isFullyConfigured()
+end
+
 -- Everything the bot can see change when an input takes effect: the scene stack, the menu and its highlighted entry and
--- value, and the whole state summary, which carries the match clock, the cursors and the overlay
+-- value, the highlight on a screen of parts, and the whole state summary, which carries the match clock, the cursors and
+-- the overlay
 ---@param bot ScriptBot
 ---@return string
 local function getScreenFingerprint(bot)
@@ -102,7 +130,8 @@ local function getScreenFingerprint(bot)
   local _, menu = getMenuEntries()
 
   return table.concat({tostring(#scenes), tostring(menu), tostring(menu and menu.selectedIndex),
-                       tostring(bot:getSelectedEntryLabel()), tostring(bot:getSelectedEntryValue()), bot:summarizeState()}, "|")
+                       tostring(bot:getSelectedEntryLabel()), tostring(bot:getSelectedEntryValue()),
+                       tostring(getFocusedPartSelection()), bot:summarizeState()}, "|")
 end
 
 -- Replaces what would reach outside the game while the bot explores, and returns how to put each back. A blocked call is
@@ -291,7 +320,7 @@ return function(bot)
     if state.overlayActive then
       press(rng:random() < 0.8 and "z" or "j", CLAIM_FRAMES, 10)
     elseif state.matchEnded then
-      press(pickKey(rng, RESULT_KEYS), 2, rng:random(20, 60))
+      press(pickKey(rng, RESULT_KEYS), RESULT_HOLD_FRAMES, rng:random(20, 60))
     elseif state.matchClock ~= nil and not state.matchPaused then
       press(pickKey(rng, MATCH_KEYS), rng:random(1, 6), rng:random(0, 6))
     else
@@ -306,10 +335,14 @@ return function(bot)
   end
 
   -- Tries to leave the scene: a menu's last entry is its back, leave or abort, and escape leaves or pauses everything else.
-  -- A menu whose last entry is one the run avoids, such as the main menu's quit, is explored instead.
+  -- A menu whose last entry is one the run avoids, such as the main menu's quit, is explored instead, and so is the device
+  -- overlay, which takes no back until a device is claimed, and the input configuration while its picked configuration is
+  -- partly bound.
   local function leave(state)
     local entries, menu = getMenuEntries()
-    if not (entries and menu) then
+    if state.overlayActive or isInputConfigurationPartlyBound() then
+      explore(state)
+    elseif not (entries and menu) then
       press("escape", 2, 20)
     elseif isAvoided(ScriptRunner.getEntryLabel(entries[#entries])) then
       explore(state)
@@ -342,7 +375,18 @@ return function(bot)
       end
       if unchanged > backOutFrames then
         backOutPresses = backOutPresses + 1
-        press(BACK_KEYS[(backOutPresses - 1) % #BACK_KEYS + 1], 2, BACK_OUT_INTERVAL)
+        local state = bot:getState()
+        if backOutPresses == 1 and isInputConfigurationPartlyBound() then
+          note("configuration " .. tostring(gameState.getTopScene().configIndex) .. " is partly bound, so back stays shut")
+        end
+        if state.overlayActive or isInputConfigurationPartlyBound() then
+          -- the device overlay takes no back until a device is claimed, nor the input configuration until its picked
+          -- configuration is whole or empty
+          explore(state)
+        else
+          press(BACK_KEYS[(backOutPresses - 1) % #BACK_KEYS + 1], state.matchEnded and RESULT_HOLD_FRAMES or 2,
+                BACK_OUT_INTERVAL)
+        end
       elseif bot:getSceneName() == nil then
         bot:wait(10)
       elseif overstayed then
