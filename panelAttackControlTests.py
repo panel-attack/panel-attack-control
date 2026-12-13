@@ -408,34 +408,48 @@ class DiagnosticsTests(unittest.TestCase):
         text = '{\n  "url": "https://example.com", // a comment\n  "list": ["a",],\n}'
         self.assertEqual(tool.read_jsonc(text), {"url": "https://example.com", "list": ["a"]})
 
-    def test_untracked_top_level_entries_are_ignored(self):
+    def test_the_runtime_is_mounted_into_a_copy_of_the_checkouts_layout(self):
         checkout = make_checkout()
-        (checkout / "client" / "a.lua").write_text("")
-        subprocess.run(["git", "-C", str(checkout), "add", "main.lua", "client/a.lua"], check=True)
-        (checkout / ".luarc.json").write_text('{"workspace.ignoreDir": ["updater"]}')
-        subprocess.run(["git", "-C", str(checkout), "add", ".luarc.json"], check=True)
+        (checkout / "tools" / "lint").mkdir(parents=True)
         (checkout / ".claude").mkdir()
-        (checkout / "CLAUDE.md").write_text("")
-        config = tool.diagnostics_config(checkout)
-        self.assertEqual(config["workspace.ignoreDir"], ["updater", ".claude", "CLAUDE.md"])
+        (checkout / ".luarc.json").write_text("{}")
+        workspace = Path(tempfile.mkdtemp())
+        tool.mount_runtime_into_checkout_layout(checkout, workspace)
+        self.assertEqual(sorted(entry.name for entry in workspace.iterdir()), [".claude", ".git", "client", "main.lua", "tools"])
+        self.assertEqual((workspace / "client").resolve(), checkout / "client")
+        self.assertEqual((workspace / "tools" / "lint").resolve(), checkout / "tools" / "lint")
+        self.assertEqual((workspace / "tools" / "panelAttackControlRuntime").resolve(), tool.RUNTIME.resolve())
 
-    def test_the_runtime_is_checked_with_the_game_as_its_library(self):
+    def test_a_checkout_without_tools_gets_the_runtime_mounted_all_the_same(self):
+        checkout = make_checkout()
+        workspace = Path(tempfile.mkdtemp())
+        tool.mount_runtime_into_checkout_layout(checkout, workspace)
+        self.assertEqual((workspace / "tools" / "panelAttackControlRuntime").resolve(), tool.RUNTIME.resolve())
+
+    def test_the_runtime_is_checked_with_the_games_own_settings(self):
         checkout = make_checkout()
         (checkout / ".luarc.json").write_text('{"workspace.ignoreDir": ["updater"], "runtime.plugin": "common/plugin.lua",'
                                               ' "workspace.library": [".vscode/love2d-12/library"]}')
         config = tool.runtime_diagnostics_config(checkout, without_cpu=False)
-        self.assertEqual(config["workspace.library"], [str(checkout / ".vscode/love2d-12/library"), str(checkout)])
-        self.assertEqual(config["runtime.plugin"], str(checkout / "common/plugin.lua"))
-        self.assertEqual(config["workspace.ignoreDir"], ["tools/panelAttackControlRuntime/scripts/scratch"])
+        self.assertEqual(config["workspace.library"], [".vscode/love2d-12/library"])
+        self.assertEqual(config["runtime.plugin"], "common/plugin.lua")
+        self.assertEqual(config["workspace.ignoreDir"], ["updater", "tools/panelAttackControlRuntime/scripts/scratch"])
 
     def test_the_runtime_check_can_leave_out_the_cpu_folders(self):
         checkout = make_checkout()
         (checkout / ".luarc.json").write_text("{}")
         config = tool.runtime_diagnostics_config(checkout, without_cpu=True)
-        self.assertEqual(config["workspace.library"], [str(checkout)])
         self.assertEqual(config["workspace.ignoreDir"], ["tools/panelAttackControlRuntime/scripts/scratch",
                                                          "tools/panelAttackControlRuntime/cpu",
                                                          "tools/panelAttackControlRuntime/scripts/cpu"])
+
+    def test_the_runtime_check_reports_only_the_runtimes_problems(self):
+        workspace = Path("/work")
+        problem = {"range": {"start": {"line": 0, "character": 0}}, "severity": 2, "message": "m", "code": "c"}
+        results = {"file:///work/client/a.lua": [problem],
+                   "file:///work/tools/panelAttackControlRuntime/b.lua": [problem]}
+        self.assertEqual(tool.select_runtime_results(results, workspace),
+                         {"file:///work/tools/panelAttackControlRuntime/b.lua": [problem]})
 
     def test_each_problem_is_one_line_relative_to_the_checkout(self):
         checkout = Path("/repo")
