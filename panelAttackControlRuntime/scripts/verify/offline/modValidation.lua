@@ -1,7 +1,8 @@
---- Photograph the warning that lists the mods that failed to validate, scroll it, and leave it with Escape
+--- Photograph the warning that lists the mods that failed to validate, scroll it, and leave it
 --- Shows the warning for a made-up invalid mod with a reason too long for the screen, as boot would with broken mods installed, shoots it,
 --- scrolls it down a
---- page and shoots it again, then checks Escape returns to the main menu. A render check: the real warning needs broken
+--- page and shoots it again, then checks leaving it returns to the main menu: z (select) presses its Continue button, or Escape
+--- on a checkout from before the button. A render check: the real warning needs broken
 --- mods in the save directory at boot.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -33,7 +34,8 @@ return function(bot)
   local scrolledTo = container.scrollY or container.scrollOffset
   bot:log("scrolled to " .. scrolledTo .. ", the text is " .. label.layoutRect.height .. " high in " .. container.layoutRect.height)
   bot:takeShot("mod-warning-scrolled")
-  bot:tap("escape", 10)
+  -- select (the default keyboard's Swap1, z) presses the Continue button that replaced "Press Escape to continue"
+  bot:tap(scene.continueButton and "z" or "escape", 10)
   bot:waitForScene("MainMenuScene", 120)
   bot:quit()
 end
