@@ -1221,7 +1221,7 @@ local function shootRendererWarning(capture)
   picker.onChange(picker, other)
   capture.bot:wait(LEVEL_FRAMES)
   shootIfNew(capture)
-  capture.bot:tap("escape", 20)
+  capture.bot:tapBack(20)
   if config.renderer ~= renderer then
     capture.bot:fail("the renderer's warning changed the renderer to " .. tostring(config.renderer))
   end

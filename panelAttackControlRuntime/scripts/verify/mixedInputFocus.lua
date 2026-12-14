@@ -187,7 +187,7 @@ local function checkEditor(bot)
   bot:tap(KEYS.swap, 10)
   observe("keyboard after the clicks")
   bot:takeShot("editor-mixed")
-  bot:tap("escape", 30)
+  bot:tapBack(30)
   observe("escape")
 end
 

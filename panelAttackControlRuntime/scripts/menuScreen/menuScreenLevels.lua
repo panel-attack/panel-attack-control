@@ -1,5 +1,5 @@
 --- Walk the main menu's menus with the keyboard and the mouse, photographing each one
---- Opens Single Player and Settings from Home with the keyboard and comes back with escape, checking back lands on
+--- Opens Single Player and Settings from Home with the keyboard and comes back with back, checking back lands on
 --- the row that was opened, then moves the mouse onto Multiplayer, checking that leaves the selection alone, clicks it
 --- and photographs the menu it opens, then backs out to Home and checks a back there selects Quit. Needs a checkout whose main
 --- menu is nested menus.
@@ -20,7 +20,7 @@ local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
     bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 20)
+  bot:tapSelect(20)
 end
 
 return function(bot)
@@ -36,14 +36,14 @@ return function(bot)
   bot:log("in Single Player, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   bot:tap("down", 10)
   bot:takeShot("single-player")
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   if bot:getSelectedEntryLabel() ~= "menu_single_player" then
     bot:fail("back landed on " .. tostring(bot:getSelectedEntryLabel()))
   end
 
   openRow(bot, "menu_settings")
   bot:takeShot("settings")
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   if bot:getSelectedEntryLabel() ~= "menu_settings" then
     bot:fail("back landed on " .. tostring(bot:getSelectedEntryLabel()))
   end
@@ -66,12 +66,12 @@ return function(bot)
     bot:fail("clicking Multiplayer did not open it")
   end
   bot:takeShot("multiplayer-mouse")
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   if bot:getSelectedEntryLabel() ~= "menu_multiplayer" then
     bot:fail("back from Multiplayer landed on " .. tostring(bot:getSelectedEntryLabel()))
   end
   -- a back on Quit would quit, so the check stops at the selection
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   bot:log("a back on Home selects " .. tostring(bot:getSelectedEntryLabel()))
   if bot:getSelectedEntryLabel() ~= "mm_quit" then
     bot:fail("a back on Home selected " .. tostring(bot:getSelectedEntryLabel()) .. " rather than Quit")

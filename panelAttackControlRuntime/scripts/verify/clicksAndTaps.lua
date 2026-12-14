@@ -128,15 +128,15 @@ local function checkGridScroll(bot, scene)
       bot:tap("down", 6)
     end
     local tab = bot:getSelectedEntryLabel()
-    bot:tap("z", 30)
+    bot:tapSelect(30)
     maxY = select(2, container:getMaxScroll())
     bot:log("mod management's " .. tostring(tab) .. " list reaches " .. maxY .. " canvas pixels past its frame")
     if maxY > 0 then
       break
     end
-    bot:tap("x", 20)
+    bot:tapBack(20)
     if not scene.menu.isVisible then
-      bot:tap("x", 20)
+      bot:tapBack(20)
     end
   end
   if maxY == 0 then
@@ -260,7 +260,7 @@ local function checkScrollingText(bot)
     bot:log("NOT CHECKED: the system info text fits its frame, so a drag has nothing to scroll")
   end
   bot:tap("down", 10)
-  bot:tap("x", 20)
+  bot:tapBack(20)
   if scene.activeMenuName ~= "aboutMenu" then
     bot:fail("back on the system info text went to " .. tostring(scene.activeMenuName))
   end
@@ -292,7 +292,7 @@ local function checkTextField(bot)
     bot:fail("the text field did not start editing on a click")
   end
   bot:log("the text field started editing when the click was released inside it")
-  bot:tap("escape", 10)
+  bot:tapBack(10)
   bot:waitForScene("MainMenuScene", 60)
 end
 
@@ -359,7 +359,7 @@ return function(bot)
     if bot:getSceneName() == "MainMenuScene" then
       break
     end
-    bot:tap("x", 20)
+    bot:tapBack(20)
   end
   bot:waitForScene("MainMenuScene", 120)
   checkScrollingText(bot)
@@ -367,7 +367,7 @@ return function(bot)
     if bot:getSceneName() == "MainMenuScene" then
       break
     end
-    bot:tap("x", 20)
+    bot:tapBack(20)
   end
   bot:waitForScene("MainMenuScene", 120)
   checkTextField(bot)

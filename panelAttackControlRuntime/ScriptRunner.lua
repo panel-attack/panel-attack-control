@@ -298,6 +298,7 @@ end
 ---@field hasMatchEnded fun(): boolean whether the top scene has a match that has ended
 ---@field findPadButton fun(gamepadButton: string): table?, integer? the first controller and the raw button a gamepad button maps to
 ---@field findActionButton fun(keyName: string): table?, integer? the controller and raw button a saved binding gives an action
+---@field findActionKey fun(keyName: string): string? the keyboard key a saved binding gives an action
 ---@field getState fun(): table what a script can observe about the game, see Bot:getState
 ---@field getSelectedEntryLabel fun(): string? the highlighted menu entry's label or localization key
 ---@field getSelectedEntryIndex (fun(): integer?)? which entry of the menu that has focus is highlighted
@@ -349,6 +350,21 @@ local defaultHost = {
     end
 
     return nil, nil
+  end,
+  -- A keyboard binding is the key's name; a controller's is guid:name:input, which parseBinding reads.
+  findActionKey = function(keyName)
+    if not GAME or not GAME.input then
+      return nil
+    end
+
+    for _, config in ipairs(GAME.input.inputConfigurations) do
+      local binding = config[keyName]
+      if type(binding) == "string" and binding ~= "" and not parseBinding(binding) then
+        return binding
+      end
+    end
+
+    return nil
   end,
   -- Reads player, menu, match, and lobby state so scripts can check the effect of their input.
   getState = function()
@@ -605,6 +621,34 @@ end
 ---@param keyName string
 function Bot:sendPadUp(keyName)
   sendPadButtonUp(requireBoundButton(keyName))
+end
+
+-- the keys the game's any-player source reads for select and back while no configuration binds them
+local SELECT_FALLBACK_KEY = "return"
+local BACK_FALLBACK_KEY = "escape"
+
+-- Returns the keyboard key that presses select: the one the player's keyboard binds to Swap1
+---@return string
+function Bot:getSelectKey()
+  return host.findActionKey("Swap1") or SELECT_FALLBACK_KEY
+end
+
+-- Returns the keyboard key that presses back: the one the player's keyboard binds to Swap2
+---@return string
+function Bot:getBackKey()
+  return host.findActionKey("Swap2") or BACK_FALLBACK_KEY
+end
+
+-- Presses select and then waits, the way a player confirms the highlighted entry or button
+---@param waitFrames integer? how long to wait after releasing, ten frames by default
+function Bot:tapSelect(waitFrames)
+  self:tap(self:getSelectKey(), waitFrames)
+end
+
+-- Presses back and then waits, the way a player leaves a screen
+---@param waitFrames integer? how long to wait after releasing, ten frames by default
+function Bot:tapBack(waitFrames)
+  self:tap(self:getBackKey(), waitFrames)
 end
 
 -- Presses a key and then waits, which is what navigating a menu almost always needs

@@ -35,11 +35,11 @@ local function flipTwice(bot, entry)
     bot:fail("no " .. entry .. " entry, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   local before = bot:getSelectedEntryValue()
-  bot:tap("z", 15)
+  bot:tapSelect(15)
   if bot:getSelectedEntryValue() == before then
     bot:fail(entry .. " did not flip from " .. tostring(before))
   end
-  bot:tap("z", 15)
+  bot:tapSelect(15)
   if bot:getSelectedEntryValue() ~= before then
     bot:fail(entry .. " did not flip back to " .. tostring(before))
   end
@@ -69,7 +69,7 @@ local function manageModGrids(bot, returnScene)
     end
     bot:tap("down", 10)
     bot:takeShot("mods-" .. grid)
-    bot:tap("x", 15)
+    bot:tapBack(15)
     if bot:getState().modReceiveMode ~= "Menu" then
       bot:fail("x did not leave the " .. grid .. " grid: " .. bot:summarizeState())
     end
@@ -105,14 +105,14 @@ local function manageMods(bot, returnScene)
     bot:tap("down", 10)
     bot:takeShot("mods-" .. tab)
   end
-  bot:tap("x", 20)
+  bot:tapBack(20)
   bot:waitForScene(returnScene, 60)
 end
 
--- Leaves a scene a Settings row opened with escape, back to the main menu
+-- Leaves a scene a Settings row opened with back, for the main menu
 ---@param bot ScriptBot
-local function escapeToMainMenu(bot)
-  bot:tap("escape", 20)
+local function backToMainMenu(bot)
+  bot:tapBack(20)
   bot:waitForScene("MainMenuScene", 60)
 end
 
@@ -156,7 +156,7 @@ local function walkNestedOptions(bot)
   changeAndRestore(bot, "character")
   menus.chooseEntry(bot, "op_music_play", true)
   bot:takeShot("sound-test")
-  escapeToMainMenu(bot)
+  backToMainMenu(bot)
   if menus.getShownMenuTitle() ~= "op_audio" then
     bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.getShownMenuTitle()))
   end
@@ -168,17 +168,17 @@ local function walkNestedOptions(bot)
   openFromSettingsPage(bot, "op_about", "menu_system_info", "SystemInfoScene")
   bot:tap("down", 10)
   bot:takeShot("system-info")
-  escapeToMainMenu(bot)
+  backToMainMenu(bot)
 
   menus.openOptionsPage(bot, "Modify User ID")
   bot:takeShot("options-user-id")
-  escapeToMainMenu(bot)
+  backToMainMenu(bot)
 
   for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
     openFromSettingsPage(bot, "menu_mods", tab, "ModManagementScene")
     bot:tap("down", 10)
     bot:takeShot("mods-" .. tab)
-    escapeToMainMenu(bot)
+    backToMainMenu(bot)
   end
   bot:quit()
 end
@@ -231,7 +231,7 @@ return function(bot)
   end
   bot:tap("down", 10)
   bot:takeShot("system-info")
-  bot:tap("escape", 15)
+  bot:tapBack(15)
   if bot:getState().optionsPage ~= "aboutMenu" then
     bot:fail("escape did not leave system info: " .. bot:summarizeState())
   end

@@ -10,7 +10,7 @@ local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
     bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 20)
+  bot:tapSelect(20)
 end
 
 ---@param bot ScriptBot
@@ -33,7 +33,7 @@ local function checkLeaf(bot, path, sceneName, leave)
   end
   bot:takeShot("back-from-" .. path[#path])
   for _ = 2, #path do
-    bot:tap("escape", 20)
+    bot:tapBack(20)
   end
 end
 
@@ -44,10 +44,10 @@ return function(bot)
     menus.leaveSetup(bot, "EndlessMenuScene")
   end)
   checkLeaf(bot, {"menu_settings", "op_about", "menu_system_info"}, "SystemInfoScene", function()
-    bot:tap("escape", 20)
+    bot:tapBack(20)
   end)
   checkLeaf(bot, {"menu_settings", "menu_profile", "menu_name"}, "SetNameMenuScene", function()
-    bot:tap("escape", 20)
+    bot:tapBack(20)
   end)
   bot:quit()
 end

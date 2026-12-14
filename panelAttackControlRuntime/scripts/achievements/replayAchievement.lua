@@ -17,7 +17,7 @@ local function recordReplay(bot)
   menus.checkReplaySaved(bot, before, folderBefore)
   menus.leaveSetup(bot, "EndlessMenuScene")
   -- leaving the setup returns to the Single Player level, and the replays row is on Home
-  bot:tap("x", 20)
+  bot:tapBack(20)
 end
 
 -- Opens the newest replay from the browser, fast-forwards it to its end and goes back to the main menu
@@ -27,8 +27,8 @@ local function watchToTheEnd(bot, shotName)
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   -- the browser opens on the folder of the last replay with its cursor on the parent entry
   bot:tap("down", 10)
-  bot:tap("z", 20)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
+  bot:tapSelect(20)
   bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
   for _ = 1, 6 do
@@ -43,11 +43,11 @@ local function watchToTheEnd(bot, shotName)
   bot:wait(30)
   bot:takeShot(shotName)
 
-  bot:tap("escape", 15)
-  bot:tap("escape", 15)
+  bot:tapBack(15)
+  bot:tapBack(15)
   bot:waitForScene("ReplayBrowserScene", 120)
-  bot:tap("escape", 15)
-  bot:tap("escape", 15)
+  bot:tapBack(15)
+  bot:tapBack(15)
   bot:waitForScene("MainMenuScene", 60)
 end
 

@@ -64,7 +64,7 @@ return function(bot)
   GAME.achievements.progress:unlock(slot.id, os.time(), "endless")
   gameState.getTopScene():refresh()
   goalsRow = selectGoals(bot)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   if not menus.isPaneEntered(list) or #getMenuScreen().levels ~= 1 then
     bot:fail("open on Goals did not enter its pane")
   end
@@ -81,7 +81,7 @@ return function(bot)
   bot:tap("down", 10)
   bot:takeShot("goals-one-done")
 
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   logRows(bot, goalsRow.pane.rows)
   for _, row in ipairs(goalsRow.pane.rows) do
     if row.title == doneTitle then
@@ -116,7 +116,7 @@ return function(bot)
   end
   gameState.getTopScene():refresh()
   goalsRow = selectGoals(bot)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   for _ = 2, partialIndex do
     bot:tap("down", 10)
   end
@@ -126,7 +126,7 @@ return function(bot)
     bot:fail("the goal with a best is not marked partly done with a badge")
   end
   bot:takeShot("goals-partial")
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   if getMenuScreen():getCurrentLevel().title ~= "menu_single_player" then
     bot:fail("opening a goal any mode can do did not open Single Player, at " .. tostring(getMenuScreen():getCurrentLevel().title))
   end
@@ -140,7 +140,7 @@ return function(bot)
       bot:fail("opening Single Player from a goal did not tell the goals they were left, NEW goals remain")
     end
   end
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   local backList = getMenuScreen().listWithPreview
   if not menus.isPaneEntered(backList) or backList.paneMenu.selectedIndex ~= partialIndex then
     bot:fail("back from Single Player did not return into the goals pane on the goal opened")
@@ -152,14 +152,14 @@ return function(bot)
     bot:log("no goal of one mode to open")
     bot:quit()
   end
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   goalsRow = selectGoals(bot)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   for _ = 2, modeIndex do
     bot:tap("down", 10)
   end
   local modeRow = goalsRow.pane.rows[modeIndex]
-  bot:tap("z", 10)
+  bot:tapSelect(10)
   bot:waitForState(function(state)
     return state.scene ~= "MainMenuScene"
   end, 300)

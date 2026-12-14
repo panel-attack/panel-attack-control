@@ -21,12 +21,12 @@ local function openFolders()
   return titles
 end
 
--- Backs out of each folder open with Escape, failing unless each back closes one and Replays shows after the last
+-- Backs out of each folder open with back, failing unless each back closes one and Replays shows after the last
 ---@param bot ScriptBot
 local function goBackToReplays(bot)
   local open = openFolders()
   for count = #open, 1, -1 do
-    bot:tap("escape", 15)
+    bot:tapBack(15)
     local nowOpen = openFolders()
     if #nowOpen ~= count - 1 or bot:getSceneName() ~= "ReplayBrowserScene" then
       bot:fail("back from " .. open[count] .. " left " .. #nowOpen .. " folders open on " .. tostring(bot:getSceneName()))
@@ -75,7 +75,7 @@ return function(bot)
   bot:tap("left", 15)
   bot:takeShot("replay")
 
-  bot:tap("escape", 15)
+  bot:tapBack(15)
   if not bot:waitForState(function(state)
     return state.matchPaused == true
   end, 60) then
@@ -96,7 +96,7 @@ return function(bot)
     bot:fail("return did not pause the replay again")
   end
   bot:log("z advanced a frame, return resumed and paused again")
-  bot:tap("escape", 15)
+  bot:tapBack(15)
   bot:waitForScene("ReplayBrowserScene", 120)
   bot:takeShot("replay-browser-back")
   local foldersBeforeUp = #openFolders()

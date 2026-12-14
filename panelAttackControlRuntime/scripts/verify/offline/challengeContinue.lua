@@ -17,7 +17,7 @@ local function leaveStage(bot, continues, difficulty)
     bot:fail("leaving the stage did not warn first: " .. bot:summarizeState())
   end
   bot:takeShot("leave-warning-" .. continues)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
   if bot:getState().continues ~= continues + 1 then
     bot:fail("leaving the stage should cost a continue: " .. bot:summarizeState())
@@ -55,7 +55,7 @@ return function(bot)
   end
   bot:takeShot("continue-offered")
 
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   if bot:getState().continues ~= 1 then
     bot:fail("the continued run should carry 1 continue: " .. bot:summarizeState())

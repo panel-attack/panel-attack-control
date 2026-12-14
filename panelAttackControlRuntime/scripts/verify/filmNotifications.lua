@@ -79,7 +79,7 @@ local function filmSceneChange(bot, film)
   bot:wait(LEAD_FRAMES)
   film.caption = "F2 on the main menu, then straight into Replays: the notification stays up across the scene change"
   bot:tap("f2", 20)
-  bot:tap("z", 10)
+  bot:tapSelect(10)
   bot:waitForScene("ReplayBrowserScene", menus.SCENE_FRAMES)
   film.caption = "Replays: the notification from the main menu finishes its hold here and leaves"
   waitForNotificationsToLeave(bot)

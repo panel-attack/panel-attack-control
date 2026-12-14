@@ -29,14 +29,14 @@ return function(bot)
   end
   GAME.navigationStack:pop(MessageTransition(love.timer.getTime(), 5, "a message to skip", false))
   bot:wait(10)
-  bot:tap("z", 5)
+  bot:tapSelect(5)
   bot:wait(5)
   if not GAME.navigationStack.transition then
     bot:fail("Return skipped the message before a fifth of it had shown")
   end
   bot:wait(75)
   bot:takeShot("message")
-  bot:tap("z", 5)
+  bot:tapSelect(5)
   bot:wait(10)
   if GAME.navigationStack.transition then
     bot:fail("Return did not skip the message")

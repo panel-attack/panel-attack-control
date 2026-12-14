@@ -12,7 +12,7 @@ local function openRow(bot, entry)
   if not bot:selectEntry(entry, {exact = true}) then
     bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 20)
+  bot:tapSelect(20)
 end
 
 -- The level of the menu screen on top the player is on
@@ -45,7 +45,7 @@ return function(bot)
   end
   bot:wait(10)
   bot:takeShot("home-achievements")
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   local level = getCurrentLevel()
   bot:log("opened " .. level.title .. " with " .. #level.rows .. " rows")
   if level.title ~= "menu_achievements" then
@@ -92,8 +92,8 @@ return function(bot)
     bot:fail("the All filter does not list the x2 row again")
   end
 
-  bot:tap("escape", 20)
-  bot:tap("escape", 20)
+  bot:tapBack(20)
+  bot:tapBack(20)
   openRow(bot, "menu_achievements")
   openRow(bot, chains)
   level = getCurrentLevel()

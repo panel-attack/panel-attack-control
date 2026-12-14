@@ -17,7 +17,7 @@ end
 ---@param entry string
 local function openRow(bot, entry)
   selectRow(bot, entry)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
 end
 
 return function(bot)
@@ -31,17 +31,17 @@ return function(bot)
 
   selectRow(bot, "op_general")
   bot:takeShot("general-previewed")
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   bot:takeShot("general")
   selectRow(bot, "op_fps")
   local fps = config.show_fps
-  bot:tap("z", 10)
+  bot:tapSelect(10)
   bot:log("Show FPS went from " .. tostring(fps) .. " to " .. tostring(config.show_fps))
   if config.show_fps == fps then
     bot:fail("select didn't flip Show FPS")
   end
   bot:takeShot("general-fps-flipped")
-  bot:tap("z", 10)
+  bot:tapSelect(10)
   selectRow(bot, "op_replay_public")
   local replays = config.save_replays_publicly
   bot:tap("right", 10)
@@ -51,13 +51,13 @@ return function(bot)
   end
   bot:takeShot("general-replays-changed")
   bot:tap("left", 10)
-  bot:tap("escape", 20)
+  bot:tapBack(20)
 
   openRow(bot, "op_graphics")
   bot:takeShot("graphics")
   selectRow(bot, "op_shakeIntensity")
   bot:takeShot("graphics-shake-selected")
-  bot:tap("escape", 20)
+  bot:tapBack(20)
 
   openRow(bot, "op_audio")
   selectRow(bot, "op_vol")
@@ -69,6 +69,6 @@ return function(bot)
   end
   bot:takeShot("audio")
   bot:tap("left", 10)
-  bot:tap("escape", 20)
+  bot:tapBack(20)
   bot:quit()
 end

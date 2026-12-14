@@ -65,7 +65,7 @@ function challengeRuns.pickDifficulty(bot, difficulty)
   local hasRows = challengeRuns.hasDifficultyRows()
   if hasRows then
     for _ = 1, countMenusOverDifficulties() do
-      bot:tap("escape", 20)
+      bot:tapBack(20)
     end
   elseif not bot:selectEntry("difficulty", {exact = true}) then
     bot:fail("no difficulty entry: " .. tostring(bot:getSelectedEntryLabel()))
@@ -89,7 +89,7 @@ end
 ---@param bot ScriptBot
 function challengeRuns.openPickedDifficulty(bot)
   if challengeRuns.hasDifficultyRows() and countMenusOverDifficulties() == 0 then
-    bot:tap("z", 20)
+    bot:tapSelect(20)
   end
 end
 

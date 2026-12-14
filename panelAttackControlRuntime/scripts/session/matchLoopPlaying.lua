@@ -61,7 +61,7 @@ return function(bot)
 
     bot:waitSeconds(1.5)
     while bot:getSceneName() == "VsSelfGameScene" do
-      bot:tap("z", 30)
+      bot:tapSelect(30)
     end
 
     bot:waitForScene("CharacterSelectVsSelfScene", 600)

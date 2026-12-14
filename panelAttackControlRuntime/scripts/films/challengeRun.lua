@@ -73,7 +73,7 @@ local function continueRun(bot)
   if not challengeRuns.selectContinue(bot) then
     bot:fail("no challenge_continue entry, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   menus.claimDevices(bot, {"z"})
 end
@@ -220,7 +220,7 @@ local function filmFinish(bot, film)
   film.caption = "Breezy beaten"
   menus.dismissResult(bot, nil, "ChallengeModeRecapScene")
   bot:wait(LOOK_FRAMES)
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   film.caption = "The Challenge Mode menu shows Breezy's best time and best continues"

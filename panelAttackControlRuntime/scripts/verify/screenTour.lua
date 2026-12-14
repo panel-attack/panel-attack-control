@@ -57,7 +57,7 @@ local function photographDebugSwitches(bot, settle)
   menus.chooseEntry(bot, "Show Debug Servers")
   bot:wait(settle)
   bot:takeShot("11b-DebugSwitchesOn")
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   goBackToMainMenu(bot)
 end
 

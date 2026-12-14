@@ -81,7 +81,7 @@ function menus.openRows(bot, path)
     if not bot:selectEntry(entry, {exact = true}) then
       bot:fail("no row " .. entry .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
     end
-    bot:tap("z", 30)
+    bot:tapSelect(30)
   end
 end
 
@@ -151,7 +151,7 @@ function menus.goBackToHome(bot)
     if menus.isOnHome() then
       return
     end
-    bot:tap("escape", 15)
+    bot:tapBack(15)
   end
   bot:fail("the menu never got back to Home")
 end
@@ -178,7 +178,7 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
     if not bot:selectEntry(entryText) then
       bot:fail("no main menu entry containing '" .. entryText .. "', highlighted: " .. tostring(bot:getSelectedEntryLabel()))
     end
-    bot:tap("z", 30)
+    bot:tapSelect(30)
   end
   bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
   -- the entry has opened its scene by now, so a wrong name fails in a second rather than after the long wait
@@ -257,7 +257,7 @@ local function pickLanguage(bot, code)
   if not bot:selectEntry(name, {exact = true}) then
     bot:fail("no " .. name .. " row in Language, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 30)
+  bot:tapSelect(30)
   if config.language_code ~= code or bot:getSceneName() ~= "MainMenuScene" then
     bot:fail("choosing " .. name .. " did not change the language in place: " .. bot:summarizeState())
   end
@@ -292,10 +292,10 @@ end
 function menus.openSelectedReplay(bot)
   if not menus.isMainMenuNested() then
     bot:tap("down", 10)
-    bot:tap("z", 20)
+    bot:tapSelect(20)
     bot:takeShot("replay-info")
   end
-  bot:tap("z", 20)
+  bot:tapSelect(20)
   bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
 end
 
@@ -316,14 +316,14 @@ function menus.goUpReplayFolder(bot)
   bot:log("backspace went up from " .. tostring(before) .. " to " .. tostring(menus.getShownMenuTitle()))
 end
 
--- Leaves the replay browser for the main menu, with escape from each folder it is in
+-- Leaves the replay browser for the main menu, with back from each folder it is in
 ---@param bot ScriptBot
 function menus.leaveReplayBrowser(bot)
   for _ = 1, 8 do
     if bot:getSceneName() == "MainMenuScene" then
       return
     end
-    bot:tap("escape", 15)
+    bot:tapBack(15)
   end
   bot:waitForScene("MainMenuScene", 60)
 end
@@ -342,14 +342,14 @@ end
 ---@param bot ScriptBot
 function menus.leaveInputConfiguration(bot)
   if bot:getSceneName() == "MainMenuScene" then
-    bot:tap("escape", 20)
+    bot:tapBack(20)
     if menus.getShownMenuTitle() == "menu_controls" then
       bot:fail("escape did not leave Controls: " .. bot:summarizeState())
     end
   else
     -- back leaves at once from the screen whose Back is in a row of buttons, and goes to the back entry first on the older one
     for _ = 1, 2 do
-      bot:tap("escape", 20)
+      bot:tapBack(20)
       if bot:getSceneName() == "MainMenuScene" then
         return
       end
@@ -371,18 +371,18 @@ function menus.openModManagement(bot)
   end
 end
 
--- Goes back one menu: escape on a menu page, which has no back entry, the back entry on an older menu
+-- Goes back one menu: back on a menu page, which has no back entry, the back entry on an older menu
 ---@param bot ScriptBot
 function menus.leaveMenu(bot)
   if menus.getShownPage(gameState.getTopScene()) then
-    bot:tap("escape", 20)
+    bot:tapBack(20)
   else
     menus.chooseEntry(bot, "back", true)
   end
 end
 
--- Highlights the entry of the menu that has focus and activates it with z, which every menu takes as
--- select and which, unlike return, is not a player's start button in a game
+-- Highlights the entry of the menu that has focus and activates it with select, the keyboard's Swap1, which unlike
+-- return is not a player's start button in a game
 ---@param bot ScriptBot
 ---@param entryText string
 ---@param exact boolean? the whole label must match
@@ -391,7 +391,7 @@ function menus.chooseEntry(bot, entryText, exact)
     bot:fail("no entry '" .. entryText .. "' in " .. tostring(bot:getSceneName()) .. ", highlighted: "
              .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 20)
+  bot:tapSelect(20)
 end
 
 -- Moves a menu entry's control with a direction key, checks it and the config value behind it changed,
@@ -440,7 +440,7 @@ function menus.readyUp(bot, sceneName)
   local attempts = 0
   while bot:getSceneName() == sceneName and attempts < 20 do
     attempts = attempts + 1
-    bot:press("z", 40)
+    bot:press(bot:getSelectKey(), 40)
     bot:wait(60)
   end
 
@@ -585,7 +585,7 @@ function menus.abortMatch(bot, setupScene)
   end
   -- a mode that counts leaving as a loss offers "leave" in place of "back" and warns before it leaves
   if bot:selectEntry("leave", {exact = true}) then
-    bot:tap("z", 20)
+    bot:tapSelect(20)
     menus.chooseEntry(bot, "leave", true)
   else
     menus.chooseEntry(bot, "back", true)

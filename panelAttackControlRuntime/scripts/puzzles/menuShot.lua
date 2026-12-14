@@ -47,7 +47,7 @@ return function(bot)
   menus.claimDevices(bot, {"z"})
   for i = 1, #entries - 1 do
     highlight(bot, entries[i])
-    bot:tap("z", 20)
+    bot:tapSelect(20)
   end
   highlight(bot, entries[#entries])
   bot:wait(20)

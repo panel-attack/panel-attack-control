@@ -251,7 +251,7 @@ return function(bot)
     -- a puzzle moves on to the next puzzle and everything else returns to its setup screen, so press
     -- until the game itself has left rather than assume which
     while bot:getSceneName() == mode.game and bot:hasMatchEnded() do
-      bot:tap("z", 30)
+      bot:tapSelect(30)
     end
     -- Watched again from the start: the next puzzle is set up by now, so it is left through its pause menu
     -- for the setup screen, where the start puzzle is chosen again.

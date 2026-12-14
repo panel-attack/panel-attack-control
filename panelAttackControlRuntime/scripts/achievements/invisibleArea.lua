@@ -33,12 +33,12 @@ local LATER_MODES = {
 ---@param mode table
 local function openSinglePlayerMode(bot, mode)
   if bot:selectEntry("menu_single_player", {exact = true}) then
-    bot:tap("z", 30)
+    bot:tapSelect(30)
   end
   if not bot:selectEntry(mode.row, {exact = true}) then
     bot:fail("no row " .. mode.row .. ", highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
-  bot:tap("z", 30)
+  bot:tapSelect(30)
   bot:waitForSceneToEnd("MainMenuScene", menus.SCENE_FRAMES)
   bot:waitForScene(mode.setup, 60)
 end
@@ -102,8 +102,8 @@ return function(bot)
 
   menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
   -- out of Special Missions, then out of Training
-  bot:tap("escape", 20)
-  bot:tap("escape", 20)
+  bot:tapBack(20)
+  bot:tapBack(20)
   menus.waitForMainMenu(bot)
 
   -- straight after Invisible Area, while the player still holds its training settings

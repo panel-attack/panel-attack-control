@@ -67,7 +67,7 @@ end
 
 -- Backs out of wherever a stray press landed the bot and returns it to the lobby. Pressing select
 -- to get unstuck is what walked it into another mode in the first place: every menu takes select
--- as "go deeper", so the way out is escape, and popping the navigation stack when that is not
+-- as "go deeper", so the way out is back, and popping the navigation stack when that is not
 -- enough.
 ---@param bot ScriptBot
 function OnlineRoom.returnToLobby(bot)
@@ -76,12 +76,12 @@ function OnlineRoom.returnToLobby(bot)
     if bot:getSceneName() == "LobbyScene" then
       return
     end
-    -- logged out: escape here quits the game, so log in again instead
+    -- logged out: back here quits the game, so log in again instead
     if bot:getSceneName() == "MainMenuScene" then
       OnlineRoom.enterLobby(bot)
       return
     end
-    bot:press("escape", 4)
+    bot:press(bot:getBackKey(), 4)
     bot:waitSeconds(1)
   end
 
@@ -338,7 +338,7 @@ function OnlineRoom.closePlayerSubmenu(bot)
   while SUBMENU_ENTRIES[tostring(bot:getSelectedEntryLabel())] and guard < 12 do
     guard = guard + 1
     if bot:getSelectedEntryLabel() == "back" then
-      bot:tap("z", 30)
+      bot:tapSelect(30)
       bot:wait(30)
     else
       bot:tap("down")

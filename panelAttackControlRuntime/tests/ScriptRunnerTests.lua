@@ -37,6 +37,10 @@ local function fakeHost(scene)
 
     return host.pad, bound[keyName]
   end
+  -- the keyboard key the player's own configuration binds an action to
+  host.findActionKey = function(keyName)
+    return (host.boundKeys or {Swap1 = "z", Swap2 = "x"})[keyName]
+  end
   host.findPadButton = function(gamepadButton)
     -- a real pad resolves the gamepad name to the raw button index the events carry
     local indices = {a = 1, b = 2, start = 7, dpup = 12}
@@ -453,6 +457,41 @@ local function testAPressCutOffMidHoldIsReleased()
   ScriptRunner.stop()
   ScriptRunner.releaseHeld()
   assert(host.events[#host.events][1] == "keyreleased" and host.events[#host.events][2] == "x")
+end
+
+local function testTapSelectPressesTheKeyTheKeyboardBindsToSwap1()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:tapSelect(1)
+  end, host)
+
+  runFrames(10)
+  assert(host.events[1][1] == "keypressed" and host.events[1][2] == "z", tostring(host.events[1][2]))
+  assert(host.events[2][1] == "keyreleased" and host.events[2][2] == "z")
+end
+
+local function testTapBackPressesTheKeyTheKeyboardBindsToSwap2()
+  local host = fakeHost()
+  ScriptRunner.start(function(bot)
+    bot:tapBack(1)
+  end, host)
+
+  runFrames(10)
+  assert(host.events[1][1] == "keypressed" and host.events[1][2] == "x", tostring(host.events[1][2]))
+end
+
+-- the keys the game's any-player source reads for select and back while no keyboard binds them
+local function testSelectAndBackFallBackToReturnAndEscapeWhenNoKeyboardBindsThem()
+  local host = fakeHost()
+  host.boundKeys = {}
+  ScriptRunner.start(function(bot)
+    bot:tapSelect(1)
+    bot:tapBack(1)
+  end, host)
+
+  runFrames(20)
+  assert(host.events[1][2] == "return", tostring(host.events[1][2]))
+  assert(host.events[3][2] == "escape", tostring(host.events[3][2]))
 end
 
 local function testAPadButtonLeftDownIsReleased()
@@ -1065,6 +1104,9 @@ testAScriptThatErrorsReportsFailure()
 testAKeyLeftDownIsReleasedAfterTheScript()
 testAKeyLetUpIsNotReleasedAgain()
 testAPressCutOffMidHoldIsReleased()
+testTapSelectPressesTheKeyTheKeyboardBindsToSwap1()
+testTapBackPressesTheKeyTheKeyboardBindsToSwap2()
+testSelectAndBackFallBackToReturnAndEscapeWhenNoKeyboardBindsThem()
 testAPadButtonLeftDownIsReleased()
 testShotAsksTheHostForAScreenshotAndReturnsWhereItWent()
 testFailLogsTheReasonAndQuitsWithAFailureStatus()

@@ -22,7 +22,7 @@ local PARTNER_FRAMES = 60 * 120
 local function checkLeaderboard(bot, closeKey)
   local scene = gameState.getTopScene()
   bot:selectEntry("lb_show_board")
-  bot:tap("z", 30)
+  bot:tapSelect(30)
   bot:waitForState(function()
     return scene.leaderboard.data ~= nil
   end, 180)
@@ -51,7 +51,7 @@ local function checkSubmenuBack(bot)
   local listIndex = scene.lobbyMenu.selectedIndex
   bot:selectEntry("back", {exact = true})
   checks.expect(bot, scene.lobbyMenu.selectedIndex == listIndex, "down moved the submenu, not the lobby list")
-  bot:tap("z", 30)
+  bot:tapSelect(30)
   checks.expect(bot, scene.playerSubMenu == nil, "back closed the submenu")
   -- a list that keeps its selected item focused has its focus back on one of its own items
   local focused = scene.lobbyMenu.focusedChild[InputSource.anyPlayer]

@@ -89,7 +89,7 @@ end
 local function bind(bot, index, key)
   if hasRowOfConfigurations() then
     selectKeyRow(bot)
-    bot:tap("z", 10)
+    bot:tapSelect(10)
   else
     menus.chooseEntry(bot, string.lower(KEY), true)
   end

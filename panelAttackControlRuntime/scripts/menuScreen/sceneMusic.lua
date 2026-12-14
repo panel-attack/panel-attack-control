@@ -107,7 +107,7 @@ local function openRowIfShown(bot, title)
     bot:log("no row " .. title .. " here")
     return false
   end
-  bot:tap("z", SETTLE_FRAMES)
+  bot:tapSelect(SETTLE_FRAMES)
   return true
 end
 
@@ -116,27 +116,27 @@ local function walkSettings(bot)
   step(bot, "Settings > Audio > Music test and back")
   menus.openRows(bot, {"menu_settings", "op_audio", "mm_music_test"})
   bot:waitForScene("SoundTestScene", 60)
-  bot:tap("escape", SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
   step(bot, "menu music off and on on Audio")
   menus.changeAndRestore(bot, "op_menu_music", "enableMenuMusic")
   bot:wait(SETTLE_FRAMES)
-  bot:tap("escape", SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
 
   step(bot, "Profile > Name and back, Online ID and back")
   menus.openRows(bot, {"menu_profile"})
   if openRowIfShown(bot, "menu_name") then
-    bot:tap("escape", SETTLE_FRAMES)
+    bot:tapBack(SETTLE_FRAMES)
   end
   if openRowIfShown(bot, "menu_edit_online_id") then
-    bot:tap("escape", SETTLE_FRAMES)
+    bot:tapBack(SETTLE_FRAMES)
   end
-  bot:tap("escape", SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
 
   step(bot, "Mods > Characters and back")
   menus.openRows(bot, {"menu_mods", "mod_manage_characters"})
   bot:waitForScene("ModManagementScene", 60)
-  bot:tap("escape", SETTLE_FRAMES)
-  bot:tap("escape", SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
 
   step(bot, "Controls and back")
   menus.openRows(bot, {"menu_controls"})
@@ -144,8 +144,8 @@ local function walkSettings(bot)
 
   step(bot, "About > System info and back")
   menus.openRows(bot, {"op_about", "menu_system_info"})
-  bot:tap("escape", SETTLE_FRAMES)
-  bot:tap("escape", SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
   menus.goBackToHome(bot)
 end
 
@@ -161,7 +161,7 @@ local function walkSinglePlayer(bot)
 
   step(bot, "Challenge and back")
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
-  bot:tap("escape", SETTLE_FRAMES)
+  bot:tapBack(SETTLE_FRAMES)
 
   step(bot, "Time Attack's character select and back")
   menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
@@ -247,8 +247,8 @@ local function walkReplays(bot)
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   menus.openSelectedReplay(bot)
   bot:wait(120)
-  bot:tap("escape", 15)
-  bot:tap("escape", 15)
+  bot:tapBack(15)
+  bot:tapBack(15)
   bot:waitForScene("ReplayBrowserScene", 120)
   bot:wait(SETTLE_FRAMES)
   menus.leaveReplayBrowser(bot)
