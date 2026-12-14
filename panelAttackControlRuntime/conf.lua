@@ -34,6 +34,9 @@ local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
 hooks.redirectIdentity(love.filesystem, run.identity)
 love.filesystem.setIdentity(run.identity)
 
+-- the game's own flag for a developer's build, which the game's code checks from its first require on
+DEBUG_ENABLED = run.debug == true
+
 -- loaded by its full path, because this folder's own conf.lua is the one love.filesystem sees first
 assert(loadfile(repository .. "/conf.lua"))()
 
