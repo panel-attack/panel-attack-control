@@ -1,7 +1,7 @@
 local json = require("common.lib.dkjson")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
--- Reads the save identity, window settings, and queue paths from control.json.
+-- Reads the save identity, window settings, whether the game is a debug build, and queue paths from control.json.
 local runConfig = {}
 
 -- The environment variable naming the run file
@@ -10,6 +10,7 @@ runConfig.ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
 ---@class ControlRun
 ---@field identity string the love save directory the run writes to
 ---@field window string? WxH or WxH@X,Y
+---@field debug boolean? whether the game runs as a debug build, with DEBUG_ENABLED on
 ---@field queue string the folder the tool queues scripts in
 ---@field jobs string the folder each claimed script's log, shots and result go in
 

@@ -470,13 +470,31 @@ class GameProcessTests(unittest.TestCase):
     def tearDown(self):
         tool.STATE_ROOT, tool.LOVE_SAVE_ROOT = self.saved
 
-    def open_game(self):
-        instance = tool.Instance("panel-attack-testing-x", None, None, self.checkout)
+    def open_game(self, release=False):
+        instance = tool.Instance("panel-attack-testing-x", None, None, self.checkout, release=release)
         with mock.patch.object(tool.subprocess, "Popen") as popen, mock.patch.object(tool, "started_at", return_value="now"):
             popen.return_value.pid = 1
             instance.open_game()
 
         return popen.call_args
+
+    def control_of(self, call):
+        return json.loads(Path(call.kwargs["env"][tool.RUN_ENVIRONMENT]).read_text())
+
+    def test_a_game_is_a_debug_build(self):
+        self.assertTrue(self.control_of(self.open_game())["debug"])
+
+    def test_a_release_game_is_not_a_debug_build(self):
+        self.assertFalse(self.control_of(self.open_game(release=True))["debug"])
+
+    # a command would otherwise run in a game that is the other kind of build than it asked for
+    def test_an_open_game_of_the_other_build_is_refused(self):
+        self.open_game()
+        instance = tool.Instance("panel-attack-testing-x", None, None, self.checkout, release=True)
+        with mock.patch.object(tool, "started_at", return_value="now"):
+            with self.assertRaises(tool.ToolError) as raised:
+                instance.open_game()
+        self.assertIn("close", str(raised.exception))
 
     def test_the_game_starts_the_tools_own_runtime(self):
         command = self.open_game().args[0]
@@ -507,7 +525,7 @@ class OutsideCheckoutTests(unittest.TestCase):
 
 class ToolOptionTests(unittest.TestCase):
     def test_a_profile_names_the_save_profile(self):
-        identity, _, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
+        identity, _, _, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
         self.assertEqual(identity, "panel-attack-testing-x")
         self.assertEqual(rest, ["list"])
 
@@ -519,11 +537,11 @@ class ToolOptionTests(unittest.TestCase):
                 self.assertNotIn(word, text)
 
     def test_there_is_no_timeout_unless_one_is_given(self):
-        _, _, timeout, _, _ = tool.parse_tool_options(["run", "test"])
+        _, _, timeout, _, _, _ = tool.parse_tool_options(["run", "test"])
         self.assertIsNone(timeout)
 
     def test_a_timeout_is_read_in_seconds(self):
-        _, _, timeout, _, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
+        _, _, timeout, _, _, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
         self.assertEqual(timeout, 30)
         self.assertEqual(rest, ["run", "test"])
 
@@ -538,25 +556,34 @@ class ToolOptionTests(unittest.TestCase):
         self.assertIn("--scale", str(caught.exception))
 
     def test_a_scale_sizes_the_window_from_the_canvas(self):
-        _, window, _, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
+        _, window, _, _, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
         self.assertEqual(window, "640x360@0,0")
 
     def test_a_game_can_be_opened_with_no_window(self):
-        _, window, _, _, _ = tool.parse_tool_options(["--window=none", "list"])
+        _, window, _, _, _, _ = tool.parse_tool_options(["--window=none", "list"])
         self.assertEqual(window, "none")
 
     def test_games_are_silent_unless_sound_is_asked_for(self):
-        _, _, _, sound, _ = tool.parse_tool_options(["launch"])
+        _, _, _, sound, _, _ = tool.parse_tool_options(["launch"])
         self.assertFalse(sound)
 
+    def test_games_are_debug_builds_unless_release_is_asked_for(self):
+        _, _, _, _, release, _ = tool.parse_tool_options(["launch"])
+        self.assertFalse(release)
+
+    def test_release_runs_a_game_as_a_release_build(self):
+        _, _, _, _, release, rest = tool.parse_tool_options(["--release", "launch"])
+        self.assertTrue(release)
+        self.assertEqual(rest, ["launch"])
+
     def test_sound_keeps_a_game_audible(self):
-        _, _, _, sound, rest = tool.parse_tool_options(["--sound", "launch"])
+        _, _, _, sound, _, rest = tool.parse_tool_options(["--sound", "launch"])
         self.assertTrue(sound)
         self.assertEqual(rest, ["launch"])
 
 
     def test_a_window_can_fill_the_screen(self):
-        _, window, _, _, _ = tool.parse_tool_options(["--window=fit", "list"])
+        _, window, _, _, _, _ = tool.parse_tool_options(["--window=fit", "list"])
         self.assertEqual(window, "fit")
 
     def test_the_debugger_fills_the_screen_unless_told_otherwise(self):

@@ -123,6 +123,7 @@ COMMANDS = {
 }
 GLOBAL_FLAGS = [
     ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
+    ("--release", "Run the game as a release build, with DEBUG_ENABLED off (default: a debug build, as a developer runs it)"),
     ("--scale=N", "Open games at N times 1280x720, at the top left"),
     ("--sound", "Play at the player's own volume instead of muted"),
     ("--timeout=SECONDS", "Fail a command that runs longer and close its game (default: no limit)"),
@@ -774,10 +775,10 @@ def option_number(option, parse):
 
 
 def parse_tool_options(args):
-    """Read the options before the command. Returns the identity, window, timeout, sound and the command.
+    """Read the options before the command. Returns the identity, window, timeout, sound, release and the command.
     The identity is None when --profile is not given, since the default comes from the checkout."""
     args = list(args)
-    identity, window, timeout, sound = None, None, None, False
+    identity, window, timeout, sound, release = None, None, None, False, False
     while args and args[0].startswith("-"):
         option = args.pop(0)
         if option.startswith("--profile="):
@@ -793,14 +794,16 @@ def parse_tool_options(args):
             window = "%dx%d@0,0" % (CANVAS_WIDTH * scale, CANVAS_HEIGHT * scale)
         elif option == "--sound":
             sound = True
+        elif option == "--release":
+            release = True
         elif option in ("--help", "-h"):
-            return identity, window, timeout, sound, ["help"]
+            return identity, window, timeout, sound, release, ["help"]
         else:
             raise ToolError("unknown option %s; see: %s help" % (option, PROGRAM))
     if identity is not None and not re.match(r"^[A-Za-z0-9_ -]+$", identity):
         raise ToolError("a profile name must be letters, digits, spaces, - or _")
 
-    return identity, window, timeout, sound, args
+    return identity, window, timeout, sound, release, args
 
 
 # -- logs ---------------------------------------------------------------------------------------
@@ -844,12 +847,13 @@ def file_size(path):
 
 class Instance:
     """Manage one save identity, its game process, and its script queue. root is the checkout the game runs."""
-    def __init__(self, identity, window, timeout, root=None, sound=False):
+    def __init__(self, identity, window, timeout, root=None, sound=False, release=False):
         self.identity = identity
         self.window = window
         self.timeout = timeout
         self.root = root
         self.sound = sound
+        self.release = release
         self.state_dir = STATE_ROOT / identity
         self.current = self.state_dir / "current.json"
         self.queue_dir = self.state_dir / "queue"
@@ -874,7 +878,7 @@ class Instance:
         if STATE_ROOT.exists():
             for path in STATE_ROOT.iterdir():
                 if re.fullmatch(re.escape(self.identity) + r"-\d+", path.name):
-                    found.append(Instance(path.name, self.window, self.timeout, self.root, self.sound))
+                    found.append(Instance(path.name, self.window, self.timeout, self.root, self.sound, self.release))
 
         return sorted(found, key=lambda instance: int(instance.identity.rsplit("-", 1)[1]))
 
@@ -945,7 +949,8 @@ class Instance:
         """Write the run config and return the LÖVE command and environment that use it."""
         self.queue_dir.mkdir(parents=True, exist_ok=True)
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
-        control = {"identity": self.identity, "queue": str(self.queue_dir), "jobs": str(self.jobs_dir)}
+        control = {"identity": self.identity, "queue": str(self.queue_dir), "jobs": str(self.jobs_dir),
+                   "debug": not self.release}
         # without one the runtime uses its own default, so the default lives in one place
         if self.window:
             control["window"] = self.window
@@ -966,6 +971,10 @@ class Instance:
             fcntl.flock(lock, fcntl.LOCK_EX)
             run = self.open_run()
             if run:
+                # a game opened before builds were told apart has no debug field, and ran as a release build
+                if bool(run.get("debug")) == self.release:
+                    wanted = "release" if self.release else "debug"
+                    raise ToolError("the open game is not a %s build; run `%s close` first to open one" % (wanted, PROGRAM))
                 return run, False
 
             self.seed_save_dir()
@@ -983,6 +992,7 @@ class Instance:
                 "command": command,
                 "dir": str(run_dir),
                 "game_log": str(game_log),
+                "debug": not self.release,
             }
             self.current.write_text(json.dumps(run, indent=2))
 
@@ -1024,7 +1034,8 @@ class Instance:
         and the operating system drops it when a run is killed."""
         number = 2
         while True:
-            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout, self.root, self.sound)
+            sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout, self.root, self.sound,
+                               self.release)
             sibling.state_dir.mkdir(parents=True, exist_ok=True)
             lock = open(sibling.state_dir / "reserved.lock", "w")
             try:
@@ -1245,7 +1256,7 @@ def help_command(args):
 
 def main():
     try:
-        identity, window, timeout, sound, args = parse_tool_options(sys.argv[1:])
+        identity, window, timeout, sound, release, args = parse_tool_options(sys.argv[1:])
         if not args:
             print(overview_help())
             return
@@ -1265,7 +1276,8 @@ def main():
             sys.exit(diagnostics(root, rest))
         if verb == "translationBuild":
             sys.exit(translation_build(root, identity or translation_capture_identity(default_identity(root)), rest))
-        instance = Instance(identity or default_identity(root), default_window(window, args), timeout, root, sound)
+        instance = Instance(identity or default_identity(root), default_window(window, args), timeout, root, sound,
+                            release)
         verbs = {
             "run": lambda: instance.run(rest),
             "suite": lambda: instance.suite(rest),
