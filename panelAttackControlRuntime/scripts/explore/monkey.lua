@@ -6,7 +6,8 @@
 --- change is stuck. Once a scene has had 90 seconds in all, every step in it tries to leave, so no screen takes the run.
 --- A crash or the memory limit fails the run through the tool itself. Online play, quitting and opening URLs are kept out,
 --- and once the run leaves the input configuration it puts back the key bindings it started with, which mashing there
---- can move off the keys it presses.
+--- can move off the keys it presses. It also keeps out the up and down, or left and right, that the game's grid cursor
+--- loops on forever when it is off its active area, as on a character select's leave button.
 --- @arg seed  the seed every choice comes from, 1 if left out
 --- @arg minutes  how long to explore, in minutes of 60hz frames, 10 if left out
 --- @arg stuckSeconds  how long a screen may take no input before the run fails, 30 if left out
@@ -96,6 +97,43 @@ local function pickKey(rng, keys)
   end
 
   return keys[#keys].key
+end
+
+-- The direction keys that would hang the game: a grid cursor off its active area, as back leaves a character select's
+-- cursor on the leave button below it, makes GridCursor:move wrap inside the area waiting to come back to the cursor's row
+-- or column, so a move along that axis with nothing selectable in the area never ends
+---@return table<string, boolean>
+local function getHangingDirectionKeys()
+  local scene = gameState.getTopScene()
+  local hanging = {}
+  for _, cursor in ipairs(scene and scene.ui and scene.ui.cursors or {}) do
+    local position, area = cursor.selectedGridPos, cursor.activeArea
+    if position and area then
+      if position.y < area.y1 or position.y > area.y2 then
+        hanging.up, hanging.down = true, true
+      end
+      if position.x < area.x1 or position.x > area.x2 then
+        hanging.left, hanging.right = true, true
+      end
+    end
+  end
+
+  return hanging
+end
+
+-- A weighted key list without the keys left out
+---@param keys {key: string, weight: number}[]
+---@param leftOut table<string, boolean>
+---@return {key: string, weight: number}[]
+local function getKeysWithout(keys, leftOut)
+  local kept = {}
+  for _, choice in ipairs(keys) do
+    if not leftOut[choice.key] then
+      kept[#kept + 1] = choice
+    end
+  end
+
+  return kept
 end
 
 -- The highlight on a screen built of parts that take the presses in turn, which no menu the bot reads shows: the input
@@ -367,7 +405,7 @@ return function(bot)
         useMenu(entries, menu, rng:random(1, #entries))
       else
         local holdFrames = rng:random() < 0.1 and rng:random(10, 40) or 2
-        press(pickKey(rng, SCREEN_KEYS), holdFrames, rng:random(4, 20))
+        press(pickKey(rng, getKeysWithout(SCREEN_KEYS, getHangingDirectionKeys())), holdFrames, rng:random(4, 20))
       end
     end
   end
