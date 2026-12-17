@@ -409,7 +409,7 @@ end
 local function walkFirstRunScenes(capture)
   walkFirstRunScene(capture, LanguageSelectSetupScene())
   walkFirstRunScene(capture, DiscordCommunitySetupScene())
-  walkFirstRunScene(capture, RendererFallbackSetupScene({rendererName = "Vulkan"}))
+  walkFirstRunScene(capture, RendererFallbackSetupScene({rendererName = "OpenGL"}))
 end
 
 -- Selects and photographs each row of the lobby's tab, waiting first for what the tab asks the server for
