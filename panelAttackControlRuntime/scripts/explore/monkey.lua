@@ -4,13 +4,16 @@
 --- one line per press with its frame and scene. Fails when the game logs an ERROR or WARN line, or when a screen takes no input
 --- for stuckSeconds: after a third of that it backs out with escape, x, backspace and return, and a screen that still does not
 --- change is stuck. Once a scene has had 90 seconds in all, every step in it tries to leave, so no screen takes the run.
---- A crash or the memory limit fails the run through the tool itself. Online play, quitting and opening URLs are kept out.
+--- A crash or the memory limit fails the run through the tool itself. Online play, quitting and opening URLs are kept out,
+--- and once the run leaves the input configuration it puts back the key bindings it started with, which mashing there
+--- can move off the keys it presses.
 --- @arg seed  the seed every choice comes from, 1 if left out
 --- @arg minutes  how long to explore, in minutes of 60hz frames, 10 if left out
 --- @arg stuckSeconds  how long a screen may take no input before the run fails, 30 if left out
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local logger = require("common.lib.logger")
+local consts = require("common.engine.consts")
 local TcpClient = require("client.src.network.TcpClient")
 
 local FRAMES_PER_SECOND = 60
@@ -118,6 +121,36 @@ local function isInputConfigurationPartlyBound()
   local configuration = scene and scene.configIndex and GAME.input.inputConfigurations[scene.configIndex]
 
   return configuration ~= nil and not configuration:isEmpty() and not configuration:isFullyConfigured()
+end
+
+-- Whether two saved key maps, as inputManager:getSaveKeyMap gives them, bind every key name of every configuration alike
+---@param first table<integer, table<string, string>>
+---@param second table<integer, table<string, string>>
+---@return boolean
+local function isSameKeyMap(first, second)
+  for i, configuration in ipairs(first) do
+    for _, keyName in ipairs(consts.KEY_NAMES) do
+      if configuration[keyName] ~= (second[i] or {})[keyName] then
+        return false
+      end
+    end
+  end
+
+  return #first == #second
+end
+
+-- Puts every configuration's bindings back to a saved key map, as inputManager:getSaveKeyMap gives it, and saves them
+---@param keyMap table<integer, table<string, string>>
+local function restoreKeyMap(keyMap)
+  local input = GAME.input
+  for i, configuration in ipairs(input.inputConfigurations) do
+    for _, keyName in ipairs(consts.KEY_NAMES) do
+      configuration[keyName] = keyMap[i] and keyMap[i][keyName]
+    end
+    input:updateInputConfiguration(configuration)
+  end
+  input:updateUnconfiguredJoysticksCache()
+  input:writeKeyConfigurationToFile()
 end
 
 -- Everything the bot can see change when an input takes effect: the scene stack, the menu and its highlighted entry and
@@ -235,6 +268,11 @@ return function(bot)
       inputs = nil
     end
   end
+
+  -- the bindings the run started with: mashing on the input configuration can rebind the keys the bot presses, and a
+  -- keyboard whose select and directions moved elsewhere leaves every other screen taking none of its presses
+  ---@type table<integer, table<string, string>>?
+  local startingKeyMap
 
   local framesInScene, scenesInOrder = {}, {}
   local lastFingerprint, lastChangeFrame, lastCountedFrame = nil, bot:getFrame(), bot:getFrame()
@@ -362,6 +400,14 @@ return function(bot)
         return
       end
       local stepStartFrame = bot:getFrame()
+      if startingKeyMap == nil and bot:getSceneName() ~= nil then
+        startingKeyMap = GAME.input:getSaveKeyMap()
+      end
+      if startingKeyMap and bot:getSceneName() ~= "InputConfigMenuScene"
+         and not isSameKeyMap(GAME.input:getSaveKeyMap(), startingKeyMap) then
+        restoreKeyMap(startingKeyMap)
+        note("restored the key bindings the run started with")
+      end
       local fingerprint = getScreenFingerprint(bot)
       if fingerprint ~= lastFingerprint then
         lastFingerprint, lastChangeFrame, backOutPresses = fingerprint, bot:getFrame(), 0
