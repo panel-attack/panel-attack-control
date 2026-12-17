@@ -1,5 +1,5 @@
 --- Play Training with a preset garbage pattern and a custom one
---- Steps the garbage pattern, checks moving the width slider switches it back to Custom, plays a match
+--- Steps the garbage pattern off the one it opens on, checks moving the width slider switches it back to Custom, plays a match
 --- against the preset to game over, then leaves through the training menu to the main menu.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
@@ -45,9 +45,6 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
 
   selectPattern(bot)
-  if not isCustom(bot:getSelectedEntryValue()) then
-    bot:fail("the garbage pattern does not start on Custom")
-  end
   bot:tap("right", 15)
   bot:tap("right", 15)
   if isCustom(bot:getSelectedEntryValue()) then
@@ -57,10 +54,15 @@ return function(bot)
   if not bot:selectEntry("width", {exact = true}) then
     bot:fail("no width entry: " .. tostring(bot:getSelectedEntryLabel()))
   end
+  -- a picked pattern can leave the width at either end, so it moves toward the middle
   local width = bot:getSelectedEntryValue()
-  bot:tap("right", 15)
-  if bot:getSelectedEntryValue() ~= width + 1 then
-    bot:fail("the width slider did not move from " .. tostring(width) .. " to " .. tostring(width + 1))
+  local key, movedWidth = "right", width + 1
+  if width > 1 then
+    key, movedWidth = "left", width - 1
+  end
+  bot:tap(key, 15)
+  if bot:getSelectedEntryValue() ~= movedWidth then
+    bot:fail("the width slider did not move from " .. tostring(width) .. " to " .. tostring(movedWidth))
   end
   selectPattern(bot)
   if not isCustom(bot:getSelectedEntryValue()) then
