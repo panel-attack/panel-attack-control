@@ -40,8 +40,6 @@ local NEW_MENU_PATHS = {
   mm_2_vs_online = {"menu_online"},
   mm_replay_browser = {"menu_replays"},
   mm_set_name = {"menu_settings", "menu_profile", "menu_name"},
-  -- Mods lists a row per tab of mod management, which opens it on that tab
-  mod_manage_title = {"menu_settings", "menu_mods", "mod_manage_characters"},
 }
 -- what each page of the old options menu became, by the entry of the options' base page that opened it: a page of Settings, or a
 -- row of a page that opens the page's scene
@@ -361,14 +359,43 @@ end
 -- Opens mod management on its characters tab: from Settings > Mods on the nested main menu, through the options' base page on the
 -- old one
 ---@param bot ScriptBot
+---@return string? # the title of the page back from mod management returns to on the nested main menu, nil on the old flat one
 function menus.openModManagement(bot)
   if menus.isMainMenuNested() then
-    menus.openMainMenuEntry(bot, "mod_manage_title", "ModManagementScene")
-  else
-    menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
-    menus.chooseEntry(bot, "mod_manage_title", true)
-    bot:waitForScene("ModManagementScene", 120)
+    menus.goBackToHome(bot)
+    menus.openRows(bot, {"menu_settings"})
+    return menus.openModManagementFromSettings(bot)
   end
+  menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
+  menus.chooseEntry(bot, "mod_manage_title", true)
+  bot:waitForScene("ModManagementScene", 120)
+end
+
+-- Opens mod management on the tab from the nested main menu's Settings: Mods opens it, or on a checkout from before it did, opens a
+-- page with a row per tab
+---@param bot ScriptBot
+---@param tab string? the tab's title key, Characters when nil
+---@return string # the title of the page back from mod management returns to, Mods where Mods opened a page and Settings otherwise
+function menus.openModManagementFromSettings(bot, tab)
+  menus.openRows(bot, {"menu_mods"})
+  for _ = 1, menus.SCENE_FRAMES do
+    if bot:getSceneName() == "ModManagementScene" or menus.getShownMenuTitle() == "menu_mods" then
+      break
+    end
+    bot:wait(1)
+  end
+  if bot:getSceneName() ~= "ModManagementScene" then
+    menus.openRows(bot, {tab or "mod_manage_characters"})
+    bot:waitForScene("ModManagementScene", 120)
+    return "menu_mods"
+  end
+  local modManagement = gameState.getTopScene()
+  for i, candidate in ipairs(modManagement.TABS) do
+    if candidate.title == (tab or "mod_manage_characters") then
+      modManagement.tabGroup:selectAndReport(i)
+    end
+  end
+  return "menu_settings"
 end
 
 -- Goes back one menu: back on a menu page, which has no back entry, the back entry on an older menu

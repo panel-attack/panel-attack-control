@@ -124,18 +124,21 @@ local function walkSettings(bot)
 
   step(bot, "Profile > Name and back, Online ID and back")
   menus.openRows(bot, {"menu_profile"})
+  -- the name and ID fields take typed keys, back among them, so Escape, their cancel, leaves them
   if openRowIfShown(bot, "menu_name") then
-    bot:tapBack(SETTLE_FRAMES)
+    bot:tap("escape", SETTLE_FRAMES)
+    bot:waitForSceneToEnd("SetNameMenuScene", 60)
   end
   if openRowIfShown(bot, "menu_edit_online_id") then
-    bot:tapBack(SETTLE_FRAMES)
+    bot:tap("escape", SETTLE_FRAMES)
+    bot:waitForSceneToEnd("SetUserIdMenuScene", 60)
   end
   bot:tapBack(SETTLE_FRAMES)
 
-  step(bot, "Mods > Characters and back")
-  menus.openRows(bot, {"menu_mods", "mod_manage_characters"})
-  bot:waitForScene("ModManagementScene", 60)
-  bot:tapBack(SETTLE_FRAMES)
+  step(bot, "Mods and back")
+  if menus.openModManagementFromSettings(bot) == "menu_mods" then
+    bot:tapBack(SETTLE_FRAMES)
+  end
   bot:tapBack(SETTLE_FRAMES)
 
   step(bot, "Controls and back")

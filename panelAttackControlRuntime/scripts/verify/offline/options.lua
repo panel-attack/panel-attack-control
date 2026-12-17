@@ -179,7 +179,9 @@ local function walkNestedOptions(bot)
   menus.goBackToHome(bot)
 
   for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
-    openFromSettingsPage(bot, "menu_mods", tab, "ModManagementScene")
+    menus.goBackToHome(bot)
+    menus.openRows(bot, {"menu_settings"})
+    menus.openModManagementFromSettings(bot, tab)
     bot:tap("down", 10)
     bot:takeShot("mods-" .. tab)
     backToMainMenu(bot)

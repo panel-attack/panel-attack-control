@@ -1,5 +1,6 @@
 --- Move through and back out of Mod Management's Characters tab with the keys a player uses
---- On a nested main menu, where the tabs sit above the rows: opens the tab from Settings > Mods, checks up from the first row
+--- On a nested main menu, where the tabs sit above the rows: opens the tab from Settings > Mods, checks it opens on the tabs
+--- where it does and down reaches the first row, checks up from the first row
 --- moves to the tabs and down comes back, picks the first row up with the move key and checks x drops it but stays on the tab,
 --- then leaves the tab for Settings > Mods with x and, reopened, with Escape. Where each row had a pane beside the list: checks
 --- up from the first row wraps to the last and down wraps back, enters the first row's pane with z and checks x leaves the pane
@@ -34,7 +35,10 @@ local function expectRow(bot, what, row, inPane)
   bot:log(what .. ": row " .. selected .. (inPane and " in its pane" or ""))
 end
 
--- Leaves the tab with the key and fails unless that returned to Settings > Mods on the main menu
+-- the title of the page leaving mod management returns to: Mods where Settings > Mods opened a page, Settings otherwise
+local pageBelow
+
+-- Leaves the tab with the key and fails unless that returned to the main menu's page that opened it
 ---@param bot ScriptBot
 ---@param key string
 local function leaveWith(bot, key)
@@ -42,8 +46,8 @@ local function leaveWith(bot, key)
   bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
   local title = menus.getShownMenuTitle()
   bot:log(key .. " left the tab for " .. tostring(title))
-  if title ~= "menu_mods" then
-    bot:fail(key .. " left the tab for " .. tostring(title) .. " rather than Mods")
+  if title ~= pageBelow then
+    bot:fail(key .. " left the tab for " .. tostring(title) .. " rather than " .. tostring(pageBelow))
   end
 end
 
@@ -71,6 +75,11 @@ end
 -- The tab on the nested main menu where the tabs sit above the rows, left for Settings > Mods
 ---@param bot ScriptBot
 local function checkTabsAboveRows(bot)
+  -- mod management opens on its tabs, or on a checkout from before it did, on its first row
+  if gameState.getTopScene().isTabsFocused then
+    expectFocus(bot, "opened the screen", 1, "tabs")
+    bot:tap("down", 6)
+  end
   expectFocus(bot, "opened the tab", 1, "rows")
   bot:tap("up", 6)
   expectFocus(bot, "up from the first row", 1, "tabs")
@@ -86,7 +95,7 @@ local function checkTabsAboveRows(bot)
   expectFocus(bot, "x with a row picked up", 1, "rows")
 
   leaveWith(bot, "x")
-  menus.openModManagement(bot)
+  pageBelow = menus.openModManagement(bot)
   leaveWith(bot, "escape")
 end
 
@@ -110,7 +119,7 @@ local function checkMenuScreenTab(bot)
   expectRow(bot, "x in the pane", 1, false)
 
   leaveWith(bot, "x")
-  menus.openModManagement(bot)
+  pageBelow = menus.openModManagement(bot)
   leaveWith(bot, "escape")
 end
 
@@ -247,7 +256,7 @@ end
 return function(bot)
   menus.waitForMainMenu(bot)
   if menus.isMainMenuNested() then
-    menus.openModManagement(bot)
+    pageBelow = menus.openModManagement(bot)
     if gameState.getTopScene().menuScreen then
       checkMenuScreenTab(bot)
     else
