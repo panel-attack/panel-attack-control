@@ -172,7 +172,11 @@ local function walkNestedOptions(bot)
 
   menus.openOptionsPage(bot, "Modify User ID")
   bot:takeShot("options-user-id")
-  backToMainMenu(bot)
+  -- the ID field takes typed keys from the moment the screen opens, so back would be typed into it; Escape is the field's
+  -- cancel, which leaves for the Settings page it was opened from
+  bot:tap("escape", 20)
+  bot:waitForSceneToEnd("SetUserIdMenuScene", 60)
+  menus.goBackToHome(bot)
 
   for _, tab in ipairs({"mod_manage_characters", "mod_manage_stages"}) do
     openFromSettingsPage(bot, "menu_mods", tab, "ModManagementScene")
