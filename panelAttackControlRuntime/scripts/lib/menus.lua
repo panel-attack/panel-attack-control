@@ -677,14 +677,18 @@ function menus.dismissResult(bot, expectedText, setupScene)
   return result
 end
 
--- How many replays the folder of the last saved replay holds, 0 before any was saved
+-- How many replays the folder of the last saved replay holds, 0 before any was saved. GAME.lastReplayPath is the replay's file
+-- on a checkout whose browser opens on the replay itself, its folder on older ones.
 ---@return integer
 function menus.countReplays()
-  local folder = GAME.lastReplayPath
-  if not folder then
+  local path = GAME.lastReplayPath
+  if not path then
     return 0
   end
-
+  local folder = path
+  if path:match("%.json$") then
+    folder = path:match("(.*)/")
+  end
   return #love.filesystem.getDirectoryItems(folder)
 end
 
@@ -695,9 +699,9 @@ end
 function menus.checkReplaySaved(bot, before, folderBefore)
   local folder = GAME.lastReplayPath
   if not folder or (folder == folderBefore and menus.countReplays() <= before) then
-    bot:fail("the match saved no replay: last replay folder " .. tostring(folder))
+    bot:fail("the match saved no replay: last replay path " .. tostring(folder))
   end
-  bot:log("replay saved in " .. folder)
+  bot:log("replay saved at " .. folder)
 end
 
 -- Readies every player with one press of their own swap key on the ready button their cursor starts on,
