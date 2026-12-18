@@ -98,8 +98,8 @@ COMMANDS = {
                     "usage": "diagnostics [--runtime [--withoutCpu]]",
                     "flags": [("--runtime", "Check this tool's runtime as the checkout mounts it, with the checkout's rules"),
                               ("--withoutCpu", "With --runtime, leave out the CPU folders, for a checkout without a computer player")],
-                    "details": "Uses the checkout's .luarc.json, but also ignores every top-level file and folder git does not\n"
-                               "track, such as a .claude folder holding other worktrees, which would otherwise be checked too.\n"
+                    "details": "Uses the checkout's .luarc.json alone, as the pull request check does, so a checkout whose\n"
+                               ".luarc.json doesn't ignore .claude (before alpha 2a2875e83) reads whatever .claude holds.\n"
                                "With --runtime the checkout's own files are only read for their types, not checked.\n"
                                "Prints one line per problem and the total. Exits 0 when there are none."},
     "translationBuild": {"group": CORE, "summary": "Build the translation build: the game with its translation table and screenshots",
