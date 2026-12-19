@@ -1,4 +1,5 @@
 -- Shares menu navigation, character select and match flows between verification scripts.
+local fileUtils = require("client.src.FileUtils")
 local Localization = require("client.src.localization")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
@@ -319,10 +320,51 @@ function menus.hasGoToLatest()
   return Localization.data[config.language_code].rp_go_to_latest ~= nil
 end
 
--- Drops the replay file on the main menu, which opens the browser with it selected, and watches it
+-- Finds the first replay under the profile's replays folder whose file name contains the text
+---@param text string
+---@return string? directory
+---@return string? filename
+local function findReplay(text)
+  for _, record in ipairs(fileUtils.getFilteredFilesRecursive("replays")) do
+    if string.find(record.filename, text, 1, true) then
+      return record.directory, record.filename
+    end
+  end
+end
+
+-- Walks the file list of a checkout from before the game took dropped replays to the replay, and watches it
 ---@param bot ScriptBot
----@param path string in the save directory
-function menus.watchDroppedReplay(bot, path)
+---@param directory string
+---@param filename string
+local function watchListedReplay(bot, directory, filename)
+  -- the browser opens on the folder of the last replay saved, with its cursor on the parent entry openSelectedReplay steps down from
+  GAME.lastReplayPath = directory
+  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
+  for _, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
+    if item == filename then
+      break
+    end
+    bot:tap("down", 8)
+  end
+  menus.openSelectedReplay(bot)
+end
+
+-- Watches the first replay whose file name contains the text. Dropping its file on the main menu opens the replay browser with it
+-- selected, however the checkout's browser lists its replays.
+---@param bot ScriptBot
+---@param text string
+function menus.watchReplay(bot, text)
+  local directory, filename = findReplay(text)
+  if not directory or not filename then
+    bot:fail("no replay with '" .. text .. "' in its name")
+    return
+  end
+  local path = directory .. "/" .. filename
+  bot:log("replay " .. path)
+  if not GAME.onFileDropped then
+    watchListedReplay(bot, directory, filename)
+    return
+  end
   if not GAME:onFileDropped(love.filesystem.newFile(path)) then
     bot:fail("the game did not take the dropped replay " .. path)
   end
