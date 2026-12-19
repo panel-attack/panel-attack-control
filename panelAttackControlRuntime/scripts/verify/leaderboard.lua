@@ -107,7 +107,9 @@ end
 local function checkLeaderboardTab(bot, lobby)
   local menu = menus.getShownPage(lobby).menu
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
-  if not bot:waitForState(function() return onlineLobby.getLeaderboard() ~= nil end, 300) then
+  if not bot:waitForState(function()
+    return onlineLobby.getLeaderboard() ~= nil
+  end, 300) then
     bot:fail("the leaderboard tab never got the ranked players")
   end
   bot:wait(10)

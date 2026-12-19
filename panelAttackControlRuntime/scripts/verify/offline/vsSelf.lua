@@ -20,12 +20,12 @@ return function(bot)
   menus.abortMatch(bot, "CharacterSelectVsSelfScene")
   bot:log("aborted the first match from the pause menu")
 
-  local replaysBefore, folderBefore = menus.countReplays(), GAME.lastReplayPath
+  local replaysBefore, pathBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
   menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, loc("pl_gameover"), "CharacterSelectVsSelfScene")
-  menus.checkReplaySaved(bot, replaysBefore, folderBefore)
+  menus.checkReplaySaved(bot, replaysBefore, pathBefore)
 
   menus.leaveSetup(bot, "CharacterSelectVsSelfScene")
   bot:quit()

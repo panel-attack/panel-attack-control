@@ -50,11 +50,11 @@ end
 local function recordReplay(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
-  local before, folderBefore = menus.countReplays(), GAME.lastReplayPath
+  local before, pathBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
   menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "EndlessMenuScene")
-  menus.checkReplaySaved(bot, before, folderBefore)
+  menus.checkReplaySaved(bot, before, pathBefore)
   menus.leaveSetup(bot, "EndlessMenuScene")
 end
 

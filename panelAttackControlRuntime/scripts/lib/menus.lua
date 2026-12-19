@@ -773,14 +773,14 @@ end
 
 -- Fails unless a match saved a replay since the count was taken
 ---@param bot ScriptBot
----@param before integer what replayCount returned before the match
----@param folderBefore string? GAME.lastReplayPath before the match
-function menus.checkReplaySaved(bot, before, folderBefore)
-  local folder = GAME.lastReplayPath
-  if not folder or (folder == folderBefore and menus.countReplays() <= before) then
-    bot:fail("the match saved no replay: last replay path " .. tostring(folder))
+---@param before integer what countReplays returned before the match
+---@param pathBefore string? GAME.lastReplayPath before the match
+function menus.checkReplaySaved(bot, before, pathBefore)
+  local path = GAME.lastReplayPath
+  if not path or (path == pathBefore and menus.countReplays() <= before) then
+    bot:fail("the match saved no replay: last replay path " .. tostring(path))
   end
-  bot:log("replay saved at " .. folder)
+  bot:log("replay saved at " .. path)
 end
 
 -- Readies every player with one press of their own swap key on the ready button their cursor starts on,
