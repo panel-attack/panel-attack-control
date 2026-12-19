@@ -7,11 +7,19 @@
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
--- Returns the titles of the replay browser's folders open above its own page, outermost first: none on a checkout whose browser
--- holds its folders itself
+-- Returns the titles of the replay browser's folders open above its first menu, outermost first, where the browser keeps its open
+-- menus or has a scene for each; none on an older checkout
 ---@return string[]
 local function openFolders()
   local scenes = GAME.navigationStack.scenes
+  local openMenus = scenes[#scenes].menus
+  if openMenus then
+    local names = {}
+    for index = 2, #openMenus do
+      names[index - 1] = openMenus[index]:getTitle()
+    end
+    return names
+  end
   local titles = {}
   for index = #scenes, 1, -1 do
     local scene = scenes[index]
@@ -58,7 +66,8 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   bot:takeShot("replay-browser")
   local browser = GAME.navigationStack:getActiveScene()
-  local latestRow = browser.rootMenu and browser.rootMenu.rowCache and browser.rootMenu.rowCache.latest
+  local firstMenu = browser.menus and browser.menus[1] or browser.rootMenu
+  local latestRow = firstMenu and firstMenu.rowCache and firstMenu.rowCache.latest
   if latestRow then
     local page = browser.page
     if page.shownRows[page.menu.selectedIndex] ~= latestRow then

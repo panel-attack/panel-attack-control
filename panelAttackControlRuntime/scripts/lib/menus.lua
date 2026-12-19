@@ -297,6 +297,26 @@ function menus.openSelectedReplay(bot)
   bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
 end
 
+-- Returns whether the replay browser has a Go to Latest row, as one whose rows aren't the files of a folder does
+---@return boolean
+function menus.hasGoToLatest()
+  return Localization.data[config.language_code].rp_go_to_latest ~= nil
+end
+
+-- Drops the replay file on the main menu, which opens the browser with it selected, and watches it
+---@param bot ScriptBot
+---@param path string in the save directory
+function menus.watchDroppedReplay(bot, path)
+  if not GAME:onFileDropped(love.filesystem.newFile(path)) then
+    bot:fail("the game did not take the dropped replay " .. path)
+  end
+  bot:waitForScene("ReplayBrowserScene", menus.SCENE_FRAMES)
+  bot:wait(30)
+  bot:takeShot("replay-selected")
+  bot:tapSelect(20)
+  bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
+end
+
 -- Goes up a folder in the replay browser with Backspace, failing if it stayed in the same one
 ---@param bot ScriptBot
 function menus.goUpReplayFolder(bot)

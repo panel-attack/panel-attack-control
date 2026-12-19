@@ -207,6 +207,10 @@ local function startReplay(bot)
     bot:fail("no replay with '" .. bot:getArg("file") .. "' in its name")
   end
   bot:log("replay " .. directory .. "/" .. filename)
+  if menus.hasGoToLatest() then
+    menus.watchDroppedReplay(bot, directory .. "/" .. filename)
+    return
+  end
   -- The browser opens on the folder of the last replay saved
   GAME.lastReplayPath = directory
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")

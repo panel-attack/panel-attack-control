@@ -1,6 +1,6 @@
 --- Open a saved replay in the game window and leave it playing
---- Finds the first replay under this profile's replays folder whose file name contains the text, walks the replay browser to it as a
---- player would, and starts playback. Run it with --queue so the game stays open to watch.
+--- Finds the first replay under this profile's replays folder whose file name contains the text, opens it in the replay browser and
+--- starts playback. Run it with --queue so the game stays open to watch.
 --- @required file  Part of the replay's file name, such as a seed
 --- @arg shot  Seconds into playback to take a screenshot and end the watch there
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -38,16 +38,20 @@ return function(bot)
   end
 
   menus.waitForMainMenu(bot)
-  -- The browser opens on the folder of the last replay saved, with its cursor on the parent entry.
-  GAME.lastReplayPath = directory
-  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
-  for _ = 1, index do
-    bot:tap("down", 8)
+  if menus.hasGoToLatest() then
+    menus.watchDroppedReplay(bot, directory .. "/" .. filename)
+  else
+    -- The browser opens on the folder of the last replay saved, with its cursor on the parent entry.
+    GAME.lastReplayPath = directory
+    menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
+    for _ = 1, index do
+      bot:tap("down", 8)
+    end
+    bot:tapSelect(20)
+    bot:takeShot("replay-info")
+    bot:tapSelect(20)
+    bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
   end
-  bot:tapSelect(20)
-  bot:takeShot("replay-info")
-  bot:tapSelect(20)
-  bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
   menus.checkClockRuns(bot)
   if bot:getArg("shot") then
     bot:waitSeconds(tonumber(bot:getArg("shot")))
