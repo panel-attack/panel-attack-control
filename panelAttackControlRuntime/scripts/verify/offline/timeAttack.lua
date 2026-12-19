@@ -9,7 +9,7 @@ return function(bot)
   menus.claimDevices(bot, {"z"})
   bot:takeShot("time-attack-menu")
 
-  local replaysBefore, folderBefore = menus.countReplays(), GAME.lastReplayPath
+  local replaysBefore, pathBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   bot:wait(240)
@@ -22,7 +22,7 @@ return function(bot)
   menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
   bot:log("game over with score " .. tostring(result.score) .. " and " .. tostring(result.timeLeft) .. " frames left")
-  menus.checkReplaySaved(bot, replaysBefore, folderBefore)
+  menus.checkReplaySaved(bot, replaysBefore, pathBefore)
 
   menus.leaveSetup(bot, "TimeAttackMenuScene")
   bot:quit()

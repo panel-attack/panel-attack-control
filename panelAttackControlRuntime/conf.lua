@@ -19,6 +19,8 @@ assert(love.filesystem.mountFullPath(toolFolder, "tools", "read", false), "could
 local runConfig = require("tools.panelAttackControlRuntime.runConfig")
 local hooks = require("tools.panelAttackControlRuntime.hooks")
 local window = require("tools.panelAttackControlRuntime.window")
+-- older LÖVE 12 builds, such as the one the checks run on, load this only after conf.lua
+require("love.system")
 -- no script can be running this early, so a crash here only has stderr to report to
 love.errorhandler = hooks.wrapUnattendedCrash(nil, function() end)
 -- no run ever opens one of the game's links in the player's browser

@@ -5,6 +5,7 @@
 local LobbyScene = require("client.src.scenes.LobbyScene")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local OnlineRoom = {}
@@ -21,6 +22,16 @@ local SUBMENU_ENTRIES = {vs = true, gm_time_attack = true, back = true}
 -- which is how one ends up waiting in a match the other has left.
 local STALL_FRAMES = 60 * 15
 
+-- Runs the way back to the lobby. A failure is logged rather than ending the client, which goes on from the scene it is left in.
+---@param bot ScriptBot
+---@param leave fun()
+local function tryLeavingForLobby(bot, leave)
+  local ok, failure = pcall(leave)
+  if not ok then
+    bot:log("could not get back to the lobby: " .. tostring(failure))
+  end
+end
+
 -- Abandons the room the same way losing the connection does, which is the only way out of an
 -- online match: online games do not support pause and character select's leave button is not
 -- reachable once the match has started. Used when the room has stopped making progress at all.
@@ -29,9 +40,9 @@ local STALL_FRAMES = 60 * 15
 function OnlineRoom.abandonRoom(bot, reason)
   bot:log("abandoning the room: " .. reason .. " | " .. bot:summarizeState())
   if GAME and GAME.battleRoom then
-    pcall(function()
+    tryLeavingForLobby(bot, function()
       GAME.battleRoom:shutdown()
-      GAME.navigationStack:popToName(LobbyScene.name)
+      menus.popToScene(LobbyScene)
     end)
   end
 end
@@ -86,8 +97,8 @@ function OnlineRoom.returnToLobby(bot)
   end
 
   if GAME and GAME.navigationStack then
-    pcall(function()
-      GAME.navigationStack:popToName(LobbyScene.name)
+    tryLeavingForLobby(bot, function()
+      menus.popToScene(LobbyScene)
     end)
     bot:waitSeconds(1)
   end
@@ -124,8 +135,9 @@ function OnlineRoom.pressReady(bot, driver)
     bot:log("could not get the cursor onto the ready button: " .. bot:summarizeState())
   end
 
+  -- Swap1 is select on every checkout; only older ones take Start as one too
   bot:repeatUntil(function()
-    driver.press("Start")
+    driver.press("Swap1")
   end, function(state)
     return isRoomClosed(state) or state.wantsReady == true
   end, 5, 45)
@@ -331,9 +343,16 @@ end
 
 -- A player submenu left open hides the lobby list, and every entry the cursor can reach is one of the
 -- submenu's own, so searching inside it just walks in circles. Walks to its back entry and takes it,
--- which returns the cursor to the list of players.
+-- which returns the cursor to the list of players. On the lobby of tabs it takes the player's challenges away.
 ---@param bot ScriptBot
 function OnlineRoom.closePlayerSubmenu(bot)
+  if onlineLobby.hasTabs() then
+    if onlineLobby.isPlayerOpen() then
+      onlineLobby.closeChallenges()
+      bot:wait(30)
+    end
+    return
+  end
   local guard = 0
   while SUBMENU_ENTRIES[tostring(bot:getSelectedEntryLabel())] and guard < 12 do
     guard = guard + 1

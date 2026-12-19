@@ -167,7 +167,7 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  config.name = bot:getArg("name")
+  onlineLobby.setPlayerName(bot:getArg("name"))
   OnlineRoom.enterLobby(bot)
   local driver
   if bot:getArg("during", "select") == "match" then

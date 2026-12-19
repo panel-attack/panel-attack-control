@@ -412,6 +412,17 @@ local function walkFirstRunScenes(capture)
   walkFirstRunScene(capture, RendererFallbackSetupScene({rendererName = "OpenGL"}))
 end
 
+-- Selects and photographs each row of the menu that takes input: the lobby's open tab, or the open player's challenges
+---@param capture TranslationCapture
+local function shootLobbyRows(capture)
+  local menu = menus.getShownRows(gameState.getTopScene())
+  for row = 1, #menu.menuItems do
+    menu:setSelectedIndex(row)
+    capture.bot:wait(ROW_FRAMES)
+    shootIfNew(capture)
+  end
+end
+
 -- Selects and photographs each row of the lobby's tab, waiting first for what the tab asks the server for
 ---@param capture TranslationCapture
 ---@param lobby Scene
@@ -423,12 +434,7 @@ local function walkLobbyTab(capture, lobby, index, frames)
   shootIfNew(capture)
   capture.bot:wait(frames)
   shootIfNew(capture)
-  local page = menus.getShownPage(lobby)
-  for row = 1, #page.shownRows do
-    page.menu:setSelectedIndex(row)
-    capture.bot:wait(ROW_FRAMES)
-    shootIfNew(capture)
-  end
+  shootLobbyRows(capture)
 end
 
 -- the most frames a transition takes, as the message a failed login leaves with shows for 5 seconds
@@ -441,18 +447,6 @@ local function waitForTransitionGone(bot)
     return GAME.navigationStack.transition == nil
   end, TRANSITION_GONE_FRAMES) then
     bot:fail("a transition was still running after " .. TRANSITION_GONE_FRAMES .. " frames")
-  end
-end
-
--- Selects and photographs each row the scene shows: the lobby's open tab, or the open player's challenges
----@param capture TranslationCapture
----@param scene Scene the lobby, or the menu of the player's challenges where it is a scene of its own
-local function shootLobbyRows(capture, scene)
-  local page = menus.getShownPage(scene)
-  for row = 1, #page.shownRows do
-    page.menu:setSelectedIndex(row)
-    capture.bot:wait(ROW_FRAMES)
-    shootIfNew(capture)
   end
 end
 
@@ -475,33 +469,23 @@ local function shootCrowdedLobby(capture)
   GAME.netClient:emitSignal("lobbyStateV2Update", lobbyData)
   bot:wait(LEVEL_FRAMES)
   shootIfNew(capture)
-  shootLobbyRows(capture, lobby)
-  local challengerId = serverMessages.PLAYERS[1].publicPlayerID
-  -- a player's challenges are a menu scene the lobby owns, or on an older checkout a level the lobby opens on its menu screen
-  if lobby.openPlayer then
-    lobby:openPlayer(challengerId)
-  else
-    GAME.navigationStack:push(lobby:createPlayerScene(challengerId))
-  end
+  shootLobbyRows(capture)
+  onlineLobby.showChallenges(serverMessages.PLAYERS[1].publicPlayerID)
   bot:wait(LEVEL_FRAMES)
-  shootLobbyRows(capture, gameState.getTopScene())
-  if lobby.menuScreen then
-    lobby.menuScreen:back()
-  else
-    GAME.navigationStack:popTo(lobby)
-  end
+  shootLobbyRows(capture)
+  onlineLobby.closeChallenges()
   bot:wait(LEVEL_FRAMES)
   -- the leaderboard the tab asks the server for comes first, so it doesn't replace the made up one
-  lobby.leaderboard = nil
+  onlineLobby.forgetLeaderboard()
   pickTab(lobby, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function()
-    return lobby.leaderboard ~= nil
+    return onlineLobby.getLeaderboard() ~= nil
   end, LEADERBOARD_FRAMES) then
     bot:fail("the server never sent the leaderboard")
   end
-  GAME.netClient:emitSignal("leaderboardUpdate", serverMessages.buildLeaderboard(ownName))
+  GAME.netClient:emitSignal("leaderboardUpdate", serverMessages.buildLeaderboard(ownId, ownName))
   bot:wait(LEVEL_FRAMES)
-  shootLobbyRows(capture, lobby)
+  shootLobbyRows(capture)
 end
 
 -- Watches the first made up room, in character select, as the server grants it, photographs it with its players' pings and
@@ -520,7 +504,7 @@ local function shootWatchedRoom(capture)
   local room = GAME.netClient.room
   GAME.netClient.room = nil
   GAME.netClient:setState(NetClient.STATES.ONLINE)
-  GAME.navigationStack:popToName(LobbyScene.name)
+  menus.popToScene(LobbyScene)
   bot:waitForScene("LobbyScene", menus.SCENE_FRAMES)
   if room then
     room:shutdown()
@@ -647,6 +631,10 @@ local function walkLobby(capture, server, playerName)
   end, 60 * 15)
   if not loggedIn then
     bot:log("Online: never logged in to " .. server .. ", only the login screen is photographed")
+  elseif not onlineLobby.hasTabs() then
+    bot:wait(LEVEL_FRAMES)
+    shootIfNew(capture)
+    bot:log("Online: the older lobby has no tabs to walk, only the lobby as it opens is photographed")
   else
     bot:wait(LEVEL_FRAMES)
     shootIfNew(capture)
@@ -1319,10 +1307,9 @@ local function shootDownloadedPanelSet(capture)
   stagedFiles.writePanelSet()
   local ok, failure = pcall(function()
     PanelLoader.initPanels()
-    GAME.navigationStack:push(ModManagementScene({tab = ModManagementScene.TABS[3]}))
-    capture.bot:waitForScene("ModManagementScene", menus.SCENE_FRAMES)
-    capture.bot:wait(SCENE_FRAMES)
+    menus.openModManagement(capture.bot, "mod_manage_panels")
     local scene = gameState.getTopScene()
+    capture.bot:wait(SCENE_FRAMES)
     local folder = stagedFiles.PANEL_FOLDER:match("[^/]*$")
     shootModRow(capture, scene, folder)
     shootModRow(capture, scene, folder .. "/Capture Panels")
@@ -1467,7 +1454,7 @@ local function returnToMainMenu(capture)
     bot:tap(({menus.PLAYER_KEYS[1].back, "escape", "backspace"})[attempt % 3 + 1], 30)
   end
   if sceneNames.getName(gameState.getTopScene()) ~= "MainMenuScene" then
-    GAME.navigationStack:popToName(MainMenuScene.name)
+    menus.popToScene(MainMenuScene)
     bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
     -- the battle room's assets are let go only once no scene of it draws, after the transition
     bot:wait(30)

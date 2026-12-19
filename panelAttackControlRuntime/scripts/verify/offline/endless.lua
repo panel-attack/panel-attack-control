@@ -16,14 +16,14 @@ return function(bot)
   end
   bot:takeShot("endless-menu")
 
-  local replaysBefore, folderBefore = menus.countReplays(), GAME.lastReplayPath
+  local replaysBefore, pathBefore = menus.countReplays(), GAME.lastReplayPath
   menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
   menus.checkClockRuns(bot)
   menus.pauseAndResume(bot)
   menus.raiseToTopOut(bot, {"c"})
   local result = menus.dismissResult(bot, loc("pl_gameover"), "EndlessMenuScene")
   bot:log("game over with score " .. tostring(result.score))
-  menus.checkReplaySaved(bot, replaysBefore, folderBefore)
+  menus.checkReplaySaved(bot, replaysBefore, pathBefore)
 
   menus.leaveSetup(bot, "EndlessMenuScene")
   bot:quit()

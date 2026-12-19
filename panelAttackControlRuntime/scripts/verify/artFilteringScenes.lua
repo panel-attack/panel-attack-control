@@ -12,7 +12,6 @@
 --- @arg stage  id of the stage to play training on
 --- @arg moments  comma separated moments to photograph instead of the source's own
 --- @arg scale  canvas scale the run has to be at, fails otherwise; any scale if left out
-local fileUtils = require("client.src.FileUtils")
 local save = require("client.src.save")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local puzzleSetPath = require("tools.panelAttackControlRuntime.scripts.puzzles.puzzleSetPath")
@@ -158,66 +157,10 @@ local MOMENTS = {
   end},
 }
 
-local function findReplay(text)
-  for _, record in ipairs(fileUtils.getFilteredFilesRecursive("replays")) do
-    if string.find(record.filename, text, 1, true) then
-      return record.directory, record.filename
-    end
-  end
-end
-
--- The replay browser's folder shown, listing its files: a folder on a menu of its own, the browser's own root, or on an older
--- checkout the current level of the menu screen holding the folders
----@param scene table the scene shown
----@return table
-local function getShownReplayFolder(scene)
-  if scene.menuScreen then
-    return scene.menuScreen:getCurrentLevel()
-  end
-  return scene.options or scene.rootMenu
-end
-
--- How many rows below the one the replay browser opens on the replay's row is: the browser of folder menus opens on the folder's
--- first replay and lists the rest after it in its file order, the old one opened on the parent entry above the folder's items
----@param directory string
----@param filename string
----@return integer?
-local function findReplayRowOffset(directory, filename)
-  local scene = gameState.getTopScene()
-  if not menus.getShownPage(scene) then
-    for i, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
-      if item == filename then
-        -- the old browser's info screen comes after this, which openSelectedReplay steps through from the row above
-        return i - 1
-      end
-    end
-    return nil
-  end
-  local folder = getShownReplayFolder(scene)
-  for i = 1, folder.listed do
-    if folder.files[i]:sub(-#filename) == filename then
-      return i - 1
-    end
-  end
-end
-
+-- Plays the replay named by --file
+---@param bot ScriptBot
 local function startReplay(bot)
-  local directory, filename = findReplay(bot:getArg("file"))
-  if not directory then
-    bot:fail("no replay with '" .. bot:getArg("file") .. "' in its name")
-  end
-  bot:log("replay " .. directory .. "/" .. filename)
-  -- The browser opens on the folder of the last replay saved
-  GAME.lastReplayPath = directory
-  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
-  local downs = findReplayRowOffset(directory, filename)
-  if not downs then
-    bot:fail("the browser does not list " .. filename .. " in " .. directory)
-  end
-  for _ = 1, downs do
-    bot:tap("down", 8)
-  end
-  menus.openSelectedReplay(bot)
+  menus.watchReplay(bot, bot:getArg("file"))
 end
 
 local function choosePlayerMods(bot, player)

@@ -1,4 +1,5 @@
 -- Shares menu navigation, character select and match flows between verification scripts.
+local fileUtils = require("client.src.FileUtils")
 local Localization = require("client.src.localization")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
@@ -117,17 +118,33 @@ function menus.getShownPage(scene)
   return scene.page
 end
 
--- Returns the menu of rows a scene takes input in: its page's rows, or on a checkout whose menu screen has a list with a preview
--- pane, the list's rows or the pane's once the player entered the pane
+-- Returns the menu of rows a scene takes input in: its page's rows, the modes on the card of a player's challenges while it is over
+-- the online lobby, or on a checkout whose menu screen has a list with a preview pane, the list's rows or the pane's once the
+-- player entered the pane
 ---@param scene table
 ---@return table?
 function menus.getShownRows(scene)
+  local playersTab = scene.playersTab
+  if playersTab and playersTab.hasChallengesShowing and playersTab:hasChallengesShowing() then
+    return playersTab.challengeOverlay.menu
+  end
   local list = scene.menuScreen and scene.menuScreen.listWithPreview
   if list then
     return menus.isPaneEntered(list) and list.paneMenu or list.menu
   end
   local page = menus.getShownPage(scene)
   return page and page.menu
+end
+
+-- Goes back to the lowest scene of the class on the navigation stack, which older checkouts find by its name
+---@param sceneClass table a Scene class
+function menus.popToScene(sceneClass)
+  local stack = GAME.navigationStack
+  if stack.popToLowest then
+    stack:popToLowest(sceneClass)
+  else
+    stack:popToName(sceneClass.name)
+  end
 end
 
 -- Returns whether the player is on Home, the first menu of the nested main menu
@@ -297,6 +314,67 @@ function menus.openSelectedReplay(bot)
   bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
 end
 
+-- Returns whether the replay browser has a Go to Latest row, as one whose rows aren't the files of a folder does
+---@return boolean
+function menus.hasGoToLatest()
+  return Localization.data[config.language_code].rp_go_to_latest ~= nil
+end
+
+-- Finds the first replay under the profile's replays folder whose file name contains the text
+---@param text string
+---@return string? directory
+---@return string? filename
+local function findReplay(text)
+  for _, record in ipairs(fileUtils.getFilteredFilesRecursive("replays")) do
+    if string.find(record.filename, text, 1, true) then
+      return record.directory, record.filename
+    end
+  end
+end
+
+-- Walks the file list of a checkout from before the game took dropped replays to the replay, and watches it
+---@param bot ScriptBot
+---@param directory string
+---@param filename string
+local function watchListedReplay(bot, directory, filename)
+  -- the browser opens on the folder of the last replay saved, with its cursor on the parent entry openSelectedReplay steps down from
+  GAME.lastReplayPath = directory
+  menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
+  for _, item in ipairs(fileUtils.getFilteredDirectoryItems(directory)) do
+    if item == filename then
+      break
+    end
+    bot:tap("down", 8)
+  end
+  menus.openSelectedReplay(bot)
+end
+
+-- Watches the first replay whose file name contains the text. Dropping its file on the main menu opens the replay browser with it
+-- selected, however the checkout's browser lists its replays.
+---@param bot ScriptBot
+---@param text string
+function menus.watchReplay(bot, text)
+  local directory, filename = findReplay(text)
+  if not directory or not filename then
+    bot:fail("no replay with '" .. text .. "' in its name")
+    return
+  end
+  local path = directory .. "/" .. filename
+  bot:log("replay " .. path)
+  if not GAME.onFileDropped then
+    watchListedReplay(bot, directory, filename)
+    return
+  end
+  if not GAME:onFileDropped(love.filesystem.newFile(path)) then
+    bot:fail("the game did not take the dropped replay " .. path)
+  end
+  bot:waitForScene("ReplayBrowserScene", menus.SCENE_FRAMES)
+  bot:wait(30)
+  bot:takeShot("replay-selected")
+  bot:tapSelect(20)
+  bot:waitForScene("ReplayGameScene", menus.SCENE_FRAMES)
+end
+
 -- Goes up a folder in the replay browser with Backspace, failing if it stayed in the same one
 ---@param bot ScriptBot
 function menus.goUpReplayFolder(bot)
@@ -359,12 +437,13 @@ end
 -- Opens mod management on its characters tab: from Settings > Mods on the nested main menu, through the options' base page on the
 -- old one
 ---@param bot ScriptBot
+---@param tab string? the title key of the tab to open instead, on the nested main menu only
 ---@return string? # the title of the page back from mod management returns to on the nested main menu, nil on the old flat one
-function menus.openModManagement(bot)
+function menus.openModManagement(bot, tab)
   if menus.isMainMenuNested() then
     menus.goBackToHome(bot)
     menus.openRows(bot, {"menu_settings"})
-    return menus.openModManagementFromSettings(bot)
+    return menus.openModManagementFromSettings(bot, tab)
   end
   menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
   menus.chooseEntry(bot, "mod_manage_title", true)
@@ -677,27 +756,31 @@ function menus.dismissResult(bot, expectedText, setupScene)
   return result
 end
 
--- How many replays the folder of the last saved replay holds, 0 before any was saved
+-- How many replays the folder of the last saved replay holds, 0 before any was saved. GAME.lastReplayPath is the replay's file
+-- on a checkout whose browser opens on the replay itself, its folder on older ones.
 ---@return integer
 function menus.countReplays()
-  local folder = GAME.lastReplayPath
-  if not folder then
+  local path = GAME.lastReplayPath
+  if not path then
     return 0
   end
-
+  local folder = path
+  if path:match("%.json$") then
+    folder = path:match("(.*)/")
+  end
   return #love.filesystem.getDirectoryItems(folder)
 end
 
 -- Fails unless a match saved a replay since the count was taken
 ---@param bot ScriptBot
----@param before integer what replayCount returned before the match
----@param folderBefore string? GAME.lastReplayPath before the match
-function menus.checkReplaySaved(bot, before, folderBefore)
-  local folder = GAME.lastReplayPath
-  if not folder or (folder == folderBefore and menus.countReplays() <= before) then
-    bot:fail("the match saved no replay: last replay folder " .. tostring(folder))
+---@param before integer what countReplays returned before the match
+---@param pathBefore string? GAME.lastReplayPath before the match
+function menus.checkReplaySaved(bot, before, pathBefore)
+  local path = GAME.lastReplayPath
+  if not path or (path == pathBefore and menus.countReplays() <= before) then
+    bot:fail("the match saved no replay: last replay path " .. tostring(path))
   end
-  bot:log("replay saved in " .. folder)
+  bot:log("replay saved at " .. path)
 end
 
 -- Readies every player with one press of their own swap key on the ready button their cursor starts on,
