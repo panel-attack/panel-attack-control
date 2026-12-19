@@ -111,7 +111,7 @@ end
 
 -- Leaves a scene a Settings row opened with back, for the main menu
 ---@param bot ScriptBot
-local function backToMainMenu(bot)
+local function goBackToMainMenu(bot)
   bot:tapBack(20)
   bot:waitForScene("MainMenuScene", 60)
 end
@@ -156,7 +156,7 @@ local function walkNestedOptions(bot)
   changeAndRestore(bot, "character")
   menus.chooseEntry(bot, "op_music_play", true)
   bot:takeShot("sound-test")
-  backToMainMenu(bot)
+  goBackToMainMenu(bot)
   if menus.getShownMenuTitle() ~= "op_audio" then
     bot:fail("the sound test did not return to Audio, the player is in " .. tostring(menus.getShownMenuTitle()))
   end
@@ -168,7 +168,7 @@ local function walkNestedOptions(bot)
   openFromSettingsPage(bot, "op_about", "menu_system_info", "SystemInfoScene")
   bot:tap("down", 10)
   bot:takeShot("system-info")
-  backToMainMenu(bot)
+  goBackToMainMenu(bot)
 
   menus.openOptionsPage(bot, "Modify User ID")
   bot:takeShot("options-user-id")
@@ -184,7 +184,7 @@ local function walkNestedOptions(bot)
     menus.openModManagementFromSettings(bot, tab)
     bot:tap("down", 10)
     bot:takeShot("mods-" .. tab)
-    backToMainMenu(bot)
+    goBackToMainMenu(bot)
   end
   bot:quit()
 end
