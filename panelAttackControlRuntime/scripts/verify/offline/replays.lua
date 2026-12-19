@@ -10,17 +10,16 @@ local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 -- Returns the titles of the replay browser's folders open above its first menu, outermost first, where the browser keeps its open
 -- menus or has a scene for each; none on an older checkout
 ---@return string[]
-local function openFolders()
+local function listOpenFolderTitles()
+  local titles = {}
   local scenes = GAME.navigationStack.scenes
   local openMenus = scenes[#scenes].menus
   if openMenus then
-    local names = {}
     for index = 2, #openMenus do
-      names[index - 1] = openMenus[index]:getTitle()
+      titles[index - 1] = openMenus[index]:getTitle()
     end
-    return names
+    return titles
   end
-  local titles = {}
   for index = #scenes, 1, -1 do
     local scene = scenes[index]
     if sceneNames.getName(scene) ~= "ReplayBrowserScene" or not scene.getOwner or scene:getOwner() == scene then
@@ -34,10 +33,10 @@ end
 -- Backs out of each folder open with back, failing unless each back closes one and Replays shows after the last
 ---@param bot ScriptBot
 local function goBackToReplays(bot)
-  local open = openFolders()
+  local open = listOpenFolderTitles()
   for count = #open, 1, -1 do
     bot:tapBack(15)
-    local nowOpen = openFolders()
+    local nowOpen = listOpenFolderTitles()
     if #nowOpen ~= count - 1 or bot:getSceneName() ~= "ReplayBrowserScene" then
       bot:fail("back from " .. open[count] .. " left " .. #nowOpen .. " folders open on " .. tostring(bot:getSceneName()))
     end
@@ -65,18 +64,15 @@ return function(bot)
 
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   bot:takeShot("replay-browser")
-  local browser = GAME.navigationStack:getActiveScene()
-  local firstMenu = browser.menus and browser.menus[1] or browser.rootMenu
-  local latestRow = firstMenu and firstMenu.rowCache and firstMenu.rowCache.latest
-  if latestRow then
-    local page = browser.page
-    if page.shownRows[page.menu.selectedIndex] ~= latestRow then
+  if menus.hasGoToLatest() then
+    local page = menus.getShownPage(GAME.navigationStack:getActiveScene())
+    if page.shownRows[page.menu.selectedIndex].title ~= loc("rp_go_to_latest") then
       bot:fail("the browser opened on the row " .. tostring(bot:getSelectedEntryLabel()) .. ", not Go to Latest")
     end
     bot:tapSelect(30)
     bot:takeShot("replay-browser-latest")
   end
-  local deepLink = openFolders()
+  local deepLink = listOpenFolderTitles()
   if menus.getShownPage(GAME.navigationStack:getActiveScene()) and GAME.navigationStack:getActiveScene().getOwner then
     local page = menus.getShownPage(GAME.navigationStack:getActiveScene())
     local selected = page.shownRows[page.menu.selectedIndex]
@@ -128,12 +124,12 @@ return function(bot)
   bot:tapBack(15)
   bot:waitForScene("ReplayBrowserScene", 120)
   bot:takeShot("replay-browser-back")
-  local foldersBeforeUp = #openFolders()
+  local foldersBeforeUp = #listOpenFolderTitles()
   menus.goUpReplayFolder(bot)
   bot:takeShot("replay-browser-parent")
   if foldersBeforeUp > 0 then
-    if #openFolders() ~= foldersBeforeUp - 1 then
-      bot:fail("backspace closed " .. foldersBeforeUp - #openFolders() .. " folders, not one")
+    if #listOpenFolderTitles() ~= foldersBeforeUp - 1 then
+      bot:fail("backspace closed " .. foldersBeforeUp - #listOpenFolderTitles() .. " folders, not one")
     end
     goBackToReplays(bot)
     bot:takeShot("replay-browser-replays")
