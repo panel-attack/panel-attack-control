@@ -437,12 +437,13 @@ end
 -- Opens mod management on its characters tab: from Settings > Mods on the nested main menu, through the options' base page on the
 -- old one
 ---@param bot ScriptBot
+---@param tab string? the title key of the tab to open instead, on the nested main menu only
 ---@return string? # the title of the page back from mod management returns to on the nested main menu, nil on the old flat one
-function menus.openModManagement(bot)
+function menus.openModManagement(bot, tab)
   if menus.isMainMenuNested() then
     menus.goBackToHome(bot)
     menus.openRows(bot, {"menu_settings"})
-    return menus.openModManagementFromSettings(bot)
+    return menus.openModManagementFromSettings(bot, tab)
   end
   menus.openMainMenuEntry(bot, "mm_options", "OptionsMenuScene")
   menus.chooseEntry(bot, "mod_manage_title", true)

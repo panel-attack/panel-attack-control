@@ -412,6 +412,17 @@ local function walkFirstRunScenes(capture)
   walkFirstRunScene(capture, RendererFallbackSetupScene({rendererName = "OpenGL"}))
 end
 
+-- Selects and photographs each row of the menu that takes input: the lobby's open tab, or the open player's challenges
+---@param capture TranslationCapture
+local function shootLobbyRows(capture)
+  local menu = menus.getShownRows(gameState.getTopScene())
+  for row = 1, #menu.menuItems do
+    menu:setSelectedIndex(row)
+    capture.bot:wait(ROW_FRAMES)
+    shootIfNew(capture)
+  end
+end
+
 -- Selects and photographs each row of the lobby's tab, waiting first for what the tab asks the server for
 ---@param capture TranslationCapture
 ---@param lobby Scene
@@ -423,12 +434,7 @@ local function walkLobbyTab(capture, lobby, index, frames)
   shootIfNew(capture)
   capture.bot:wait(frames)
   shootIfNew(capture)
-  local page = menus.getShownPage(lobby)
-  for row = 1, #page.shownRows do
-    page.menu:setSelectedIndex(row)
-    capture.bot:wait(ROW_FRAMES)
-    shootIfNew(capture)
-  end
+  shootLobbyRows(capture)
 end
 
 -- the most frames a transition takes, as the message a failed login leaves with shows for 5 seconds
@@ -441,17 +447,6 @@ local function waitForTransitionGone(bot)
     return GAME.navigationStack.transition == nil
   end, TRANSITION_GONE_FRAMES) then
     bot:fail("a transition was still running after " .. TRANSITION_GONE_FRAMES .. " frames")
-  end
-end
-
--- Selects and photographs each row of the menu that takes input: the lobby's open tab, or the open player's challenges
----@param capture TranslationCapture
-local function shootLobbyRows(capture)
-  local menu = menus.getShownRows(gameState.getTopScene())
-  for row = 1, #menu.menuItems do
-    menu:setSelectedIndex(row)
-    capture.bot:wait(ROW_FRAMES)
-    shootIfNew(capture)
   end
 end
 
@@ -1304,9 +1299,6 @@ local function shootModRow(capture, scene, key)
   capture.bot:fail("mod management lists no " .. key)
 end
 
--- the index of mod management's tab of panel sets
-local PANEL_SETS_TAB = 3
-
 -- Loads a panel set staged as the player's download in a folder of its own, photographs its folder and its details on mod
 -- management's panel sets, then takes it away, loads the panel sets again and puts the mod settings back as they were
 ---@param capture TranslationCapture
@@ -1315,10 +1307,8 @@ local function shootDownloadedPanelSet(capture)
   stagedFiles.writePanelSet()
   local ok, failure = pcall(function()
     PanelLoader.initPanels()
-    GAME.navigationStack:push(ModManagementScene())
-    capture.bot:waitForScene("ModManagementScene", menus.SCENE_FRAMES)
+    menus.openModManagement(capture.bot, "mod_manage_panels")
     local scene = gameState.getTopScene()
-    scene.tabGroup:choose(PANEL_SETS_TAB)
     capture.bot:wait(SCENE_FRAMES)
     local folder = stagedFiles.PANEL_FOLDER:match("[^/]*$")
     shootModRow(capture, scene, folder)
