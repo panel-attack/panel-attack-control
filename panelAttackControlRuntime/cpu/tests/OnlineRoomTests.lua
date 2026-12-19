@@ -118,3 +118,40 @@ local closed, closeFailure = pcall(OnlineRoom.closePlayerSubmenu, {wait = functi
 GAME.navigationStack = navigationStack
 assert(closed, closeFailure)
 assert(not isCardShowing, "a player's challenges left open over the lobby are closed")
+
+-- Runs the action with a navigation stack and a room that both fail, and returns what it logged
+---@param action fun(bot: table)
+---@return string
+local function captureFailureLog(action)
+  local messages = {}
+  local failingBot = {getSceneName = function()
+    return "EndlessMenuScene"
+  end, getBackKey = function()
+    return "escape"
+  end, summarizeState = function()
+    return ""
+  end, log = function(_, message)
+    messages[#messages + 1] = message
+  end, press = function() end, waitSeconds = function() end}
+  local stack, room = GAME.navigationStack, GAME.battleRoom
+  GAME.navigationStack = {popToLowest = function()
+    error("the stack has no lobby")
+  end}
+  ---@type any
+  local failingRoom = {shutdown = function()
+    error("the room would not shut down")
+  end}
+  GAME.battleRoom = failingRoom
+  local ok, failure = pcall(action, failingBot)
+  GAME.navigationStack, GAME.battleRoom = stack, room
+  assert(ok, failure)
+  return table.concat(messages, "\n")
+end
+
+-- A client that can't get back to the lobby goes on, but says why, as it is otherwise stuck without a trace
+local roomFailure = captureFailureLog(function(failingBot)
+  OnlineRoom.abandonRoom(failingBot, "a test")
+end)
+assert(roomFailure:find("the room would not shut down", 1, true), "abandoning a room logs its failure: " .. roomFailure)
+local lobbyFailure = captureFailureLog(OnlineRoom.returnToLobby)
+assert(lobbyFailure:find("the stack has no lobby", 1, true), "returning to the lobby logs its failure: " .. lobbyFailure)

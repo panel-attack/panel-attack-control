@@ -22,6 +22,16 @@ local SUBMENU_ENTRIES = {vs = true, gm_time_attack = true, back = true}
 -- which is how one ends up waiting in a match the other has left.
 local STALL_FRAMES = 60 * 15
 
+-- Runs the way back to the lobby. A failure is logged rather than ending the client, which goes on from the scene it is left in.
+---@param bot ScriptBot
+---@param leave fun()
+local function tryLeavingForLobby(bot, leave)
+  local ok, failure = pcall(leave)
+  if not ok then
+    bot:log("could not get back to the lobby: " .. tostring(failure))
+  end
+end
+
 -- Abandons the room the same way losing the connection does, which is the only way out of an
 -- online match: online games do not support pause and character select's leave button is not
 -- reachable once the match has started. Used when the room has stopped making progress at all.
@@ -30,7 +40,7 @@ local STALL_FRAMES = 60 * 15
 function OnlineRoom.abandonRoom(bot, reason)
   bot:log("abandoning the room: " .. reason .. " | " .. bot:summarizeState())
   if GAME and GAME.battleRoom then
-    pcall(function()
+    tryLeavingForLobby(bot, function()
       GAME.battleRoom:shutdown()
       menus.popToScene(LobbyScene)
     end)
@@ -87,7 +97,7 @@ function OnlineRoom.returnToLobby(bot)
   end
 
   if GAME and GAME.navigationStack then
-    pcall(function()
+    tryLeavingForLobby(bot, function()
       menus.popToScene(LobbyScene)
     end)
     bot:waitSeconds(1)
