@@ -94,27 +94,11 @@ local function checkBoardOverLobby(bot, lobby)
   bot:log("back closed the leaderboard and the lobby menu took the directions again")
 end
 
--- Returns the place of the leaderboard tab's selected line among the lines its filters let through
----@param lobby table
+-- Returns the place of the leaderboard tab's selected line among the lines it lists
+---@param menu table the tab's menu of lines
 ---@return integer
-local function getSelectedPlace(lobby)
-  return lobby.leaderboardTab.firstLine + menus.getShownPage(lobby).menu.selectedIndex - 1
-end
-
--- Moves the presses from the tabs down past the leaderboard's filters to its lines
----@param bot ScriptBot
----@param lobby table
-local function moveToLines(bot, lobby)
-  local page = menus.getShownPage(lobby)
-  for _ = 0, #page.shownFixedRows do
-    if page.focusedPart == "rows" then
-      return
-    end
-    bot:tap(KEYS.down, 6)
-  end
-  if page.focusedPart ~= "rows" then
-    bot:fail("down from the tabs past " .. #page.shownFixedRows .. " filters reached the " .. page.focusedPart .. ", not the lines")
-  end
+local function getSelectedLine(menu)
+  return onlineLobby.getLeaderboard().firstLine + menu.selectedIndex - 1
 end
 
 -- Picks the lobby of tabs' leaderboard, moves through its lines with the keys and a drag, and picks the tab before it
@@ -123,45 +107,37 @@ end
 local function checkLeaderboardTab(bot, lobby)
   local menu = menus.getShownPage(lobby).menu
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
-  local tab = lobby.leaderboardTab
-  if not bot:waitForState(function() return tab.leaderboard ~= nil end, 300) then
+  if not bot:waitForState(function() return onlineLobby.getLeaderboard() ~= nil end, 300) then
     bot:fail("the leaderboard tab never got the ranked players")
   end
   bot:wait(10)
-  local ownPlace
-  for place, line in ipairs(tab.lines) do
-    if line.player.isOwn then
-      ownPlace = place
-      break
-    end
-  end
-  local place = getSelectedPlace(lobby)
-  bot:log("the leaderboard tab lists " .. #tab.lines .. " of " .. #tab.leaderboard.players .. " ranked players, line " .. place
-    .. " selected")
-  if tab.leaderboard.ownPlayer and place ~= ownPlace then
-    bot:fail("the leaderboard opened on line " .. place .. ", not on the player's own line " .. tostring(ownPlace))
+  local leaderboard = onlineLobby.getLeaderboard()
+  local line = getSelectedLine(menu)
+  bot:log("the leaderboard tab lists " .. leaderboard.lineCount .. " ranked players, line " .. line .. " selected")
+  if leaderboard.ownLine and line ~= leaderboard.ownLine then
+    bot:fail("the leaderboard opened on line " .. line .. ", not on the player's own line " .. leaderboard.ownLine)
   end
   local _, maxScroll = menu:getMaxScroll()
   if maxScroll == 0 then
-    bot:fail("the leaderboard's filters let through too few ranked players to scroll it")
+    bot:fail("the leaderboard tab lists too few ranked players to scroll")
   end
   bot:takeShot("leaderboard")
 
-  moveToLines(bot, lobby)
-  if getSelectedPlace(lobby) ~= place then
-    bot:fail("reaching the lines moved from line " .. place .. " to line " .. getSelectedPlace(lobby))
+  onlineLobby.moveToRows(bot)
+  if getSelectedLine(menu) ~= line then
+    bot:fail("reaching the lines moved from line " .. line .. " to line " .. getSelectedLine(menu))
   end
   local scroll = menu.scrollY
   for _ = 1, 12 do
     bot:tap(KEYS.down, 6)
   end
-  if getSelectedPlace(lobby) ~= place + 12 then
-    bot:fail("twelve downs moved from line " .. place .. " to line " .. getSelectedPlace(lobby))
+  if getSelectedLine(menu) ~= line + 12 then
+    bot:fail("twelve downs moved from line " .. line .. " to line " .. getSelectedLine(menu))
   end
   if menu.scrollY >= scroll then
-    bot:fail("twelve downs to line " .. getSelectedPlace(lobby) .. " did not scroll the lines from " .. scroll)
+    bot:fail("twelve downs to line " .. getSelectedLine(menu) .. " did not scroll the lines from " .. scroll)
   end
-  bot:log("twelve downs moved to line " .. getSelectedPlace(lobby) .. ", scrolling the lines from " .. scroll .. " to " .. menu.scrollY)
+  bot:log("twelve downs moved to line " .. getSelectedLine(menu) .. ", scrolling the lines from " .. scroll .. " to " .. menu.scrollY)
   bot:takeShot("leaderboard-scrolled")
 
   local x, y = mouse.getCenter(menu)
@@ -184,7 +160,7 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  config.name = bot:getArg("name") or "BoardReader"
+  onlineLobby.setPlayerName(bot:getArg("name") or "BoardReader")
   GAME.navigationStack:push(LobbyScene({serverIp = bot:getArg("server"), serverPort = tonumber(bot:getArg("port"))}))
   bot:waitForScene("LobbyScene", 120)
   local loggedIn = bot:waitForState(function()

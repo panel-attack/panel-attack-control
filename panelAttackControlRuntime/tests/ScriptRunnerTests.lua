@@ -905,6 +905,18 @@ local function testASubMenuWinsOverTheMenuBelowIt()
   assert(ScriptRunner.getActiveMenu({menu = {selectedIndex = 1}, playerSubMenu = sub}) == sub)
 end
 
+-- the card of a player's challenges covers the lobby's tabs while it shows
+local function testTheOpenChallengesWinOverTheLobbysTab()
+  local tabRows, modes = {selectedIndex = 1}, {selectedIndex = 1}
+  local isShowing = true
+  local lobby = {page = {menu = tabRows}, playersTab = {challengeOverlay = {menu = modes}, hasChallengesShowing = function()
+    return isShowing
+  end}}
+  assert(ScriptRunner.getActiveMenu(lobby) == modes)
+  isShowing = false
+  assert(ScriptRunner.getActiveMenu(lobby) == tabRows)
+end
+
 -- the main menu's list of rows sits inside its menu screen, which also holds the top bar and preview
 local function testAMenuScreensListIsTheActiveMenu()
   local list = {selectedIndex = 1}
@@ -1018,6 +1030,7 @@ testAnEntryValueCanBeFalse()
 testTheActiveMenuOfAnOptionsPageIsThatPage()
 testTheSoundTestMenuIsTheActiveMenu()
 testASubMenuWinsOverTheMenuBelowIt()
+testTheOpenChallengesWinOverTheLobbysTab()
 testAShownPauseMenuIsTheActiveMenu()
 testAMenuScreensListIsTheActiveMenu()
 testAOneColumnMenuScreensRowsAreTheActiveMenu()

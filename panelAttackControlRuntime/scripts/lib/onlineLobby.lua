@@ -1,5 +1,6 @@
 -- Drives Online's lobby with the keys, as a player does: the lobby of tabs (Players, Single Player and Leaderboard) and the
--- older lobby of buttons, which opens a submenu for each player.
+-- older lobby of buttons, which opens a submenu for each player. The lobby of tabs keeps its players and its leaderboard on the
+-- tabs themselves; on older checkouts the scene kept them.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
@@ -11,6 +12,14 @@ onlineLobby.TABS = {players = 1, singlePlayer = 2, leaderboard = 3}
 local KEYS = menus.PLAYER_KEYS[1]
 -- the most presses it takes to walk the lobby list to a player
 local MOST_STEPS = 12
+
+-- Names this player before logging in, as the game's name screen does: the server goes by the config's name, and a room takes the
+-- player of the local player's name for this one
+---@param name string
+function onlineLobby.setPlayerName(name)
+  config.name = name
+  GAME.localPlayer.name = name
+end
 
 -- Returns the lobby scene while a script is in the lobby: the current scene, or the scene owning it when it is a menu the lobby
 -- opened, such as a player's challenges
@@ -47,11 +56,31 @@ function onlineLobby.getSelectedRow()
   return page.shownRows[page.menu.selectedIndex]
 end
 
--- Whether the row is a player's row on the lobby of tabs' Players tab
+-- Returns the rows of the other players on the lobby of tabs' Players tab
+---@return table[]
+local function listPlayerRows()
+  local scene = onlineLobby.getScene()
+  local playerRows = {}
+  if scene.playerRows then
+    for _, row in pairs(scene.playerRows) do
+      playerRows[#playerRows + 1] = row
+    end
+    return playerRows
+  end
+  for _, row in ipairs(scene.playersTab.options.rows) do
+    -- this player's own row opens nothing, and a room's row has the room's key
+    if row.open and row.key:find("^player") then
+      playerRows[#playerRows + 1] = row
+    end
+  end
+  return playerRows
+end
+
+-- Whether the row is another player's row on the lobby of tabs' Players tab
 ---@param row table?
 ---@return boolean
 function onlineLobby.isPlayerRow(row)
-  for _, playerRow in pairs(onlineLobby.getScene().playerRows) do
+  for _, playerRow in ipairs(listPlayerRows()) do
     if playerRow == row then
       return true
     end
@@ -64,7 +93,7 @@ end
 function onlineLobby.hasListedPlayer()
   local scene = onlineLobby.getScene()
   if onlineLobby.hasTabs() then
-    return next(scene.playerRows) ~= nil
+    return #listPlayerRows() > 0
   end
   for _, entry in ipairs(scene.lobbyMenu.menuItems or scene.lobbyMenu.children or {}) do
     if isPlayerEntry(entry) then
@@ -114,12 +143,68 @@ function onlineLobby.pickTab(bot, index)
   end
 end
 
+-- Moves the presses from the lobby of tabs' tabs down past the picked tab's fixed rows, such as the leaderboard's filters, to its
+-- rows, where an older checkout's page always has them
+---@param bot ScriptBot
+function onlineLobby.moveToRows(bot)
+  local page = menus.getShownPage(onlineLobby.getScene())
+  if not page.focusedPart then
+    return
+  end
+  for _ = 0, #page.shownFixedRows do
+    if page.focusedPart == "rows" then
+      return
+    end
+    bot:tap(KEYS.down, 8)
+  end
+  if page.focusedPart ~= "rows" then
+    bot:fail("down from the tabs past " .. #page.shownFixedRows .. " fixed rows reached the " .. page.focusedPart .. ", not the rows")
+  end
+end
+
+---@class LobbyLeaderboard
+---@field lineCount integer how many lines the leaderboard tab lists
+---@field firstLine integer the place of the first line the tab has a row for
+---@field ownLine integer? the place of this player's line, nil when the tab lists none
+
+-- Returns what the lobby of tabs' Leaderboard tab lists, nil before the server sent the ranked players
+---@return LobbyLeaderboard?
+function onlineLobby.getLeaderboard()
+  local scene = onlineLobby.getScene()
+  local tab = scene.leaderboardTab
+  local isOnTab = tab.options ~= nil
+  local leaderboard = isOnTab and tab.leaderboard or scene.leaderboard
+  if not leaderboard then
+    return nil
+  end
+  local lines = isOnTab and tab.lines or leaderboard
+  local ownLine
+  for place, line in ipairs(lines) do
+    if line.is_you or line.player and line.player.isOwn then
+      ownLine = place
+      break
+    end
+  end
+  return {lineCount = #lines, firstLine = isOnTab and tab.firstLine or scene.leaderboardFirstRank, ownLine = ownLine}
+end
+
+-- Takes the ranked players away from the lobby of tabs, so getLeaderboard returns nil until the server sends them again
+function onlineLobby.forgetLeaderboard()
+  local scene = onlineLobby.getScene()
+  if scene.leaderboardTab.options then
+    scene.leaderboardTab.leaderboard = nil
+  else
+    scene.leaderboard = nil
+  end
+end
+
 -- Highlights the first player the lobby lists, on the Players tab of the lobby of tabs
 ---@param bot ScriptBot
 function onlineLobby.selectPlayer(bot)
   local hasTabs = onlineLobby.hasTabs()
   if hasTabs then
     onlineLobby.pickTab(bot, onlineLobby.TABS.players)
+    onlineLobby.moveToRows(bot)
   end
   for _ = 1, MOST_STEPS do
     if hasTabs and onlineLobby.isPlayerRow(onlineLobby.getSelectedRow()) or not hasTabs and isPlayerEntry(getSelectedLobbyEntry()) then
@@ -130,18 +215,48 @@ function onlineLobby.selectPlayer(bot)
   bot:fail("no player in the lobby list: " .. bot:summarizeState())
 end
 
--- Opens the first player's challenges: a menu of them on the lobby of tabs, a submenu on the older lobby
+-- Whether a player's challenges are open: a card over the lobby of tabs, or on older checkouts a menu scene the lobby owns or a
+-- level of its menu screen, or a submenu on the older lobby
+---@return boolean
+function onlineLobby.isPlayerOpen()
+  local scene = onlineLobby.getScene()
+  if scene.playersTab and scene.playersTab.hasChallengesShowing then
+    return scene.playersTab:hasChallengesShowing()
+  end
+  return (scene.playerSubMenu or scene.playerScene or scene.playerLevel) ~= nil
+end
+
+-- Shows the player's challenges on the lobby of tabs without pressing their row
+---@param publicId integer
+function onlineLobby.showChallenges(publicId)
+  local scene = onlineLobby.getScene()
+  if scene.playersTab.showChallenges then
+    scene.playersTab:showChallenges(publicId)
+  elseif scene.openPlayer then
+    scene:openPlayer(publicId)
+  else
+    GAME.navigationStack:push(scene:createPlayerScene(publicId))
+  end
+end
+
+-- Takes the open player's challenges away from the lobby of tabs
+function onlineLobby.closeChallenges()
+  local scene = onlineLobby.getScene()
+  if scene.playersTab.closeChallenges then
+    scene.playersTab:closeChallenges()
+  elseif scene.menuScreen then
+    scene.menuScreen:back()
+  else
+    GAME.navigationStack:popTo(scene)
+  end
+end
+
+-- Opens the first player's challenges
 ---@param bot ScriptBot
 function onlineLobby.openPlayer(bot)
   onlineLobby.selectPlayer(bot)
   bot:tap(KEYS.swap, 30)
-  local scene = onlineLobby.getScene()
-  local opened = scene.playerSubMenu ~= nil
-  if onlineLobby.hasTabs() then
-    -- the challenges are a menu scene the lobby owns, or on an older checkout a level of its menu screen
-    opened = scene.playerScene ~= nil or scene.playerLevel ~= nil
-  end
-  if not opened then
+  if not onlineLobby.isPlayerOpen() then
     bot:fail("select on a player opened none of their challenges: " .. bot:summarizeState())
   end
 end

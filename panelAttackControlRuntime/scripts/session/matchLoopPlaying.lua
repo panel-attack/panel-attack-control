@@ -37,8 +37,9 @@ return function(bot)
       bot:log("could not get the cursor onto the ready button: " .. bot:summarizeState())
     end
 
+    -- Swap1 is select on every checkout; only older ones take Start as one too
     bot:repeatUntil(function()
-      driver.press("Start")
+      driver.press("Swap1")
     end, function(state)
       return state.wantsReady == true
     end, 5, 45)

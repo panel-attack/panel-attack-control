@@ -117,17 +117,33 @@ function menus.getShownPage(scene)
   return scene.page
 end
 
--- Returns the menu of rows a scene takes input in: its page's rows, or on a checkout whose menu screen has a list with a preview
--- pane, the list's rows or the pane's once the player entered the pane
+-- Returns the menu of rows a scene takes input in: its page's rows, the modes on the card of a player's challenges while it is over
+-- the online lobby, or on a checkout whose menu screen has a list with a preview pane, the list's rows or the pane's once the
+-- player entered the pane
 ---@param scene table
 ---@return table?
 function menus.getShownRows(scene)
+  local playersTab = scene.playersTab
+  if playersTab and playersTab.hasChallengesShowing and playersTab:hasChallengesShowing() then
+    return playersTab.challengeOverlay.menu
+  end
   local list = scene.menuScreen and scene.menuScreen.listWithPreview
   if list then
     return menus.isPaneEntered(list) and list.paneMenu or list.menu
   end
   local page = menus.getShownPage(scene)
   return page and page.menu
+end
+
+-- Goes back to the lowest scene of the class on the navigation stack, which older checkouts find by its name
+---@param sceneClass table a Scene class
+function menus.popToScene(sceneClass)
+  local stack = GAME.navigationStack
+  if stack.popToLowest then
+    stack:popToLowest(sceneClass)
+  else
+    stack:popToName(sceneClass.name)
+  end
 end
 
 -- Returns whether the player is on Home, the first menu of the nested main menu

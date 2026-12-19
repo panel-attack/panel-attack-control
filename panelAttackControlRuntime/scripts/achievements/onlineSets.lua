@@ -107,9 +107,7 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  config.name = bot:getArg("name")
-  -- the room finds its local player by this name, so a profile that booted with another name gets no seat to claim
-  GAME.localPlayer.name = config.name
+  onlineLobby.setPlayerName(bot:getArg("name"))
   local level = tonumber(bot:getArg("level", "5"))
   config.level = level
   GAME.localPlayer:setLevelData(LevelPresets.getModern(level))

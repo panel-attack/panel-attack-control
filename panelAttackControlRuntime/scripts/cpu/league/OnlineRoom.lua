@@ -5,6 +5,7 @@
 local LobbyScene = require("client.src.scenes.LobbyScene")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
+local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local OnlineRoom = {}
@@ -31,7 +32,7 @@ function OnlineRoom.abandonRoom(bot, reason)
   if GAME and GAME.battleRoom then
     pcall(function()
       GAME.battleRoom:shutdown()
-      GAME.navigationStack:popToName(LobbyScene.name)
+      menus.popToScene(LobbyScene)
     end)
   end
 end
@@ -87,7 +88,7 @@ function OnlineRoom.returnToLobby(bot)
 
   if GAME and GAME.navigationStack then
     pcall(function()
-      GAME.navigationStack:popToName(LobbyScene.name)
+      menus.popToScene(LobbyScene)
     end)
     bot:waitSeconds(1)
   end
@@ -124,8 +125,9 @@ function OnlineRoom.pressReady(bot, driver)
     bot:log("could not get the cursor onto the ready button: " .. bot:summarizeState())
   end
 
+  -- Swap1 is select on every checkout; only older ones take Start as one too
   bot:repeatUntil(function()
-    driver.press("Start")
+    driver.press("Swap1")
   end, function(state)
     return isRoomClosed(state) or state.wantsReady == true
   end, 5, 45)
@@ -331,9 +333,16 @@ end
 
 -- A player submenu left open hides the lobby list, and every entry the cursor can reach is one of the
 -- submenu's own, so searching inside it just walks in circles. Walks to its back entry and takes it,
--- which returns the cursor to the list of players.
+-- which returns the cursor to the list of players. On the lobby of tabs it takes the player's challenges away.
 ---@param bot ScriptBot
 function OnlineRoom.closePlayerSubmenu(bot)
+  if onlineLobby.hasTabs() then
+    if onlineLobby.isPlayerOpen() then
+      onlineLobby.closeChallenges()
+      bot:wait(30)
+    end
+    return
+  end
   local guard = 0
   while SUBMENU_ENTRIES[tostring(bot:getSelectedEntryLabel())] and guard < 12 do
     guard = guard + 1
