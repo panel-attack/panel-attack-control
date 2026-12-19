@@ -7,6 +7,10 @@ local ServerMessages = require("client.src.network.ServerMessages")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local ConnectionWarning = require("client.src.ui.ConnectionWarning")
+-- only checkouts whose server sends its players as online players with a rating per mode have these
+local hasOnlinePlayers, OnlinePlayer = pcall(require, "common.data.OnlinePlayer")
+local _, ModeRating = pcall(require, "common.data.ModeRating")
+local hasOnlineLeaderboard, OnlineLeaderboard = pcall(require, "client.src.network.OnlineLeaderboard")
 
 local serverMessages = {}
 
@@ -46,6 +50,8 @@ for index, name in ipairs({"Rattles", "Esme", "Lip", "Windy", "Sherbet", "Thiana
   serverMessages.PLAYERS[index] = {publicPlayerID = FIRST_PLAYER_ID + index - 1, name = name}
 end
 local PLAYERS = serverMessages.PLAYERS
+-- the versus rating of the first made up player, the one in the lobby with a rating
+local RATED_PLAYER_RATING = 1612
 
 -- the made up rooms, by the indices of their players in PLAYERS, in each state the lobby names
 local ROOMS = {
@@ -53,6 +59,19 @@ local ROOMS = {
   {state = "playing", players = {5, 6}, spectators = {9}, startedSecondsAgo = 75},
   {state = "paused", players = {7, 8}, spectators = {}},
 }
+
+-- Returns the player as the server sends them to a client that reads online players, their last ranked game today
+---@param publicId integer
+---@param name string
+---@param versusRating integer? nil for a player who isn't ranked
+---@return table an OnlinePlayer
+local function createOnlinePlayer(publicId, name, versusRating)
+  local ratings = {}
+  if versusRating then
+    ratings[GameModes.IDs.TWO_PLAYER_VS] = ModeRating({rating = versusRating, lastRankedGameDate = os.date("!%Y-%m-%d")})
+  end
+  return OnlinePlayer(publicId, name, ratings)
+end
 
 -- Returns the lobby the server would list with the made up players and rooms beside the local player
 ---@param ownId integer the local player's public id
@@ -62,7 +81,12 @@ function serverMessages.buildCrowdedLobby(ownId, ownName)
   local players = {[ownId] = {publicId = ownId, name = ownName, state = "lobby", ratings = {}}}
   for index, player in ipairs(PLAYERS) do
     players[player.publicPlayerID] = {publicId = player.publicPlayerID, name = player.name, state = "lobby",
-                                      ratings = index == 1 and {[GameModes.IDs.TWO_PLAYER_VS] = 1612} or {}}
+                                      ratings = index == 1 and {[GameModes.IDs.TWO_PLAYER_VS] = RATED_PLAYER_RATING} or {}}
+  end
+  if hasOnlinePlayers then
+    for publicId, player in pairs(players) do
+      player.player = createOnlinePlayer(publicId, player.name, player.ratings[GameModes.IDs.TWO_PLAYER_VS]):toMessage()
+    end
   end
   local rooms = {}
   for roomNumber, room in ipairs(ROOMS) do
@@ -137,15 +161,28 @@ function serverMessages.buildIncomingChallenge(ownId, ownName)
                                             true)
 end
 
--- Returns the leaderboard with the local player's line among the made up players'
+-- Returns the leaderboard with the local player's line among the made up players', as the net client hands it to the lobby
+---@param ownId integer
 ---@param ownName string
----@return table[]
-function serverMessages.buildLeaderboard(ownName)
-  return {
-    {user_name = PLAYERS[1].name, rating = 1612},
-    {user_name = ownName, rating = 1500, is_you = true},
-    {user_name = PLAYERS[2].name, rating = 1488},
+---@return table an OnlineLeaderboard, or on a checkout without it the lines of the report
+function serverMessages.buildLeaderboard(ownId, ownName)
+  local ranked = {
+    {publicId = PLAYERS[1].publicPlayerID, name = PLAYERS[1].name, rating = RATED_PLAYER_RATING},
+    {publicId = ownId, name = ownName, rating = 1500},
+    {publicId = PLAYERS[2].publicPlayerID, name = PLAYERS[2].name, rating = 1488},
   }
+  local report = {}
+  for rank, player in ipairs(ranked) do
+    if hasOnlineLeaderboard then
+      report[rank] = createOnlinePlayer(player.publicId, player.name, player.rating)
+    else
+      report[rank] = {user_name = player.name, rating = player.rating, is_you = player.publicId == ownId or nil}
+    end
+  end
+  if hasOnlineLeaderboard then
+    return OnlineLeaderboard(report, GAME.netClient.leagueLadder, ownId)
+  end
+  return report
 end
 
 -- the level the made up players of a room play at

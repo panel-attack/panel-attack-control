@@ -2,8 +2,9 @@
 --- Runs as one of two games in the same local lobby. The guest waits for a vs challenge and accepts it.
 --- The host shows the leaderboard and leaves it, opens the guest's challenges and backs out of them, then challenges the guest
 --- and in the room flips its ranked toggle. After each step it checks where input goes. On the lobby of tabs the leaderboard is
---- a tab, picked and left with the tab keys, and a player's challenges a menu of their own; on the older lobby the leaderboard
---- is a board shown over the lobby list and left with escape and with select, and a player's challenges a submenu.
+--- a tab, picked and left with the tab keys, and a player's challenges a card over it; on the older lobby the leaderboard is a
+--- board shown over the lobby list and left with escape and with select, and a player's challenges a submenu.
+--- The server needs two ranked players for the leaderboard to move through.
 --- @required role  host or guest
 --- @required name  the name to log in with, different for the two games
 --- @arg server  localhost to play on a local server instead of the public one
@@ -46,7 +47,8 @@ end
 local function checkSubmenuBack(bot)
   local scene = gameState.getTopScene()
   onlineLobby.openPlayer(bot)
-  checks.expect(bot, scene.playerSubMenu.focusedFrom[InputSource.anyPlayer] ~= nil, "the submenu has focus")
+  local focusingSources = scene.playerSubMenu.focusedFrom or scene.playerSubMenu.focusedBy
+  checks.expect(bot, focusingSources[InputSource.anyPlayer] ~= nil, "the submenu has focus")
   bot:takeShot("submenu-open")
   local listIndex = scene.lobbyMenu.selectedIndex
   bot:selectEntry("back", {exact = true})
@@ -63,19 +65,19 @@ end
 -- Returns the index of the selected row of the menu shown: the lobby of tabs' or the open player's challenges
 ---@return integer
 local function getSelectedIndex()
-  return menus.getShownPage(gameState.getTopScene()).menu.selectedIndex
+  return menus.getShownRows(gameState.getTopScene()).selectedIndex
 end
 
 -- On the lobby of tabs the next tab key picks the leaderboard, whose lines take down, and the previous tab key goes back to
 -- Players, on the row it was on
 ---@param bot ScriptBot
 local function checkLeaderboardTab(bot)
-  local scene = gameState.getTopScene()
   local playersIndex = getSelectedIndex()
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
   checks.expect(bot, bot:waitForState(function()
-    return scene.leaderboard ~= nil
+    return onlineLobby.getLeaderboard() ~= nil
   end, 180), "the leaderboard tab has the ranked players")
+  onlineLobby.moveToRows(bot)
   local lineIndex = getSelectedIndex()
   bot:tap(KEYS.down, 8)
   checks.expect(bot, getSelectedIndex() == lineIndex + 1, "down moved to the next line of the leaderboard")
@@ -97,8 +99,7 @@ local function checkChallengesBack(bot)
   bot:tap(KEYS.down, 8)
   checks.expect(bot, getSelectedIndex() == 2, "down moved to the player's second challenge")
   bot:tap("escape", 30)
-  checks.expect(bot, onlineLobby.getScene().playerScene == nil and onlineLobby.getScene().playerLevel == nil,
-         "escape left the player's challenges")
+  checks.expect(bot, not onlineLobby.isPlayerOpen(), "escape left the player's challenges")
   checks.expect(bot, onlineLobby.getPickedTabIndex() == onlineLobby.TABS.players, "the lobby is on Players")
   checks.expect(bot, onlineLobby.isPlayerRow(onlineLobby.getSelectedRow()), "Players is still on the player")
 end
@@ -115,6 +116,19 @@ local function moveToRankedSelection(bot)
   bot:fail("the cursor never reached rankedSelection: " .. bot:summarizeState())
 end
 
+-- Flips the local player's ranked toggle the cursor is on: one select on newer checkouts, while on older ones select only gives the
+-- toggle the presses, left and right set it and another select lets go of it
+---@param bot ScriptBot
+local function flipRankedToggle(bot)
+  local settings = GAME.localPlayer.settings
+  local before = settings.wantsRanked
+  bot:tap(KEYS.swap, 10)
+  if settings.wantsRanked == before then
+    bot:tap(before and "left" or "right", 8)
+    bot:tap(KEYS.swap, 10)
+  end
+end
+
 local function checkRankedSelector(bot)
   menus.claimDevices(bot, {KEYS.swap})
   local room = GAME.battleRoom
@@ -129,7 +143,7 @@ local function checkRankedSelector(bot)
   local before = localPlayer.settings.wantsRanked
   moveToRankedSelection(bot)
   bot:takeShot("ranked-toggle")
-  bot:tap(KEYS.swap, 10)
+  flipRankedToggle(bot)
   bot:log("wantsRanked " .. tostring(before) .. " -> " .. tostring(localPlayer.settings.wantsRanked))
   checks.expect(bot, localPlayer.settings.wantsRanked == not before, "the ranked toggle changed this player's setting")
   checks.expect(bot, remotePlayer.settings.wantsRanked == remoteBefore, "the opponent's setting is untouched")
@@ -176,9 +190,7 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  config.name = bot:getArg("name")
-  -- an online room finds this client's player by name
-  GAME.localPlayer.name = config.name
+  onlineLobby.setPlayerName(bot:getArg("name"))
   OnlineRoom.enterLobby(bot)
   if bot:getArg("role") == "host" then
     playAsHost(bot)

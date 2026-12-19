@@ -26,7 +26,9 @@ end
 ---@return number y
 function mouse.getCenter(element)
   local x, y = element:getScreenPos()
-  return x + element.layoutRect.width / 2, y + element.layoutRect.height / 2
+  -- on a checkout from before the layout an element holds its size itself
+  local size = element.layoutRect or element
+  return x + size.width / 2, y + size.height / 2
 end
 
 -- Makes love.mouse.isDown answer for the left button sendMouseDown and sendMouseUp drive, until restoreMouse
