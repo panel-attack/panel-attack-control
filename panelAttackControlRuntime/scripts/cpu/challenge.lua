@@ -24,7 +24,6 @@ local HeadlessMatch = require("tools.panelAttackControlRuntime.scripts.cpu.Headl
 local ReplayV3 = require("common.data.ReplayV3")
 local consts = require("common.engine.consts")
 local fileUtils = require("client.src.FileUtils")
-local json = require("common.lib.dkjson")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 ---@class ChallengeGameResult : table what ChallengeMeter:report measured, besides these
@@ -162,7 +161,7 @@ local function report(bot, games, run)
   local path = bot:getResultsPath("challenge.json")
   if path then
     run.summary, run.games = summary, games
-    assert(diskFiles.writeFile(path, json.encode(run, {indent = true})), "cannot write " .. path)
+    assert(diskFiles.writeJSON(path, run), "cannot write " .. path)
   end
 end
 

@@ -13,7 +13,6 @@
 --- @arg versus  How many versus seeds to play against the opponent, 2 by default
 --- @arg set    Switches for a CPU under ablation, NAME=VALUE separated by commas, read from the global CPU_SWITCHES
 local jitUtil = require("jit.util")
-local json = require("common.lib.dkjson")
 local blockCounter = require("tools.panelAttackControlRuntime.scripts.cpu.blockCounter")
 local challenge = require("tools.panelAttackControlRuntime.scripts.cpu.challenge")
 local fingerprint = require("tools.panelAttackControlRuntime.scripts.cpu.fingerprint")
@@ -188,7 +187,7 @@ return function(bot)
                         love.timer.getTime() - started))
   local path = bot:getResultsPath("coverage.json")
   if path then
-    assert(diskFiles.writeFile(path, json.encode({cpu = cpu, folder = folder, files = files}, {indent = true})), "cannot write " .. path)
+    assert(diskFiles.writeJSON(path, {cpu = cpu, folder = folder, files = files}), "cannot write " .. path)
     bot:log("wrote " .. path)
   end
 end

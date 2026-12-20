@@ -20,7 +20,6 @@ local GameModes = require("common.data.GameModes")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
-local json = require("common.lib.dkjson")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local FORMAT_VERSION = 1
@@ -314,14 +313,14 @@ return function(bot)
     end)
   end
 
-  assert(diskFiles.writeFile(out, json.encode({
+  assert(diskFiles.writeJSON(out, {
     formatVersion = FORMAT_VERSION,
     jitVersion = jit and jit.version or nil,
     loveVersion = string.format("%d.%d", love.getVersion()),
     repeats = repeats,
     matchFrames = matchFrames,
     scenarios = scenarios,
-  }, {indent = true})), "cannot write " .. out)
+  }), "cannot write " .. out)
   bot:log("wrote " .. out)
   bot:quit()
 end
