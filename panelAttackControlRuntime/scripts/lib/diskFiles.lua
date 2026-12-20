@@ -75,6 +75,24 @@ function diskFiles.doesFileExist(path)
   return true
 end
 
+-- Sends what the process prints from now on to the end of a file, in place of where it went before
+---@param path string
+function diskFiles.sendOutputTo(path)
+  local ffi = require("ffi")
+  ffi.cdef([[
+    void *fopen(const char *path, const char *mode);
+    int fclose(void *file);
+    int fileno(void *file);
+    int dup2(int from, int to);
+  ]])
+  io.stdout:flush()
+  local file = ffi.C.fopen(path, "ab")
+  assert(file ~= nil, "cannot write " .. path)
+  ffi.C.dup2(ffi.C.fileno(file), 1)
+  ffi.C.dup2(ffi.C.fileno(file), 2)
+  ffi.C.fclose(file)
+end
+
 -- A string as one single-quoted shell argument, each quote inside it closed, escaped and reopened
 ---@param text string
 ---@return string

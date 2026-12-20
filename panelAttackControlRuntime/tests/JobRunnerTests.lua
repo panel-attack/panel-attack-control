@@ -41,6 +41,12 @@ local function fakes()
     runner = f.runner,
     slate = f.slate,
     pollFrames = 10,
+    isRunOver = function()
+      return f.runIsOver == true
+    end,
+    startOver = function()
+      f.startsOver = (f.startsOver or 0) + 1
+    end,
     loadScript = function(path)
       if path == "missing.lua" then
         return nil, "no such file"
@@ -60,6 +66,25 @@ end
 
 local function job(script)
   return {id = "1", script = script or "a.lua", scriptArgs = {entry = "x"}, logPath = "/j/1/command.log", shots = "/j/1/shots"}
+end
+
+local function testTheGameStartsOverOnceTheRunIsOver()
+  local f = fakes()
+  f.jobRunner:update()
+  assert(not f.startsOver)
+  f.runIsOver = true
+  for _ = 1, 10 do
+    f.jobRunner:update()
+  end
+  assert(f.startsOver == 1)
+end
+
+local function testAScriptStillQueuedRunsBeforeTheGameStartsOver()
+  local f = fakes()
+  f.runIsOver = true
+  f.jobs = {job()}
+  f.jobRunner:update()
+  assert(not f.startsOver and f.begun)
 end
 
 local function testTheQueueIsCheckedAtOnceAndThenEveryFewFrames()
@@ -150,6 +175,8 @@ local function testACrashWithNoJobWritesNothing()
 end
 
 testTheQueueIsCheckedAtOnceAndThenEveryFewFrames()
+testTheGameStartsOverOnceTheRunIsOver()
+testAScriptStillQueuedRunsBeforeTheGameStartsOver()
 testAScriptWaitsForACleanSlate()
 testAScriptStartsWithItsJobOnceTheSlateIsClean()
 testStartingAScriptWritesNothingToItsLog()

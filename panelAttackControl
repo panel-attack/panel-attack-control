@@ -11,6 +11,8 @@ tools/panelAttackControlRuntime, so any checkout runs the same runtime and comma
 
 import ctypes
 import fcntl
+import hashlib
+import itertools
 import json
 import os
 import re
@@ -58,6 +60,15 @@ SEED_CONFIG = {"language_code": "EN", "discordCommunityShown": True}
 # written into the config before every launch, whatever the game saved last time: silent, and a
 # window that obeys --window instead of maximizing
 ENFORCED_CONFIG = {"master_volume": 0, "maximizeOnStartup": False}
+# commands that open a game for a person to look at or play
+FRONT_COMMANDS = ("launch", "cpu/debugger", "cpu/playUseCase", "cpu/watch")
+# SDL's hints that keep a game from becoming the active app when it starts and when it opens or raises its window
+BEHIND_ENVIRONMENT = {"SDL_MAC_BACKGROUND_APP": "1", "SDL_WINDOW_ACTIVATE_WHEN_SHOWN": "0",
+                      "SDL_WINDOW_ACTIVATE_WHEN_RAISED": "0"}
+# how long a game gets to start over after its command before it is closed instead
+START_OVER_SECONDS = 5
+# variables that differ between two launches from the same shell, and that no game reads
+CHANGING_ENVIRONMENT = (RUN_ENVIRONMENT, "_", "SHLVL", "PWD", "OLDPWD")
 # files copied from the player's own save directory before each launch, so every profile plays with the player's latest bindings
 COPY_FROM_PLAYER = ["keysV3.json"]
 KEYS_FILE = "keysV3.json"
@@ -83,8 +94,9 @@ COMMANDS = {
     "run": {"group": CORE, "summary": "Run an in-game command, in a game of its own or in the shared game",
             "usage": "run [--queue] <command> [flags]",
             "flags": [("--queue", "Run in the shared game, which stays open for the next --queue command")],
-            "details": "Without --queue the command gets a game of its own that closes when it ends, so commands can\n"
-                       "run side by side and always use the current code. `%s <command>` is the same.\n"
+            "details": "Without --queue the command gets a game of its own, so commands can run side by side and always\n"
+                       "use the current code. Its window stays open for the next command, which boots the game again in\n"
+                       "it, and closes after 10 minutes without one. `%s <command>` is the same.\n"
                        "\n"
                        "Every command starts at the main menu. Its log is printed as it runs, then the result and\n"
                        "its results folder: command.log, result.json, game.log and the screenshots in shots/.\n"
@@ -122,6 +134,8 @@ COMMANDS = {
               "usage": "queue", "details": "A running command is shown with its results folder."},
 }
 GLOBAL_FLAGS = [
+    ("--front", "Open games in front of the other windows, as the active app (default: behind them without taking the "
+                "keyboard, except for %s)" % ", ".join(FRONT_COMMANDS)),
     ("--profile=NAME", "Use this save profile (default: panel-attack-testing-<branch>)"),
     ("--release", "Run the game as a release build, with DEBUG_ENABLED off (default: a debug build, as a developer runs it)"),
     ("--scale=N", "Open games at N times 1280x720, at the top left"),
@@ -469,6 +483,18 @@ def game_environment(environ, control_path, control_root):
     return environment
 
 
+def launch_fingerprint(command, root, environment):
+    """What a running process cannot change: the LÖVE it is, its checkout, its environment, and the file it waits in.
+    A waiting game runs another command only when a new process would start with the same."""
+    love = shutil.which(command[0], path=environment.get("PATH")) or command[0]
+    love = Path(love).resolve()
+    details = [command, str(root), str(love), love.stat().st_mtime if love.exists() else None,
+               (RUNTIME / "conf.lua").read_text(),
+               sorted(item for item in environment.items() if item[0] not in CHANGING_ENVIRONMENT)]
+
+    return hashlib.sha256(json.dumps(details).encode()).hexdigest()
+
+
 def memory_used(pid):
     """The process's physical footprint in bytes, as Activity Monitor and jetsam count it: resident set size
     leaves out compressed and swapped pages, which is where a runaway game's memory goes. None when unreadable."""
@@ -684,6 +710,11 @@ def default_window(window, args):
     return window
 
 
+def opens_in_front(front, args):
+    """Whether the command's game opens in front of the other windows: when asked to, or when a person is meant to use it."""
+    return front or any(arg in FRONT_COMMANDS for arg in args)
+
+
 def parse_command(args, scripts=SCRIPTS):
     """A command is one of the tool's own, or a script's name, which is short for run SCRIPT."""
     verb, rest = args[0], args[1:]
@@ -775,10 +806,10 @@ def option_number(option, parse):
 
 
 def parse_tool_options(args):
-    """Read the options before the command. Returns the identity, window, timeout, sound, release and the command.
+    """Read the options before the command. Returns the identity, window, timeout, sound, release, front and the command.
     The identity is None when --profile is not given, since the default comes from the checkout."""
     args = list(args)
-    identity, window, timeout, sound, release = None, None, None, False, False
+    identity, window, timeout, sound, release, front = None, None, None, False, False, False
     while args and args[0].startswith("-"):
         option = args.pop(0)
         if option.startswith("--profile="):
@@ -796,14 +827,16 @@ def parse_tool_options(args):
             sound = True
         elif option == "--release":
             release = True
+        elif option == "--front":
+            front = True
         elif option in ("--help", "-h"):
-            return identity, window, timeout, sound, release, ["help"]
+            return identity, window, timeout, sound, release, front, ["help"]
         else:
             raise ToolError("unknown option %s; see: %s help" % (option, PROGRAM))
     if identity is not None and not re.match(r"^[A-Za-z0-9_ -]+$", identity):
         raise ToolError("a profile name must be letters, digits, spaces, - or _")
 
-    return identity, window, timeout, sound, release, args
+    return identity, window, timeout, sound, release, front, args
 
 
 # -- logs ---------------------------------------------------------------------------------------
@@ -847,13 +880,14 @@ def file_size(path):
 
 class Instance:
     """Manage one save identity, its game process, and its script queue. root is the checkout the game runs."""
-    def __init__(self, identity, window, timeout, root=None, sound=False, release=False):
+    def __init__(self, identity, window, timeout, root=None, sound=False, release=False, front=False):
         self.identity = identity
         self.window = window
         self.timeout = timeout
         self.root = root
         self.sound = sound
         self.release = release
+        self.front = front
         self.state_dir = STATE_ROOT / identity
         self.current = self.state_dir / "current.json"
         self.queue_dir = self.state_dir / "queue"
@@ -878,7 +912,8 @@ class Instance:
         if STATE_ROOT.exists():
             for path in STATE_ROOT.iterdir():
                 if re.fullmatch(re.escape(self.identity) + r"-\d+", path.name):
-                    found.append(Instance(path.name, self.window, self.timeout, self.root, self.sound, self.release))
+                    found.append(Instance(path.name, self.window, self.timeout, self.root, self.sound, self.release,
+                                          self.front))
 
         return sorted(found, key=lambda instance: int(instance.identity.rsplit("-", 1)[1]))
 
@@ -945,22 +980,54 @@ class Instance:
 
         return run_dir
 
-    def runtime_process(self, run_dir, game_args):
+    def runtime_process(self, run_dir, game_log, game_args):
         """Write the run config and return the LÖVE command and environment that use it."""
         self.queue_dir.mkdir(parents=True, exist_ok=True)
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
         control = {"identity": self.identity, "queue": str(self.queue_dir), "jobs": str(self.jobs_dir),
-                   "debug": not self.release}
+                   "log": str(game_log), "debug": not self.release, "behind": not self.front}
         # without one the runtime uses its own default, so the default lives in one place
         if self.window:
             control["window"] = self.window
         control_path = run_dir / "control.json"
-        control_path.write_text(json.dumps(control, indent=2))
+        write_json_atomically(control_path, control)
 
+        return self.love_process(control_path, game_args)
+
+    def love_process(self, control_path, game_args):
+        """The LÖVE command and environment of a game that reads this run config."""
         environment = game_environment(os.environ, control_path, RUNTIME.parent)
+        if not self.front:
+            environment.update(BEHIND_ENVIRONMENT)
         command = [os.environ.get("LOVE", "love"), str(RUNTIME)] + list(game_args)
 
         return command, environment
+
+    # -- a window kept between commands ---------------------------------------------------------
+
+    def reuses_window(self):
+        """Whether the command's window stays open, behind the others, for the next command."""
+        return self.window != "none" and not self.front
+
+    def is_waiting(self, run):
+        """Whether the game has started over after its last command and waits for another."""
+        return Path(run["dir"], "control.json.waiting").exists()
+
+    def stop_waiting(self, run):
+        Path(run["dir"], "control.json.waiting").unlink()
+
+    def end_run(self):
+        """Have the game start over and wait for another command, with its window still open. A game that cannot,
+        or that was stopped in the middle of a command, is closed."""
+        run = self.open_run()
+        if run and self.reuses_window() and not self.running_jobs() and not self.waiting_jobs():
+            Path(run["dir"], "control.json").unlink()
+            deadline = time.time() + START_OVER_SECONDS
+            while time.time() < deadline and alive(run):
+                if self.is_waiting(run):
+                    return
+                time.sleep(0.05)
+        self.close_game()
 
     # -- the open game --------------------------------------------------------------------------
 
@@ -970,6 +1037,13 @@ class Instance:
         with open(self.state_dir / "launch.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             run = self.open_run()
+            if run and self.is_waiting(run):
+                self.seed_save_dir()
+                self.stop_waiting(run)
+                run.update({"game_log": str(self.game_log or Path(run["dir"], "game.log")), "debug": not self.release})
+                self.current.write_text(json.dumps(run, indent=2))
+                self.runtime_process(Path(run["dir"]), run["game_log"], game_args)
+                return run, True
             if run:
                 # a game opened before builds were told apart has no debug field, and ran as a release build
                 if bool(run.get("debug")) == self.release:
@@ -980,7 +1054,7 @@ class Instance:
             self.seed_save_dir()
             run_dir = self.new_run_dir()
             game_log = self.game_log or run_dir / "game.log"
-            command, environment = self.runtime_process(run_dir, game_args)
+            command, environment = self.runtime_process(run_dir, game_log, game_args)
             with open(game_log, "ab") as handle:
                 process = subprocess.Popen(command, cwd=str(self.root), env=environment, stdout=handle,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -993,6 +1067,7 @@ class Instance:
                 "dir": str(run_dir),
                 "game_log": str(game_log),
                 "debug": not self.release,
+                "fingerprint": launch_fingerprint(command, self.root, environment),
             }
             self.current.write_text(json.dumps(run, indent=2))
 
@@ -1029,23 +1104,42 @@ class Instance:
 
         return run, stopped
 
+    def can_reuse(self, run):
+        """Whether the open game waits for a command and is what a new process for this one would be."""
+        if not run or not self.is_waiting(run) or not self.reuses_window():
+            return False
+        command, environment = self.love_process(Path(run["dir"], "control.json"), [])
+
+        return run.get("fingerprint") == launch_fingerprint(command, self.root, environment)
+
+    def sibling_numbers(self):
+        """The numbers to try for a game of its own: those with a window to reuse first when the command can use one,
+        and none of them when it cannot, so it doesn't close the window a later command would reuse."""
+        waiting = []
+        for sibling in self.siblings():
+            run = sibling.open_run()
+            if run and (sibling.can_reuse(run) if self.reuses_window() else self.is_waiting(run)):
+                waiting.append(int(sibling.identity.rsplit("-", 1)[1]))
+        free = (number for number in itertools.count(2) if number not in waiting)
+
+        return itertools.chain(waiting, free) if self.reuses_window() else free
+
     def reserve_sibling(self):
-        """Take the first <identity>-N game no other run holds. The lock is held until the returned file closes,
+        """Take an <identity>-N game no other run holds. The lock is held until the returned file closes,
         and the operating system drops it when a run is killed."""
-        number = 2
-        while True:
+        for number in self.sibling_numbers():
             sibling = Instance("%s-%d" % (self.identity, number), self.window, self.timeout, self.root, self.sound,
-                               self.release)
+                               self.release, self.front)
             sibling.state_dir.mkdir(parents=True, exist_ok=True)
             lock = open(sibling.state_dir / "reserved.lock", "w")
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 lock.close()
-                number += 1
                 continue
-            # nobody holds this game, so anything still open or waiting in it was left by a killed run
-            sibling.close_game()
+            # nobody holds this game, so one that cannot be reused was left by a killed run or another kind of launch
+            if sibling.waiting_jobs() or sibling.running_jobs() or not sibling.can_reuse(sibling.open_run()):
+                sibling.close_game()
 
             return sibling, lock
 
@@ -1161,7 +1255,7 @@ class Instance:
         try:
             return sibling.run_script(name, script, script_args, own_game=True)
         finally:
-            sibling.close_game()
+            sibling.end_run()
             lock.close()
 
     def suite(self, args):
@@ -1183,7 +1277,7 @@ class Instance:
         try:
             text, status = suite_report(run_suite(commands, run_one))
         finally:
-            sibling.close_game()
+            sibling.end_run()
             lock.close()
         print(text)
 
@@ -1194,6 +1288,12 @@ class Instance:
         print("-- %s %s (pid %d), game log %s" % (self.identity, "opened" if opened else "is already open",
                                                   run["pid"], run["game_log"]))
 
+    def describe_game(self, run):
+        if not run:
+            return "not open"
+
+        return "%s (pid %d)" % ("its window waits for another command" if self.is_waiting(run) else "open", run["pid"])
+
     def queue(self):
         anything = False
         for instance in [self] + self.siblings():
@@ -1202,7 +1302,7 @@ class Instance:
             if not run and not running and not waiting:
                 continue
             anything = True
-            print("-- %s: %s" % (instance.identity, "open (pid %d)" % run["pid"] if run else "not open"))
+            print("-- %s: %s" % (instance.identity, self.describe_game(run)))
             for job_dir in running:
                 job = read_json(job_dir / "job.json") or {}
                 started = (job_dir / "job.json").stat().st_mtime
@@ -1256,7 +1356,7 @@ def help_command(args):
 
 def main():
     try:
-        identity, window, timeout, sound, release, args = parse_tool_options(sys.argv[1:])
+        identity, window, timeout, sound, release, front, args = parse_tool_options(sys.argv[1:])
         if not args:
             print(overview_help())
             return
@@ -1277,7 +1377,7 @@ def main():
         if verb == "translationBuild":
             sys.exit(translation_build(root, identity or translation_capture_identity(default_identity(root)), rest))
         instance = Instance(identity or default_identity(root), default_window(window, args), timeout, root, sound,
-                            release)
+                            release, opens_in_front(front, args))
         verbs = {
             "run": lambda: instance.run(rest),
             "suite": lambda: instance.suite(rest),

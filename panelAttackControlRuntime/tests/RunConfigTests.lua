@@ -9,11 +9,12 @@ end
 
 local function testEveryFieldTheToolWritesIsRead()
   local run = runConfig.decode([[{"identity": "panel-attack-testing-x", "window": "640x360@10,20",
-    "queue": "/tmp/panel-verify/x/queue", "jobs": "/tmp/panel-verify/x/jobs"}]])
+    "queue": "/tmp/panel-verify/x/queue", "jobs": "/tmp/panel-verify/x/jobs", "log": "/tmp/panel-verify/x/game.log"}]])
   assert(run.identity == "panel-attack-testing-x")
   assert(run.window == "640x360@10,20")
   assert(run.queue == "/tmp/panel-verify/x/queue")
   assert(run.jobs == "/tmp/panel-verify/x/jobs")
+  assert(run.log == "/tmp/panel-verify/x/game.log")
 end
 
 -- every game takes scripts, launchers included, so a run without the folders cannot work

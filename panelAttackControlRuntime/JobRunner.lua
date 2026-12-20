@@ -24,6 +24,8 @@ local JobRunner = class(
 ---@field loadScript fun(path: string): script: fun(bot: ScriptBot)|nil, loadError: string|nil
 ---@field setShots fun(dir: string)
 ---@field log fun(path: string, message: string)
+---@field isRunOver fun(): boolean whether the tool has no more scripts for this run
+---@field startOver fun() restarts the game, which then waits for the tool's next run
 ---@field pollFrames integer how often an idle game looks for a script
 
 -- Ends the current job with a result and goes back to waiting
@@ -63,6 +65,8 @@ function JobRunner:update()
       if self.job then
         self.deps.slate:begin()
         self.state = "preparing"
+      elseif self.deps.isRunOver() then
+        self.deps.startOver()
       end
     end
   elseif self.state == "preparing" then

@@ -3,6 +3,8 @@
 local runConfig = require("tools.panelAttackControlRuntime.runConfig")
 local hooks = require("tools.panelAttackControlRuntime.hooks")
 local window = require("tools.panelAttackControlRuntime.window")
+local windowReuse = require("tools.panelAttackControlRuntime.windowReuse")
+local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
 
 local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
 
@@ -11,6 +13,8 @@ if window.isNone(run.window) then
   require("tools.panelAttackControlRuntime.windowless").install(love)
   hooks.silenceAudio(love.audio)
 end
+
+windowReuse.trackThreads(love.thread)
 
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local DebugShot = require("tools.panelAttackControlRuntime.DebugShot")
@@ -82,6 +86,10 @@ local function createJobRunner()
       DebugShot.shotsDirectory = dir
     end,
     log = ScriptRunner.appendLine,
+    isRunOver = function()
+      return not diskFiles.doesFileExist(os.getenv(runConfig.ENVIRONMENT))
+    end,
+    startOver = windowReuse.startOver,
     pollFrames = POLL_FRAMES,
   })
 end
@@ -89,6 +97,7 @@ end
 love.load = hooks.wrapLoad(love.load, parkWindow, function()
   hooks.shareScriptDriving(require, ScriptRunner.isRunning)
   jobRunner = createJobRunner()
+  windowReuse.rememberRenderer(config)
 end)
 love.update = hooks.wrapUpdate(love.update, function()
   if jobRunner then

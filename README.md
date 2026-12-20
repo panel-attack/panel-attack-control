@@ -60,9 +60,15 @@ commands against its own code.
 
 Each branch gets its own save profile (`panel-attack-testing-<branch>`), so runs never touch your own settings,
 replays or saves; `--profile=NAME` picks another. The tool's options, such as `--window=none` and `--profile`, go
-before the command; anything after it is the command's own flags. A command gets a game of its own that closes when
-it ends; with `run --queue` it runs in a shared game that stays open for the next one. `--window=none` runs without
-a window, which is what tests and measurements want.
+before the command; anything after it is the command's own flags. A command gets a game of its own; with `run --queue`
+it runs in a shared game that stays open for the next one. `--window=none` runs without a window, which is what tests
+and measurements want.
+
+Games open behind your windows without taking the keyboard. When a command ends, its window stays open for the next
+one, which starts over in it: the game closes everything it loaded and boots again, so it runs the code and assets on
+disk just as a new game would. A window nothing has used for 10 minutes closes itself, and `close` closes them all.
+`--front` opens a game in front of the other windows and closes it after its command; `launch` and the commands made
+for watching or playing open in front too.
 
 `panelAttackControl list` lists every command and `panelAttackControl help <command>` says what one does and its
 flags. To add a command, put a Lua file under `panelAttackControlRuntime/scripts/` whose first lines are a `---`
