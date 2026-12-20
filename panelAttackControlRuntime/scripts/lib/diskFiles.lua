@@ -1,5 +1,8 @@
 -- Files and folders by their path on disk, through io and the shell rather than LÖVE's filesystem, for what the tool
 -- keeps outside the save directory: results, films, the debugger's puzzle queue, a website checkout's pages
+local json = require("common.lib.dkjson")
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
+
 local diskFiles = {}
 
 -- The whole text of a file, nil when it cannot be opened
@@ -30,6 +33,33 @@ function diskFiles.writeFile(path, text)
   local closed = handle:close()
 
   return written ~= nil and closed ~= nil
+end
+
+-- A copy of a value with every number in it rounded to the digits JSON text keeps
+---@param value any
+---@return any
+local function copyWithJSONPrecision(value)
+  if type(value) == "table" then
+    local copy = {}
+    for key, child in pairs(value) do
+      copy[key] = copyWithJSONPrecision(child)
+    end
+    return copy
+  end
+  -- infinity and NaN can't be rounded, and the encoder writes them as null
+  if type(value) == "number" and math.abs(value) < math.huge then
+    return JsonSafePrecision.toSafePrecision(value)
+  end
+
+  return value
+end
+
+-- Writes a table of plain values as the whole of an indented JSON file, its numbers rounded to the digits JSON keeps
+---@param path string
+---@param value table
+---@return boolean written false when the file cannot be written
+function diskFiles.writeJSON(path, value)
+  return diskFiles.writeFile(path, json.encode(copyWithJSONPrecision(value), {indent = true}))
 end
 
 -- Whether a file or folder can be opened at the path

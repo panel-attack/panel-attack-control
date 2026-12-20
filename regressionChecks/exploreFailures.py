@@ -6,7 +6,7 @@ Every run's results are copied into one folder per run, with summary.txt saying 
 replays each failure. The summary is also printed, for the Claude session that runs the job to report. Exits 0 when
 nothing failed.
 
-    exploreFailures.py --checkout=PATH [--runs=3] [--minutes=10] [--seed=N] [--no-suite] [--update=upstream/alpha]
+    exploreFailures.py --checkout=PATH [--runs=3] [--minutes=10] [--seed=N] [--no-suite] [--update=upstream/beta]
 """
 
 import argparse
