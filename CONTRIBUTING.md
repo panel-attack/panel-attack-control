@@ -67,6 +67,6 @@ Testing, which become the pull request's description. `sh lint/setupHooks.sh` ma
 ## Pull requests
 
 `.github/workflows/checks.yml` runs on every pull request: the Python tests, Lua syntax, the function names,
-`diagnostics --runtime --withoutCpu` and `selfTest --withoutCpu`, against the game's public `alpha`. The CPU folders
+`diagnostics --runtime --withoutCpu` and `selfTest --withoutCpu`, against the game's public `beta`. The CPU folders
 need a checkout with a computer player, so a change to them also runs `diagnostics --runtime` and `selfTest` from one
 and says so in the pull request.

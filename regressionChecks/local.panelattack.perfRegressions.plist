@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- A template: runs regressionChecks/perfRegressions.py at 3:00 each day, after the exploration run is done. HARNESS is this
-     repo and CHECKOUT a game checkout kept for this, since it is moved to upstream/alpha on each run. Copy to
+     repo and CHECKOUT a game checkout kept for this, since it is moved to upstream/beta on each run. Copy to
      ~/Library/LaunchAgents/, replace HARNESS and CHECKOUT with absolute paths and check LOVE and PATH, then:
      launchctl bootstrap gui/$UID ~/Library/LaunchAgents/local.panelattack.perfRegressions.plist
      regressionChecks/README.md has the details. -->
@@ -15,7 +15,7 @@
     <string>HARNESS/regressionChecks/perfRegressions.py</string>
     <string>run</string>
     <string>--checkout=CHECKOUT</string>
-    <string>--update=upstream/alpha</string>
+    <string>--update=upstream/beta</string>
   </array>
   <!-- A job of the default type is scheduled as a background daemon: on a busy machine it ran the game's updates about
        three times slower than a shell did, slow enough to fail its menus. Interactive gives it an app's scheduling. -->
