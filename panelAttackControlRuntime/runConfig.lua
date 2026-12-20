@@ -10,6 +10,8 @@ runConfig.ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
 ---@class ControlRun
 ---@field identity string the love save directory the run writes to
 ---@field window string? WxH or WxH@X,Y
+---@field behind boolean? whether the window opens behind every other one
+---@field log string the file the game's output goes to
 ---@field debug boolean? whether the game runs as a debug build, with DEBUG_ENABLED on
 ---@field queue string the folder the tool queues scripts in
 ---@field jobs string the folder each claimed script's log, shots and result go in
@@ -33,6 +35,7 @@ function runConfig.decode(text)
   requireString(run, "identity")
   requireString(run, "queue")
   requireString(run, "jobs")
+  requireString(run, "log")
 
   return run
 end

@@ -1,59 +1,49 @@
--- Loads the game's configuration under the control run's save identity.
--- LÖVE starts in this runtime folder, with the game checkout as the working directory. Mounting the
--- checkout makes the game's modules and assets available, and mounting this folder over
--- tools/panelAttackControlRuntime gives every checkout this runtime, whether or not it has a copy.
+-- Waits for the tool's next run when the game was started over, then loads the configuration.
+-- A game keeps its window between commands by closing its whole Lua state and starting again in the same process
+-- (windowReuse.lua). Nothing but this file is loaded while it waits, so the next command's game and runtime code all
+-- comes from disk as it is when the command starts.
 io.stdout:setvbuf("line")
 
--- loaded from this folder directly, since LÖVE before 12 cannot mount it where the requires look
-local loveVersion = love.filesystem.load("loveVersion.lua")()
-local versionProblem = loveVersion.findProblem(love.getVersion())
-if versionProblem then
-  io.stderr:write(versionProblem .. "\n")
-  os.exit(1)
+-- how long a window without a command stays open
+local WAIT_SECONDS = 600
+
+-- The tool removes the run file once it has no more scripts for a run, and writes it again for the next one.
+---@param path string
+---@return boolean
+local function isRunFileThere(path)
+  local handle = io.open(path, "r")
+  if handle then
+    handle:close()
+  end
+
+  return handle ~= nil
 end
 
--- LÖVE mounts a folder only once and this one is already the source, so its parent goes in at tools
-local toolFolder = love.filesystem.getSource():match("^(.*)/[^/]+/?$")
-assert(love.filesystem.mountFullPath(toolFolder, "tools", "read", false), "could not mount the runtime from " .. toolFolder)
-
-local runConfig = require("tools.panelAttackControlRuntime.runConfig")
-local hooks = require("tools.panelAttackControlRuntime.hooks")
-local window = require("tools.panelAttackControlRuntime.window")
--- older LÖVE 12 builds, such as the one the checks run on, load this only after conf.lua
-require("love.system")
--- no script can be running this early, so a crash here only has stderr to report to
-love.errorhandler = hooks.wrapUnattendedCrash(nil, function() end)
--- no run ever opens one of the game's links in the player's browser
-hooks.blockLinks(love.system, function(message)
-  io.stderr:write(message .. "\n")
-end)
-
-local repository = love.filesystem.getWorkingDirectory()
-assert(love.filesystem.mountFullPath(repository, "", "read", true), "could not mount the repository at " .. repository)
-hooks.redirectSource(love.filesystem, repository)
-
-local run = runConfig.read(os.getenv(runConfig.ENVIRONMENT))
-hooks.redirectIdentity(love.filesystem, run.identity)
-love.filesystem.setIdentity(run.identity)
-
--- the game's own flag for a developer's build, which the game's code checks from its first require on
-DEBUG_ENABLED = run.debug == true
-
--- loaded by its full path, because this folder's own conf.lua is the one love.filesystem sees first
-assert(loadfile(repository .. "/conf.lua"))()
-
-local gameConf = love.conf
-
--- The game's configuration with the run's identity, and a window opened at the size the tool asked
--- for rather than wherever the testing profile's config last left one
----@diagnostic disable-next-line: duplicate-set-field
-function love.conf(t)
-  gameConf(t)
-  t.identity = run.identity
-  t.window.width, t.window.height, t.window.x, t.window.y = window.resolve(run.window)
-  t.window.fullscreen = false
-  if window.isNone(run.window) then
-    -- LÖVE opens no window for false; set raw, so the language server keeps reading t.window as the table above
-    rawset(t, "window", false)
+-- Tells the tool this game is waiting, and returns once there is a run; ends the process when none comes
+---@param path string the run file
+local function waitForRun(path)
+  require("love.event")
+  require("love.timer")
+  assert(io.open(path .. ".waiting", "w")):close()
+  local deadline = love.timer.getTime() + WAIT_SECONDS
+  while not isRunFileThere(path) do
+    love.event.pump()
+    for name in love.event.poll() do
+      if name == "quit" then
+        os.exit(0)
+      end
+    end
+    if love.timer.getTime() > deadline then
+      os.exit(0)
+    end
+    love.timer.sleep(0.05)
   end
 end
+
+local runFile = os.getenv("PANEL_ATTACK_CONTROL_RUN")
+local isReusingWindow = runFile ~= nil and not isRunFileThere(runFile)
+if isReusingWindow then
+  waitForRun(runFile)
+end
+
+love.filesystem.load("gameConf.lua")(isReusingWindow)

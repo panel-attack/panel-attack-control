@@ -2,6 +2,7 @@
 """Tests for panelAttackControl. Run with: python3 panelAttackControlTests.py"""
 
 import fcntl
+import itertools
 import importlib.machinery
 import importlib.util
 import json
@@ -470,8 +471,8 @@ class GameProcessTests(unittest.TestCase):
     def tearDown(self):
         tool.STATE_ROOT, tool.LOVE_SAVE_ROOT = self.saved
 
-    def open_game(self, release=False):
-        instance = tool.Instance("panel-attack-testing-x", None, None, self.checkout, release=release)
+    def open_game(self, release=False, front=False):
+        instance = tool.Instance("panel-attack-testing-x", None, None, self.checkout, release=release, front=front)
         with mock.patch.object(tool.subprocess, "Popen") as popen, mock.patch.object(tool, "started_at", return_value="now"):
             popen.return_value.pid = 1
             instance.open_game()
@@ -486,6 +487,18 @@ class GameProcessTests(unittest.TestCase):
 
     def test_a_release_game_is_not_a_debug_build(self):
         self.assertFalse(self.control_of(self.open_game(release=True))["debug"])
+
+    def test_a_game_opens_behind_the_other_windows_without_becoming_the_active_app(self):
+        call = self.open_game()
+        self.assertTrue(self.control_of(call)["behind"])
+        self.assertEqual(call.kwargs["env"]["SDL_MAC_BACKGROUND_APP"], "1")
+
+    def test_a_game_in_front_is_left_to_become_the_active_app(self):
+        with mock.patch.dict(tool.os.environ):
+            tool.os.environ.pop("SDL_MAC_BACKGROUND_APP", None)
+            call = self.open_game(front=True)
+        self.assertFalse(self.control_of(call)["behind"])
+        self.assertNotIn("SDL_MAC_BACKGROUND_APP", call.kwargs["env"])
 
     # a command would otherwise run in a game that is the other kind of build than it asked for
     def test_an_open_game_of_the_other_build_is_refused(self):
@@ -525,7 +538,7 @@ class OutsideCheckoutTests(unittest.TestCase):
 
 class ToolOptionTests(unittest.TestCase):
     def test_a_profile_names_the_save_profile(self):
-        identity, _, _, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
+        identity, _, _, _, _, _, rest = tool.parse_tool_options(["--profile=panel-attack-testing-x", "list"])
         self.assertEqual(identity, "panel-attack-testing-x")
         self.assertEqual(rest, ["list"])
 
@@ -537,11 +550,11 @@ class ToolOptionTests(unittest.TestCase):
                 self.assertNotIn(word, text)
 
     def test_there_is_no_timeout_unless_one_is_given(self):
-        _, _, timeout, _, _, _ = tool.parse_tool_options(["run", "test"])
+        _, _, timeout, _, _, _, _ = tool.parse_tool_options(["run", "test"])
         self.assertIsNone(timeout)
 
     def test_a_timeout_is_read_in_seconds(self):
-        _, _, timeout, _, _, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
+        _, _, timeout, _, _, _, rest = tool.parse_tool_options(["--timeout=30", "run", "test"])
         self.assertEqual(timeout, 30)
         self.assertEqual(rest, ["run", "test"])
 
@@ -556,34 +569,34 @@ class ToolOptionTests(unittest.TestCase):
         self.assertIn("--scale", str(caught.exception))
 
     def test_a_scale_sizes_the_window_from_the_canvas(self):
-        _, window, _, _, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
+        _, window, _, _, _, _, _ = tool.parse_tool_options(["--scale=0.5", "list"])
         self.assertEqual(window, "640x360@0,0")
 
     def test_a_game_can_be_opened_with_no_window(self):
-        _, window, _, _, _, _ = tool.parse_tool_options(["--window=none", "list"])
+        _, window, _, _, _, _, _ = tool.parse_tool_options(["--window=none", "list"])
         self.assertEqual(window, "none")
 
     def test_games_are_silent_unless_sound_is_asked_for(self):
-        _, _, _, sound, _, _ = tool.parse_tool_options(["launch"])
+        _, _, _, sound, _, _, _ = tool.parse_tool_options(["launch"])
         self.assertFalse(sound)
 
     def test_games_are_debug_builds_unless_release_is_asked_for(self):
-        _, _, _, _, release, _ = tool.parse_tool_options(["launch"])
+        _, _, _, _, release, _, _ = tool.parse_tool_options(["launch"])
         self.assertFalse(release)
 
     def test_release_runs_a_game_as_a_release_build(self):
-        _, _, _, _, release, rest = tool.parse_tool_options(["--release", "launch"])
+        _, _, _, _, release, _, rest = tool.parse_tool_options(["--release", "launch"])
         self.assertTrue(release)
         self.assertEqual(rest, ["launch"])
 
     def test_sound_keeps_a_game_audible(self):
-        _, _, _, sound, _, rest = tool.parse_tool_options(["--sound", "launch"])
+        _, _, _, sound, _, _, rest = tool.parse_tool_options(["--sound", "launch"])
         self.assertTrue(sound)
         self.assertEqual(rest, ["launch"])
 
 
     def test_a_window_can_fill_the_screen(self):
-        _, window, _, _, _, _ = tool.parse_tool_options(["--window=fit", "list"])
+        _, window, _, _, _, _, _ = tool.parse_tool_options(["--window=fit", "list"])
         self.assertEqual(window, "fit")
 
     def test_the_debugger_fills_the_screen_unless_told_otherwise(self):
@@ -594,6 +607,19 @@ class ToolOptionTests(unittest.TestCase):
 
     def test_other_commands_keep_the_default_window(self):
         self.assertIsNone(tool.default_window(None, ["test"]))
+
+    def test_front_is_read(self):
+        _, _, _, _, _, front, rest = tool.parse_tool_options(["--front", "test"])
+        self.assertTrue(front)
+        self.assertEqual(rest, ["test"])
+
+    def test_a_game_opened_for_a_person_is_in_front(self):
+        self.assertTrue(tool.opens_in_front(False, ["launch"]))
+        self.assertTrue(tool.opens_in_front(False, ["run", "--queue", "cpu/watch", "--cpu=StateBasedCPU"]))
+
+    def test_other_commands_open_behind_unless_front_is_asked_for(self):
+        self.assertFalse(tool.opens_in_front(False, ["run", "test"]))
+        self.assertTrue(tool.opens_in_front(True, ["run", "test"]))
 
 
 class SeedTests(unittest.TestCase):
@@ -825,6 +851,99 @@ class SiblingTests(unittest.TestCase):
         self.assertEqual(sibling.identity, "panel-attack-testing-x-2")
         self.assertEqual(sibling.waiting_jobs(), [])
         lock.close()
+
+
+class WindowReuseTests(unittest.TestCase):
+    def setUp(self):
+        self.saved = tool.STATE_ROOT, tool.LOVE_SAVE_ROOT
+        tool.STATE_ROOT, tool.LOVE_SAVE_ROOT = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.checkout, self.other_checkout = make_checkout(), make_checkout()
+        self.pids = itertools.count(1)
+        self.alive = set()
+        patches = [mock.patch.object(tool.subprocess, "Popen", side_effect=self.start_process),
+                   mock.patch.object(tool, "started_at", side_effect=lambda pid: "now" if pid in self.alive else None),
+                   mock.patch.object(tool.os, "kill", side_effect=lambda pid, _: self.alive.discard(pid)),
+                   mock.patch.object(tool, "START_OVER_SECONDS", 0.2)]
+        self.popen = patches[0].start()
+        for patch in patches[1:]:
+            patch.start()
+        self.addCleanup(mock.patch.stopall)
+
+    def tearDown(self):
+        tool.STATE_ROOT, tool.LOVE_SAVE_ROOT = self.saved
+
+    def start_process(self, *_, **__):
+        pid = next(self.pids)
+        self.alive.add(pid)
+
+        return mock.Mock(pid=pid)
+
+    def instance(self, window=None, **options):
+        return tool.Instance("panel-attack-testing-x", window, None, self.checkout, **options)
+
+    def run_command(self, instance, starts_over=True):
+        """A command's game from start to end, starting over as the real one does. Returns its identity and run."""
+        sibling, lock = instance.reserve_sibling()
+        run, _ = sibling.open_game()
+        if starts_over:
+            (Path(run["dir"]) / "control.json.waiting").touch()
+        sibling.end_run()
+        lock.close()
+
+        return sibling.identity, run
+
+    def test_the_next_command_runs_in_the_same_process(self):
+        _, first = self.run_command(self.instance())
+        _, second = self.run_command(self.instance())
+        self.assertEqual(first["pid"], second["pid"])
+
+    def test_a_reused_game_gets_the_commands_own_options(self):
+        self.run_command(self.instance())
+        sibling, lock = self.instance(window="640x360", release=True).reserve_sibling()
+        sibling.game_log = tool.STATE_ROOT / "second.log"
+        run, _ = sibling.open_game()
+        lock.close()
+        control = json.loads(Path(run["dir"], "control.json").read_text())
+        self.assertEqual((control["window"], control["debug"], control["log"]),
+                         ("640x360", False, str(tool.STATE_ROOT / "second.log")))
+        self.assertFalse(sibling.is_waiting(run))
+
+    def test_a_game_that_does_not_start_over_is_closed(self):
+        self.run_command(self.instance(), starts_over=False)
+        self.assertEqual(self.alive, set())
+
+    def test_a_game_stopped_in_the_middle_of_a_command_is_closed(self):
+        sibling, lock = self.instance().reserve_sibling()
+        sibling.open_game()
+        (sibling.jobs_dir / "1").mkdir()
+        (sibling.jobs_dir / "1" / "job.json").write_text("{}")
+        sibling.end_run()
+        lock.close()
+        self.assertEqual(self.alive, set())
+
+    def test_a_windowless_command_leaves_the_waiting_window_to_the_next_one(self):
+        windowed, first = self.run_command(self.instance())
+        windowless, _ = self.run_command(self.instance(window="none"))
+        self.assertNotEqual(windowed, windowless)
+        self.assertEqual(self.alive, {first["pid"]})
+
+    def test_a_game_in_front_is_closed_after_its_command(self):
+        self.run_command(self.instance(front=True))
+        self.assertEqual(self.alive, set())
+
+    # what a process reads from its environment as it starts cannot be changed from outside
+    def test_a_game_started_with_another_environment_is_replaced(self):
+        _, first = self.run_command(self.instance())
+        with mock.patch.dict(tool.os.environ, {"CLAIMS_TRACE": "1"}):
+            _, second = self.run_command(self.instance())
+        self.assertNotEqual(first["pid"], second["pid"])
+        self.assertEqual(self.alive, {second["pid"]})
+
+    def test_a_game_of_another_checkout_is_replaced(self):
+        _, first = self.run_command(self.instance())
+        self.checkout = self.other_checkout
+        _, second = self.run_command(self.instance())
+        self.assertNotEqual(first["pid"], second["pid"])
 
 
 if __name__ == "__main__":
