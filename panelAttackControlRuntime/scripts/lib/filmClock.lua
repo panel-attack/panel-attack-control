@@ -7,6 +7,7 @@ local FRAME_SECONDS = 1 / 60
 return function()
   local realGetTime = love.timer.getTime
   local gameUpdate = GAME.update
+  local inputUpdate = GAME.input.update
   local filmTime = realGetTime()
   love.timer.getTime = function()
     return filmTime
@@ -15,8 +16,13 @@ return function()
     filmTime = filmTime + FRAME_SECONDS
     return gameUpdate(self, FRAME_SECONDS)
   end
+  -- a key held for a few frames would press again after a slow shot otherwise
+  GAME.input.update = function(self)
+    return inputUpdate(self, FRAME_SECONDS)
+  end
   return function()
     love.timer.getTime = realGetTime
+    GAME.input.update = inputUpdate
     GAME.update = nil
   end
 end
