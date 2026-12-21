@@ -1,7 +1,8 @@
 # Regression checks
 
 Two checks meant to run unattended, from a scheduler, each against a game checkout kept only for them: both can move
-the checkout to the latest of a branch first (`--update`), and they refuse a checkout with changes.
+the checkout to the latest of a branch first (`--update`), and they refuse a checkout with changes. Both watch the game's
+development branch, `main`, so a problem is found before a release has it.
 
 ## perfRegressions.py: update time and memory
 
@@ -29,5 +30,5 @@ for ERROR and WARN lines. Each run gets a folder under `~/Library/Logs/PanelAtta
 nothing failed, so any scheduler can run it:
 
 ```bash
-python3 regressionChecks/exploreFailures.py --checkout=/path/to/panel-game --update=upstream/beta
+python3 regressionChecks/exploreFailures.py --checkout=/path/to/panel-game --update=upstream/main
 ```

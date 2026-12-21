@@ -1,7 +1,7 @@
 # Contributing
 
 The runtime is Lua that runs inside the game, so it follows the game's rules: [panel-game's
-CONTRIBUTING.md](https://github.com/panel-attack/panel-game/blob/beta/CONTRIBUTING.md) for design, annotations and
+CONTRIBUTING.md](https://github.com/panel-attack/panel-game/blob/main/CONTRIBUTING.md) for design, annotations and
 formatting. The ones reviews most often catch are below, with what checks each.
 
 ## Lua
@@ -67,6 +67,6 @@ Testing, which become the pull request's description. `sh lint/setupHooks.sh` ma
 ## Pull requests
 
 `.github/workflows/checks.yml` runs on every pull request: the Python tests, Lua syntax, the function names,
-`diagnostics --runtime --withoutCpu` and `selfTest --withoutCpu`, against the game's public `beta`. The CPU folders
+`diagnostics --runtime --withoutCpu` and `selfTest --withoutCpu`, against the game's `main`. The CPU folders
 need a checkout with a computer player, so a change to them also runs `diagnostics --runtime` and `selfTest` from one
 and says so in the pull request.

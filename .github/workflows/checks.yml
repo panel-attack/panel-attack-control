@@ -2,7 +2,7 @@ name: Checks
 
 # Every pull request and every push to main runs the same checks the game's pull requests pass, on the runtime as the
 # game mounts it: lua-language-server with the game's own .luarc.json, the function name rules, and the runtime's tests.
-# They run against the game's public beta, which has no computer player, so the CPU folders (panelAttackControlRuntime's
+# They run against the game's main branch, which has no computer player, so the CPU folders (panelAttackControlRuntime's
 # cpu/ and scripts/cpu/) are left out of the diagnostics and the tests; check those from a checkout with a CPU:
 #   panelAttackControl diagnostics --runtime
 #   panelAttackControl --window=none selfTest
@@ -16,7 +16,7 @@ permissions:
 
 env:
   GAME_REPOSITORY: panel-attack/panel-game
-  GAME_BRANCH: beta
+  GAME_BRANCH: main
   # the lua-language-server the diagnostics run with; the game's own check uses the latest release
   LUA_LANGUAGE_SERVER_VERSION: 3.15.0
 
