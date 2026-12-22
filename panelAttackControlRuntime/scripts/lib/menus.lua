@@ -1,4 +1,5 @@
 -- Shares menu navigation, character select and match flows between verification scripts.
+local GameModes = require("common.data.GameModes")
 local fileUtils = require("client.src.FileUtils")
 local Localization = require("client.src.localization")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
@@ -628,6 +629,19 @@ function menus.adjustSelection(bot, key, times, keys)
     bot:tap(key, 8)
   end
   bot:tap(keys.swap, 10)
+end
+
+-- Switches a classic setup to modern with the style toggle, so the level selection shows
+---@param bot ScriptBot
+function menus.chooseModernStyle(bot)
+  if bot:getState().style ~= GameModes.Styles.CLASSIC then
+    return
+  end
+  menus.moveCursorTo(bot, "styleSelection", "left")
+  bot:tap(menus.PLAYER_KEYS[1].swap, 10)
+  if bot:getState().style ~= GameModes.Styles.MODERN then
+    bot:fail("the style toggle did not switch to modern: " .. bot:summarizeState())
+  end
 end
 
 -- Readies the player up from wherever the cursor is and waits for the match scene

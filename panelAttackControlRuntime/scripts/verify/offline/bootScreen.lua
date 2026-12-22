@@ -3,6 +3,7 @@
 --- boot passes before a command can shoot it.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local BootScene = require("client.src.scenes.BootScene")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 return function(bot)
   menus.waitForMainMenu(bot)
@@ -15,5 +16,7 @@ return function(bot)
   bot:waitForScene("BootScene", 120)
   bot:wait(30)
   bot:takeShot("boot")
+  -- the boot scene never finishes here, so its larger font would stay set for the suite's next command
+  love.graphics.setFont(GraphicsUtil.getGlobalFont())
   bot:quit()
 end

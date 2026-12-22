@@ -1,6 +1,6 @@
 --- Play Endless from its menu to game over
---- Raises the level, pauses and resumes, raises the stack until it tops out, checks the result and the
---- saved replay, then leaves to the main menu.
+--- Switches to the modern style if classic is saved, raises the level, pauses and resumes, raises the stack
+--- until it tops out, checks the result and the saved replay, then leaves to the main menu.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
@@ -8,6 +8,7 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
   menus.claimDevices(bot, {"z"})
 
+  menus.chooseModernStyle(bot)
   local levelBefore = bot:getState().level
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, "right", 2)
