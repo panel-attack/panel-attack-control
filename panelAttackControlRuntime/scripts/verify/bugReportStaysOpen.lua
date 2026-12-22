@@ -1,7 +1,7 @@
---- Check that a bug report stays open while the online room under it closes, and comes back after a match that starts over it
+--- Check that a bug report stays open while the online room under it closes and while a match starts and ends under it
 --- Runs as one of two games in the same lobby. The guest first leaves character select while the host is typing a report, which
 --- the host then finishes and sends. In a second room the guest readies up while the host, who is ready, is typing one: the match
---- covers the report, and the guest leaving the match shows it again.
+--- runs under the report, and the host goes on typing until after the guest leaves it.
 --- @required role  host or guest
 --- @required name  the name to log in with, different for the two games
 --- @required server  the address of a server that stores bug reports; the host sends it one
@@ -108,20 +108,24 @@ local function playAsHost(bot, driver)
   OnlineRoom.pressReady(bot, driver)
   report = startWritingReport(bot)
   checks.expect(bot, bot:waitForState(function()
-    return OnlineRoom.isInOnlineMatch(bot)
-  end, PARTNER_FRAMES), "the match started over the report")
-  checks.expect(bot, not report.descriptionField.isEditing, "the match ended the typing")
+    local match = gameState.getTopGameScene().match
+    return match ~= nil and match.engine.clock > 0
+  end, PARTNER_FRAMES), "the match started under the report")
   bot:waitSeconds(3)
-  bot:takeShot("4-match-over-the-report")
+  bot:takeShot("4-match-under-the-report")
   bot:log("in the match: " .. listScenes())
+  checks.expect(bot, gameState.getTopScene() == report, "the report is shown over the match")
+  checks.expect(bot, report.descriptionField.isEditing, "the host is still typing during the match")
+  checks.expect(bot, not gameState.getTopGameScene().match.isPaused, "the match goes on")
   checks.expect(bot, bot:waitForState(function()
     return GAME.battleRoom == nil
   end, PARTNER_FRAMES), "the guest left the match")
   bot:wait(30)
-  bot:takeShot("5-report-back-after-the-match")
+  bot:enterText(SECOND_HALF)
+  bot:takeShot("5-report-after-the-match")
   bot:log("after the match: " .. listScenes())
-  checks.expect(bot, gameState.getTopScene() == report, "the report is shown again")
-  checks.expect(bot, report.descriptionField.value == FIRST_HALF, "the text is kept")
+  checks.expect(bot, report.descriptionField.value == FIRST_HALF .. SECOND_HALF, "the whole text is kept")
+  bot:tap("return", 20)
   bot:tapBack(30)
   checks.expect(bot, bot:getSceneName() == "LobbyScene", "back from the report shows the lobby")
 end
