@@ -85,7 +85,8 @@ local SOLUTION_SWAPS = {{3, 1}, {3, 2}, {2, 3}, {1, 4}, {3, 3}}
 -- its own; an older checkout marks such a row with the level it opens
 local MAIN_MENU_ROWS_OPENING_MENUS = {
   menu_single_player = true, menu_multiplayer = true, menu_settings = true, op_general = true, op_graphics = true, op_audio = true,
-  op_language = true, menu_profile = true, menu_mods = true, op_about = true, menu_developer = true,
+  op_language = true, menu_profile = true, menu_mods = true, op_about = true,
+  op_help = true, menu_developer = true,
 }
 -- the scenes whose rows that open a scene all open a menu of the scene's own: Challenge's difficulties and the warning before a
 -- new game, and a lobby player's challenges

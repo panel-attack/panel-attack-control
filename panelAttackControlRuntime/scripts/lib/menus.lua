@@ -55,6 +55,12 @@ local NEW_LOCAL_MODE_PATHS = {
   rp_browser_info_time_trial = {"menu_multiplayer", "menu_time_attack"},
 }
 
+-- Returns the Settings row of the guides and the system info: Help where a bug can be reported from it, About on older checkouts
+---@return string
+function menus.getHelpRow()
+  return Localization.data[config.language_code].op_help and "op_help" or "op_about"
+end
+
 -- Returns whether the main menu is nested menus rather than the old flat menu: a page for each menu, on a scene of its own or on a
 -- menu screen holding the menus on older checkouts
 ---@return boolean
@@ -202,13 +208,15 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
   end
 end
 
--- Opens what a page of the old options menu became: the Developer or About page under Settings, or the user id scene from
+-- Opens what a page of the old options menu became: the Developer or Help page under Settings, or the user id scene from
 -- Settings > Profile. The old flat main menu still opens the options menu on the page.
 ---@param bot ScriptBot
 ---@param entry string the base page's entry for the page: op_debug, op_about or Modify User ID
 function menus.openOptionsPage(bot, entry)
   local page = menus.isMainMenuNested() and OPTIONS_PAGES[entry]
-  if page and page.settingsPage then
+  if page and entry == "op_about" then
+    menus.openSettingsPage(bot, menus.getHelpRow())
+  elseif page and page.settingsPage then
     menus.openSettingsPage(bot, page.settingsPage)
   elseif page then
     menus.goBackToHome(bot)
@@ -242,7 +250,7 @@ function menus.getShownMenuTitle(scene)
 end
 
 -- Opens a row of Settings on the nested main menu from Home and checks the player is on its page of rows after, as General,
--- Graphics, Audio, Language, Profile, Mods, About and Developer all are
+-- Graphics, Audio, Language, Profile, Mods, Help and Developer all are
 ---@param bot ScriptBot
 ---@param title string the Settings row's title key, such as op_general or menu_controls
 function menus.openSettingsPage(bot, title)
