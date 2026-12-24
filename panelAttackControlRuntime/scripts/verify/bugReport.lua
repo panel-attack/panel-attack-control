@@ -10,7 +10,7 @@ local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState
 local serverModules = require("tools.panelAttackControlRuntime.scripts.lib.serverModules")
 
 local REPORT_DIRECTORY = "bugReportCheck"
-local HOLD_SECONDS = 3.2
+local HOLD_SECONDS = 1.2
 local UPLOAD_FRAMES = 60 * 15
 local DESCRIPTION = "Garbage fell twice after my second chain, and the board jumped down a row while I was still swapping. " ..
                     "It happened again in the next match, right after a combo of six."
@@ -187,9 +187,12 @@ local function reportFromMatch(bot)
   bot:wait(120)
 
   bot:sendKeyDown("up")
-  bot:hold(menus.PLAYER_KEYS[1].start, HOLD_SECONDS)
-  bot:sendKeyUp("up")
+  bot:sendKeyDown(menus.PLAYER_KEYS[1].start)
+  bot:wait(36)
+  bot:takeShot("6b-hold-in-match")
   waitForReport(bot)
+  bot:sendKeyUp(menus.PLAYER_KEYS[1].start)
+  bot:sendKeyUp("up")
   bot:takeShot("7-describe-from-match")
   openRow(bot, "bug_report_review")
   bot:waitForScene("BugReportReviewScene", 120)

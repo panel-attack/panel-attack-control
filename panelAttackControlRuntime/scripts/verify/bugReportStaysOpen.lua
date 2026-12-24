@@ -15,7 +15,7 @@ local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineL
 local checks = require("tools.panelAttackControlRuntime.scripts.lib.checks")
 
 local PARTNER_FRAMES = 60 * 60
-local HOLD_SECONDS = 3.2
+local HOLD_SECONDS = 1.2
 -- long enough for the host to open a report and start typing, readying up first in the second room
 local WRITING_SECONDS = 12
 local MATCH_SECONDS = 6

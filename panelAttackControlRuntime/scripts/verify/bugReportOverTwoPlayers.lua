@@ -7,7 +7,7 @@ local selectCursors = require("tools.panelAttackControlRuntime.scripts.lib.selec
 local checks = require("tools.panelAttackControlRuntime.scripts.lib.checks")
 
 local KEYS = menus.PLAYER_KEYS
-local HOLD_SECONDS = 3.5
+local HOLD_SECONDS = 1.5
 -- for the slow frame of a screenshot to pass, which would make a key pressed in it repeat
 local FRAMES_AFTER_SHOT = 10
 -- letters player 2's keyboard binds, among them its directions
