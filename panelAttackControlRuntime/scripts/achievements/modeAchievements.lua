@@ -104,7 +104,7 @@ local function checkTraining(bot)
   end
   bot:takeShot("training-" .. preset.id)
   menus.raiseToTopOut(bot, {"c"})
-  bot:log("time alive " .. tostring(seat.player.stack.engine.stopWatch) .. " frames")
+  bot:log("time alive " .. tostring(seat.match.stacks[1].engine.stopWatch) .. " frames")
   menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
   local unlocked = achievements.logUnlocks(bot, "after the game over")
   for _, id in ipairs(preset.lockedRows) do

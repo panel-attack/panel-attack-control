@@ -37,9 +37,10 @@ end
 ---@return table? stack
 function gameState.getLocalEngineStack()
   local match = gameState.getCurrentMatch()
-  for _, player in ipairs(match and match.players or {}) do
-    if player.isLocal and player.human and player.stack then
-      return player.stack.engine
+  local stacks = match and match.stacks or {}
+  for i, player in ipairs(match and match.players or {}) do
+    if player.isLocal and player.human and stacks[i] then
+      return stacks[i].engine
     end
   end
 
