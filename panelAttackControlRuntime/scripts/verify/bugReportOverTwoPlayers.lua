@@ -19,6 +19,18 @@ local function describePosition(cursor)
   return cursor.selectedGridPos.x .. "," .. cursor.selectedGridPos.y
 end
 
+-- Returns the player's cursor on character select, failing without one
+---@param bot ScriptBot
+---@param playerNumber integer
+---@return table
+local function getCursor(bot, playerNumber)
+  local cursor = selectCursors.findCursor(playerNumber)
+  if not cursor then
+    bot:fail("character select has no cursor for player " .. playerNumber)
+  end
+  return cursor --[[@as table]]
+end
+
 ---@param report table
 ---@return integer
 local function getSelectedIndex(report)
@@ -30,20 +42,21 @@ return function(bot)
   menus.openLocalMode(bot, "vs")
   bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})
-  local first, second = selectCursors.findCursor(1), selectCursors.findCursor(2)
+  local first, second = getCursor(bot, 1), getCursor(bot, 2)
 
   bot:sendKeyDown("up")
   bot:hold(KEYS[1].start, HOLD_SECONDS)
   bot:sendKeyUp("up")
   bot:wait(20)
   checks.expect(bot, GAME.overlayStack:isOpen(), "player 1's hold opened the report")
-  local report = GAME.overlayStack:getActiveScene()
+  local report = gameState.getTopScene()
   checks.expect(bot, report.descriptionField.isEditing, "the report started typing")
   bot:tap("escape", 20)
   local firstAt, secondAt, selected = describePosition(first), describePosition(second), getSelectedIndex(report)
 
   bot:tap(KEYS[2].down, 10)
-  checks.expect(bot, getSelectedIndex(report) == selected + 1, "player 2's key moved the report's selection to " .. getSelectedIndex(report))
+  checks.expect(bot, getSelectedIndex(report) == selected + 1,
+                "player 2's key moved the report's selection to " .. getSelectedIndex(report))
   bot:tap(KEYS[2].up, 10)
   checks.expect(bot, getSelectedIndex(report) == selected, "and back to " .. getSelectedIndex(report))
   checks.expect(bot, describePosition(second) == secondAt, "player 2's cursor stayed")
@@ -51,7 +64,8 @@ return function(bot)
   bot:wait(FRAMES_AFTER_SHOT)
 
   bot:tap("down", 10)
-  checks.expect(bot, getSelectedIndex(report) == selected + 1, "player 1's key moved the report's selection to " .. getSelectedIndex(report))
+  checks.expect(bot, getSelectedIndex(report) == selected + 1,
+                "player 1's key moved the report's selection to " .. getSelectedIndex(report))
   checks.expect(bot, describePosition(first) == firstAt and describePosition(second) == secondAt, "no cursor moved with it")
   bot:tap("up", 10)
   checks.expect(bot, getSelectedIndex(report) == selected, "and back to " .. getSelectedIndex(report))

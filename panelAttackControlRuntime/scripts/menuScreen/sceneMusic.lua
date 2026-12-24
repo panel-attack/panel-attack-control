@@ -73,7 +73,7 @@ local function recordMusic(bot)
   end
   local lastLine
   bot:watch(function()
-    local line = describeScene(gameState.getTopScene()) .. ": " .. describeTrackState()
+    local line = describeScene(gameState.findTopScene()) .. ": " .. describeTrackState()
     if line ~= lastLine or #events > 0 then
       bot:log("obs " .. line .. (#events > 0 and (" (" .. table.concat(events, ", ") .. ")") or ""))
       lastLine = line

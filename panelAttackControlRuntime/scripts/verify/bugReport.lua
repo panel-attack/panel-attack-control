@@ -83,8 +83,12 @@ end
 ---@param bot ScriptBot
 local function waitForReport(bot)
   bot:waitForScene("BugReportScene", 120)
-  local width, height = bot:getArg("canvas", "1280x720"):match("^(%d+)x(%d+)$")
-  GAME:setCanvasSize(tonumber(width), tonumber(height))
+  local canvas = bot:getArg("canvas") or "1280x720"
+  local width, height = canvas:match("^(%d+)x(%d+)$")
+  if not width then
+    bot:fail("--canvas=" .. canvas .. " is not a size such as 720x1280")
+  end
+  GAME:setCanvasSize(math.floor(width), math.floor(height))
 end
 
 -- Checks that the report takes typing without a press, once the keys that opened it are let go

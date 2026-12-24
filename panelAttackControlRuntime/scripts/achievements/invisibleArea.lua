@@ -50,7 +50,7 @@ local function getPlayerStack(bot)
   if not match then
     bot:fail("no match is running: " .. bot:summarizeState())
   end
-  return match.stacks[1]
+  return match.stacks[1] --[[@as PlayerStack]]
 end
 
 return function(bot)

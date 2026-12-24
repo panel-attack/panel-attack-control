@@ -7,22 +7,34 @@
 ---@class GameState
 local gameState = {}
 
+---The scene on top of the game's own navigation stack, whatever is open over it.
+---@return table? scene # nil while the game starts, before it has a scene
+function gameState.findTopGameScene()
+  local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes
+
+  return scenes and scenes[#scenes]
+end
+
 ---The scene the player's presses go to: the one open over the game, such as a bug report, or else the game's own.
----@return table? scene
-function gameState.getTopScene()
+---@return table? scene # nil while the game starts, before it has a scene
+function gameState.findTopScene()
   local overlayStack = GAME and GAME.overlayStack
   if overlayStack and overlayStack:isOpen() then
     return overlayStack.scenes[#overlayStack.scenes]
   end
-  return gameState.getTopGameScene()
+  return gameState.findTopGameScene()
 end
 
----The scene on top of the game's own navigation stack, whatever is open over it.
----@return table? scene
-function gameState.getTopGameScene()
-  local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes
+---The scene findTopScene finds, for a script that runs once the game has started.
+---@return table scene
+function gameState.getTopScene()
+  return assert(gameState.findTopScene(), "the game has no scene yet")
+end
 
-  return scenes and scenes[#scenes]
+---The scene findTopGameScene finds, for a script that runs once the game has started.
+---@return table scene
+function gameState.getTopGameScene()
+  return assert(gameState.findTopGameScene(), "the game has no scene yet")
 end
 
 ---The scene whose menu the scene is, such as the main menu for a page of Settings, or the scene itself when it is no
@@ -33,10 +45,10 @@ function gameState.getOwningScene(scene)
   return scene.getOwner and scene:getOwner() or scene
 end
 
----The match the scene on top is showing, as the client holds it.
+---The match the game's scene on top is showing, as the client holds it, whatever is open over it.
 ---@return table? match
 function gameState.getCurrentMatch()
-  local scene = gameState.getTopScene()
+  local scene = gameState.findTopGameScene()
 
   return scene and scene.match
 end

@@ -52,7 +52,7 @@ local SCENE_BUDGET_FRAMES = 90 * FRAMES_PER_SECOND
 ---@return table[]? entries
 ---@return table? menu
 local function getMenuEntries()
-  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
+  local menu = ScriptRunner.getActiveMenu(gameState.findTopScene())
   if not menu or not menu.selectedIndex then
     return nil, menu
   end
@@ -104,7 +104,7 @@ end
 -- or column, so a move along that axis with nothing selectable in the area never ends
 ---@return table<string, boolean>
 local function getHangingDirectionKeys()
-  local scene = gameState.getTopScene()
+  local scene = gameState.findTopScene()
   local hanging = {}
   for _, cursor in ipairs(scene and scene.ui and scene.ui.cursors or {}) do
     local position, area = cursor.selectedGridPos, cursor.activeArea
@@ -140,7 +140,7 @@ end
 -- configuration's row of configurations, its key rows and its row of buttons
 ---@return string?
 local function getFocusedPartSelection()
-  local scene = gameState.getTopScene()
+  local scene = gameState.findTopScene()
   if not (scene and scene.getPart and scene.focusedPart) then
     return nil
   end
@@ -155,7 +155,7 @@ end
 -- configuration is finished, cleared or reset
 ---@return boolean
 local function isInputConfigurationPartlyBound()
-  local scene = gameState.getTopScene()
+  local scene = gameState.findTopScene()
   local configuration = scene and scene.configIndex and GAME.input.inputConfigurations[scene.configIndex]
 
   return configuration ~= nil and not configuration:isEmpty() and not configuration:isFullyConfigured()
@@ -357,7 +357,7 @@ return function(bot)
     local direction = target < menu.selectedIndex and "up" or "down"
     local turned = false
     for _ = 1, #entries do
-      if menu.selectedIndex == target or ScriptRunner.getActiveMenu(gameState.getTopScene()) ~= menu then
+      if menu.selectedIndex == target or ScriptRunner.getActiveMenu(gameState.findTopScene()) ~= menu then
         break
       end
       local before = menu.selectedIndex
@@ -367,7 +367,7 @@ return function(bot)
         direction, turned = direction == "up" and "down" or "up", true
       end
     end
-    return ScriptRunner.getActiveMenu(gameState.getTopScene()) == menu and not isAvoided(bot:getSelectedEntryLabel())
+    return ScriptRunner.getActiveMenu(gameState.findTopScene()) == menu and not isAvoided(bot:getSelectedEntryLabel())
   end
 
   local function useMenu(entries, menu, target)

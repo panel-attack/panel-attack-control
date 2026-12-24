@@ -66,7 +66,7 @@ end
 -- menu screen holding the menus on older checkouts
 ---@return boolean
 function menus.isMainMenuNested()
-  local top = gameState.getTopScene()
+  local top = gameState.findTopScene()
   return top ~= nil and (top.menuScreen ~= nil or top.page ~= nil)
 end
 
@@ -127,9 +127,16 @@ end
 
 -- Returns what holds the rows a scene shows, its menu, shownRows and card: the scene's menu rows, or on an older checkout its page
 ---@param scene table
----@return table?
-function menus.getRowsHolder(scene)
+---@return table? # nil for a scene that shows no rows
+function menus.findRowsHolder(scene)
   return scene.menuRows or menus.getShownPage(scene)
+end
+
+-- Returns what findRowsHolder finds, for a scene known to be a menu
+---@param scene table
+---@return table
+function menus.getRowsHolder(scene)
+  return assert(menus.findRowsHolder(scene), "the scene shows no rows")
 end
 
 -- Returns the menu of rows a scene takes input in: its own rows, or its page's where the page holds them, the modes on the card
@@ -146,7 +153,7 @@ function menus.getShownRows(scene)
   if list then
     return menus.isPaneEntered(list) and list.paneMenu or list.menu
   end
-  local rows = menus.getRowsHolder(scene)
+  local rows = menus.findRowsHolder(scene)
   return rows and rows.menu
 end
 
@@ -246,8 +253,7 @@ function menus.getActiveLevel(menuScreen)
 end
 
 -- The title key of the menu the player is in on the scene, such as op_audio: the menu scene's, or on an older checkout the shown
--- page's or the
--- active level's of the menu screen holding the menus
+-- page's or the active level's of the menu screen holding the menus
 ---@param scene table? the scene on top if not given
 ---@return string?
 function menus.getShownMenuTitle(scene)

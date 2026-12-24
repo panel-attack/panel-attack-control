@@ -99,8 +99,10 @@ local function getShownTabs(scene)
   if scene.menuScreen then
     return scene.menuScreen:getCurrentLevel().tabs
   end
-  if scene.menuRows then
-    return scene.menuRows.tabs and scene.menuRows.tabs.buttonGroup.buttons
+  local menuRows = scene.menuRows
+  if menuRows then
+    local tabs = menuRows.tabs
+    return tabs and tabs.buttonGroup.buttons
   end
   return scene.page.options.tabs
 end
@@ -109,7 +111,8 @@ end
 ---@param scene Scene
 ---@param index integer
 local function pickTab(scene, index)
-  local tabs = scene.menuRows and scene.menuRows.tabs or menus.getShownPage(scene).tabsRow
+  local menuRows = scene.menuRows
+  local tabs = menuRows and menuRows.tabs or menus.getShownPage(scene).tabsRow
   tabs.buttonGroup:choose(index)
 end
 
@@ -361,7 +364,7 @@ function walkScene(capture, scene, depth)
   shootIfNew(capture)
   claimDevicesIfAsked(capture, scene)
   shootIfNew(capture)
-  local rowsHolder = menus.getRowsHolder(scene)
+  local rowsHolder = menus.findRowsHolder(scene)
   if rowsHolder and rowsHolder.menu then
     walkMenu(capture, scene, depth)
   end

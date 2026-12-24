@@ -46,7 +46,7 @@ end
 -- the scene on top once it has built the named field, since a pushed scene sits on the stack before it loads
 local function waitForSceneWithField(bot, field)
   bot:waitForState(function()
-    local scene = gameState.getTopScene()
+    local scene = gameState.findTopScene()
     return scene ~= nil and scene[field] ~= nil
   end, menus.SCENE_FRAMES)
   local scene = gameState.getTopScene()

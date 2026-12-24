@@ -37,10 +37,12 @@ end
 ---@param review BugReportReviewScene
 local function sendToTestedServer(bot, review)
   local send = review.send
+  local serverAddress = assert(bot:getArg("server"), "--server is required")
+  local port = math.floor(tonumber(bot:getArg("port")) or 49569)
   review.send = function(scene)
     send(scene)
-    scene.upload.serverAddress = bot:getArg("server")
-    scene.upload.port = tonumber(bot:getArg("port", "49569"))
+    local upload = assert(scene.upload, "sending the report started no upload")
+    upload.serverAddress, upload.port = serverAddress, port
   end
 end
 

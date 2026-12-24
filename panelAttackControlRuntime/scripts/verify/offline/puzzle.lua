@@ -32,7 +32,7 @@ end
 -- Whether the set's menu has a row opening an Options menu of its own, holding the level and random colors
 ---@return boolean
 local function hasOptionsRow()
-  local rows = menus.getRowsHolder(GAME.navigationStack:getActiveScene())
+  local rows = menus.findRowsHolder(GAME.navigationStack:getActiveScene())
   for _, row in ipairs(rows and rows.shownRows or {}) do
     if row.title == loc("mm_options") then
       return true
