@@ -84,7 +84,22 @@ local function waitForReport(bot)
   bot:waitForScene("BugReportScene", 120)
   local width, height = bot:getArg("canvas", "1280x720"):match("^(%d+)x(%d+)$")
   GAME:setCanvasSize(tonumber(width), tonumber(height))
+end
+
+-- Checks that the report takes typing without a press, once the keys that opened it are let go
+---@param bot ScriptBot
+local function checkTypingStarted(bot)
   bot:wait(20)
+  check(bot, gameState.getTopScene().descriptionField.isEditing, "the opened report didn't start typing")
+end
+
+-- Ends typing nothing into the report with return and opens its review
+---@param bot ScriptBot
+local function openReviewWithoutDescription(bot)
+  checkTypingStarted(bot)
+  bot:tap("return", 20)
+  openRow(bot, "bug_report_review")
+  bot:waitForScene("BugReportReviewScene", 120)
 end
 
 -- Gives the canvas the game's size again and goes back from the report
@@ -129,8 +144,6 @@ end
 local function describe(bot, shotName)
   local scene = gameState.getTopScene()
   local emptyWidth = scene.descriptionField.layoutRect.width
-  openRow(bot, "bug_report_describe")
-  check(bot, scene.descriptionField.isEditing, "selecting the description didn't start typing")
   bot:enterText(DESCRIPTION)
   bot:wait(10)
   bot:takeShot(shotName)
@@ -147,6 +160,7 @@ local function reportFromHelp(bot)
   bot:takeShot("1-help")
   openRow(bot, "op_report_bug")
   waitForReport(bot)
+  checkTypingStarted(bot)
   bot:takeShot("2-describe-empty")
   describe(bot, "3-describe-typing")
   openRow(bot, "bug_report_review")
@@ -193,9 +207,9 @@ local function reportFromMatch(bot)
   waitForReport(bot)
   bot:sendKeyUp(menus.PLAYER_KEYS[1].start)
   bot:sendKeyUp("up")
+  checkTypingStarted(bot)
   bot:takeShot("7-describe-from-match")
-  openRow(bot, "bug_report_review")
-  bot:waitForScene("BugReportReviewScene", 120)
+  openReviewWithoutDescription(bot)
   bot:wait(20)
   bot:takeShot("8-review-from-match")
   local scene = gameState.getTopScene()
@@ -237,8 +251,7 @@ return function(bot)
   bot:hold(menus.PLAYER_KEYS[1].start, HOLD_SECONDS)
   bot:sendKeyUp("up")
   waitForReport(bot)
-  openRow(bot, "bug_report_review")
-  bot:waitForScene("BugReportReviewScene", 120)
+  openReviewWithoutDescription(bot)
   sendReport(bot, "bug_report_no_connection", "12-server-down")
 
   consts.SERVER_LOCATION = serverLocation
