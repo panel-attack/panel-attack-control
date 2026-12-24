@@ -1,10 +1,11 @@
 --- Play every offline mode and fail if a battle room or a scene outlives it
 --- Runs each verify/offline script in turn in this one game, then collects garbage and walks everything the
---- game still holds. Every battle room still reachable, and every scene not on the navigation stack, is a leak
---- and is logged with the path that holds it.
+--- game still holds. Every battle room and match still reachable, and every scene not on the navigation stack, is
+--- a leak and is logged with the path that holds it. The memory held after each script is logged too, so memory that
+--- grows round over round shows as a leak of anything else.
 --- @arg only  Run only the offline scripts whose name contains this text
-local LeakCheck = require("tools.panelAttackControlRuntime.LeakCheck")
-local Scene = require("client.src.scenes.Scene")
+--- @arg rounds  How many times to run the scripts, 1 if left out
+local leaks = require("tools.panelAttackControlRuntime.scripts.lib.leaks")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- the offline scripts that open a mode or a menu; fullscreen only toggles the window
@@ -37,36 +38,22 @@ local function runScript(bot, name)
   return false
 end
 
--- The battle rooms and stray scenes the game still holds, logged with how it holds each
----@param bot ScriptBot
----@param name string
----@return integer count
-local function reportLeaks(bot, name)
-  local ignore = {}
-  for _, scene in ipairs(GAME.navigationStack.scenes) do
-    ignore[scene] = true
-  end
-  local findings = LeakCheck.find({BattleRoom = BattleRoom, Scene = Scene}, ignore)
-  for _, finding in ipairs(findings) do
-    bot:log(name .. " leaks a " .. finding.class .. " (" .. tostring(finding.object.name or "") .. ") through "
-            .. finding.path)
-  end
-  return #findings
-end
-
 return function(bot)
   local only = bot:getArg("only")
   local failures = {}
-  for _, name in ipairs(SCRIPTS) do
-    if not only or name:find(only, 1, true) then
-      menus.waitForMainMenu(bot)
-      local passed = runScript(bot, name)
-      menus.waitForMainMenu(bot)
-      bot:wait(SETTLE_FRAMES)
-      local leaks = reportLeaks(bot, name)
-      bot:log(name .. ": " .. (passed and "played" or "did not finish") .. ", " .. leaks .. " leaked")
-      if not passed or leaks > 0 then
-        failures[#failures + 1] = name
+  for round = 1, tonumber(bot:getArg("rounds", "1")) do
+    for _, name in ipairs(SCRIPTS) do
+      if not only or name:find(only, 1, true) then
+        menus.waitForMainMenu(bot)
+        local passed = runScript(bot, name)
+        menus.waitForMainMenu(bot)
+        bot:wait(SETTLE_FRAMES)
+        local leakCount = leaks.report(bot, name)
+        bot:log("round " .. round .. " " .. name .. ": " .. (passed and "played" or "did not finish") .. ", " .. leakCount
+                .. " leaked, holding " .. leaks.describeHeldMemory())
+        if not passed or leakCount > 0 then
+          failures[#failures + 1] = name
+        end
       end
     end
   end
