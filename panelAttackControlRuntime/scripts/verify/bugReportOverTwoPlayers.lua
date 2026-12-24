@@ -38,6 +38,8 @@ return function(bot)
   bot:wait(20)
   checks.expect(bot, GAME.overlayStack:isOpen(), "player 1's hold opened the report")
   local report = GAME.overlayStack:getActiveScene()
+  checks.expect(bot, report.descriptionField.isEditing, "the report started typing")
+  bot:tap("escape", 20)
   local firstAt, secondAt, selected = describePosition(first), describePosition(second), getSelectedIndex(report)
 
   bot:tap(KEYS[2].down, 10)
