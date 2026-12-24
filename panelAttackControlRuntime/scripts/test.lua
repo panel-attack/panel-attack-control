@@ -3,26 +3,10 @@
 --- @arg filter  Run only the test files whose name contains this text
 --- @flag debug  Log at debug level
 local Launcher = require("tools.panelAttackControlRuntime.Launcher")
-local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
-
--- The checkout's server/lib/lfs.so is built for the Linux server, so on a Mac every server test fails
--- to load server.FileIO. The server only calls lfs.mkdir, which the shell can do just as well.
-local function provideLfsOnMac()
-  if love.system.getOS() ~= "OS X" or package.loaded.lfs then
-    return
-  end
-
-  package.preload.lfs = function()
-    return {
-      mkdir = function(path)
-        return os.execute("mkdir " .. diskFiles.quoteForShell(path) .. " 2>/dev/null")
-      end,
-    }
-  end
-end
+local serverModules = require("tools.panelAttackControlRuntime.scripts.lib.serverModules")
 
 return function(bot)
-  provideLfsOnMac()
+  serverModules.provideLibraries()
   local args = {}
   if bot:getArg("debug") then
     args[#args + 1] = "debug"

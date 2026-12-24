@@ -279,7 +279,7 @@ end
 -- The highlighted entry of the menu that has focus
 ---@return table?
 local function getSelectedEntry()
-  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
+  local menu = ScriptRunner.getActiveMenu(gameState.findTopScene())
   if not menu or not menu.selectedIndex then
     return nil
   end
@@ -309,10 +309,10 @@ local defaultHost = {
     love.event.push(...)
   end,
   getSceneName = function()
-    return sceneNames.getName(gameState.getTopScene())
+    return sceneNames.getName(gameState.findTopScene())
   end,
   hasMatchEnded = function()
-    local scene = gameState.getTopScene()
+    local scene = gameState.findTopScene()
 
     return scene ~= nil and scene.match ~= nil and scene.match.ended == true
   end,
@@ -373,7 +373,7 @@ local defaultHost = {
       return snapshot
     end
 
-    local scene = gameState.getTopScene()
+    local scene = gameState.findTopScene()
     snapshot.scene = sceneNames.getName(scene)
     for key, value in pairs(ScriptRunner.getMatchState(scene)) do
       snapshot[key] = value
@@ -485,7 +485,7 @@ local defaultHost = {
     return snapshot
   end,
   getSelectedEntryIndex = function()
-    local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
+    local menu = ScriptRunner.getActiveMenu(gameState.findTopScene())
 
     return menu and menu.selectedIndex
   end,

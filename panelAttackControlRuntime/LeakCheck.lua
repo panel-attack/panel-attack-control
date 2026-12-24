@@ -15,7 +15,7 @@ end
 
 -- The name of the first of the classes that value is an instance of, by walking its metatable chain
 ---@param value table
----@param classes table<string, table> class tables by the name to report them under
+---@param classes table<string, ClassTable> class tables by the name to report them under
 ---@return string?
 local function findClassName(value, classes)
   if isClassTable(value) then
@@ -52,7 +52,7 @@ end
 ---@field path string the first strong path from the registry the walk found to it
 
 -- Collects garbage, then lists the instances of the classes that are still strongly reachable
----@param classes table<string, table> class tables by the name to report them under
+---@param classes table<string, ClassTable> class tables by the name to report them under
 ---@param ignore table? objects that are expected to be alive, as keys; they and everything only they reach are skipped
 ---@return LeakCheckFinding[]
 function LeakCheck.find(classes, ignore)

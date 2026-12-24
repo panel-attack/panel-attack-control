@@ -158,7 +158,7 @@ end
 function OnlineRoom.readLocalMatchResult(bot, side)
   local match = gameState.getCurrentMatch()
   if not match then
-    local scene = gameState.getTopScene()
+    local scene = gameState.findTopScene()
     bot:log("the match could not be read: no match on the scene " .. tostring(scene and scene.name))
     return "draw"
   end
@@ -288,9 +288,10 @@ end
 ---@return table? stack
 function OnlineRoom.findLocalClientStack()
   local match = gameState.getCurrentMatch()
-  for _, player in ipairs(match and match.players or {}) do
-    if player.isLocal and player.human and player.stack then
-      return player.stack
+  local stacks = match and match.stacks or {}
+  for i, player in ipairs(match and match.players or {}) do
+    if player.isLocal and player.human and stacks[i] then
+      return stacks[i]
     end
   end
 

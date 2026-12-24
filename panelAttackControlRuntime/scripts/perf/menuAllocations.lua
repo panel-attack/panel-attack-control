@@ -135,7 +135,7 @@ local function openSettings(stack, rowIndex)
   local settings = mainMenu:createSettingsScene()
   local scenes = {mainMenu, settings}
   if rowIndex then
-    scenes[3] = settings.page.shownRows[rowIndex].opens()
+    scenes[3] = menus.getRowsHolder(settings).shownRows[rowIndex].opens()
   end
   stack:pushAll(scenes)
 end
@@ -180,7 +180,7 @@ local function listScreens()
   list[#list + 1] = {name = "Settings", open = function(stack)
     openSettings(stack)
   end}
-  for i, row in ipairs(MainMenuScene():createSettingsScene().page.shownRows) do
+  for i, row in ipairs(menus.getRowsHolder(MainMenuScene():createSettingsScene()).shownRows) do
     if getmetatable(row.opens()) == MenuScene then
       list[#list + 1] = {name = "Settings > " .. row.title, open = function(stack)
         openSettings(stack, i)
@@ -221,11 +221,11 @@ local function listScreens()
     GAME.lastReplayPath = writeReplays()
     local browser = ReplayBrowserScene({basePath = REPLAYS_FOLDER})
     stack:push(browser)
-    browser.page:openRow(browser.menus[1].rowCache.latest)
+    menus.getRowsHolder(browser):openRow(browser.menus[1].rowCache.latest)
     local deadline = love.timer.getTime() + MOST_SECONDS_TO_READ_REPLAYS
     repeat
       runFrame(stack.parent --[[@as UiElement]])
-      if not browser.library:isReading() and #stack:getActiveScene().page.shownRows > REPLAY_COUNT then
+      if not browser.library:isReading() and #menus.getRowsHolder(stack:getActiveScene()).shownRows > REPLAY_COUNT then
         return
       end
     until love.timer.getTime() > deadline

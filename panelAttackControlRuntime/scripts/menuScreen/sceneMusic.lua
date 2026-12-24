@@ -39,7 +39,8 @@ local function describeScene(scene)
   if not scene then
     return "no scene"
   end
-  local title = scene.page and scene.page.options and scene.page.options.title
+  local title = (scene.menuRows and scene.options and scene.options.title)
+    or (scene.page and scene.page.options and scene.page.options.title)
   return scene.name .. (title and (" " .. tostring(title)) or "")
 end
 
@@ -72,7 +73,7 @@ local function recordMusic(bot)
   end
   local lastLine
   bot:watch(function()
-    local line = describeScene(gameState.getTopScene()) .. ": " .. describeTrackState()
+    local line = describeScene(gameState.findTopScene()) .. ": " .. describeTrackState()
     if line ~= lastLine or #events > 0 then
       bot:log("obs " .. line .. (#events > 0 and (" (" .. table.concat(events, ", ") .. ")") or ""))
       lastLine = line
@@ -145,8 +146,8 @@ local function walkSettings(bot)
   menus.openRows(bot, {"menu_controls"})
   menus.leaveInputConfiguration(bot)
 
-  step(bot, "About > System info and back")
-  menus.openRows(bot, {"op_about", "menu_system_info"})
+  step(bot, "Help > System info and back")
+  menus.openRows(bot, {menus.getHelpRow(), "menu_system_info"})
   bot:tapBack(SETTLE_FRAMES)
   bot:tapBack(SETTLE_FRAMES)
   menus.goBackToHome(bot)
@@ -248,6 +249,9 @@ end
 local function walkReplays(bot)
   step(bot, "Replays into the newest replay and back")
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
+  if menus.hasGoToLatest() then
+    bot:tapSelect(SETTLE_FRAMES)
+  end
   menus.openSelectedReplay(bot)
   bot:wait(120)
   bot:tapBack(15)

@@ -56,11 +56,17 @@ local NEW_LOCAL_MODE_PATHS = {
   rp_browser_info_time_trial = {"menu_multiplayer", "menu_time_attack"},
 }
 
+-- Returns the Settings row of the guides and the system info: Help where a bug can be reported from it, About on older checkouts
+---@return string
+function menus.getHelpRow()
+  return Localization.data[config.language_code].op_help and "op_help" or "op_about"
+end
+
 -- Returns whether the main menu is nested menus rather than the old flat menu: a page for each menu, on a scene of its own or on a
 -- menu screen holding the menus on older checkouts
 ---@return boolean
 function menus.isMainMenuNested()
-  local top = gameState.getTopScene()
+  local top = gameState.findTopScene()
   return top ~= nil and (top.menuScreen ~= nil or top.page ~= nil)
 end
 
@@ -119,9 +125,23 @@ function menus.getShownPage(scene)
   return scene.page
 end
 
--- Returns the menu of rows a scene takes input in: its page's rows, the modes on the card of a player's challenges while it is over
--- the online lobby, or on a checkout whose menu screen has a list with a preview pane, the list's rows or the pane's once the
--- player entered the pane
+-- Returns what holds the rows a scene shows, its menu, shownRows and card: the scene's menu rows, or on an older checkout its page
+---@param scene table
+---@return table? # nil for a scene that shows no rows
+function menus.findRowsHolder(scene)
+  return scene.menuRows or menus.getShownPage(scene)
+end
+
+-- Returns what findRowsHolder finds, for a scene known to be a menu
+---@param scene table
+---@return table
+function menus.getRowsHolder(scene)
+  return assert(menus.findRowsHolder(scene), "the scene shows no rows")
+end
+
+-- Returns the menu of rows a scene takes input in: its own rows, or its page's where the page holds them, the modes on the card
+-- of a player's challenges while it is over the online lobby, or on a checkout whose menu screen has a list with a preview pane,
+-- the list's rows or the pane's once the player entered the pane
 ---@param scene table
 ---@return table?
 function menus.getShownRows(scene)
@@ -133,8 +153,8 @@ function menus.getShownRows(scene)
   if list then
     return menus.isPaneEntered(list) and list.paneMenu or list.menu
   end
-  local page = menus.getShownPage(scene)
-  return page and page.menu
+  local rows = menus.findRowsHolder(scene)
+  return rows and rows.menu
 end
 
 -- Goes back to the lowest scene of the class on the navigation stack, which older checkouts find by its name
@@ -203,13 +223,15 @@ function menus.openMainMenuEntry(bot, entryText, sceneName)
   end
 end
 
--- Opens what a page of the old options menu became: the Developer or About page under Settings, or the user id scene from
+-- Opens what a page of the old options menu became: the Developer or Help page under Settings, or the user id scene from
 -- Settings > Profile. The old flat main menu still opens the options menu on the page.
 ---@param bot ScriptBot
 ---@param entry string the base page's entry for the page: op_debug, op_about or Modify User ID
 function menus.openOptionsPage(bot, entry)
   local page = menus.isMainMenuNested() and OPTIONS_PAGES[entry]
-  if page and page.settingsPage then
+  if page and entry == "op_about" then
+    menus.openSettingsPage(bot, menus.getHelpRow())
+  elseif page and page.settingsPage then
     menus.openSettingsPage(bot, page.settingsPage)
   elseif page then
     menus.goBackToHome(bot)
@@ -230,8 +252,8 @@ function menus.getActiveLevel(menuScreen)
   return menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
 end
 
--- The title key of the menu the player is in on the scene, such as op_audio: the shown page's, or on an older checkout the
--- active level's of the menu screen holding the menus
+-- The title key of the menu the player is in on the scene, such as op_audio: the menu scene's, or on an older checkout the shown
+-- page's or the active level's of the menu screen holding the menus
 ---@param scene table? the scene on top if not given
 ---@return string?
 function menus.getShownMenuTitle(scene)
@@ -239,11 +261,15 @@ function menus.getShownMenuTitle(scene)
   if scene.menuScreen then
     return menus.getActiveLevel(scene.menuScreen).title
   end
+  if scene.menuRows then
+    -- the replay browser's folders are named only on the top bar
+    return scene.options and scene.options.title or scene.page.topBar.heading.text
+  end
   return scene.page and scene.page.options.title
 end
 
 -- Opens a row of Settings on the nested main menu from Home and checks the player is on its page of rows after, as General,
--- Graphics, Audio, Language, Profile, Mods, About and Developer all are
+-- Graphics, Audio, Language, Profile, Mods, Help and Developer all are
 ---@param bot ScriptBot
 ---@param title string the Settings row's title key, such as op_general or menu_controls
 function menus.openSettingsPage(bot, title)

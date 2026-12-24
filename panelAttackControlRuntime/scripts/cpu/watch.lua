@@ -50,7 +50,7 @@ end
 ---@param bot ScriptBot
 ---@param setName string
 local function startPuzzleSet(bot, setName)
-  local scene = gameState.getTopScene()
+  local scene = gameState.findTopScene()
   if not scene or not scene.rootPuzzleSet then
     bot:fail("no puzzle menu to start " .. setName .. " from")
   end
@@ -229,7 +229,7 @@ return function(bot)
     end
     -- the check that the client ends a puzzle where the headless commands say it does
     if bot:getArg("solution") and matchNumber == 1 then
-      local scene = gameState.getTopScene()
+      local scene = gameState.findTopScene()
       local puzzle = scene and scene.getCurrentPuzzle and scene:getCurrentPuzzle()
       -- the file holds the solution compressed; the scene plays the inputs it decompresses to
       if puzzle and puzzle.solution and scene:playPuzzleSolution(InputCompression.decompressInputString2(puzzle.solution)) then
@@ -244,7 +244,7 @@ return function(bot)
     bot:waitForMatchEnd()
     -- the game over screen holds for a moment before it will take a key
     bot:waitSeconds(1.5)
-    local scene = gameState.getTopScene()
+    local scene = gameState.findTopScene()
     bot:log(string.format("match %d ended on frame %d: %s", matchNumber, bot:getFrame(),
                           tostring(scene and scene.text or "no verdict")))
 

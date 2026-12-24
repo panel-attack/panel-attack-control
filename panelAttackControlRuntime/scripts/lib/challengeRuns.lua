@@ -52,7 +52,7 @@ function challengeRuns.getPickedDifficulty()
     return menuScreen.selectedIndices[1] or menuScreen.menu.selectedIndex
   elseif menu.page then
     -- the menu's own page is its difficulty rows, which keeps its selection while a difficulty is open over it
-    return menu.page.menu.selectedIndex
+    return menus.getShownRows(menu).selectedIndex
   end
   return menu.difficulty or menu.difficultyStepper.value
 end

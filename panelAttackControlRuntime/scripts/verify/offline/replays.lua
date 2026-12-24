@@ -65,8 +65,8 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   bot:takeShot("replay-browser")
   if menus.hasGoToLatest() then
-    local page = menus.getShownPage(GAME.navigationStack:getActiveScene())
-    if page.shownRows[page.menu.selectedIndex].title ~= loc("rp_go_to_latest") then
+    local rows = menus.getRowsHolder(GAME.navigationStack:getActiveScene())
+    if rows.shownRows[rows.menu.selectedIndex].title ~= loc("rp_go_to_latest") then
       bot:fail("the browser opened on the row " .. tostring(bot:getSelectedEntryLabel()) .. ", not Go to Latest")
     end
     bot:tapSelect(30)
@@ -74,8 +74,8 @@ return function(bot)
   end
   local deepLink = listOpenFolderTitles()
   if menus.getShownPage(GAME.navigationStack:getActiveScene()) and GAME.navigationStack:getActiveScene().getOwner then
-    local page = menus.getShownPage(GAME.navigationStack:getActiveScene())
-    local selected = page.shownRows[page.menu.selectedIndex]
+    local rows = menus.getRowsHolder(GAME.navigationStack:getActiveScene())
+    local selected = rows.shownRows[rows.menu.selectedIndex]
     if selected.entry then
       local _, folderCount = GAME.lastReplayPath:match("^[^/]+/(.*)/"):gsub("[^/]+", "")
       if #deepLink ~= folderCount or selected.entry:getPath() ~= GAME.lastReplayPath then
