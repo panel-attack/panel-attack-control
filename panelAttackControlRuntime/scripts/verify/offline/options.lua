@@ -118,7 +118,7 @@ end
 
 -- Opens a row of a Settings page that opens a scene and waits for it
 ---@param bot ScriptBot
----@param settingsPage string the Settings row opening the page, such as op_about
+---@param settingsPage string the Settings row opening the page, such as op_help
 ---@param row string
 ---@param scene string
 local function openFromSettingsPage(bot, settingsPage, row, scene)
@@ -165,7 +165,7 @@ local function walkNestedOptions(bot)
   flipTwice(bot, "Show Stack Debug Info")
   bot:takeShot("options-debug")
 
-  openFromSettingsPage(bot, "op_about", "menu_system_info", "SystemInfoScene")
+  openFromSettingsPage(bot, menus.getHelpRow(), "menu_system_info", "SystemInfoScene")
   bot:tap("down", 10)
   bot:takeShot("system-info")
   goBackToMainMenu(bot)
