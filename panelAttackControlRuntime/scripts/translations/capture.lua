@@ -229,6 +229,19 @@ end
 -- the scenes whose card shows each choice an open picker list highlights, as Training shows each garbage pattern
 local SCENES_PREVIEWING_CHOICES = {TrainingMenuScene = true}
 
+-- Highlights a choice of an open picker as a press does, on an older checkout through its popup, which holds the choices itself
+---@param picker table a PopupPicker
+---@param choice integer
+local function highlightChoice(picker, choice)
+  local list = picker.popup.list
+  if list then
+    list:highlight(choice)
+    picker:reportHighlight()
+  else
+    picker.popup:highlight(choice)
+  end
+end
+
 -- Opens the list of each picker among the menu's rows and photographs it, and on a scene whose card shows the highlighted choice,
 -- highlights each choice in turn without picking it
 ---@param capture TranslationCapture
@@ -244,7 +257,7 @@ local function shootPickerLists(capture, scene)
       shootIfNew(capture)
       if SCENES_PREVIEWING_CHOICES[sceneNames.getName(gameState.getTopScene())] then
         for choice = 1, #picker.choiceTexts do
-          picker.popup:highlight(choice)
+          highlightChoice(picker, choice)
           capture.bot:wait(ROW_FRAMES)
           shootIfNew(capture)
         end
