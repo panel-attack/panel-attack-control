@@ -8,6 +8,7 @@ local hasInputBudget, InputBudget = pcall(require, "common.engine.computerPlayer
 local Player = require("client.src.Player")
 local Telegraph = require("client.src.graphics.Telegraph")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 
 local filming = {}
 
@@ -96,7 +97,7 @@ end
 ---training - whose telegraph the game draws above it.
 ---@param clientMatch ClientMatch
 ---@param stack PlayerStack
----@return PlayerStack?
+---@return (PlayerStack|ChallengeModePlayerStack)?
 function filming.findSender(clientMatch, stack)
   for _, other in ipairs(clientMatch.stacks) do
     if other.garbageTarget == stack then
@@ -107,7 +108,7 @@ end
 
 ---How far above the stack's frame a picture of it reaches, in the game's own pixels: room for the
 ---telegraph of the garbage sent to it, when there is a sender.
----@param sender PlayerStack?
+---@param sender (PlayerStack|ChallengeModePlayerStack)?
 ---@return integer
 function filming.getSpaceAbove(sender)
   return sender and TELEGRAPH_SPACE or 0
@@ -128,7 +129,7 @@ end
 ---@param path string
 ---@param withMultibar boolean? whether the stop time and health bars are in the picture
 ---@param strip fun(width: number, top: number)? draws the strip under the stack
----@param sender PlayerStack? the stack whose garbage on its way to this one is drawn above it, as the match draws it
+---@param sender (PlayerStack|ChallengeModePlayerStack)? the stack whose garbage on its way to this one is drawn above it, as the match draws it
 function filming.captureFrame(stack, path, withMultibar, strip, sender)
   local scale = stack.gfxScale
   local left, right = 0, 0
@@ -219,8 +220,7 @@ end
 ---@return integer frames
 function filming.record(clientMatch, inputs, directory, options)
   options = options or {}
-  local stack = clientMatch.stacks[1]
-  ---@cast stack PlayerStack
+  local stack = matchStacks.getPlayerStack(clientMatch)
   local from, to = options.from or 0, options.to or #inputs
   stack.engine:setMaxRunsPerFrame(1)
   stack.engine:receiveConfirmedInput(inputs)

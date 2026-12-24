@@ -46,7 +46,7 @@ local faces = {}
 
 ---The face of the font file, or of LÖVE's default font when source is nil
 ---@param fontApi table love.font
----@param source string|love.Data|nil a path or the file's contents
+---@param source any a path, a love.File or the file's contents as love.Data
 ---@return TextShaperFace
 local function getFace(fontApi, source)
   local key = source or ""
@@ -57,7 +57,13 @@ local function getFace(fontApi, source)
   if not face then
     local file, unitsPerEm, rasterizer
     if source then
-      file = FontFile.read(type(source) == "string" and love.filesystem.read(source) or source:getString())
+      local contents
+      if type(source) == "string" then
+        contents = assert(love.filesystem.read(source))
+      else
+        contents = source:getString()
+      end
+      file = FontFile.read(contents)
       unitsPerEm = file and file.unitsPerEm or UNREAD_FILE_UNITS_PER_EM
       rasterizer = fontApi.newRasterizer(source, unitsPerEm, "none", 1)
     else
@@ -92,8 +98,9 @@ end
 local function getUnitAdvance(face, codepoint)
   local advance = face.unitAdvances[codepoint]
   if not advance then
-    if face.file then
-      advance = face.file:getUnitAdvance(codepoint)
+    local file = face.file
+    if file then
+      advance = file:getUnitAdvance(codepoint)
     else
       local glyph = face.rasterizer:getGlyphData(codepoint)
       advance = glyph:getAdvance()

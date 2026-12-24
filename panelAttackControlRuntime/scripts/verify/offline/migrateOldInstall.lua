@@ -1,6 +1,7 @@
 --- Check that a first boot beside an old install's save folder copies it and reaches the title screen
 --- The old install is a folder made inside the profile's own save directory, so no real one is read.
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local secondGame = require("tools.panelAttackControlRuntime.scripts.lib.secondGame")
 
@@ -25,7 +26,7 @@ return function(bot)
   end
   local ok, trace = pcall(secondGame.run, function()
     love.load({}, {})
-    assert(GAME.navigationStack:getActiveScene().migrationPath, "the boot scene found no old install to copy")
+    assert(gameState.getTopGameScene().migrationPath, "the boot scene found no old install to copy")
     bot:log("copied the old install, then booted to " .. secondGame.finishBoot())
   end)
   love.filesystem.getAppdataDirectory = getAppdataDirectory

@@ -54,10 +54,11 @@ local function logTextures(bot)
   bot:log(describe("metal end", panelSet.images.metals.left))
   bot:log(describe("metal middle", panelSet.images.metals.mid))
   bot:log(describe("garbage flash", panelSet.images.metals.flash))
-  bot:log(describe("telegraph 1-wide", character.telegraph_garbage_images[1][1]))
-  bot:log(describe("telegraph 3-tall", character.telegraph_garbage_images[3][6]))
-  bot:log(describe("telegraph metal", character.telegraph_garbage_images["metal"]))
-  bot:log(describe("telegraph attack", character.telegraph_garbage_images["attack"]))
+  local telegraphImages = character.telegraph_garbage_images
+  bot:log(describe("telegraph 1-wide", assert(telegraphImages[1], "the character has no combo telegraph images")[1]))
+  bot:log(describe("telegraph 3-tall", assert(telegraphImages[3], "the character has no chain telegraph images")[6]))
+  bot:log(describe("telegraph metal", telegraphImages["metal"]))
+  bot:log(describe("telegraph attack", telegraphImages["attack"]))
   bot:log(describe("stage background", stage and stage.images.background))
   bot:log(describe("chain card 2", GAME.theme.images.IMG_cards[true][2]))
   bot:log(describe("combo card 4", GAME.theme.images.IMG_cards[false][4]))
@@ -160,7 +161,7 @@ local MOMENTS = {
 -- Plays the replay named by --file
 ---@param bot ScriptBot
 local function startReplay(bot)
-  menus.watchReplay(bot, bot:getArg("file"))
+  menus.watchReplay(bot, assert(bot:getArg("file"), "--source=replay needs --file"))
 end
 
 local function choosePlayerMods(bot, player)
@@ -187,7 +188,12 @@ local function startTraining(bot)
   if not pattern then
     bot:fail("no training pattern called " .. TRAINING_PATTERN)
   end
-  gameState.getTopScene():goToCharacterSelect(pattern)
+  local trainingMenu = gameState.getTopScene()
+  if trainingMenu.createCharacterSelect then
+    GAME.navigationStack:push(trainingMenu:createCharacterSelect(pattern))
+  else
+    trainingMenu:goToCharacterSelect(pattern)
+  end
   bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
   choosePlayerMods(bot, GAME.localPlayer)
@@ -206,10 +212,7 @@ local function startPuzzle(bot)
     return state.hasDevice == true
   end, 20, 30)
   local scene = gameState.getTopScene()
-  local indices = puzzleSetPath.findSetIndices(scene.rootPuzzleSet, METAL_PUZZLE_SET)
-  if not indices then
-    bot:fail("no puzzle set named " .. METAL_PUZZLE_SET)
-  end
+  local indices = puzzleSetPath.getSetIndices(scene.rootPuzzleSet, METAL_PUZZLE_SET)
   scene.currentPuzzleSetIndices = indices
   scene:startGame(scene.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(scene.rootPuzzleSet, indices, 1))
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)

@@ -5,6 +5,7 @@
 --- held on every frame of play. The log names the measurements.
 --- @arg mode timeattack (the default), endless, vsSelf, factory (training's Factory pattern), training6x3 (a custom 6 by 3
 --- pattern) or largeGarbage (training's Large Garbage pattern, played at level 8)
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local training = require("tools.panelAttackControlRuntime.scripts.lib.training")
 
@@ -84,12 +85,13 @@ return function(bot)
   end
 
   local evaluated
-  local evaluate = GAME.achievements.evaluate
-  GAME.achievements.evaluate = function(achievements, measurements, context, mode)
+  local gameAchievements = achievements.getGameAchievements()
+  local evaluate = gameAchievements.evaluate
+  gameAchievements.evaluate = function(self, measurements, context, mode)
     if context.event == nil then
       evaluated = {measurements = measurements, context = context}
     end
-    return evaluate(achievements, measurements, context, mode)
+    return evaluate(self, measurements, context, mode)
   end
 
   menus.waitForMainMenu(bot)
@@ -108,7 +110,7 @@ return function(bot)
   bot:takeShot(modeName .. "-match")
   menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, setup.setup)
-  GAME.achievements.evaluate = evaluate
+  gameAchievements.evaluate = evaluate
 
   if not evaluated then
     bot:fail("the match end was not evaluated")

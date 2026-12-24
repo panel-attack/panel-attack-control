@@ -40,7 +40,7 @@ return function(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   playStage(bot)
   -- starting the stage saved the run as the difficulty played last
-  local difficulty = GAME.challengeModeSave:getLastDifficulty()
+  local difficulty = assert(GAME.challengeModeSave:getLastDifficulty(), "starting the stage saved no run")
   leaveStage(bot, 0, difficulty)
   menus.leaveSetup(bot, "CharacterSelectChallengeScene")
 

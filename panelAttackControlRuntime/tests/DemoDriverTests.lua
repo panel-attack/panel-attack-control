@@ -156,7 +156,9 @@ local function testASwapThePaceHeldPastItsFrameBlamesThePace()
 end
 
 local function testAButtonThatIsNotOneIsAnError()
-  local ok = pcall(DemoDriver, {{press = {"jump"}}})
+  local ok = pcall(function()
+    return DemoDriver({{press = {"jump"}}})
+  end)
 
   assert(not ok, "a press of jump was accepted")
 end

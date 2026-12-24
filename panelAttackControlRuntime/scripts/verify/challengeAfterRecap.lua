@@ -68,8 +68,9 @@ end
 -- Whether the local player still holds an input configuration and whether a battle room is still open
 ---@return string
 local function describeLeftovers()
+  local inputConfiguration = GAME.localPlayer.inputConfiguration
   return "battle room " .. tostring(GAME.battleRoom ~= nil) .. ", player holds "
-      .. tostring(GAME.localPlayer.inputConfiguration and GAME.localPlayer.inputConfiguration.deviceType)
+      .. tostring(inputConfiguration and inputConfiguration.deviceType)
 end
 
 -- Claims the challenge's player with the controls if character select asks for a device
@@ -153,7 +154,7 @@ end
 ---@return boolean
 local function pickDifficulty(bot, controls, name)
   if challengeRuns.hasDifficultyRows() then
-    challengeRuns.pickDifficulty(bot, GAME.challengeModeSave:getLastDifficulty())
+    challengeRuns.pickDifficulty(bot, assert(GAME.challengeModeSave:getLastDifficulty(), "beating the run saved no difficulty"))
     controls.swap()
     local opened = challengeRuns.isDifficultyOpen()
     bot:log(name .. " opens the difficulty: " .. tostring(opened))

@@ -9,7 +9,7 @@ local KEYS = menus.PLAYER_KEYS
 
 -- the grid element under player 1's cursor; the state snapshot reads whichever local cursor comes first
 local function getDescriptionUnderPlayer1()
-  return selectCursors.getDescriptionUnder(selectCursors.findCursor(1))
+  return selectCursors.getDescriptionUnder(selectCursors.getCursor(1))
 end
 
 -- player 1's back key jumps the cursor to leave, and change input device sits left of it

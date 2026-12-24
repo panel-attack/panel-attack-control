@@ -13,6 +13,7 @@
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local LevelPresets = require("common.data.LevelPresets")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
@@ -37,12 +38,13 @@ local UNEVEN_GAMES = 5
 local UNEVEN_EXPECTED = {[5] = {[FIVE_NIL] = false, [GAME_9] = false, [AGAINST_A_PLAYER] = false}}
 
 local function isUnlocked(id)
-  return GAME.achievements.progress:isUnlocked(id)
+  return achievements.getGameAchievements().progress:isUnlocked(id)
 end
 
 local function describeRoomWins()
   local wins = {}
-  for _, player in ipairs(GAME.battleRoom and GAME.battleRoom.players or {}) do
+  local room = GAME.battleRoom
+  for _, player in ipairs(room and room.players or {}) do
     wins[#wins + 1] = player.name .. " " .. OnlineRoom.getWins(player)
   end
   return table.concat(wins, ", ")
@@ -89,7 +91,8 @@ end
 
 local function describeRoomLevels()
   local levels = {}
-  for _, player in ipairs(GAME.battleRoom and GAME.battleRoom.players or {}) do
+  local room = GAME.battleRoom
+  for _, player in ipairs(room and room.players or {}) do
     levels[#levels + 1] = player.name .. " " .. tostring(player.settings.level)
   end
   return table.concat(levels, ", ")
@@ -108,7 +111,7 @@ end
 return function(bot)
   menus.waitForMainMenu(bot)
   onlineLobby.setPlayerName(bot:getArg("name"))
-  local level = tonumber(bot:getArg("level", "5"))
+  local level = assert(tonumber(bot:getArg("level", "5")), "--level must be a number")
   config.level = level
   GAME.localPlayer:setLevelData(LevelPresets.getModern(level))
   GAME.localPlayer:setLevel(level)

@@ -8,6 +8,7 @@ local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
 local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
 local garbageStill = require("tools.panelAttackControlRuntime.scripts.glossary.garbageStill")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 local DIRECTORY = "capture/garbage"
@@ -33,7 +34,7 @@ local function captureStill(width, height)
   local image
   quietLogging.runQuietly(function()
     local match = demoMatch.start(createGarbagePuzzle(width, height), {})
-    local stack = match.stacks[1]
+    local stack = matchStacks.getPlayerStack(match)
     stack.engine:receiveConfirmedInput(KeyDataEncoding.idle)
     match:run()
     local frame = DIRECTORY .. "/board.png"

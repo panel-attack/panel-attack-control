@@ -87,7 +87,7 @@ rules it follows.
 - `regressionChecks/` - unattended checks of a game checkout: update time and memory against the last run, and
   exploration for crashes (`regressionChecks/README.md`).
 - `cloud/` - setting up a Claude Code cloud environment that runs the game (`cloud/README.md`).
-- `lint/` - the function name check every commit and pull request runs.
+- `lint/` - the lint rules every commit and pull request is checked against (`CONTRIBUTING.md`).
 
 ## Its own tests
 

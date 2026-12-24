@@ -13,6 +13,7 @@ local ChallengeRun = require("client.src.ChallengeRun")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 
 local DIFFICULTY = 1
 local LAST_PLAYED_DIFFICULTY = 3
@@ -30,6 +31,7 @@ end
 -- The run being played, or else the saved unfinished run of the difficulty
 ---@return table? run a ChallengeRun
 local function getCurrentRun()
+  ---@type table? a Challenge Mode room has the run, no other kind does
   local room = GAME.battleRoom
   if room and room.run then
     return room.run
@@ -167,7 +169,8 @@ local function filmNextStage(bot, film)
   film.caption = "Continuing the saved Breezy run"
   bot:wait(LOOK_FRAMES)
   continueRun(bot)
-  local stage = getCurrentRun().stageIndex
+  local run = assert(getCurrentRun(), "no run is being played or saved")
+  local stage = run.stageIndex
   menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
   challengeRuns.waitForCountdown(bot)
   film.caption = "Playing the saved stage " .. stage
@@ -203,7 +206,7 @@ local function filmFinish(bot, film)
   bot:wait(LOOK_FRAMES * 2)
   film.caption = "Test shortcut: the script wins every stage of a new run by emptying the opponent's health"
   startNewRunsFirstStage(bot)
-  local stageCount = #GAME.battleRoom.stages
+  local stageCount = #gameState.getBattleRoom().stages
   for stage = 1, stageCount do
     if stage > 1 then
       menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
@@ -271,7 +274,7 @@ return function(bot)
     bot:fail("--clip must be menu, leave, quitBefore, quitAfter, nextStage, finish, lastPlayedBefore or lastPlayedAfter")
   end
   diskFiles.makeDirectory(out)
-  local tsv = io.open(out .. "/frames.tsv", "w")
+  local tsv = assert(io.open(out .. "/frames.tsv", "w"))
 
   local film = {recording = true, frame = 0, caption = ""}
   bot:watch(function()

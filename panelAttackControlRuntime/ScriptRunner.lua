@@ -105,7 +105,7 @@ function ScriptRunner.getActiveMenu(scene)
     return scene.pauseMenu.isVisible and scene.pauseMenu or nil
   end
 
-  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menus.getShownRows(scene) or scene.menu
+  return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menus.findShownRows(scene) or scene.menu
       or (scene.ui and scene.ui.menu)
 end
 
@@ -393,8 +393,9 @@ local defaultHost = {
     -- Online rooms can use a different player object from GAME.localPlayer.
     -- Read the room's local human player to get the current ready state and input device.
     local player = GAME.localPlayer
-    if GAME.battleRoom and GAME.battleRoom.players then
-      for _, roomPlayer in ipairs(GAME.battleRoom.players) do
+    local room = GAME.battleRoom
+    if room and room.players then
+      for _, roomPlayer in ipairs(room.players) do
         if roomPlayer.isLocal and roomPlayer.human then
           player = roomPlayer
           break
@@ -405,9 +406,10 @@ local defaultHost = {
     if player then
       snapshot.wantsReady = player.settings and player.settings.wantsReady == true
       snapshot.hasLoaded = player.hasLoaded == true
-      snapshot.hasDevice = player.inputConfiguration ~= nil
+      local inputConfiguration = player.inputConfiguration
+      snapshot.hasDevice = inputConfiguration ~= nil
       -- Scripts need to send input from the assigned device type.
-      snapshot.deviceType = player.inputConfiguration and player.inputConfiguration.deviceType
+      snapshot.deviceType = inputConfiguration and inputConfiguration.deviceType
       snapshot.inputMethod = player.settings and player.settings.inputMethod
       snapshot.playerIsRoomPlayer = player ~= GAME.localPlayer
       local settings = player.settings or {}
@@ -604,11 +606,11 @@ end
 ---@return integer index
 local function requireBoundButton(keyName)
   local joystick, index = host.findActionButton(keyName)
-  if not joystick then
+  if not joystick or not index then
     error("no controller configuration binds " .. tostring(keyName) .. " to a button the command can press", 0)
   end
 
-  return joystick, index --[[@as integer]]
+  return joystick, index
 end
 
 -- Holds the controller button bound to an action. Fails if no connected controller binds it.
@@ -705,7 +707,7 @@ end
 ---@param holdFrames integer? two frames by default
 function Bot:pressPadButton(gamepadButton, holdFrames)
   local joystick, index = host.findPadButton(gamepadButton)
-  if not joystick then
+  if not joystick or not index then
     error("no connected controller maps the gamepad button " .. tostring(gamepadButton), 0)
   end
 
@@ -872,7 +874,8 @@ end
 ---@return boolean found
 function Bot:selectEntry(text, options)
   options = options or {}
-  local startIndex = host.getSelectedEntryIndex and host.getSelectedEntryIndex()
+  local getSelectedEntryIndex = host.getSelectedEntryIndex
+  local startIndex = getSelectedEntryIndex and getSelectedEntryIndex()
   local maxSteps = options.maxSteps or 30
   for step = 0, maxSteps do
     local selected = host.getSelectedEntryLabel()
@@ -882,7 +885,7 @@ function Bot:selectEntry(text, options)
     if step < maxSteps then
       self:press("down", 2)
       self:wait(8)
-      if startIndex and host.getSelectedEntryIndex() == startIndex then
+      if getSelectedEntryIndex and startIndex and getSelectedEntryIndex() == startIndex then
         return false
       end
     end
@@ -952,7 +955,8 @@ end
 ---@param name string
 ---@return string?
 function Bot:getResultsPath(name)
-  local folder = ScriptRunner.logPath and ScriptRunner.logPath:match("^(.*)/[^/]*$")
+  local logPath = ScriptRunner.logPath
+  local folder = logPath and logPath:match("^(.*)/[^/]*$")
 
   return folder and folder .. "/" .. name
 end

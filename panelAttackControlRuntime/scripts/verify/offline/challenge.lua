@@ -3,6 +3,7 @@
 --- from the pause menu and checks that costs another, then leaves to the main menu.
 local ChallengeMode = require("client.src.ChallengeMode")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Fails unless the challenge is still on its first stage with this many continues spent
@@ -26,8 +27,9 @@ return function(bot)
   challengeRuns.pickDifficulty(bot, difficulty + step)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
-  if GAME.battleRoom.difficulty ~= difficulty + step then
-    bot:fail("the challenge started on difficulty " .. tostring(GAME.battleRoom.difficulty) .. ", not " .. difficulty + step)
+  local startedDifficulty = gameState.getBattleRoom().difficulty
+  if startedDifficulty ~= difficulty + step then
+    bot:fail("the challenge started on difficulty " .. tostring(startedDifficulty) .. ", not " .. difficulty + step)
   end
   menus.claimDevices(bot, {"z"})
   checkProgress(bot, 0, "starting the challenge")

@@ -265,8 +265,9 @@ local function measureScreen(screen)
     navigatingKilobytes = measureKilobytesPerFrame(stack, UIKeyPress.DOWN)
   end)
   rawset(GAME, "navigationStack", gameNavigationStack)
-  if screen.cleanUp then
-    screen.cleanUp()
+  local cleanUp = screen.cleanUp
+  if cleanUp then
+    cleanUp()
   end
   if not ok then
     error(screen.name .. ": " .. tostring(err), 0)

@@ -14,6 +14,13 @@ function selectCursors.findCursor(playerNumber)
   end
 end
 
+-- The cursor findCursor finds, for a player known to be on character select
+---@param playerNumber integer
+---@return table
+function selectCursors.getCursor(playerNumber)
+  return assert(selectCursors.findCursor(playerNumber), "player " .. playerNumber .. " has no cursor")
+end
+
 -- The description of the grid element under the cursor, such as stageSelection
 ---@param cursor table
 ---@return string?

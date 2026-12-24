@@ -98,7 +98,10 @@ end
 ---@return boolean settled true once the game is at a clean main menu, ready for a script
 function CleanSlate:update()
   local game = self.deps.game()
-  local stack = game and game.navigationStack
+  if not game then
+    return false
+  end
+  local stack = game.navigationStack
   if not stack or stack.transition or #stack.scenes == 0 then
     return false
   end

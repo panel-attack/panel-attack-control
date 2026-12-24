@@ -17,7 +17,7 @@ end
 
 -- the tool starts whatever love is on the path unless LOVE names another, so the fix is to name one
 local function testTheRefusalSaysHowToPickAnotherLove()
-  local message = loveVersion.findProblem(11, 5)
+  local message = assert(loveVersion.findProblem(11, 5))
   assert(message:find("LOVE=", 1, true), message)
 end
 

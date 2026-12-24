@@ -11,6 +11,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
 local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
 local glossaryData = require("tools.panelAttackControlRuntime.scripts.glossary.glossaryData")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 return function(bot)
@@ -33,7 +34,7 @@ return function(bot)
       local frames
       quietLogging.runQuietly(function()
         local match = demoMatch.start(puzzle, term.clip)
-        local stack = match.stacks[1]
+        local stack = matchStacks.getPlayerStack(match)
         local displacement = stack.engine.displacement
         local watcher = demoMatch.watch(stack.engine)
         -- the telegraph above the board as the game draws it, and the stop time and health bars

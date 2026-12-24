@@ -24,7 +24,8 @@ At the repo root:
   update time and memory with the last run, and `exploreFailures.py` runs the offline suite and `explore/monkey` on
   fresh profiles and reports what failed.
 - `cloud/` - setting up and working in a cloud session.
-- `lint/` - the function name check, its tests and the pre-commit hook that runs it.
+- `lint/` - the lint rules, their tests and the git hooks that run them, brought over from the game's `tools/`;
+  `lint/commentCheck/` is a copy of the game's, so change it there.
 
 In `panelAttackControlRuntime/`, the runtime's own modules sit at the top, beside:
 
@@ -63,8 +64,9 @@ game or capture images.
   text with `--filter=<text>`; `--withoutCpu` from a checkout without a computer player.
 - **Check diagnostics**: `panelAttackControl diagnostics --runtime` (`--withoutCpu` likewise). It must report no
   problems; never disable one.
-- **Check function names**: `sh lint/setupHooks.sh` once per clone makes every commit check them. To check the whole
-  repository: `git diff -U0 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- '*.lua' | luajit lint/lintFunctionNames.lua`.
+- **Check the lint rules**: `sh lint/setupHooks.sh` once per clone makes every commit check them;
+  `sh lint/checkChanges.sh` checks what is staged. To check every function name in the repository:
+  `git diff -U0 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- '*.lua' | luajit lint/lintFunctionNames.lua`.
 - **Check syntax**: `luajit -b path/to/file.lua /dev/null`.
 - **Run the Python tests**: `python3 <name>Tests.py` for each, from the repository's root.
 - **List the commands**: `panelAttackControl list`; `panelAttackControl help <command>` gives a command's flags.

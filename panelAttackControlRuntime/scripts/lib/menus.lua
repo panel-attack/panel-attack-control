@@ -116,8 +116,8 @@ end
 -- Returns the page a scene shows, holding its menu's rows, top bar, tabs and card: the scene's own, or on an older checkout whose
 -- scenes hold their menus on a menu screen, the screen's page, or the screen itself where it shows every menu on itself
 ---@param scene table
----@return table?
-function menus.getShownPage(scene)
+---@return table? # nil for a scene that shows no page
+function menus.findShownPage(scene)
   local menuScreen = scene.menuScreen
   if menuScreen then
     return menuScreen.page or menuScreen
@@ -129,7 +129,7 @@ end
 ---@param scene table
 ---@return table? # nil for a scene that shows no rows
 function menus.findRowsHolder(scene)
-  return scene.menuRows or menus.getShownPage(scene)
+  return scene.menuRows or menus.findShownPage(scene)
 end
 
 -- Returns what findRowsHolder finds, for a scene known to be a menu
@@ -143,8 +143,8 @@ end
 -- of a player's challenges while it is over the online lobby, or on a checkout whose menu screen has a list with a preview pane,
 -- the list's rows or the pane's once the player entered the pane
 ---@param scene table
----@return table?
-function menus.getShownRows(scene)
+---@return table? # nil for a scene that shows no rows
+function menus.findShownRows(scene)
   local playersTab = scene.playersTab
   if playersTab and playersTab.hasChallengesShowing and playersTab:hasChallengesShowing() then
     return playersTab.challengeOverlay.menu
@@ -157,8 +157,15 @@ function menus.getShownRows(scene)
   return rows and rows.menu
 end
 
+-- Returns the menu findShownRows finds, for a scene known to be a menu
+---@param scene table
+---@return table
+function menus.getShownRows(scene)
+  return assert(menus.findShownRows(scene), "the scene shows no rows")
+end
+
 -- Goes back to the lowest scene of the class on the navigation stack, which older checkouts find by its name
----@param sceneClass table a Scene class
+---@param sceneClass any a Scene class
 function menus.popToScene(sceneClass)
   local stack = GAME.navigationStack
   if stack.popToLowest then
@@ -317,15 +324,12 @@ function menus.switchLanguageAndBack(bot, shotName)
       other = code
     end
   end
-  if other == nil then
-    bot:fail("only one language to pick from")
-  end
-  pickLanguage(bot, other)
+  pickLanguage(bot, assert(other, "only one language to pick from"))
   bot:log("Language " .. tostring(start) .. " -> " .. tostring(other))
   if shotName then
     bot:takeShot(shotName)
   end
-  pickLanguage(bot, start)
+  pickLanguage(bot, assert(start, "the game has a language once its menus are up"))
 end
 
 -- Plays the replay the browser has selected, which on opening is the newest in the last replay's folder: on the nested
@@ -507,7 +511,7 @@ end
 -- Goes back one menu: back on a menu page, which has no back entry, the back entry on an older menu
 ---@param bot ScriptBot
 function menus.leaveMenu(bot)
-  if menus.getShownPage(gameState.getTopScene()) then
+  if menus.findShownPage(gameState.getTopScene()) then
     bot:tapBack(20)
   else
     menus.chooseEntry(bot, "back", true)
@@ -608,7 +612,8 @@ end
 ---@param bot ScriptBot
 ---@return integer
 function menus.getClaimedKeyboardIndex(bot)
-  local player = GAME.battleRoom and GAME.battleRoom.players[1]
+  local room = GAME.battleRoom
+  local player = room and room.players[1]
   for index, configuration in ipairs(GAME.input.inputConfigurations) do
     if player and player.inputConfiguration == configuration and index <= #menus.PLAYER_KEYS then
       return index

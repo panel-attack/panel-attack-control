@@ -93,7 +93,7 @@ local MAIN_MENU_ROWS_OPENING_MENUS = {
 local SCENES_OPENING_ONLY_MENUS = {ChallengeModeMenuScene = true, LobbyScene = true}
 
 -- Returns the tabs of the menu the scene shows, nil for a menu without tabs
----@param scene Scene
+---@param scene table
 ---@return table[]?
 local function getShownTabs(scene)
   if scene.menuScreen then
@@ -108,17 +108,20 @@ local function getShownTabs(scene)
 end
 
 -- Picks the tab of the menu the scene shows through its row of tabs, as a press does, so the row shows the tab picked
----@param scene Scene
+---@param scene table
 ---@param index integer
 local function pickTab(scene, index)
   local menuRows = scene.menuRows
-  local tabs = menuRows and menuRows.tabs or menus.getShownPage(scene).tabsRow
-  tabs.buttonGroup:choose(index)
+  if menuRows then
+    menuRows.tabs.buttonGroup:choose(index)
+  else
+    menus.getRowsHolder(scene).tabsRow.buttonGroup:choose(index)
+  end
 end
 
 -- Writes the main menu's version lines again, as they read the updater and the LÖVE version only when written: through the main
 -- menu, or where the version is an overlay on each of its menus, through Home's
----@param mainMenu Scene
+---@param mainMenu table
 local function refreshVersionInfo(mainMenu)
   if mainMenu.refreshVersionInfo then
     mainMenu:refreshVersionInfo()
@@ -183,7 +186,7 @@ local function doesRowOpenPuzzleSet(scene, row)
 end
 
 -- Returns whether opening the row only opens a scene, a folder of the replay browser or a mission set, which the walk may do
----@param scene Scene
+---@param scene table
 ---@param row table a row the menu shows, as getRowsHolder lists them
 ---@return boolean
 local function isSafeToOpen(scene, row)
@@ -211,7 +214,7 @@ local walkScene
 
 -- Leaves scenes with player 1's back key, or escape where that does nothing, until the scene is on top again
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 local function returnToScene(capture, scene)
   for attempt = 1, 10 do
     if gameState.getTopScene() == scene then
@@ -229,7 +232,7 @@ local SCENES_PREVIEWING_CHOICES = {TrainingMenuScene = true}
 -- Opens the list of each picker among the menu's rows and photographs it, and on a scene whose card shows the highlighted choice,
 -- highlights each choice in turn without picking it
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 local function shootPickerLists(capture, scene)
   local menu = menus.getRowsHolder(scene).menu
   for index, item in ipairs(menu.menuItems) do
@@ -256,7 +259,7 @@ local walkMenu
 
 -- Returns whether the row opens a menu rather than a scene: the level it is marked with on an older checkout, or a menu scene of
 -- the main menu, of a scene whose rows open only menus, or the Options of a mission set
----@param scene Scene
+---@param scene table
 ---@param row table a row the menu shows, as getRowsHolder lists them
 ---@return boolean
 local function doesRowOpenMenu(scene, row)
@@ -272,7 +275,7 @@ end
 
 -- Returns whether the walk goes into the row's menu: one not walked yet on the scene, as each mission set's options are the same
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 ---@param row table a row the menu shows, as getRowsHolder lists them
 ---@return boolean
 local function isNewLevel(capture, scene, row)
@@ -286,7 +289,7 @@ end
 
 -- Selects and photographs each of the menu's rows, then goes into each one that opens a menu or a scene the walk may open
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 ---@param depth integer
 local function walkRows(capture, scene, depth)
   local menuScreen = scene.menuScreen
@@ -325,7 +328,7 @@ end
 
 -- Walks the menu the scene shows: each of its tabs' rows, or its rows
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 ---@param depth integer
 function walkMenu(capture, scene, depth)
   local tabs = getShownTabs(scene)
@@ -342,7 +345,7 @@ end
 
 -- Claims a keyboard for each of the scene's players if it asks for devices, photographing it asking
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 local function claimDevicesIfAsked(capture, scene)
   if capture.bot:getState().overlayActive then
     shootIfNew(capture)
@@ -357,7 +360,7 @@ end
 
 -- Photographs the scene, walking its menu where it shows rows, claiming a device first where it asks for one
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 ---@param depth integer
 function walkScene(capture, scene, depth)
   capture.bot:wait(SCENE_FRAMES)
@@ -394,10 +397,10 @@ end
 
 -- Shows the first-run scene over the main menu, walks its rows without opening them and takes it away
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 local function walkFirstRunScene(capture, scene)
   GAME.navigationStack:push(scene)
-  capture.bot:waitForScene(sceneNames.getName(scene), menus.SCENE_FRAMES)
+  capture.bot:waitForScene(assert(sceneNames.getName(scene), "a first-run scene has no name"), menus.SCENE_FRAMES)
   capture.bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
   local rowsHolder = menus.getRowsHolder(scene)
@@ -487,7 +490,7 @@ local function shootCrowdedLobby(capture)
   onlineLobby.forgetLeaderboard()
   pickTab(lobby, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function()
-    return onlineLobby.getLeaderboard() ~= nil
+    return onlineLobby.findLeaderboard() ~= nil
   end, LEADERBOARD_FRAMES) then
     bot:fail("the server never sent the leaderboard")
   end
@@ -775,7 +778,7 @@ end
 -- turns it off
 ---@param capture TranslationCapture
 local function shootStackDebugInfo(capture)
-  local stack = GAME.battleRoom.match.stacks[1]
+  local stack = gameState.getBattleRoom().match.stacks[1]
   local getPosition = love.mouse.getPosition
   love.mouse.getPosition = function()
     return getFirstPanelMousePosition(stack)
@@ -863,7 +866,7 @@ local SPECTATOR_NAMES = {"Rattles", "Esme"}
 -- Lists players watching the game as the server's spectator update does, photographs it and takes them away
 ---@param capture TranslationCapture
 local function shootSpectators(capture)
-  local battleRoom = GAME.battleRoom
+  local battleRoom = gameState.getBattleRoom()
   battleRoom:setSpectatorList(SPECTATOR_NAMES)
   local ok, failure = pcall(function()
     capture.bot:wait(ROW_FRAMES)
@@ -1109,7 +1112,7 @@ local function shootChallengeRunInProgress(capture)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   claimDevicesIfAsked(capture, gameState.getTopScene())
-  challengeRuns.winStage(GAME.battleRoom)
+  challengeRuns.winStage(gameState.getBattleRoom())
   menus.leaveSetup(bot, "CharacterSelectChallengeScene")
   capture.mainMenu = gameState.getOwningScene(gameState.getTopScene())
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
@@ -1129,7 +1132,7 @@ local function shootChallenge(capture)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   claimDevicesIfAsked(capture, gameState.getTopScene())
   shootIfNew(capture)
-  challengeRuns.winToLastStage(GAME.battleRoom)
+  challengeRuns.winToLastStage(gameState.getBattleRoom())
   menus.readyPlayers(bot, 1, "Game1pChallengeScene")
   bot:wait(240)
   shootIfNew(capture)
@@ -1168,7 +1171,7 @@ end
 
 -- Returns the index of the row with the title among the rows the scene shows, failing when there is none
 ---@param capture TranslationCapture
----@param scene Scene
+---@param scene table
 ---@param title string
 ---@return integer
 local function findRowIndex(capture, scene, title)
@@ -1455,7 +1458,7 @@ local function returnToMainMenu(capture)
     if sceneNames.getName(gameState.getTopScene()) == "MainMenuScene" then
       break
     end
-    local match = gameState.getCurrentMatch()
+    local match = gameState.findCurrentMatch()
     if match and not match.ended and not match.isPaused then
       bot:tap(menus.PLAYER_KEYS[1].start, 20)
     end
@@ -1466,8 +1469,9 @@ local function returnToMainMenu(capture)
     bot:waitForScene("MainMenuScene", menus.SCENE_FRAMES)
     -- the battle room's assets are let go only once no scene of it draws, after the transition
     bot:wait(30)
-    if GAME.battleRoom then
-      GAME.battleRoom:shutdown()
+    local battleRoom = GAME.battleRoom
+    if battleRoom then
+      battleRoom:shutdown()
     end
   end
   menus.goBackToHome(bot)

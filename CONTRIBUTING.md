@@ -23,9 +23,8 @@ formatting. The ones reviews most often catch are below, with what checks each.
   functions, and a command's file is the command's name (`verify/offline/options.lua`).
 - Name things by what they mean, in the words the game already uses, with American spelling (center, color).
 
-`lint/` checks the first four rules on every function: `sh lint/setupHooks.sh` makes git refuse a commit that adds a
-function breaking them, and every pull request checks the whole repository. A real verb missing from the check's list
-goes into `VERBS` in `lint/FunctionNameLint.lua` in the commit that first uses it.
+`lint/` checks the first four rules on every function, in the whole repository on every pull request. A real verb
+missing from the check's list goes into `VERBS` in `lint/FunctionNameLint.lua` in the commit that first uses it.
 
 ### Code
 
@@ -38,6 +37,55 @@ goes into `VERBS` in `lint/FunctionNameLint.lua` in the commit that first uses i
 - Every function gets a short comment saying what it does, and annotations for its parameters and return values;
   classes get `@class` and `@field`.
 - 2 spaces, no tabs, lines up to 140 characters, and every `if` and function on multiple lines.
+- An assignment uses at most one `and` or `or`. `x = a and b or c` makes the reader work out which operator binds first;
+  write an `if`, or name the parts with locals.
+- A state our own code should never reach is a bug: let it error, with `assert` or `error` saying what was wrong, rather
+  than carry on with a fallback value. `pcall` is only for a failure that comes from outside our code, or from a game
+  module some checkouts lack, and is then reported.
+
+### Values that may be nil
+
+- **Nil is normal**, such as the match while a menu is open: mark the type with `?`, copy the value to a local and check
+  the local with `if`.
+- **Nil would be a bug**: leave the `?` off and fix the source, so the value is always set there. A helper that can come
+  up empty is a `find`; where a script can't go on without the value, a `get` beside it asserts it is there, as
+  `gameState.getBattleRoom` does.
+- **In a test**, assert a part the test set up once, where you copy it to a local: `local job = assert(queue:claim())`.
+- **Don't hide a nil** with `@cast`, `@as`, `@diagnostic disable` or a fallback such as `or {}`.
+
+### Casting to a class
+
+Don't cast a value to a class with `@cast` or `@as` to reach what only that class has: nothing checks a cast when the
+script runs, and it stays quiet when the value turns out to be another class. Fix where the type was lost: keep the
+object the code made in a local, or declare the type a function or field really holds. Data from outside our code, such
+as decoded JSON, has no type of its own: declare it once with `---@type` on the local that receives it. The same goes
+for a field only some game checkouts have.
+
+### Comments
+
+These hold for the Python and shell files too. A comment says what no name, test or commit message can, and stays true
+after the commit that adds it. Four kinds are worth writing:
+
+- A file header: what the file is for, and how to run it. A command's is the text `help` prints.
+- A class doc: a short overview of what the class is for, in three lines or fewer.
+- A function doc: what the function does and what its callers must know, in three lines or fewer. A test's doc says the
+  behavior the test holds.
+- Why code that looks wrong is right because of something outside this repository: LÖVE, a library, a platform, or a
+  game checkout that does it differently.
+
+Anything else goes: what a value holds goes in its name, why the change was made goes in the commit message, and a
+workaround for a bug becomes a fix or an issue. So do the next line in prose, commented-out code, and details the next
+refactor breaks.
+
+### What checks them
+
+`sh lint/setupHooks.sh`, once per clone, makes git refuse a commit that adds a function name, a chain of `and` and `or`,
+a cast to a class or a hidden nil breaking these rules, that drops a section of the commit message, or that adds a
+comment nobody judged. For the last, git lists each comment a commit adds, other than short class and function docs:
+delete it, or keep it with the command git prints and the reason it is necessary. It needs Lua and node 20 or later.
+
+These rules, from the game's `tools/lint`, hold for new lines; older code that breaks them is fixed when it is changed.
+A pull request that adds a cast to a class or a hidden nil fails, and one that adds a chain gets a warning.
 
 `panelAttackControl diagnostics --runtime`, run from a game checkout, checks the runtime with lua-language-server and
 that checkout's `.luarc.json`, the check the game's pull requests pass; it must report no problems. From a checkout
@@ -62,11 +110,12 @@ write images (`guides/glossaryClips/encode.py`, `guides/puzzleGuide/`), which ne
 ## Commits
 
 A commit is one logical change, its message in the sections of `.gitmessage`: Problem, Solution, Why this approach and
-Testing, which become the pull request's description. `sh lint/setupHooks.sh` makes git start each message from it.
+Testing, which become the pull request's description. `sh lint/setupHooks.sh` makes git start each message from it and
+refuse one with a section missing or empty.
 
 ## Pull requests
 
-`.github/workflows/checks.yml` runs on every pull request: the Python tests, Lua syntax, the function names,
+`.github/workflows/checks.yml` runs on every pull request: the Python tests, Lua syntax, the lint rules,
 `diagnostics --runtime --withoutCpu` and `selfTest --withoutCpu`, against the game's `main`. The CPU folders
 need a checkout with a computer player, so a change to them also runs `diagnostics --runtime` and `selfTest` from one
 and says so in the pull request.

@@ -178,7 +178,7 @@ end
 
 -- Returns what the lobby of tabs' Leaderboard tab lists, nil before the server sent the ranked players
 ---@return LobbyLeaderboard?
-function onlineLobby.getLeaderboard()
+function onlineLobby.findLeaderboard()
   local scene = onlineLobby.getScene()
   local tab = scene.leaderboardTab
   local isOnTab = tab.options ~= nil
@@ -197,7 +197,13 @@ function onlineLobby.getLeaderboard()
   return {lineCount = #lines, firstLine = isOnTab and tab.firstLine or scene.leaderboardFirstRank, ownLine = ownLine}
 end
 
--- Takes the ranked players away from the lobby of tabs, so getLeaderboard returns nil until the server sends them again
+-- Returns the leaderboard findLeaderboard finds, for a script that waited for the ranked players
+---@return LobbyLeaderboard
+function onlineLobby.getLeaderboard()
+  return assert(onlineLobby.findLeaderboard(), "the server has not sent the ranked players")
+end
+
+-- Takes the ranked players away from the lobby of tabs, so findLeaderboard returns nil until the server sends them again
 function onlineLobby.forgetLeaderboard()
   local scene = onlineLobby.getScene()
   if scene.leaderboardTab.options then

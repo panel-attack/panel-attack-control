@@ -4,6 +4,7 @@ local ClientMatch = require("client.src.ClientMatch")
 local Player = require("client.src.Player")
 local PuzzleSet = require("client.src.PuzzleSet")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 
 local solutionReplay = {}
 
@@ -89,7 +90,7 @@ function solutionReplay.play(puzzle, inputs)
 
   local match = ClientMatch.createFromGameMode({player}, puzzle:toGameMode(), puzzle:toPanelSource(false), false)
   match:start()
-  local stack = match.stacks[1]
+  local stack = matchStacks.getPlayerStack(match)
   stack.engine:setMaxRunsPerFrame(1)
   stack.engine:receiveConfirmedInput(inputs .. string.rep("A", TAIL_FRAMES))
 

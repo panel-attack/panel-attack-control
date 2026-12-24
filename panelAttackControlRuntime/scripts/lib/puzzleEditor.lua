@@ -10,10 +10,7 @@ local puzzleEditor = {}
 ---@param sceneFrames integer how long to wait for the editor to open
 function puzzleEditor.openEditor(bot, setName, sceneFrames)
   local menu = gameState.getTopScene()
-  local indices = puzzleSetPath.findSetIndices(menu.rootPuzzleSet, setName)
-  if not indices then
-    bot:fail("no set named " .. setName)
-  end
+  local indices = puzzleSetPath.getSetIndices(menu.rootPuzzleSet, setName)
   local set = menu.rootPuzzleSet
   for _, index in ipairs(indices) do
     set = set.puzzleSets[index]

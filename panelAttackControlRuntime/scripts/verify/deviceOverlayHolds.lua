@@ -47,7 +47,7 @@ return function(bot)
   holdFinger(bot, x, y, 30)
   mouse.restoreMouse()
   bot:waitForState(function(state) return state.overlayActive ~= true end, 60)
-  local method = GAME.battleRoom.players[1].settings.inputMethod
+  local method = gameState.getBattleRoom().players[1].settings.inputMethod
   bot:log("finger held 30 frames: overlay open " .. tostring(overlay:isActive()) .. ", input method " .. tostring(method))
   if overlay:isActive() or method ~= "touch" then
     bot:fail("a finger held on the slot should claim touch and close the overlay")

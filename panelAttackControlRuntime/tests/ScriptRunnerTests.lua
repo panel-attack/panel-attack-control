@@ -1,5 +1,17 @@
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 
+-- What the script that ended reported
+---@return {status: integer, frames: integer, message: string?}
+local function getResult()
+  return assert(ScriptRunner.result, "the script has not ended")
+end
+
+-- Why the script that ended failed
+---@return string
+local function getFailure()
+  return assert(ScriptRunner.failure, "the script did not fail")
+end
+
 -- collects what the runner would have sent to love and what it was told about the game,
 -- so a test can drive a script without a window, a scene stack or an event queue
 local function fakeHost(scene)
@@ -368,7 +380,7 @@ local function testQuitEndsTheScriptAndLeavesTheGameOpen()
   assert(#host.events == 0)
   assert(after == false)
   assert(ScriptRunner.isRunning() == false)
-  assert(ScriptRunner.result.status == 0)
+  assert(getResult().status == 0)
 end
 
 -- the tool reports a passed script on its own line, so the log holds only what the script said
@@ -390,7 +402,7 @@ local function testAWaitThatTimesOutFailsWithOnlyTheReason()
   end, fakeHost("MainMenuScene"))
 
   runFrames(10)
-  assert(ScriptRunner.failure:find("^timed out after 2 frames waiting for scene PuzzleMenuScene"), ScriptRunner.failure)
+  assert(getFailure():find("^timed out after 2 frames waiting for scene PuzzleMenuScene"), getFailure())
 end
 
 local function testAMissingControllerFailsWithOnlyTheReason()
@@ -399,7 +411,7 @@ local function testAMissingControllerFailsWithOnlyTheReason()
   end, fakeHost())
 
   runFrames(10)
-  assert(ScriptRunner.failure:find("^no controller configuration binds Raise1"), ScriptRunner.failure)
+  assert(getFailure():find("^no controller configuration binds Raise1"), getFailure())
 end
 
 local function testAScriptThatReturnsReportsSuccess()
@@ -408,8 +420,8 @@ local function testAScriptThatReturnsReportsSuccess()
   end, fakeHost())
 
   runFrames(10)
-  assert(ScriptRunner.result.status == 0)
-  assert(ScriptRunner.result.frames == 3, ScriptRunner.result.frames)
+  assert(getResult().status == 0)
+  assert(getResult().frames == 3, getResult().frames)
 end
 
 local function testAScriptThatErrorsReportsFailure()
@@ -418,8 +430,8 @@ local function testAScriptThatErrorsReportsFailure()
   end, fakeHost())
 
   runFrames(5)
-  assert(ScriptRunner.result.status == 1)
-  assert(ScriptRunner.result.message:find("boom", 1, true))
+  assert(getResult().status == 1)
+  assert(tostring(getResult().message):find("boom", 1, true))
 end
 
 -- the next script starts from a clean slate, which a key the last one left down would not be
@@ -1056,7 +1068,7 @@ local function testQuitWithAStatusReportsIt()
 
   runFrames(5)
   assert(#host.events == 0)
-  assert(ScriptRunner.result.status == 3)
+  assert(getResult().status == 3)
   assert(host.logs[#host.logs]:find("FAILED", 1, true), host.logs[#host.logs])
 end
 
@@ -1085,7 +1097,7 @@ local function testFailLogsTheReasonAndQuitsWithAFailureStatus()
 
   runFrames(5)
   assert(#host.events == 0)
-  assert(ScriptRunner.result.status == 1)
+  assert(getResult().status == 1)
   assert(#host.logs == 1, #host.logs)
   assert(host.logs[1]:find("FAILED", 1, true), host.logs[1])
   assert(host.logs[1]:find("the menu never appeared", 1, true))

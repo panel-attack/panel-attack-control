@@ -20,13 +20,13 @@ local function describeFocus(cursor)
 end
 
 local function describe(bot, label)
-  local c1, c2 = selectCursors.findCursor(1), selectCursors.findCursor(2)
-  bot:log(label .. ": p1 on " .. selectCursors.getDescriptionUnder(c1) .. " focusing " .. describeFocus(c1)
-    .. ", p2 on " .. selectCursors.getDescriptionUnder(c2) .. " focusing " .. describeFocus(c2))
+  local c1, c2 = selectCursors.getCursor(1), selectCursors.getCursor(2)
+  bot:log(label .. ": p1 on " .. tostring(selectCursors.getDescriptionUnder(c1)) .. " focusing " .. describeFocus(c1)
+    .. ", p2 on " .. tostring(selectCursors.getDescriptionUnder(c2)) .. " focusing " .. describeFocus(c2))
 end
 
 local function moveOnto(bot, playerIndex, element)
-  local cursor = selectCursors.findCursor(playerIndex)
+  local cursor = selectCursors.getCursor(playerIndex)
   for _ = 1, 12 do
     if selectCursors.getDescriptionUnder(cursor) == element then
       return
@@ -45,28 +45,28 @@ local function runCase(bot, selector, first, how)
   bot:tap(KEYS[1].swap, 10)
   bot:tap(KEYS[2].swap, 10)
   describe(bot, label .. ", both opened")
-  if not (selectCursors.getFocusedChild(selectCursors.findCursor(1)) and selectCursors.getFocusedChild(selectCursors.findCursor(2))) then
+  if not (selectCursors.getFocusedChild(selectCursors.getCursor(1)) and selectCursors.getFocusedChild(selectCursors.getCursor(2))) then
     bot:fail(label .. ": both players did not get the selector open")
   end
   bot:takeShot(("both-open-p%d-%s"):format(first, how))
 
   bot:tap(how == "confirms" and KEYS[first].swap or KEYS[first].back, 10)
   describe(bot, label .. ", after p" .. first .. " left")
-  if selectCursors.getFocusedChild(selectCursors.findCursor(first)) then
+  if selectCursors.getFocusedChild(selectCursors.getCursor(first)) then
     bot:fail(label .. ": player " .. first .. " is still in the selector after leaving it")
   end
 
   bot:tap(KEYS[second].back, 10)
   describe(bot, label .. ", after p" .. second .. " backed out")
-  if selectCursors.getFocusedChild(selectCursors.findCursor(second)) then
+  if selectCursors.getFocusedChild(selectCursors.getCursor(second)) then
     bot:takeShot(("stuck-p%d-%s"):format(second, how))
     bot:fail(label .. ": player " .. second .. " is stuck in " .. selector .. " after backing out")
   end
   bot:tap(KEYS[second].left, 8)
-  if selectCursors.getDescriptionUnder(selectCursors.findCursor(second)) == selector then
+  if selectCursors.getDescriptionUnder(selectCursors.getCursor(second)) == selector then
     bot:fail(label .. ": player " .. second .. "'s cursor did not move off " .. selector)
   end
-  bot:log(label .. ": player " .. second .. " left and moved to " .. selectCursors.getDescriptionUnder(selectCursors.findCursor(second)))
+  bot:log(label .. ": player " .. second .. " left and moved to " .. selectCursors.getDescriptionUnder(selectCursors.getCursor(second)))
 end
 
 return function(bot)

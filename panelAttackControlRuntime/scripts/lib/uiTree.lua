@@ -17,6 +17,14 @@ function uiTree.findElement(element, predicate)
   end
 end
 
+-- The element findElement finds, for one the screen is known to have
+---@param element table the tree's root
+---@param predicate fun(element: table): boolean
+---@return table
+function uiTree.getElement(element, predicate)
+  return assert(uiTree.findElement(element, predicate), "no element of the tree is the one looked for")
+end
+
 -- Whether an element has the focus of the input source, on the per input source API or the older boolean field
 ---@param element table
 ---@param inputSource table?

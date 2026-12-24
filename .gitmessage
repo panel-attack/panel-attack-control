@@ -17,5 +17,5 @@
 ; Before committing:
 ; - I reviewed the diff fully
 ; - One logical change - no unrelated edits ride along
-; - The Python tests, selfTest and diagnostics --runtime pass, as CONTRIBUTING.md describes
+; - The Python tests, selfTest, diagnostics --runtime and the lint rules pass, as CONTRIBUTING.md describes
 ; - New tests added where it makes sense

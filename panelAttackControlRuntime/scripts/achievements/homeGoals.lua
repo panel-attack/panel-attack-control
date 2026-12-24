@@ -5,6 +5,7 @@
 --- marked partly done with its best in a badge, opens it and checks Single Player opened and the pane was left, checks
 --- back returns into the pane on that goal, and opens a goal of one mode and checks that mode's scene opened. Needs a checkout whose main
 --- menu has the Goals row.
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local AchievementGoalLevels = require("client.src.achievements.AchievementGoalLevels")
@@ -31,7 +32,7 @@ end
 ---@param title string a goal row's title, the achievement's text
 ---@return string? place where the achievement is played
 local function placeOf(title)
-  for _, catalogRow in ipairs(GAME.achievements.catalog.rows) do
+  for _, catalogRow in ipairs(achievements.getGameAchievements().catalog.rows) do
     if catalogRow.text == title then
       return AchievementGoalLevels.whereToPlay(catalogRow)
     end
@@ -59,9 +60,10 @@ return function(bot)
   logRows(bot, goalsRow.pane.rows)
   bot:takeShot("home-goals")
 
-  local slot = GAME.achievements.progress.homeSlots[2]
-  local doneTitle = GAME.achievements.catalog.rowsById[slot.id].text
-  GAME.achievements.progress:unlock(slot.id, os.time(), "endless")
+  local gameAchievements = achievements.getGameAchievements()
+  local slot = gameAchievements.progress.homeSlots[2]
+  local doneTitle = gameAchievements.catalog.rowsById[slot.id].text
+  gameAchievements.progress:unlock(slot.id, os.time(), "endless")
   gameState.getTopScene():refresh()
   goalsRow = selectGoals(bot)
   bot:tapSelect(20)
@@ -97,16 +99,16 @@ return function(bot)
   end
   bot:takeShot("goals-replaced")
 
-  local slots = GAME.achievements.progress.homeSlots
+  local slots = gameAchievements.progress.homeSlots
   local partialIndex, modeIndex
   for i, slot in ipairs(slots) do
-    local catalogRow = GAME.achievements.catalog.rowsById[slot.id]
+    local catalogRow = gameAchievements.catalog.rowsById[slot.id]
     local condition = catalogRow.unlockCondition
     local place = AchievementGoalLevels.whereToPlay(catalogRow)
     if not partialIndex and place == "singlePlayer" and condition and condition.measure and condition.atLeast and condition.atLeast > 1 then
       partialIndex = i
-      GAME.achievements.progress:recordBests({[condition.measure] = condition.atLeast - 1}, {mode = "endless", level = 10},
-                                              GAME.achievements.measuresRead)
+      gameAchievements.progress:recordBests({[condition.measure] = condition.atLeast - 1}, {mode = "endless", level = 10},
+                                              gameAchievements.measuresRead)
     elseif not modeIndex and place ~= "singlePlayer" and place ~= "online" then
       modeIndex = i
     end
@@ -135,7 +137,7 @@ return function(bot)
   if menus.isPaneEntered(getMenuScreen().listWithPreview) then
     bot:fail("opening Single Player from a goal did not leave the goals pane")
   end
-  for _, slot in ipairs(GAME.achievements.progress.homeSlots) do
+  for _, slot in ipairs(gameAchievements.progress.homeSlots) do
     if slot.new then
       bot:fail("opening Single Player from a goal did not tell the goals they were left, NEW goals remain")
     end

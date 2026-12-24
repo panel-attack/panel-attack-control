@@ -3,6 +3,7 @@
 --- walks the cursor there with the player's keys and swaps, aborts from the pause menu, then checks the
 --- game logged the unlock, saved it to achievements.json in the save directory and showed its notification.
 local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local puzzleGames = require("tools.panelAttackControlRuntime.scripts.lib.puzzleGames")
 local Puzzle = require("common.engine.Puzzle")
@@ -23,7 +24,7 @@ local function trySwap(boardString, row, column)
   local puzzle = Puzzle({puzzleType = "moves", moves = 1, stack = boardString, cursorStartLeft = {row = row, column = column}})
   local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(1))
-  local stack = match.stacks[1]
+  local stack = matchStacks.getEngineStack(match)
   stack:receiveConfirmedInput("AA" .. KeyDataEncoding.swap .. string.rep(stack:idleInput(), TRIAL_FRAMES))
   local chains, combos = AchievementChainDetector(stack), AchievementComboDetector(stack)
   while not match:hasEnded() and stack.clock < TRIAL_FRAMES do
@@ -165,7 +166,7 @@ return function(bot)
     bot:fail(expectedId .. " was not unlocked")
   end
 
-  local expectedText = GAME.achievements.catalog:getRow(expectedId).text
+  local expectedText = achievements.getGameAchievements().catalog:getRow(expectedId).text
   local shown
   bot:waitForState(function()
     for _, notification in ipairs(GAME.notificationCenter.notifications) do

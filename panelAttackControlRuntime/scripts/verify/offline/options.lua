@@ -3,6 +3,7 @@
 --- the sound test, a debug toggle, system info, and the character and stage grids in Manage Mods.
 --- Leaves out the about page links, which open a browser. On a nested main menu, whose Settings change settings in place, it
 --- walks each Settings page and opens system info, the user id and each mod management tab from their Settings rows.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 -- Opens an options page from the base page and checks it is the one showing
@@ -83,7 +84,7 @@ end
 ---@param bot ScriptBot
 ---@param returnScene string
 local function manageMods(bot, returnScene)
-  local modManagement = GAME.navigationStack:getActiveScene()
+  local modManagement = gameState.getTopGameScene()
   if not modManagement.rowsMenu then
     manageModGrids(bot, returnScene)
     return

@@ -2,6 +2,7 @@
 local ClientMatch = require("client.src.ClientMatch")
 local GameModes = require("common.data.GameModes")
 local filming = require("tools.panelAttackControlRuntime.scripts.lib.filming")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local solutionReplay = require("tools.panelAttackControlRuntime.scripts.puzzles.solutionReplay")
 
 local demoMatch = {}
@@ -47,18 +48,19 @@ function demoMatch.start(puzzle, clip)
     stack:moveForRenderIndex(index == 1 and 1 or 2)
   end
   filming.prepareForFilming(clientMatch)
+  local playerStack = matchStacks.getPlayerStack(clientMatch)
   -- garbage is drawn in its sender's art, and the attack engine's stack is a random character
   for _, stack in ipairs(clientMatch.stacks) do
-    stack.character = clientMatch.stacks[1].character
+    stack.character = playerStack.character
   end
   -- The glossary shows the board as the game draws it, shake and all, so the stack's own shake
   -- comes back out from under the one the dressing puts on the instance.
-  clientMatch.stacks[1].currentShakeOffset = nil
+  playerStack.currentShakeOffset = nil
   if not (clip and clip.frame) then
-    clientMatch.stacks[1].drawFrame = function() end
-    clientMatch.stacks[1].drawWall = function() end
+    playerStack.drawFrame = function() end
+    playerStack.drawWall = function() end
   end
-  clientMatch.stacks[1].engine:setMaxRunsPerFrame(1)
+  playerStack.engine:setMaxRunsPerFrame(1)
   return clientMatch
 end
 
@@ -69,7 +71,7 @@ end
 ---Taken off the engine's own signals, the moment a swap is made or a match pops, so a caption timed
 ---to one lands on the frame the player sees it.
 ---@param engine Stack
----@return {events: {frame: integer, event: string}[], getGoalsMade: fun(): string[], countMatches: fun(): integer}
+---@return {events: {frame: integer, event: string}[], getGoalsMade: (fun(): string[]), countMatches: (fun(): integer)}
 function demoMatch.watch(engine)
   local watcher = {events = {}}
   local function note(event)

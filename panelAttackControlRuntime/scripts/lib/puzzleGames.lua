@@ -7,12 +7,18 @@ local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local puzzleGames = {}
 
 -- The engine stack of the first player of the match on screen: the puzzle's, while a puzzle is played
----@return Stack?
-function puzzleGames.getEngineStack()
-  local match = gameState.getCurrentMatch()
+---@return Stack? # nil while no match is on screen or it has no stacks yet
+function puzzleGames.findEngineStack()
+  local match = gameState.findCurrentMatch()
   local stack = match and match.stacks and match.stacks[1]
 
   return stack and stack.engine
+end
+
+-- The engine stack findEngineStack finds, for a script that runs while a match is played
+---@return Stack
+function puzzleGames.getEngineStack()
+  return assert(puzzleGames.findEngineStack(), "no stack is being played")
 end
 
 -- Moves the puzzle cursor until its left half is on the row and column
@@ -66,11 +72,7 @@ end
 ---@param setName string the set's setName
 ---@param puzzleIndex integer
 function puzzleGames.startPuzzle(bot, setName, puzzleIndex)
-  local indices = puzzleSetPath.findSetIndices(gameState.getTopScene().rootPuzzleSet, setName)
-  if not indices then
-    bot:fail("no mission set named " .. setName)
-  end
-  puzzleGames.startPuzzleAt(bot, indices, puzzleIndex)
+  puzzleGames.startPuzzleAt(bot, puzzleSetPath.getSetIndices(gameState.getTopScene().rootPuzzleSet, setName), puzzleIndex)
 end
 
 -- Swaps at the row and column, then waits for the board to settle
@@ -82,7 +84,7 @@ function puzzleGames.swapAndSettle(bot, keys, row, column)
   puzzleGames.movePuzzleCursorTo(bot, keys, row, column)
   bot:tap(keys.swap, 10)
   bot:waitForState(function()
-    local stack = puzzleGames.getEngineStack()
+    local stack = puzzleGames.findEngineStack()
     return stack == nil or not stack:hasActivePanels()
   end, 600)
 end
