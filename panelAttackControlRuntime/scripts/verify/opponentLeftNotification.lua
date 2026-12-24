@@ -1,7 +1,8 @@
 --- Check that an opponent leaving an online room is told in a notification, without a message screen in the way
 --- Runs as one of two games in the same local lobby. The host challenges the guest and the room opens. The
 --- guest then leaves the room the way losing its connection does. The host must be back in the lobby at once,
---- with no transition playing, and show a notification naming the guest that leaves on its own.
+--- with no transition playing, and show a notification naming the guest that leaves on its own. Neither game may
+--- still hold the room or its match at the end.
 --- @required role  host or guest
 --- @required name  the name to log in with, different for the two games
 --- @arg server  localhost to play on a local server instead of the public one
@@ -15,6 +16,7 @@
 local OnlineRoom = require("tools.panelAttackControlRuntime.scripts.cpu.league.OnlineRoom")
 local inputDrivers = require("tools.panelAttackControlRuntime.scripts.session.inputDrivers")
 local Controllers = require("tools.panelAttackControlRuntime.scripts.cpu.league.Controllers")
+local leaks = require("tools.panelAttackControlRuntime.scripts.lib.leaks")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local onlineLobby = require("tools.panelAttackControlRuntime.scripts.lib.onlineLobby")
 local holdClockToFilm = require("tools.panelAttackControlRuntime.scripts.lib.filmClock")
@@ -179,6 +181,7 @@ return function(bot)
   else
     playAsGuest(bot, driver)
   end
+  checks.expect(bot, leaks.report(bot, "the online room") == 0, "nothing of the room is left once it closed")
   bot:log(bot:summarizeState())
   bot:quit()
 end

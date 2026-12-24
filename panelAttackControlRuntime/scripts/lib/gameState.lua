@@ -7,9 +7,19 @@
 ---@class GameState
 local gameState = {}
 
----The scene on top of the navigation stack.
+---The scene the player's presses go to: the one open over the game, such as a bug report, or else the game's own.
 ---@return table? scene
 function gameState.getTopScene()
+  local overlayStack = GAME and GAME.overlayStack
+  if overlayStack and overlayStack:isOpen() then
+    return overlayStack.scenes[#overlayStack.scenes]
+  end
+  return gameState.getTopGameScene()
+end
+
+---The scene on top of the game's own navigation stack, whatever is open over it.
+---@return table? scene
+function gameState.getTopGameScene()
   local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes
 
   return scenes and scenes[#scenes]
@@ -37,9 +47,10 @@ end
 ---@return table? stack
 function gameState.getLocalEngineStack()
   local match = gameState.getCurrentMatch()
-  for _, player in ipairs(match and match.players or {}) do
-    if player.isLocal and player.human and player.stack then
-      return player.stack.engine
+  local stacks = match and match.stacks or {}
+  for i, player in ipairs(match and match.players or {}) do
+    if player.isLocal and player.human and stacks[i] then
+      return stacks[i].engine
     end
   end
 
