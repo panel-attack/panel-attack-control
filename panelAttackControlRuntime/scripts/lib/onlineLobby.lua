@@ -52,8 +52,8 @@ end
 -- Returns the lobby of tabs' selected row
 ---@return table?
 function onlineLobby.getSelectedRow()
-  local page = menus.getShownPage(onlineLobby.getScene())
-  return page.shownRows[page.menu.selectedIndex]
+  local rows = menus.getRowsHolder(onlineLobby.getScene())
+  return rows.shownRows[rows.menu.selectedIndex]
 end
 
 -- Returns the rows of the other players on the lobby of tabs' Players tab
@@ -110,7 +110,9 @@ end
 function onlineLobby.getPickedTabIndex()
   local scene = onlineLobby.getScene()
   local menuScreen = scene.menuScreen
-  if not menuScreen then
+  if scene.menuRows then
+    return scene.menuRows.tabs:getPickedIndex()
+  elseif not menuScreen then
     return scene.page.pickedTabIndex
   elseif menuScreen.pages then
     return menuScreen.pages[1].pickedTabIndex
@@ -124,6 +126,9 @@ local function countTabs()
   local scene = onlineLobby.getScene()
   if scene.onlineLevel then
     return #scene.onlineLevel.tabs
+  end
+  if scene.menuRows then
+    return #scene.menuRows.tabs.buttonGroup.buttons
   end
   return #scene.page.options.tabs
 end
@@ -147,18 +152,22 @@ end
 -- rows, where an older checkout's page always has them
 ---@param bot ScriptBot
 function onlineLobby.moveToRows(bot)
-  local page = menus.getShownPage(onlineLobby.getScene())
-  if not page.focusedPart then
+  local rows = menus.getRowsHolder(onlineLobby.getScene())
+  if not rows.focusedPart then
     return
   end
-  for _ = 0, #page.shownFixedRows do
-    if page.focusedPart == "rows" then
+  local function isOnRows()
+    -- an older checkout's page names the part
+    return rows.focusedPart == rows.menu or rows.focusedPart == "rows"
+  end
+  for _ = 0, #rows.shownFixedRows do
+    if isOnRows() then
       return
     end
     bot:tap(KEYS.down, 8)
   end
-  if page.focusedPart ~= "rows" then
-    bot:fail("down from the tabs past " .. #page.shownFixedRows .. " fixed rows reached the " .. page.focusedPart .. ", not the rows")
+  if not isOnRows() then
+    bot:fail("down from the tabs past " .. #rows.shownFixedRows .. " fixed rows didn't reach the rows")
   end
 end
 

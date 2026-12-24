@@ -105,7 +105,7 @@ end
 ---@param bot ScriptBot
 ---@param lobby table
 local function checkLeaderboardTab(bot, lobby)
-  local menu = menus.getShownPage(lobby).menu
+  local menu = menus.getRowsHolder(lobby).menu
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
   if not bot:waitForState(function()
     return onlineLobby.getLeaderboard() ~= nil

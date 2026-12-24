@@ -119,9 +119,16 @@ function menus.getShownPage(scene)
   return scene.page
 end
 
--- Returns the menu of rows a scene takes input in: its page's rows, the modes on the card of a player's challenges while it is over
--- the online lobby, or on a checkout whose menu screen has a list with a preview pane, the list's rows or the pane's once the
--- player entered the pane
+-- Returns what holds the rows a scene shows, its menu, shownRows and card: the scene's menu rows, or on an older checkout its page
+---@param scene table
+---@return table?
+function menus.getRowsHolder(scene)
+  return scene.menuRows or menus.getShownPage(scene)
+end
+
+-- Returns the menu of rows a scene takes input in: its own rows, or its page's where the page holds them, the modes on the card
+-- of a player's challenges while it is over the online lobby, or on a checkout whose menu screen has a list with a preview pane,
+-- the list's rows or the pane's once the player entered the pane
 ---@param scene table
 ---@return table?
 function menus.getShownRows(scene)
@@ -133,8 +140,8 @@ function menus.getShownRows(scene)
   if list then
     return menus.isPaneEntered(list) and list.paneMenu or list.menu
   end
-  local page = menus.getShownPage(scene)
-  return page and page.menu
+  local rows = menus.getRowsHolder(scene)
+  return rows and rows.menu
 end
 
 -- Goes back to the lowest scene of the class on the navigation stack, which older checkouts find by its name
@@ -230,7 +237,8 @@ function menus.getActiveLevel(menuScreen)
   return menuScreen.getActiveLevel and menuScreen:getActiveLevel() or menuScreen:getCurrentLevel()
 end
 
--- The title key of the menu the player is in on the scene, such as op_audio: the shown page's, or on an older checkout the
+-- The title key of the menu the player is in on the scene, such as op_audio: the menu scene's, or on an older checkout the shown
+-- page's or the
 -- active level's of the menu screen holding the menus
 ---@param scene table? the scene on top if not given
 ---@return string?
@@ -238,6 +246,10 @@ function menus.getShownMenuTitle(scene)
   scene = scene or gameState.getTopScene()
   if scene.menuScreen then
     return menus.getActiveLevel(scene.menuScreen).title
+  end
+  if scene.menuRows then
+    -- the replay browser's folders are named only on the top bar
+    return scene.options and scene.options.title or scene.page.topBar.heading.text
   end
   return scene.page and scene.page.options.title
 end

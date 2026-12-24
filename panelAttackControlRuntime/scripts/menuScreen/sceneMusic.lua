@@ -39,7 +39,8 @@ local function describeScene(scene)
   if not scene then
     return "no scene"
   end
-  local title = scene.page and scene.page.options and scene.page.options.title
+  local title = (scene.menuRows and scene.options and scene.options.title)
+    or (scene.page and scene.page.options and scene.page.options.title)
   return scene.name .. (title and (" " .. tostring(title)) or "")
 end
 
@@ -248,6 +249,9 @@ end
 local function walkReplays(bot)
   step(bot, "Replays into the newest replay and back")
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
+  if menus.hasGoToLatest() then
+    bot:tapSelect(30)
+  end
   menus.openSelectedReplay(bot)
   bot:wait(120)
   bot:tapBack(15)
