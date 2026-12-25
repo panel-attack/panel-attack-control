@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -802,6 +803,96 @@ class SavePathTests(unittest.TestCase):
     def test_linux_saves_follow_xdg_data_home(self):
         roots = tool.save_roots("linux", {"XDG_DATA_HOME": "/data"}, Path("/home/j"))
         self.assertEqual(roots, (Path("/data/love"), Path("/data/Panel Attack")))
+
+
+class StateRootTests(unittest.TestCase):
+    # macOS deletes files under /tmp that go three days untouched, which lost the record of games still running
+    def test_state_is_kept_out_of_the_temporary_folder(self):
+        self.assertEqual(tool.choose_state_root({}, Path("/home/j")), Path("/home/j/.local/state/panelAttackControl"))
+
+    def test_state_follows_xdg_state_home(self):
+        self.assertEqual(tool.choose_state_root({"XDG_STATE_HOME": "/state"}, Path("/home/j")),
+                         Path("/state/panelAttackControl"))
+
+
+class OldStateTests(unittest.TestCase):
+    def setUp(self):
+        self.state = Path(tempfile.mkdtemp())
+        patcher = mock.patch.object(tool, "STATE_ROOT", self.state)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.old = time.time() - (tool.KEEP_STATE_DAYS + 1) * 86400
+
+    def write(self, path, text="{}", old=True):
+        target = self.state / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+        if old:
+            for changed in [target] + [parent for parent in target.parents if self.state in parent.parents]:
+                os.utime(changed, (self.old, self.old))
+
+        return target
+
+    def record_game(self, identity, run):
+        """The record of a game opened long ago, running only when its start time is "now"."""
+        directory = self.state / identity / "runs" / run
+        return self.write(identity + "/current.json", json.dumps({"pid": 1, "started": "now", "dir": str(directory)}))
+
+    def remove_old_state(self, started="now"):
+        with mock.patch.object(tool, "started_at", return_value=started):
+            tool.remove_old_state()
+
+    def test_a_profile_untouched_for_days_is_removed(self):
+        self.write("x/runs/1/game.log")
+        self.remove_old_state()
+        self.assertFalse((self.state / "x").exists())
+
+    def test_the_record_of_a_game_that_still_runs_is_kept(self):
+        record = self.record_game("x", "1")
+        control = self.write("x/runs/1/control.json")
+        self.remove_old_state()
+        self.assertTrue(record.exists())
+        self.assertTrue(control.exists())
+
+    def test_the_record_of_a_game_that_is_gone_is_removed(self):
+        self.record_game("x", "1")
+        self.remove_old_state(started=None)
+        self.assertFalse((self.state / "x").exists())
+
+    def test_the_command_a_running_game_is_on_is_kept(self):
+        self.record_game("x", "1")
+        job = self.write("x/jobs/1/job.json")
+        self.remove_old_state()
+        self.assertTrue(job.exists())
+
+    def test_old_finished_commands_of_a_running_game_are_removed(self):
+        self.record_game("x", "2")
+        self.write("x/runs/1/game.log")
+        self.write("x/jobs/1/job.json")
+        self.write("x/jobs/1/result.json")
+        self.remove_old_state()
+        self.assertFalse((self.state / "x" / "runs" / "1").exists())
+        self.assertFalse((self.state / "x" / "jobs" / "1").exists())
+
+    def test_a_profile_used_lately_keeps_its_recent_commands_alone(self):
+        self.write("x/jobs/1/result.json")
+        recent = self.write("x/jobs/2/result.json", old=False)
+        self.remove_old_state()
+        self.assertTrue(recent.exists())
+        self.assertFalse((self.state / "x" / "jobs" / "1").exists())
+
+    def test_a_folder_whose_log_is_still_written_is_kept(self):
+        self.write("x/jobs/1/shots/a.png")
+        log = self.write("x/jobs/1/command.log")
+        os.utime(log)
+        self.remove_old_state()
+        self.assertTrue(log.exists())
+
+    def test_it_looks_once_a_day(self):
+        self.remove_old_state()
+        self.write("x/runs/1/game.log")
+        self.remove_old_state()
+        self.assertTrue((self.state / "x").exists())
 
 
 class GameEnvironmentTests(unittest.TestCase):
