@@ -68,13 +68,14 @@ function menuBot:getBackKey()
 end
 function menuBot:waitSeconds() end
 function menuBot:log() end
-local enterLobby = OnlineRoom.enterLobby
+local logBackIn = OnlineRoom.logBackIn
 local loggedInAgain = false
-OnlineRoom.enterLobby = function()
+OnlineRoom.logBackIn = function()
   loggedInAgain = true
+  return true
 end
 OnlineRoom.returnToLobby(menuBot)
-OnlineRoom.enterLobby = enterLobby
+OnlineRoom.logBackIn = logBackIn
 assert(menuBot.escapes == 0, "escape is never pressed on the main menu: " .. menuBot.escapes)
 assert(loggedInAgain, "a client on the main menu logs in to the lobby again")
 
@@ -93,13 +94,83 @@ end
 function strayBot:waitSeconds() end
 function strayBot:log() end
 loggedInAgain = false
-OnlineRoom.enterLobby = function()
+OnlineRoom.logBackIn = function()
   loggedInAgain = true
+  return true
 end
 OnlineRoom.returnToLobby(strayBot)
-OnlineRoom.enterLobby = enterLobby
+OnlineRoom.logBackIn = logBackIn
 assert(strayBot.escapes == 1, "escape stops once it reaches the main menu: " .. strayBot.escapes)
 assert(loggedInAgain, "a client backed out to the main menu logs in to the lobby again")
+
+-- Logs a dropped client back in against a server giving one answer per login: "down" for one that can't be reached, or
+-- what the login finished with. Returns whether it got in, how many logins it took and why the client gave up.
+---@param answers ("down"|table)[]
+---@param isAskedToStop fun(logins: integer): boolean
+---@return boolean? loggedIn
+---@return integer logins
+---@return string? failure
+local function logBackInAgainst(answers, isAskedToStop)
+  local logins = 0
+  local failure
+  local listeners = {}
+  -- the message about the lost connection is still on screen, and a lobby opened over it would be lost with it
+  local stack = {transition = {}}
+  local retryBot = {getArg = function() end, log = function() end, waitSeconds = function() end, fail = function(_, reason)
+    failure = reason
+  end}
+  function retryBot:waitForState(predicate)
+    if predicate({}) then
+      return true
+    end
+    stack.transition = nil
+    return predicate({})
+  end
+  local netClient = {connectSignal = function(_, _, subscriber, callback)
+    listeners[subscriber] = callback
+  end, disconnectSignal = function(_, _, subscriber)
+    listeners[subscriber] = nil
+  end}
+  local openLobbyOn, savedStack, savedClient = OnlineRoom.openLobbyOn, GAME.navigationStack, GAME.netClient
+  OnlineRoom.openLobbyOn = function()
+    assert(not stack.transition, "the lobby is opened once the message is gone")
+    logins = logins + 1
+    local answer = answers[logins]
+    if answer == "down" then
+      answer = {loggedIn = false, message = loc("ss_could_not_connect")}
+    end
+    for subscriber, callback in pairs(listeners) do
+      callback(subscriber, answer)
+    end
+    stack.transition = not answer.loggedIn and {} or nil
+  end
+  GAME.navigationStack, GAME.netClient = stack, netClient
+  local ok, loggedIn = pcall(OnlineRoom.logBackIn, retryBot, function()
+    return isAskedToStop(logins)
+  end)
+  OnlineRoom.openLobbyOn, GAME.navigationStack, GAME.netClient = openLobbyOn, savedStack, savedClient
+  assert(ok, loggedIn)
+  assert(next(listeners) == nil, "no login leaves its listener behind")
+  return loggedIn, logins, failure
+end
+
+local function neverStop()
+  return false
+end
+
+-- A restarting server refuses connections for a while, and the client keeps trying until it answers
+local loggedIn, logins, failure = logBackInAgainst({"down", "down", "down", "down", {loggedIn = true}}, neverStop)
+assert(loggedIn and logins == 5 and not failure, "logs in once the server is back: " .. logins .. " " .. tostring(failure))
+
+-- A client the server turns away would be turned away again, so it says why and ends
+loggedIn, logins, failure = logBackInAgainst({"down", {loggedIn = false, message = "Error message\nbanned"}}, neverStop)
+assert(not loggedIn and logins == 2 and failure == "denied: banned", "a refusal ends the client: " .. tostring(failure))
+
+-- The league asking its hosts to leave is heard while the server is down
+loggedIn, logins, failure = logBackInAgainst({"down", "down", "down"}, function(tried)
+  return tried == 2
+end)
+assert(not loggedIn and logins == 2 and not failure, "stops trying once asked to leave: " .. logins)
 
 -- On the lobby of tabs a player's challenges are a card over the lobby with none of the older submenu's entries
 local isCardShowing = true

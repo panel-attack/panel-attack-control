@@ -21,6 +21,10 @@ local SUBMENU_ENTRIES = {vs = true, gm_time_attack = true, back = true}
 -- leaves. Both sides abort a desynced match a few seconds apart, and they come back out of step,
 -- which is how one ends up waiting in a match the other has left.
 local STALL_FRAMES = 60 * 15
+-- how long the server may take to answer a login
+local LOGIN_FRAMES = 60 * 90
+-- how long to leave a server that can't be reached before trying it again
+local LOGIN_RETRY_SECONDS = 15
 
 -- Runs the way back to the lobby. A failure is logged rather than ending the client, which goes on from the scene it is left in.
 ---@param bot ScriptBot
@@ -81,7 +85,9 @@ end
 -- as "go deeper", so the way out is back, and popping the navigation stack when that is not
 -- enough.
 ---@param bot ScriptBot
-function OnlineRoom.returnToLobby(bot)
+---@param isAskedToStop (fun(): boolean)? whether to give up on a server that can't be reached; without it the client keeps trying
+---@return boolean? loggedOut true when the client was asked to stop while logged out
+function OnlineRoom.returnToLobby(bot, isAskedToStop)
   bot:log("unexpected scene " .. tostring(bot:getSceneName()) .. ", returning to the lobby")
   for _ = 1, 4 do
     if bot:getSceneName() == "LobbyScene" then
@@ -89,8 +95,7 @@ function OnlineRoom.returnToLobby(bot)
     end
     -- logged out: back here quits the game, so log in again instead
     if bot:getSceneName() == "MainMenuScene" then
-      OnlineRoom.enterLobby(bot)
-      return
+      return not OnlineRoom.logBackIn(bot, isAskedToStop)
     end
     bot:press(bot:getBackKey(), 4)
     bot:waitSeconds(1)
@@ -308,7 +313,7 @@ function OnlineRoom.reportLogin(bot, login)
   -- shorter than the launcher's login timeout, so this report is what it reads rather than its own
   local answered = bot:waitForState(function()
     return login.result ~= nil
-  end, 60 * 90)
+  end, LOGIN_FRAMES)
   local report
   if not answered then
     report = "no answer from the server within 90 seconds"
@@ -366,6 +371,55 @@ function OnlineRoom.closePlayerSubmenu(bot)
   end
 end
 
+-- Opens the lobby of a server directly, which logs in to it
+---@param address string
+---@param port integer?
+function OnlineRoom.openLobbyOn(address, port)
+  GAME.navigationStack:push(LobbyScene({serverIp = address, serverPort = port}))
+end
+
+-- Whether a login failed because the server could not be reached, as while it restarts, rather than by its answer
+---@param result table? the loginFinished result, nil when none came
+---@return boolean
+local function isServerUnreachable(result)
+  return result ~= nil and not result.loggedIn
+         and (result.message == loc("ss_could_not_connect") or result.message == loc("nt_conn_timeout"))
+end
+
+-- Logs a client that lost its connection back in to the server it was on, trying again for as long as the server can't be
+-- reached. A server that answers and refuses the client fails the run, as the first login does.
+---@param bot ScriptBot
+---@param isAskedToStop (fun(): boolean)? checked before every login
+---@return boolean loggedIn
+function OnlineRoom.logBackIn(bot, isAskedToStop)
+  local attempt = 0
+  while not (isAskedToStop and isAskedToStop()) do
+    attempt = attempt + 1
+    -- a failed login shows its message over the main menu for a few seconds, which takes every press and scene meanwhile
+    bot:waitForState(function()
+      return not GAME.navigationStack.transition
+    end)
+    local login = {}
+    GAME.netClient:connectSignal("loginFinished", login, function(_, result)
+      login.result = result
+    end)
+    OnlineRoom.openLobbyOn(GAME.connected_server_ip, GAME.connected_server_port)
+    bot:waitForState(function()
+      return login.result ~= nil
+    end, LOGIN_FRAMES)
+    GAME.netClient:disconnectSignal("loginFinished", login)
+    if not isServerUnreachable(login.result) then
+      OnlineRoom.reportLogin(bot, login)
+      bot:waitSeconds(5)
+      return login.result ~= nil and login.result.loggedIn == true
+    end
+    bot:log("the server can't be reached, login " .. attempt .. "; trying again in " .. LOGIN_RETRY_SECONDS .. " seconds")
+    bot:waitSeconds(LOGIN_RETRY_SECONDS)
+  end
+
+  return false
+end
+
 -- Opens the online lobby, logs in and reports how that went, then gives the first lobby state a
 -- moment to arrive. A refused login fails the run.
 ---@param bot ScriptBot
@@ -379,7 +433,7 @@ function OnlineRoom.enterLobby(bot)
     -- The main menu only reaches the public server and, behind a persisted debug setting, beta and
     -- localhost. Pushing the lobby directly reaches any address and keeps an unattended league
     -- entirely self-contained.
-    GAME.navigationStack:push(LobbyScene({serverIp = server, serverPort = tonumber(bot:getArg("port"))}))
+    OnlineRoom.openLobbyOn(server, tonumber(bot:getArg("port")))
   else
     menus.openMainMenuEntry(bot, "mm_2_vs_online")
   end
