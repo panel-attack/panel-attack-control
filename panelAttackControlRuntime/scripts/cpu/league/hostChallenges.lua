@@ -328,6 +328,10 @@ local function playChallengers(bot)
   local set = nil
   local lastChallenger = nil
   local relogins = 0
+  local function isAskedToStop()
+    return diskFiles.doesFileExist(stopFile)
+  end
+
   while true do
     local scene = bot:getSceneName()
     if scene == "LobbyScene" then
@@ -340,7 +344,7 @@ local function playChallengers(bot)
         return GAME.netClient.state == NetClient.STATES.ONLINE
       end, LOBBY_RETURN_FRAMES)
       local offline = GAME.netClient.state == NetClient.STATES.OFFLINE
-      local step = Challengers.decideLobbyStep(inLobby, diskFiles.doesFileExist(stopFile), offline and relogins < RELOGINS)
+      local step = Challengers.decideLobbyStep(inLobby, isAskedToStop(), offline and relogins < RELOGINS)
       if step == "stop" then
         bot:log("asked to stop; leaving the lobby")
         bot:quit()
@@ -392,8 +396,10 @@ local function playChallengers(bot)
       else
         OnlineRoom.leaveResultScreen(bot, driver)
       end
-    else
-      OnlineRoom.returnToLobby(bot)
+    elseif OnlineRoom.returnToLobby(bot, isAskedToStop) then
+      bot:log("asked to stop while logged out")
+      bot:quit()
+      return
     end
   end
 end

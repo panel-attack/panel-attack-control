@@ -30,7 +30,9 @@ SCRIPTS = RUNTIME / "scripts"
 # where conf.lua mounts the runtime inside the game's filesystem
 MOUNTED_RUNTIME = "tools/panelAttackControlRuntime"
 RUN_ENVIRONMENT = "PANEL_ATTACK_CONTROL_RUN"
-STATE_ROOT = Path("/tmp/panel-verify")
+# how long the state of finished commands and closed games is kept
+KEEP_STATE_DAYS = 3
+SECONDS_PER_DAY = 24 * 60 * 60
 IDENTITY_PREFIX = "panel-attack-testing-"
 PLAYER_IDENTITY = "Panel Attack"
 
@@ -46,7 +48,15 @@ def save_roots(platform, environ, home):
     return data / "love", data / PLAYER_IDENTITY
 
 
+def choose_state_root(environ, home):
+    """Where the tool records its open games and commands. Not under /tmp: macOS deletes files there that go three
+    days untouched, and a game whose record is gone can't be closed. The path has no spaces, unlike Application
+    Support, as a command's results folder is read out of its last line."""
+    return Path(environ.get("XDG_STATE_HOME") or home / ".local/state") / "panelAttackControl"
+
+
 LOVE_SAVE_ROOT, PLAYER_SAVE_DIR = save_roots(sys.platform, os.environ, Path.home())
+STATE_ROOT = choose_state_root(os.environ, Path.home())
 # the game's own canvas (common/engine/consts.lua), which --scale multiplies
 CANVAS_WIDTH, CANVAS_HEIGHT = 1280, 720
 POLL_SECONDS = 0.25
@@ -523,6 +533,44 @@ def read_json(path):
         return json.loads(Path(path).read_text())
     except (OSError, ValueError):
         return None
+
+
+def last_changed(folder):
+    """When the folder or anything in it was last written, in seconds since the epoch."""
+    newest = 0
+    for directory, _, names in os.walk(folder):
+        for path in [directory] + [os.path.join(directory, name) for name in names]:
+            try:
+                newest = max(newest, os.stat(path).st_mtime)
+            except FileNotFoundError:
+                continue
+
+    return newest
+
+
+def remove_old_state():
+    """Once a day, delete what every profile's finished commands and closed games left more than KEEP_STATE_DAYS ago.
+    The record of a game that still runs, its folder and the commands it hasn't finished stay however old they are."""
+    now = time.time()
+    checked = STATE_ROOT / "oldStateRemoved"
+    if checked.exists() and now - checked.stat().st_mtime < SECONDS_PER_DAY:
+        return
+    STATE_ROOT.mkdir(parents=True, exist_ok=True)
+    checked.touch()
+    oldest_kept = now - KEEP_STATE_DAYS * SECONDS_PER_DAY
+    for profile in STATE_ROOT.iterdir():
+        if not profile.is_dir():
+            continue
+        run = read_json(profile / "current.json")
+        running = alive(run)
+        if not running and last_changed(profile) < oldest_kept:
+            shutil.rmtree(profile, ignore_errors=True)
+            continue
+        for folder in itertools.chain(profile.glob("runs/*"), profile.glob("jobs/*")):
+            in_use = running and (str(folder) == run["dir"]
+                                  or folder.parent.name == "jobs" and not (folder / "result.json").exists())
+            if not in_use and last_changed(folder) < oldest_kept:
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 def write_json_atomically(path, value):
@@ -1033,6 +1081,7 @@ class Instance:
 
     def open_game(self, game_args=()):
         """Return the current game or start one. A lock prevents simultaneous launches."""
+        remove_old_state()
         self.state_dir.mkdir(parents=True, exist_ok=True)
         with open(self.state_dir / "launch.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
