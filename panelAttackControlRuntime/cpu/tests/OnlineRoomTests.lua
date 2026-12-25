@@ -142,7 +142,9 @@ local function logBackInAgainst(answers, isAskedToStop)
     for subscriber, callback in pairs(listeners) do
       callback(subscriber, answer)
     end
-    stack.transition = not answer.loggedIn and {} or nil
+    if not answer.loggedIn then
+      stack.transition = {}
+    end
   end
   GAME.navigationStack, GAME.netClient = stack, netClient
   local ok, loggedIn = pcall(OnlineRoom.logBackIn, retryBot, function()
