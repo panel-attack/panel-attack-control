@@ -2,6 +2,7 @@
 -- a question word, so a reader tells from a call alone whether it acts or answers, and has no _ in it. A name the diff
 -- also removes is an edited or moved function and keeps its name. The rules and this check are the game's own
 -- (panel-game's tools/lint); fed a diff of every file, it checks the whole repository.
+local DiffLines = require("DiffLines")
 local FunctionNameLint = {}
 
 -- Words a name may start with that say it answers rather than acts; CONTRIBUTING.md says what each promises
@@ -74,7 +75,7 @@ local LOVE_CALLBACKS = {
 
 -- Files whose functions are tests, which name their helpers as they read best
 local SKIPPED_PATHS = {
-  "^panelAttackControlRuntime/tests/", "^panelAttackControlRuntime/cpu/tests/", "^lint/FunctionNameLintTests%.lua$",
+  "^panelAttackControlRuntime/tests/", "^panelAttackControlRuntime/cpu/tests/", "^lint/%w+Tests%.lua$",
 }
 
 -- What the game's state-based CPU tells the observers it is given, by name (StateBasedCPU/Watchers.lua), so the
@@ -97,11 +98,8 @@ for _, name in ipairs(OBSERVER_CALLBACKS) do
   isObserverCallback[name] = true
 end
 
----@class FunctionNameProblem
----@field path string the file, from the repository's root
----@field line integer the line of the function in the file after the change
+---@class FunctionNameProblem : LintProblem
 ---@field name string the function's own name, without the table it is on
----@field message string what is wrong and what to do
 
 ---@param path string
 ---@return boolean
@@ -161,30 +159,12 @@ end
 local function readDefinitions(diff)
   local added = {}
   local isRemovedName = {}
-  local path
-  local line = 0
-  for text in (diff .. "\n"):gmatch("([^\n]*)\n") do
-    local newPath = text:match("^%+%+%+ b/(.+)$")
-    local newStart = text:match("^@@ %-%d+,?%d* %+(%d+)")
-    if newPath or text:find("^%+%+%+ /dev/null") then
-      path = newPath
-    elseif text:find("^%-%-%- ") or text:find("^diff ") then
-      path = nil
-    elseif newStart then
-      line = tonumber(newStart)
-    elseif text:find("^%+") then
-      local name = findDefinedName(text:sub(2))
-      if name and path then
-        added[#added + 1] = {path = path, line = line, name = name}
-      end
-      line = line + 1
-    elseif text:find("^%-") then
-      local name = findDefinedName(text:sub(2))
-      if name then
-        isRemovedName[name] = true
-      end
-    elseif text:find("^ ") then
-      line = line + 1
+  for _, diffLine in ipairs(DiffLines.read(diff)) do
+    local name = findDefinedName(diffLine.text)
+    if name and not diffLine.isAdded then
+      isRemovedName[name] = true
+    elseif name and diffLine.path then
+      added[#added + 1] = {path = diffLine.path, line = diffLine.line, name = name}
     end
   end
   return added, isRemovedName
@@ -201,7 +181,8 @@ function FunctionNameLint.findProblems(diff)
     if not isRemovedName[definition.name] and not isSkipped(definition.path) then
       local message = findProblemWith(definition.name, definition.path)
       if message then
-        problems[#problems + 1] = {path = definition.path, line = definition.line, name = definition.name, message = message}
+        problems[#problems + 1] = {path = definition.path, line = definition.line, name = definition.name,
+          message = definition.name .. " " .. message}
       end
     end
   end

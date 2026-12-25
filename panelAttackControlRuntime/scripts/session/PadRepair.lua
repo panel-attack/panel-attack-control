@@ -47,7 +47,7 @@ local parseBinding = PadRepair.parseBinding
 ---@return boolean
 function PadRepair.isDeadBinding(binding, joystick)
   local guid, input = parseBinding(binding)
-  if not guid or guid ~= joystick:getGUID() then
+  if not guid or not input or guid ~= joystick:getGUID() then
     return false
   end
 

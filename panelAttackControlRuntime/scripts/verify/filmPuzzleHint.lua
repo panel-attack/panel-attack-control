@@ -39,7 +39,7 @@ local function parseSwaps(text)
 end
 
 ---@return table? scene the puzzle game on top, if it is
-local function getPuzzleGameScene()
+local function findPuzzleGameScene()
   local scene = gameState.getTopScene()
   if sceneNames.getName(scene) == "PuzzleGameScene" then
     return scene
@@ -48,14 +48,15 @@ end
 
 -- The puzzle's engine stack while the puzzle game is on top
 ---@return Stack?
-local function getEngineStack()
-  return getPuzzleGameScene() and puzzleGames.getEngineStack()
+local function findEngineStack()
+  return findPuzzleGameScene() and puzzleGames.findEngineStack()
 end
 
 -- The swaps the hint system has counted: the helper keeps them on this build, the display did before
 ---@return integer?
 local function countHintSwaps()
-  local display = getPuzzleGameScene() and getPuzzleGameScene().puzzleHelpDisplay
+  local scene = findPuzzleGameScene()
+  local display = scene and scene.puzzleHelpDisplay
   if not display then
     return nil
   end
@@ -65,13 +66,13 @@ end
 
 ---@return string
 local function formatReadout()
-  local stack = getEngineStack()
+  local stack = findEngineStack()
   if not stack then
     return ""
   end
   local text = string.format("cursor row %d column %d   |   swaps the stack made: %d   |   swaps the hints counted: %s",
     stack.cur_row, stack.cur_col, stack.swapCount, tostring(countHintSwaps()))
-  local scene = getPuzzleGameScene()
+  local scene = gameState.getTopScene()
   if scene.match.ended then
     text = text .. "   |   " .. (scene.text == loc("pl_you_win") and "PUZZLE SOLVED" or "PUZZLE FAILED")
   end
@@ -84,10 +85,7 @@ end
 ---@param puzzleIndex integer
 local function startPuzzle(bot, setName, puzzleIndex)
   local menu = gameState.getTopScene()
-  local indices = puzzleSetPath.findSetIndices(menu.rootPuzzleSet, setName)
-  if not indices then
-    bot:fail("no puzzle set named " .. setName)
-  end
+  local indices = puzzleSetPath.getSetIndices(menu.rootPuzzleSet, setName)
   menu.currentPuzzleSetIndices = indices
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
@@ -99,7 +97,7 @@ local function waitForStillCursor(bot, frames)
   local last, still = nil, 0
   for _ = 1, frames do
     bot:wait(1)
-    local stack = getEngineStack()
+    local stack = findEngineStack()
     local position = stack and (stack.cur_row .. "," .. stack.cur_col)
     if position == last then
       still = still + 1
@@ -128,7 +126,7 @@ local function pressHintKey(bot, film, keys, index, expected)
   film.caption = "Pressing the hint key" .. target
   bot:press(keys.tauntDown, 2)
   waitForStillCursor(bot, HINT_FRAMES)
-  local stack = getEngineStack()
+  local stack = findEngineStack()
   if not stack then
     return
   end
@@ -147,8 +145,8 @@ end
 ---@param film table
 ---@param keys table
 local function swap(bot, film, keys)
-  local stack = getEngineStack()
-  if not stack or getPuzzleGameScene().match.ended then
+  local stack = findEngineStack()
+  if not stack or gameState.getTopScene().match.ended then
     return
   end
   film.caption = "Pressing swap on " .. describeCursor(stack)
@@ -160,10 +158,10 @@ end
 ---@param film table
 local function waitForEnd(bot, film)
   local ended = bot:waitForState(function()
-    local scene = getPuzzleGameScene()
+    local scene = findPuzzleGameScene()
     return scene == nil or scene.match.ended
   end, END_FRAMES)
-  local scene = getPuzzleGameScene()
+  local scene = findPuzzleGameScene()
   local solved = ended and scene and scene.text == loc("pl_you_win")
   film.caption = solved and "The puzzle is solved" or "The puzzle was not solved"
   bot:log(film.caption .. ": " .. bot:summarizeState())
@@ -177,7 +175,8 @@ end
 ---@param first integer the first hint's number
 local function followHints(bot, film, keys, swaps, first)
   for index = first, #swaps do
-    if not getPuzzleGameScene() or getPuzzleGameScene().match.ended then
+    local scene = findPuzzleGameScene()
+    if not scene or scene.match.ended then
       return
     end
     pressHintKey(bot, film, keys, index, swaps[index])
@@ -193,7 +192,7 @@ end
 local function moveCursorTo(bot, film, keys, target)
   film.caption = "Moving the cursor by hand to row " .. target.row .. " column " .. target.column
   for _ = 1, 24 do
-    local stack = getEngineStack()
+    local stack = findEngineStack()
     if not stack or (stack.cur_row == target.row and stack.cur_col == target.column) then
       break
     end
@@ -209,7 +208,7 @@ end
 ---@param film table
 ---@param keys table
 local function pressRefusedSwap(bot, film, keys)
-  local stack = getEngineStack()
+  local stack = findEngineStack()
   if not stack then
     return
   end
@@ -234,7 +233,7 @@ end
 ---@param column integer
 ---@return number, number
 local function getCellCenter(row, column)
-  local playerStack = getPuzzleGameScene().playerStack
+  local playerStack = gameState.getTopScene().playerStack
   local scale = playerStack.gfxScale
   local left = playerStack.panelOriginX * scale
   local bottom = (playerStack.panelOriginY + playerStack.engine.height * 16) * scale
@@ -260,7 +259,7 @@ local function claimTouch(bot, film)
   bot:waitForState(function(state)
     return state.overlayActive ~= true
   end, 120)
-  local player = GAME.battleRoom.players[1]
+  local player = gameState.getBattleRoom().players[1]
   bot:log("the player's input method is " .. tostring(player.settings.inputMethod))
   if player.settings.inputMethod ~= "touch" then
     bot:fail("touch was not claimed: " .. bot:summarizeState())
@@ -272,7 +271,8 @@ end
 ---@param swaps {row: integer, column: integer}[]
 local function performTouchSwaps(bot, film, swaps)
   for index, target in ipairs(swaps) do
-    if not getPuzzleGameScene() or getPuzzleGameScene().match.ended then
+    local scene = findPuzzleGameScene()
+    if not scene or scene.match.ended then
       return
     end
     film.caption = "Touch " .. index .. ": dragging the panel on row " .. target.row .. " column " .. target.column .. " one column right"
@@ -299,12 +299,12 @@ return function(bot)
   end
   local scenario = bot:getArg("scenario", "follow")
   local setName = bot:getArg("set", "puzzle_set_name_classic_set_2")
-  local puzzleIndex = tonumber(bot:getArg("puzzle", "2"))
+  local puzzleIndex = assert(tonumber(bot:getArg("puzzle", "2")), "--puzzle must be a number")
   local title = bot:getArg("title", setName .. " #" .. puzzleIndex)
   local swaps = parseSwaps(bot:getArg("expect", ""))
   local level = bot:getArg("level")
   diskFiles.makeDirectory(out)
-  local tsv = io.open(out .. "/frames.tsv", "w")
+  local tsv = assert(io.open(out .. "/frames.tsv", "w"))
 
   local film = {recording = false, frame = 0, caption = ""}
   bot:watch(function()

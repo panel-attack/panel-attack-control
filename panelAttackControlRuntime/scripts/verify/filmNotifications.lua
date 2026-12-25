@@ -102,7 +102,7 @@ return function(bot)
     bot:fail("--clip must be screenshot, copy, stack or sceneChange")
   end
   diskFiles.makeDirectory(out)
-  local tsv = io.open(out .. "/frames.tsv", "w")
+  local tsv = assert(io.open(out .. "/frames.tsv", "w"))
   local film = {recording = false, frame = 0, caption = ""}
   -- holding the clock from the start would keep the game from claiming a device in character select
   function film:start(caption)

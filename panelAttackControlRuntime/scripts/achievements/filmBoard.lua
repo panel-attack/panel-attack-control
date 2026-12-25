@@ -19,6 +19,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local ClientMatch = require("client.src.ClientMatch")
 local Player = require("client.src.Player")
 local levelPreset = require("tools.panelAttackControlRuntime.scripts.lib.levelPreset")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 local consts = require("common.engine.consts")
@@ -38,7 +39,7 @@ local function toInputs(plan)
   for token in plan:gmatch("%S+") do
     local waits = token:match("^w(%d+)$")
     if waits then
-      inputs[#inputs + 1] = string.rep(KeyDataEncoding.idle, tonumber(waits))
+      inputs[#inputs + 1] = string.rep(KeyDataEncoding.idle, assert(tonumber(waits)))
     else
       -- buttons joined with + are pressed on the same frame, such as r+s
       local bits = 0
@@ -80,7 +81,7 @@ local function startMatch(puzzle, level)
   mode.matchRules.stackWinConditions = {}
   local clientMatch = ClientMatch.createFromGameMode({createFilmedPlayer(level)}, mode, puzzle:toPanelSource(false), false)
   clientMatch:start()
-  local stack = clientMatch.stacks[1]
+  local stack = matchStacks.getPlayerStack(clientMatch)
   if stack.character and not next(stack.character.garbagePrerenders or {}) then
     stack.character:graphics_init(true, false)
   end
@@ -162,8 +163,7 @@ end
 ---@param events string[]
 ---@return integer frames
 local function record(clientMatch, inputs, directory, watchColumns, events)
-  local stack = clientMatch.stacks[1]
-  ---@cast stack PlayerStack
+  local stack = matchStacks.getPlayerStack(clientMatch)
   stack.engine:receiveConfirmedInput(inputs)
   love.filesystem.createDirectory(directory)
   local frames = 0
@@ -214,25 +214,27 @@ local function preparePuzzleAndInputs(bot)
   local puzzleArg = bot:getArg("puzzle")
   if puzzleArg then
     local setName, index = puzzleArg:match("^(.+):(%d+)$")
-    local puzzle = setName and findPuzzle(PuzzleLibrary():puzzleSetFromPath(consts.PUZZLES_LOAD_DIRECTORY), setName, tonumber(index))
-    if not puzzle or not puzzle.solution then
-      bot:fail("no default puzzle with a solution at " .. puzzleArg)
-    end
-    ---@cast puzzle Puzzle
-    return puzzle, InputCompression.decompressInputString2(puzzle.solution)
+    assert(setName, "--puzzle must be <set name>:<index>, not " .. puzzleArg)
+    local puzzle = assert(findPuzzle(PuzzleLibrary():puzzleSetFromPath(consts.PUZZLES_LOAD_DIRECTORY), setName,
+                                     assert(tonumber(index))), "no default puzzle at " .. puzzleArg)
+    local solution = assert(puzzle.solution, "the puzzle at " .. puzzleArg .. " has no solution")
+    return puzzle, InputCompression.decompressInputString2(solution)
   end
 
-  local row, column = (bot:getArg("cursor") or "1,1"):match("(%d+),(%d+)")
+  local rowText, columnText = (bot:getArg("cursor") or "1,1"):match("(%d+),(%d+)")
+  local row = assert(tonumber(rowText), "--cursor must be <row>,<column>")
+  local column = assert(tonumber(columnText), "--cursor must be <row>,<column>")
   local inputs, swaps = toInputs(bot:getArg("plan") or "w2 s")
-  local puzzle = Puzzle({puzzleType = "moves", moves = math.max(swaps, 1), stack = bot:getArg("stack"),
+  local puzzle = Puzzle({puzzleType = "moves", moves = math.max(swaps, 1),
+                         stack = assert(bot:getArg("stack"), "a board to film needs --stack or --puzzle"),
                          garbagePanelBuffer = bot:getArg("garbageBuffer"),
-                         cursorStartLeft = {row = tonumber(row), column = tonumber(column)}})
+                         cursorStartLeft = {row = row, column = column}})
   return puzzle, inputs
 end
 
 return function(bot)
   local puzzle, inputs = preparePuzzleAndInputs(bot)
-  inputs = inputs .. string.rep(KeyDataEncoding.idle, tonumber(bot:getArg("tail") or 180))
+  inputs = inputs .. string.rep(KeyDataEncoding.idle, assert(tonumber(bot:getArg("tail", "180"))))
   local name = bot:getArg("name") or "board"
   local directory = "capture/achievements/" .. name
   for _, file in ipairs(love.filesystem.getDirectoryItems(directory)) do
@@ -241,8 +243,8 @@ return function(bot)
 
   local frames, events
   quietLogging.runQuietly(function()
-    local match = startMatch(puzzle, tonumber(bot:getArg("level") or 10))
-    events = watch(match.stacks[1].engine)
+    local match = startMatch(puzzle, assert(tonumber(bot:getArg("level", "10"))))
+    events = watch(matchStacks.getPlayerStack(match).engine)
     local watchColumns = {}
     for column in (bot:getArg("watch") or ""):gmatch("%d+") do
       watchColumns[#watchColumns + 1] = tonumber(column)

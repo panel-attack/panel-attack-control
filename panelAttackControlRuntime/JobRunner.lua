@@ -31,7 +31,7 @@ local JobRunner = class(
 -- Ends the current job with a result and goes back to waiting
 ---@param result ScriptResult
 function JobRunner:finish(result)
-  self.deps.queue:finish(self.job, result)
+  self.deps.queue:finish(assert(self.job, "no job is being run"), result)
   self.job = nil
   self.state = "idle"
   self.idleFrames = self.deps.pollFrames
@@ -39,7 +39,7 @@ end
 
 -- Starts the prepared job's script, or fails the job when the script cannot be loaded
 function JobRunner:start()
-  local job = self.job --[[@as Job]]
+  local job = assert(self.job, "no job was prepared")
   local runner = self.deps.runner
   runner.logPath = job.logPath
   runner.args = job.scriptArgs
@@ -86,11 +86,12 @@ end
 -- Fails the job a crash interrupted, so the tool reports it rather than waiting for it
 ---@param message string
 function JobRunner:crash(message)
-  if not self.job then
+  local job = self.job
+  if not job then
     return
   end
-  self.deps.log(self.job.logPath, "FAILED crashed: " .. message)
-  self.deps.queue:finish(self.job, {status = 1, frames = self.deps.runner.frame or 0, message = "crashed: " .. message})
+  self.deps.log(job.logPath, "FAILED crashed: " .. message)
+  self.deps.queue:finish(job, {status = 1, frames = self.deps.runner.frame or 0, message = "crashed: " .. message})
   self.job = nil
 end
 

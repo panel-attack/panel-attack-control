@@ -69,12 +69,12 @@ local function checkCharacterSelect(bot)
   local scene = waitForSceneWithField(bot, "ui")
   local cursor = scene.ui.cursors[1]
   local player = cursor.player
-  local slider = uiTree.findElement(findGridContent(scene, "levelSelection"), function(element)
+  local slider = uiTree.getElement(findGridContent(scene, "levelSelection"), function(element)
     return element.setValueFromPos ~= nil
   end)
   local panels = findGridContent(scene, "panelSelection")
-  if not slider or not panels then
-    bot:fail("no level slider or panel selection: " .. bot:summarizeState())
+  if not panels then
+    bot:fail("no panel selection: " .. bot:summarizeState())
   end
 
   local function observe(step)

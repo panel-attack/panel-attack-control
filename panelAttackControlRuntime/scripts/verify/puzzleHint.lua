@@ -20,10 +20,7 @@ local SETTLE_FRAMES = 30
 ---@param puzzleIndex integer
 local function startPuzzle(bot, setName, puzzleIndex)
   local menu = gameState.getTopScene()
-  local indices = puzzleSetPath.findSetIndices(menu.rootPuzzleSet, setName)
-  if not indices then
-    bot:fail("no puzzle set named " .. setName)
-  end
+  local indices = puzzleSetPath.getSetIndices(menu.rootPuzzleSet, setName)
   menu.currentPuzzleSetIndices = indices
   menu:startGame(menu.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(menu.rootPuzzleSet, indices, puzzleIndex))
   bot:waitForScene("PuzzleGameScene", menus.SCENE_FRAMES)
@@ -31,7 +28,7 @@ end
 
 return function(bot)
   local setName = bot:getArg("set", "puzzle_set_name_classic_set_2")
-  local puzzleIndex = tonumber(bot:getArg("puzzle", "2"))
+  local puzzleIndex = assert(tonumber(bot:getArg("puzzle", "2")), "--puzzle must be a number")
   local row = tonumber(bot:getArg("row", "1"))
   local column = tonumber(bot:getArg("column", "1"))
 

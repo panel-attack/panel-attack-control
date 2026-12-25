@@ -2,6 +2,7 @@
 --- Opens Endless, holds j to claim keyboard configuration 2, moves with d, then taps u, which is configuration 2's Raise 2
 --- and configuration 1's Taunt Down in the default bindings. Fails if the input device overlay opens again or the player
 --- loses the device, or if z, a key only configuration 1 binds, then fails to open it.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SHARED_KEY = "u"
@@ -10,7 +11,7 @@ local UNSHARED_KEY = "z"
 
 -- Logs the first player's configuration index and the overlay state under label
 local function logDevice(bot, label)
-  local player = GAME.battleRoom.players[1]
+  local player = gameState.getBattleRoom().players[1]
   local index = player.inputConfiguration and player.inputConfiguration.index
   bot:log(label .. ": configuration " .. tostring(index) .. ", " .. bot:summarizeState())
   return index

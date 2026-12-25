@@ -33,6 +33,6 @@ end)
 
 runWithScenes({}, {}, function()
   assert(gameState.findTopScene() == nil, "a game still starting has no scene")
-  assert(gameState.getCurrentMatch() == nil, "and no match")
+  assert(gameState.findCurrentMatch() == nil, "and no match")
   assert(not pcall(gameState.getTopScene), "getTopScene raises an error without a scene")
 end)

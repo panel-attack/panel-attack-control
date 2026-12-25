@@ -179,7 +179,7 @@ return function(bot)
   choosePuzzleLevel(bot, menus.PLAYER_KEYS[3 - menus.getClaimedKeyboardIndex(bot)])
   menus.chooseEntry(bot, loc("start"), true)
   -- waiting for the scene's name returned as late as clock 10, past a plan's first press, so wait for the stack itself
-  bot:waitForState(function() return puzzleGames.getEngineStack() ~= nil end, menus.SCENE_FRAMES)
+  bot:waitForState(function() return puzzleGames.findEngineStack() ~= nil end, menus.SCENE_FRAMES)
   local stack = puzzleGames.getEngineStack()
   bot:log("puzzle stack found at clock " .. tostring(stack and stack.clock) .. " in " .. tostring(bot:getSceneName()))
   if not stack then

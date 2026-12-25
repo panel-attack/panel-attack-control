@@ -13,7 +13,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 ---@return table seat
 local function getWatchedSeat(bot)
   local match = gameState.getCurrentMatch()
-  local seat = GAME.achievements.watchedSeat
+  local seat = achievements.getGameAchievements().watchedSeat
   if not seat or seat.match ~= match then
     bot:fail("the achievements watch no seat of the match: " .. bot:summarizeState())
   end

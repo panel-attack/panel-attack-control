@@ -50,7 +50,7 @@ local function testTheReturnedPathIsNotDisturbedByTheRestOfTheSearch()
     setNamed("second", {setNamed("other"), setNamed("another")}),
   })
 
-  local indices = puzzleSetPath.findSetIndices(root, "mission")
+  local indices = puzzleSetPath.getSetIndices(root, "mission")
 
   assert(#indices == 2 and indices[1] == 1 and indices[2] == 1,
          "the path came back as " .. table.concat(indices, ","))
@@ -65,7 +65,7 @@ local function testTheFirstMatchInDepthFirstOrderWins()
     setNamed("mission"),
   })
 
-  local indices = puzzleSetPath.findSetIndices(root, "mission")
+  local indices = puzzleSetPath.getSetIndices(root, "mission")
 
   assert(#indices == 3 and indices[1] == 1,
          "expected the match under the earlier sibling, got " .. table.concat(indices, ","))

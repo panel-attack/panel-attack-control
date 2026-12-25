@@ -22,13 +22,13 @@ local function testAGameWhoseThreadStillRunsCannotStartOver()
   assert(threadModule.newThread("a.lua") == thread)
   assert(windowReuse.findObstacle(config) == nil)
   thread.running = true
-  assert(windowReuse.findObstacle(config):find("thread", 1, true))
+  assert(assert(windowReuse.findObstacle(config)):find("thread", 1, true))
   thread.running = false
 end
 
 local function testAGameWhoseRendererSettingChangedCannotStartOver()
   windowReuse.rememberRenderer({renderer = "metal"})
-  assert(windowReuse.findObstacle({renderer = "opengl"}):find("renderer", 1, true))
+  assert(assert(windowReuse.findObstacle({renderer = "opengl"})):find("renderer", 1, true))
 end
 
 testAGameWhoseThreadStillRunsCannotStartOver()

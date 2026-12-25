@@ -1,7 +1,7 @@
 name: Checks
 
 # Every pull request and every push to main runs the same checks the game's pull requests pass, on the runtime as the
-# game mounts it: lua-language-server with the game's own .luarc.json, the function name rules, and the runtime's tests.
+# game mounts it: lua-language-server with the game's own .luarc.json, the lint rules, and the runtime's tests.
 # They run against the game's main branch, which has no computer player, so the CPU folders (panelAttackControlRuntime's
 # cpu/ and scripts/cpu/) are left out of the diagnostics and the tests; check those from a checkout with a CPU:
 #   panelAttackControl diagnostics --runtime
@@ -17,8 +17,9 @@ permissions:
 env:
   GAME_REPOSITORY: panel-attack/panel-game
   GAME_BRANCH: main
-  # the lua-language-server the diagnostics run with; the game's own check uses the latest release
+  # the lua-language-server the game's own check runs, and the checksum of its linux-x64 archive
   LUA_LANGUAGE_SERVER_VERSION: 3.15.0
+  LUA_LANGUAGE_SERVER_SHA256: 4877b874c52fb7587707898da9026cc3a6c854d9bbab115ef49ac4e6a1b88007
 
 jobs:
   python-tests:
@@ -49,10 +50,12 @@ jobs:
           exit $status
 
   lua-checks:
-    name: Lua Syntax and Function Names
+    name: Lua Syntax and Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install LuaJIT
         run: |
@@ -62,13 +65,26 @@ jobs:
       - name: Check every file's syntax
         run: git ls-files -z '*.lua' | xargs -0 -n 1 sh -c 'luajit -b "$0" /dev/null'
 
-      - name: Test the name check
-        run: luajit lint/FunctionNameLintTests.lua
+      - name: Test the lint rules
+        run: |
+          luajit lint/FunctionNameLintTests.lua
+          luajit lint/LogicChainLintTests.lua
+          luajit lint/SilencedNilLintTests.lua
+          luajit lint/ClassCastLintTests.lua
 
       # every function follows the rules, so every file is checked, not only what a pull request changes
       - name: Check every function's name
         run: |
           git diff -U0 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- '*.lua' | luajit lint/lintFunctionNames.lua --github
+
+      # code from before the other rules breaks them, so they check the lines a pull request adds; a line that hides a nil
+      # or casts to a class fails it, as it would hide a problem from the diagnostics too, and the rest are warnings
+      - name: Check new code against the lint rules
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff -U0 -M --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.lua' \
+            ':(exclude,attr:linguist-vendored)' ':(exclude,attr:linguist-generated)' \
+            | luajit lint/lintChanges.lua --github
 
   diagnostics:
     name: Lua Language Server Diagnostics
@@ -89,7 +105,9 @@ jobs:
         run: |
           mkdir -p ~/lua-language-server
           curl -fL "https://github.com/LuaLS/lua-language-server/releases/download/$LUA_LANGUAGE_SERVER_VERSION/lua-language-server-$LUA_LANGUAGE_SERVER_VERSION-linux-x64.tar.gz" \
-            | tar -xz -C ~/lua-language-server
+            -o "$RUNNER_TEMP/lua-language-server.tar.gz"
+          echo "$LUA_LANGUAGE_SERVER_SHA256  $RUNNER_TEMP/lua-language-server.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/lua-language-server.tar.gz" -C ~/lua-language-server
           echo "$HOME/lua-language-server/bin" >> "$GITHUB_PATH"
 
       - name: Check the runtime

@@ -5,6 +5,7 @@
 --- achievements/challengeAchievement does. Checks forbidden-tech and beat-whirlwind were saved to achievements.json.
 local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local WHIRLWIND = 6
@@ -21,21 +22,22 @@ return function(bot)
   achievements.forgetUnlocks()
 
   local stageMeasurements
-  local evaluate = GAME.achievements.evaluate
-  GAME.achievements.evaluate = function(gameAchievements, measurements, context, mode)
+  local gameAchievements = achievements.getGameAchievements()
+  local evaluate = gameAchievements.evaluate
+  gameAchievements.evaluate = function(self, measurements, context, mode)
     if context.event == nil and context.mode == "challenge" then
       stageMeasurements = measurements
     end
-    return evaluate(gameAchievements, measurements, context, mode)
+    return evaluate(self, measurements, context, mode)
   end
 
   menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   chooseWhirlwind(bot)
   menus.claimDevices(bot, {"z"})
-  local challenge = GAME.battleRoom
+  local challenge = gameState.getBattleRoom()
   bot:log(string.format("difficulty %d, %d stages, run insert swaps %d", challenge.difficulty, #challenge.stages,
-                        GAME.achievements.challengeRunInsertSwaps))
+                        gameAchievements.challengeRunInsertSwaps))
   if challenge.difficulty ~= WHIRLWIND then
     bot:fail("expected Whirlwind, got difficulty " .. tostring(challenge.difficulty))
   end
@@ -46,15 +48,15 @@ return function(bot)
   bot:takeShot("whirlwind-last-stage")
   menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
-  GAME.achievements.evaluate = evaluate
+  gameAchievements.evaluate = evaluate
 
   if not stageMeasurements or stageMeasurements.insertSwaps == nil then
     bot:fail("the stage's match end did not report its insert swaps")
     return
   end
   bot:log(string.format("stage insert swaps %d, run insert swaps %d, continues %d", stageMeasurements.insertSwaps,
-                        GAME.achievements.challengeRunInsertSwaps, challenge.run:getContinues()))
-  if GAME.achievements.challengeRunInsertSwaps ~= 0 then
+                        gameAchievements.challengeRunInsertSwaps, challenge.run:getContinues()))
+  if gameAchievements.challengeRunInsertSwaps ~= 0 then
     bot:fail("a stage played without swaps added insert swaps to the run")
   end
 

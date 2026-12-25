@@ -4,6 +4,8 @@
 --- the Bronze preset at level 8 with one hidden column, the context the Invisible Area rule needs. Then plays Endless and
 --- Vs Yourself straight after, while the player still holds Invisible Area's training settings, and a plain Factory
 --- training, and checks each covers nothing.
+local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local training = require("tools.panelAttackControlRuntime.scripts.lib.training")
 
@@ -44,29 +46,30 @@ local function openSinglePlayerMode(bot, mode)
 end
 
 ---@param bot ScriptBot
----@return PlayerStack
+---@return table stack
 local function getPlayerStack(bot)
-  local match = GAME.battleRoom and GAME.battleRoom.match
+  local match = gameState.getBattleRoom().match
   if not match then
     bot:fail("no match is running: " .. bot:summarizeState())
   end
-  return match.stacks[1] --[[@as PlayerStack]]
+  return match.stacks[1]
 end
 
 return function(bot)
   local evaluated
-  local evaluate = GAME.achievements.evaluate
-  GAME.achievements.evaluate = function(achievements, measurements, context, mode)
+  local gameAchievements = achievements.getGameAchievements()
+  local evaluate = gameAchievements.evaluate
+  gameAchievements.evaluate = function(self, measurements, context, mode)
     if context.event == nil then
       evaluated = {measurements = measurements, context = context}
     end
-    return evaluate(achievements, measurements, context, mode)
+    return evaluate(self, measurements, context, mode)
   end
 
   menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_training", "TrainingMenuScene")
   menus.chooseEntry(bot, "achievement_category_special_missions", true)
-  local level = GAME.navigationStack:getActiveScene().menuScreen:getCurrentLevel()
+  local level = gameState.getTopGameScene().menuScreen:getCurrentLevel()
   if level.title ~= "achievement_category_special_missions" then
     bot:fail("Special Missions did not open its menu, the menu is " .. tostring(level.title))
   end
@@ -86,7 +89,7 @@ return function(bot)
   bot:takeShot("invisible-area-match")
   menus.raiseToTopOut(bot, {"c"})
   menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
-  GAME.achievements.evaluate = evaluate
+  gameAchievements.evaluate = evaluate
 
   if not evaluated then
     bot:fail("the match end was not evaluated")

@@ -1,0 +1,2 @@
+# Kept as the game has it; linguist-vendored is what the checks in lint/ skip files by
+lint/commentCheck/** linguist-vendored

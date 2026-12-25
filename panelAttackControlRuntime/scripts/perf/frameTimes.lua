@@ -150,7 +150,9 @@ local function makeCpuMatchPlayer(cpu)
     match:start()
     local runByHand
     if ComputerPlayer.load then
-      match.computerPlayers[1] = ComputerPlayer.load(cpu, stack, match)
+      ---@type table a checkout without a computer player has no field for them
+      local cpuMatch = match
+      cpuMatch.computerPlayers[1] = ComputerPlayer.load(cpu, stack, match)
     else
       -- the older class only knows DummyCpu, whose one config is DummyConfig
       runByHand = ComputerPlayer(cpu, "DummyConfig", stack)

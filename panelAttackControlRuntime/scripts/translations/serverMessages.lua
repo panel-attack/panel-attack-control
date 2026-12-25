@@ -68,7 +68,8 @@ local ROOMS = {
 local function createOnlinePlayer(publicId, name, versusRating)
   local ratings = {}
   if versusRating then
-    ratings[GameModes.IDs.TWO_PLAYER_VS] = ModeRating({rating = versusRating, lastRankedGameDate = os.date("!%Y-%m-%d")})
+    local today = tostring(os.date("!%Y-%m-%d"))
+    ratings[GameModes.IDs.TWO_PLAYER_VS] = ModeRating({rating = versusRating, lastRankedGameDate = today})
   end
   return OnlinePlayer(publicId, name, ratings)
 end
@@ -93,10 +94,12 @@ function serverMessages.buildCrowdedLobby(ownId, ownName)
     local lobbyRoom = {roomNumber = roomNumber, state = room.state, gameModeId = GameModes.IDs.TWO_PLAYER_VS, players = {},
                        spectators = {}, wins = {0, 0}}
     if room.startedSecondsAgo then
-      lobbyRoom.gameStartTime = os.date("*t", to_UTC(os.time() - room.startedSecondsAgo))
+      local gameStartTime = os.date("*t", to_UTC(os.time() - room.startedSecondsAgo))
+      assert(type(gameStartTime) == "table", "os.date gives a table for *t")
+      lobbyRoom.gameStartTime = gameStartTime
     end
-    for _, list in ipairs({"players", "spectators"}) do
-      for i, playerIndex in ipairs(room[list]) do
+    for list, playerIndices in pairs({players = room.players, spectators = room.spectators}) do
+      for i, playerIndex in ipairs(playerIndices) do
         local player = PLAYERS[playerIndex]
         lobbyRoom[list][i] = player.publicPlayerID
         players[player.publicPlayerID].roomNumber = roomNumber

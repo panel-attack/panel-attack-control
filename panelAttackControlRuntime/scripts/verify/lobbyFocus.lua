@@ -75,7 +75,7 @@ local function checkLeaderboardTab(bot)
   local playersIndex = getSelectedIndex()
   onlineLobby.pickTab(bot, onlineLobby.TABS.leaderboard)
   checks.expect(bot, bot:waitForState(function()
-    return onlineLobby.getLeaderboard() ~= nil
+    return onlineLobby.findLeaderboard() ~= nil
   end, 180), "the leaderboard tab has the ranked players")
   onlineLobby.moveToRows(bot)
   local lineIndex = getSelectedIndex()
@@ -131,7 +131,7 @@ end
 
 local function checkRankedSelector(bot)
   menus.claimDevices(bot, {KEYS.swap})
-  local room = GAME.battleRoom
+  local room = gameState.getBattleRoom()
   local localPlayer = GAME.localPlayer
   local remotePlayer
   for _, player in ipairs(room.players) do
@@ -139,6 +139,7 @@ local function checkRankedSelector(bot)
       remotePlayer = player
     end
   end
+  assert(remotePlayer, "no opponent is in the room")
   local remoteBefore = remotePlayer.settings.wantsRanked
   local before = localPlayer.settings.wantsRanked
   moveToRankedSelection(bot)

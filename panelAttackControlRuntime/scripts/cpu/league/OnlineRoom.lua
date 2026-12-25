@@ -156,7 +156,7 @@ end
 ---@param side string
 ---@return string
 function OnlineRoom.readLocalMatchResult(bot, side)
-  local match = gameState.getCurrentMatch()
+  local match = gameState.findCurrentMatch()
   if not match then
     local scene = gameState.findTopScene()
     bot:log("the match could not be read: no match on the scene " .. tostring(scene and scene.name))
@@ -287,7 +287,7 @@ end
 -- The client stack of the local player in the match on screen, which is the seat the CPU plays.
 ---@return table? stack
 function OnlineRoom.findLocalClientStack()
-  local match = gameState.getCurrentMatch()
+  local match = gameState.findCurrentMatch()
   local stacks = match and match.stacks or {}
   for i, player in ipairs(match and match.players or {}) do
     if player.isLocal and player.human and stacks[i] then

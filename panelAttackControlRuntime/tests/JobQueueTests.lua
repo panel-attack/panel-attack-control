@@ -38,6 +38,13 @@ local function job(script, scriptArgs)
   return json.encode({script = script, scriptArgs = scriptArgs or {}})
 end
 
+-- Claims the next job of a queue that has one
+---@param queue JobQueue
+---@return Job
+local function claimJob(queue)
+  return assert(queue:claim(), "the queue had no job to claim")
+end
+
 local function testAnEmptyQueueHasNothingToClaim()
   local queue = JobQueue(fakeFiles(), "/q", "/j")
   assert(queue:claim() == nil)
@@ -45,7 +52,7 @@ end
 
 local function testTheOldestJobIsClaimedFirst()
   local fs = fakeFiles({["/q/20260913-2.json"] = job("b.lua"), ["/q/20260913-1.json"] = job("a.lua")})
-  local claimed = JobQueue(fs, "/q", "/j"):claim()
+  local claimed = claimJob(JobQueue(fs, "/q", "/j"))
   assert(claimed.id == "20260913-1", claimed.id)
   assert(claimed.script == "a.lua")
 end
@@ -58,7 +65,7 @@ end
 -- a claimed job leaves the queue, so the tool can tell waiting from running by where the file is
 local function testClaimingMovesTheJobIntoItsOwnFolder()
   local fs = fakeFiles({["/q/7.json"] = job("a.lua", {entry = "mm_options"})})
-  local claimed = JobQueue(fs, "/q", "/j"):claim()
+  local claimed = claimJob(JobQueue(fs, "/q", "/j"))
   assert(fs.files["/q/7.json"] == nil)
   assert(fs.files["/j/7/job.json"] ~= nil)
   assert(claimed.scriptArgs.entry == "mm_options")
@@ -69,7 +76,7 @@ end
 local function testFinishingWritesTheResultTheToolWaitsFor()
   local fs = fakeFiles({["/q/7.json"] = job("a.lua")})
   local queue = JobQueue(fs, "/q", "/j")
-  local claimed = queue:claim()
+  local claimed = claimJob(queue)
   queue:finish(claimed, {status = 1, frames = 30, message = "boom"})
   local result = json.decode(fs.files["/j/7/result.json"])
   assert(result.status == 1 and result.frames == 30 and result.message == "boom")
@@ -85,13 +92,13 @@ local function testAJobThatCannotBeMovedIsSkipped()
     end
     return rename(from, to)
   end
-  local claimed = JobQueue(fs, "/q", "/j"):claim()
-  assert(claimed.id == "2", claimed and claimed.id)
+  local claimed = claimJob(JobQueue(fs, "/q", "/j"))
+  assert(claimed.id == "2", claimed.id)
 end
 
 local function testAnUnreadableJobIsFailedAndSkipped()
   local fs = fakeFiles({["/q/1.json"] = "not json", ["/q/2.json"] = job("b.lua")})
-  local claimed = JobQueue(fs, "/q", "/j"):claim()
+  local claimed = claimJob(JobQueue(fs, "/q", "/j"))
   assert(claimed.id == "2")
   local result = json.decode(fs.files["/j/1/result.json"])
   assert(result.status == 1 and result.message:find("unreadable", 1, true), fs.files["/j/1/result.json"])

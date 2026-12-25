@@ -38,4 +38,12 @@ function puzzleSetPath.findSetIndices(set, name, indices)
   return nil
 end
 
+---The indices findSetIndices finds, for a set the checkout is known to have.
+---@param set table
+---@param name string
+---@return integer[] indices
+function puzzleSetPath.getSetIndices(set, name)
+  return assert(puzzleSetPath.findSetIndices(set, name), "no puzzle set named " .. name)
+end
+
 return puzzleSetPath

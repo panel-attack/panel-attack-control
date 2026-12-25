@@ -70,6 +70,17 @@ function CpuPlanner.isSettled(cell)
   return cell.color > 0 and cell.color < 9 and SETTLED_STATES[cell.state] == true
 end
 
+-- The color of a settled panel, nil for a cell with none
+---@param cell CpuGridCell?
+---@return integer?
+function CpuPlanner.findSettledColor(cell)
+  if cell and CpuPlanner.isSettled(cell) then
+    return cell.color
+  end
+
+  return nil
+end
+
 -- Whether the game would accept a swap of (row, col) with (row, col + 1).
 -- This mirrors the checks in Stack:canSwap that a planner can see from a snapshot; the engine has
 -- the last word, so the script re-asks this right before it presses rather than trusting a plan
@@ -133,8 +144,8 @@ end
 ---@param colStep integer
 ---@return integer
 local function runLength(grid, swap, row, col, rowStep, colStep)
-  local origin = getCellAfterSwap(grid, swap, row, col)
-  if not CpuPlanner.isSettled(origin) then
+  local color = CpuPlanner.findSettledColor(getCellAfterSwap(grid, swap, row, col))
+  if not color then
     return 0
   end
 
@@ -143,7 +154,7 @@ local function runLength(grid, swap, row, col, rowStep, colStep)
     local step = 1
     while true do
       local cell = getCellAfterSwap(grid, swap, row + rowStep * step * direction, col + colStep * step * direction)
-      if not CpuPlanner.isSettled(cell) or cell.color ~= origin.color then
+      if CpuPlanner.findSettledColor(cell) ~= color then
         break
       end
       length = length + 1
@@ -176,12 +187,12 @@ end
 function CpuPlanner.findMatchingSwap(grid)
   for row = 1, math.min(grid.topRow, grid.height) do
     for col = 1, grid.width - 1 do
-      local left = CpuPlanner.getCell(grid, row, col)
-      local right = CpuPlanner.getCell(grid, row, col + 1)
+      local leftColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row, col))
+      local rightColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row, col + 1))
       -- swapping a panel into empty space drops it somewhere else entirely, so those are left to
       -- players who can see where it lands
-      if CpuPlanner.canSwap(grid, row, col) and CpuPlanner.isSettled(left) and CpuPlanner.isSettled(right) then
-        local swap = {row = row, col = col, leftColor = left.color, rightColor = right.color}
+      if leftColor and rightColor and CpuPlanner.canSwap(grid, row, col) then
+        local swap = {row = row, col = col, leftColor = leftColor, rightColor = rightColor}
         if CpuPlanner.doesSwapCompleteMatch(grid, swap) then
           return swap
         end
@@ -236,11 +247,11 @@ end
 local function getColumnsByColorInRow(grid, row)
   local columnsByColor = {}
   for col = 1, grid.width do
-    local cell = CpuPlanner.getCell(grid, row, col)
-    if CpuPlanner.isSettled(cell) then
-      local columns = columnsByColor[cell.color] or {}
+    local color = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row, col))
+    if color then
+      local columns = columnsByColor[color] or {}
       columns[#columns + 1] = col
-      columnsByColor[cell.color] = columns
+      columnsByColor[color] = columns
     end
   end
 
@@ -324,7 +335,7 @@ end
 local function recordExpectedColors(grid, row, swaps)
   local colors = {}
   for col = 1, grid.width do
-    colors[col] = CpuPlanner.getCell(grid, row, col).color
+    colors[col] = assert(CpuPlanner.getCell(grid, row, col), "a row being planned has a cell in every column").color
   end
 
   for _, swap in ipairs(swaps) do
@@ -434,12 +445,11 @@ end
 ---@param swap CpuSwap a swap planned from an earlier look at the grid
 ---@return boolean
 function CpuPlanner.isSwapStillOn(grid, swap)
-  if not CpuPlanner.canSwap(grid, swap.row, swap.col) then
-    return false
-  end
-
   local left = CpuPlanner.getCell(grid, swap.row, swap.col)
   local right = CpuPlanner.getCell(grid, swap.row, swap.col + 1)
+  if not left or not right or not CpuPlanner.canSwap(grid, swap.row, swap.col) then
+    return false
+  end
 
   return left.color == swap.leftColor and right.color == swap.rightColor
 end
@@ -455,7 +465,7 @@ local function findNearestSourceInRow(grid, row, col, color)
   for distance = 1, grid.width - 1 do
     for _, candidate in ipairs({col - distance, col + distance}) do
       local cell = CpuPlanner.getCell(grid, row, candidate)
-      if cell and CpuPlanner.isSettled(cell) and cell.color == color
+      if CpuPlanner.findSettledColor(cell) == color
       and isRowShufflable(grid, row, math.min(col, candidate), math.max(col, candidate)) then
         return candidate
       end
@@ -479,9 +489,9 @@ local function isCompletionRow(grid, col, row, color)
     return false
   end
 
-  local cell = CpuPlanner.getCell(grid, row, col)
+  local settledColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row, col))
 
-  return CpuPlanner.isSettled(cell) and cell.color ~= color
+  return settledColor ~= nil and settledColor ~= color
 end
 
 -- Every row a single panel could be walked along to turn part of a column into three of a color:
@@ -492,22 +502,21 @@ end
 ---@return integer? completionRow
 ---@return integer? color
 local function findVerticalCandidate(grid, col, row)
-  local lower = CpuPlanner.getCell(grid, row, col)
-  local middle = CpuPlanner.getCell(grid, row + 1, col)
-  if not CpuPlanner.isSettled(lower) or not CpuPlanner.isSettled(middle) then
+  local lowerColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row, col))
+  local middleColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row + 1, col))
+  if not lowerColor or not middleColor then
     return nil, nil
   end
 
-  if lower.color == middle.color then
+  if lowerColor == middleColor then
     for _, completionRow in ipairs({row + 2, row - 1}) do
-      if isCompletionRow(grid, col, completionRow, lower.color) then
-        return completionRow, lower.color
+      if isCompletionRow(grid, col, completionRow, lowerColor) then
+        return completionRow, lowerColor
       end
     end
   else
-    local upper = CpuPlanner.getCell(grid, row + 2, col)
-    if CpuPlanner.isSettled(upper) and upper.color == lower.color then
-      return row + 1, lower.color
+    if CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row + 2, col)) == lowerColor then
+      return row + 1, lowerColor
     end
   end
 
@@ -527,17 +536,17 @@ function CpuPlanner.findVerticalSetupSwaps(grid)
   for col = 1, grid.width do
     for row = 1, math.min(grid.topRow, grid.height) - 1 do
       local completionRow, color = findVerticalCandidate(grid, col, row)
-      local source = completionRow and findNearestSourceInRow(grid, completionRow, col, color)
-      if source then
-        local swaps = walkSwaps(completionRow, source, col)
-        if CpuPlanner.canSwap(grid, swaps[1].row, swaps[1].col) and (best == nil or #swaps < #best) then
+      if completionRow and color then
+        local source = findNearestSourceInRow(grid, completionRow, col, color)
+        local swaps = source and walkSwaps(completionRow, source, col)
+        if swaps and CpuPlanner.canSwap(grid, swaps[1].row, swaps[1].col) and (best == nil or #swaps < #best) then
           best, bestRow = swaps, completionRow
         end
       end
     end
   end
 
-  if not best then
+  if not best or not bestRow then
     return {}
   end
 
@@ -604,12 +613,11 @@ function CpuPlanner.findPairBuildingSwaps(grid)
 
   for row = 1, math.min(grid.topRow, grid.height) - 1 do
     for col = 1, grid.width do
-      local lower = CpuPlanner.getCell(grid, row, col)
+      local lowerColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row, col))
       for above = 1, grid.width do
-        local upper = CpuPlanner.getCell(grid, row + 1, above)
-        if above ~= col and CpuPlanner.isSettled(lower) and CpuPlanner.isSettled(upper)
-        and lower.color == upper.color then
-          local swaps, swapRow = planStackingSwaps(grid, row, col, above, lower.color)
+        local upperColor = CpuPlanner.findSettledColor(CpuPlanner.getCell(grid, row + 1, above))
+        if above ~= col and lowerColor and lowerColor == upperColor then
+          local swaps, swapRow = planStackingSwaps(grid, row, col, above, lowerColor)
           if swaps and (best == nil or #swaps < #best) then
             best, bestRow = swaps, swapRow
           end
@@ -618,7 +626,7 @@ function CpuPlanner.findPairBuildingSwaps(grid)
     end
   end
 
-  if not best then
+  if not best or not bestRow then
     return {}
   end
 

@@ -2,6 +2,7 @@
 --- Starts the mode through the main menu, waits into the match, then shoots it plain, with a score and less health,
 --- with stop time on the first stack and shake on the second, and with more prestop than the bar holds.
 --- @arg mode vsSelf, endless, timeAttack, puzzle or vs2p
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SETUPS = {
@@ -51,7 +52,7 @@ return function(bot)
   bot:wait(240)
   bot:takeShot(mode)
 
-  local stacks = GAME.battleRoom.match.stacks
+  local stacks = gameState.getBattleRoom().match.stacks
   for _, stack in ipairs(stacks) do
     stack.engine.score = 1234
     stack.engine.health = math.floor(stack.engine.health / 2)

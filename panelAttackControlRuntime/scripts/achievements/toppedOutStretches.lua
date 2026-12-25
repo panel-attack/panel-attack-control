@@ -5,6 +5,7 @@
 --- @arg min  The shortest stretch listed, in frames, 60 by default
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 local diskFiles = require("tools.panelAttackControlRuntime.scripts.lib.diskFiles")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local ReplayV3 = require("common.data.ReplayV3")
 local Match = require("common.engine.Match")
 local json = require("common.lib.dkjson")
@@ -39,7 +40,7 @@ return function(bot)
       end
     end
     match:start()
-    local stack = match.stacks[1]
+    local stack = matchStacks.getEngineStack(match)
     local detector = ToppedOutDetector(stack)
     local stretch, start, longest, drained, lastHealth = 0, 0, 0, 0, nil
     while not match:hasEnded() do

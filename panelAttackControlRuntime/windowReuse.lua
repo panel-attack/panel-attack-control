@@ -54,8 +54,10 @@ local function keepWindowOpen()
   love.mouse.setRelativeMode(false)
   love.mouse.setVisible(true)
   love.window.setDisplaySleepEnabled(false)
-  debug.setmetatable(love._modules.window, nil)
-  debug.setmetatable(love._modules.font, nil)
+  ---@type table LÖVE keeps its modules here, which its annotations leave out
+  local loveInternals = love
+  debug.setmetatable(loveInternals._modules.window, nil)
+  debug.setmetatable(loveInternals._modules.font, nil)
 end
 
 -- Quits the game as closing it does, then boots it again in the same window, where conf.lua waits for the next run.

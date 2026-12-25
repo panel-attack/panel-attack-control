@@ -42,7 +42,7 @@ end
 
 local runFile = os.getenv("PANEL_ATTACK_CONTROL_RUN")
 local isReusingWindow = runFile ~= nil and not isRunFileThere(runFile)
-if isReusingWindow then
+if runFile and isReusingWindow then
   waitForRun(runFile)
 end
 

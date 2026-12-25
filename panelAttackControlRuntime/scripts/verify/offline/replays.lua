@@ -4,6 +4,7 @@
 --- checkout whose first menu has Go to Latest, selected on opening, that it opens on the replay: selected in a menu for each
 --- folder of its path where its rows are replay entries, else in its month, day and group folders; and that each back closes one
 --- of them until Replays shows.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 
@@ -12,6 +13,7 @@ local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
 ---@return string[]
 local function listOpenFolderTitles()
   local titles = {}
+  ---@type table[] which fields the scenes have is up to the checkout
   local scenes = GAME.navigationStack.scenes
   local openMenus = scenes[#scenes].menus
   if openMenus then
@@ -65,7 +67,7 @@ return function(bot)
   menus.openMainMenuEntry(bot, "mm_replay_browser", "ReplayBrowserScene")
   bot:takeShot("replay-browser")
   if menus.hasGoToLatest() then
-    local rows = menus.getRowsHolder(GAME.navigationStack:getActiveScene())
+    local rows = menus.getRowsHolder(gameState.getTopGameScene())
     if rows.shownRows[rows.menu.selectedIndex].title ~= loc("rp_go_to_latest") then
       bot:fail("the browser opened on the row " .. tostring(bot:getSelectedEntryLabel()) .. ", not Go to Latest")
     end
@@ -73,14 +75,16 @@ return function(bot)
     bot:takeShot("replay-browser-latest")
   end
   local deepLink = listOpenFolderTitles()
-  if menus.getShownPage(GAME.navigationStack:getActiveScene()) and GAME.navigationStack:getActiveScene().getOwner then
-    local rows = menus.getRowsHolder(GAME.navigationStack:getActiveScene())
+  local browser = gameState.getTopGameScene()
+  if menus.findShownPage(browser) and browser.getOwner then
+    local rows = menus.getRowsHolder(browser)
     local selected = rows.shownRows[rows.menu.selectedIndex]
     if selected.entry then
-      local _, folderCount = GAME.lastReplayPath:match("^[^/]+/(.*)/"):gsub("[^/]+", "")
-      if #deepLink ~= folderCount or selected.entry:getPath() ~= GAME.lastReplayPath then
+      local lastReplayPath = assert(GAME.lastReplayPath, "the game played saved no replay")
+      local _, folderCount = lastReplayPath:match("^[^/]+/(.*)/"):gsub("[^/]+", "")
+      if #deepLink ~= folderCount or selected.entry:getPath() ~= lastReplayPath then
         bot:fail("the browser opened " .. table.concat(deepLink, " > ") .. " on " .. tostring(selected.entry:getPath())
-                 .. ", not on " .. tostring(GAME.lastReplayPath))
+                 .. ", not on " .. lastReplayPath)
       end
     elseif #deepLink ~= 3 then
       -- the last replay was saved in replays/<version>/<year>/<month>/<day>/Endless

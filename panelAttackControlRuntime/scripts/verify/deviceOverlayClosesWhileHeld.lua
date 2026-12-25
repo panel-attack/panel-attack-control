@@ -2,6 +2,7 @@
 --- Opens Vs Self, whose overlay asks for a device, holds F10 (bound to nothing) the whole time, and holds Z (the first
 --- keyboard configuration's Swap1) until the overlay assigns the keyboard and closes. Z is still down when it closes,
 --- so the player's configuration must not read it until it is let go and pressed again.
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local UNBOUND_KEY = "f10"
@@ -18,7 +19,7 @@ return function(bot)
   bot:wait(10)
   bot:sendKeyDown(ASSIGN_KEY)
   local closed = bot:waitForState(function(state) return state.overlayActive ~= true end, 120)
-  local player = GAME.battleRoom.players[1]
+  local player = gameState.getBattleRoom().players[1]
   local configuration = player.inputConfiguration
   bot:log("overlay closed with " .. UNBOUND_KEY .. " and " .. ASSIGN_KEY .. " held: " .. tostring(closed)
     .. ", device " .. tostring(configuration and configuration.id))

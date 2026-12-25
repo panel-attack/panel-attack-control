@@ -1,10 +1,9 @@
 --- Check what a click does on a menu button, a slider, a scrolling menu, a text field and a carousel
---- Clicks through the main menu and the options with the mouse: a button acts when the click is released inside it and
---- not when it lands or is released outside, a slider follows a drag, a drag along mod management's list scrolls it,
---- leaving the row or button it started on as it was, when the list is longer than its frame, the system info text opens with select,
---- scrolls with a drag when it is longer than its frame and closes with back, a text field starts editing on the release, and a carousel
---- spins with a drag and stays as it is
---- on a tap.
+--- Clicks through the main menu and Settings, or an older checkout's options, with the mouse: a button acts when the click
+--- is released inside it and not when it lands or is released outside, a slider follows a drag, a drag along mod
+--- management's list scrolls it, leaving the row or button it started on as it was, when the list is longer than its frame,
+--- the system info text opens with select, scrolls with a drag when it is longer than its frame and closes with back, a
+--- text field starts editing on the release, and a carousel spins with a drag and stays as it is on a tap.
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local mouse = require("tools.panelAttackControlRuntime.scripts.lib.mouse")
@@ -12,29 +11,24 @@ local uiTree = require("tools.panelAttackControlRuntime.scripts.lib.uiTree")
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 
 -- Returns the item of the scene's active menu whose label contains the text
----@param bot ScriptBot
 ---@param text string
 ---@return table item
-local function findMenuItem(bot, text)
-  local menu = ScriptRunner.getActiveMenu(gameState.getTopScene())
+local function getMenuItem(text)
+  local menu = assert(ScriptRunner.getActiveMenu(gameState.getTopScene()), "the scene shows no menu")
   for _, item in ipairs(menu.menuItems) do
-    local label = uiTree.findElement(item, function(element)
-      return type(element.text) == "string" and element.text:find(text, 1, true) ~= nil
-    end)
-    if label then
+    local label = ScriptRunner.getEntryLabel(item)
+    if label and label:find(text, 1, true) then
       return item
     end
   end
-  bot:fail("no menu item containing " .. text)
-  return menu.menuItems[1]
+  error("no menu item containing " .. text)
 end
 
----@param bot ScriptBot
 ---@param text string
 ---@return number x
 ---@return number y
-local function getButtonCenter(bot, text)
-  local item = findMenuItem(bot, text)
+local function getButtonCenter(text)
+  local item = getMenuItem(text)
   return mouse.getCenter(item.textButton or item)
 end
 
@@ -44,10 +38,10 @@ end
 ---@return number x
 ---@return number y
 local function waitForSettledButtonCenter(bot, text)
-  local x, y = getButtonCenter(bot, text)
+  local x, y = getButtonCenter(text)
   for _ = 1, 30 do
     bot:wait(4)
-    local nextX, nextY = getButtonCenter(bot, text)
+    local nextX, nextY = getButtonCenter(text)
     if nextX == x and nextY == y then
       return x, y
     end
@@ -57,43 +51,85 @@ local function waitForSettledButtonCenter(bot, text)
   return x, y
 end
 
+-- Returns whether the main menu is on the menu a script starts from: Home, or the only menu of an older checkout
+---@param bot ScriptBot
+---@return boolean
+local function isOnFirstMenu(bot)
+  if menus.isMainMenuNested() then
+    return menus.isOnHome()
+  end
+  return bot:getSceneName() == "MainMenuScene"
+end
+
+-- Backs out to the menu a script starts from
+---@param bot ScriptBot
+local function goBackToFirstMenu(bot)
+  for _ = 1, 8 do
+    if isOnFirstMenu(bot) then
+      return
+    end
+    bot:tapBack(20)
+  end
+  bot:fail("back never reached the main menu's first menu: " .. bot:summarizeState())
+end
+
 ---@param bot ScriptBot
 local function checkButton(bot)
-  -- the main menu has more rows than fit, so the selection brings the options row into view first
-  if not bot:selectEntry("mm_options") then
-    bot:fail("no options entry in the main menu, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
+  local isNested = menus.isMainMenuNested()
+  local entry = "mm_options"
+  if isNested then
+    entry = "menu_settings"
   end
-  local x, y = waitForSettledButtonCenter(bot, "mm_options")
+  -- an older main menu has more rows than fit, so the selection brings the row into view first
+  if not bot:selectEntry(entry) then
+    bot:fail("no " .. entry .. " entry in the main menu, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
+  end
+  local x, y = waitForSettledButtonCenter(bot, entry)
   mouse.sendMouseDown(bot, x, y)
   bot:wait(20)
-  if bot:getSceneName() ~= "MainMenuScene" then
+  if not isOnFirstMenu(bot) then
     bot:fail("the button acted when the click landed: " .. bot:summarizeState())
   end
   mouse.moveMouse(bot, x, y, x + 500, y, 6)
   mouse.sendMouseUp(bot, x + 500, y)
   bot:wait(30)
-  if bot:getSceneName() ~= "MainMenuScene" then
+  if not isOnFirstMenu(bot) then
     bot:fail("the button acted on a release outside it: " .. bot:summarizeState())
   end
   bot:log("a click held on the button and released outside it did nothing")
 
-  x, y = waitForSettledButtonCenter(bot, "mm_options")
+  x, y = waitForSettledButtonCenter(bot, entry)
   mouse.sendMouseDown(bot, x, y)
   mouse.sendMouseUp(bot, x, y)
-  bot:waitForScene("OptionsMenuScene", 120)
-  bot:log("a click released on the button opened the options")
+  if not isNested then
+    bot:waitForScene("OptionsMenuScene", 120)
+  elseif not bot:waitForState(function()
+    return menus.getShownMenuTitle() == entry
+  end, 120) then
+    bot:fail("a click on " .. entry .. " opened " .. tostring(menus.getShownMenuTitle()))
+  end
+  bot:log("a click released on the button opened " .. entry)
+end
+
+-- Returns whether the page of audio settings is shown: Settings > Audio, or the older options menu's page
+---@return boolean
+local function isOnAudioPage()
+  if menus.isMainMenuNested() then
+    return menus.getShownMenuTitle() == "op_audio"
+  end
+  return gameState.getTopScene().activeMenuName == "audioMenu"
 end
 
 ---@param bot ScriptBot
 local function checkSlider(bot)
-  local x, y = getButtonCenter(bot, "op_audio")
+  local x, y = waitForSettledButtonCenter(bot, "op_audio")
   mouse.sendMouseDown(bot, x, y)
   mouse.sendMouseUp(bot, x, y)
   bot:wait(30)
-  if gameState.getTopScene().activeMenuName ~= "audioMenu" then
-    bot:fail("a click on the audio button opened " .. tostring(gameState.getTopScene().activeMenuName))
+  if not isOnAudioPage() then
+    bot:fail("a click on the audio button did not open the audio settings: " .. bot:summarizeState())
   end
-  local slider = uiTree.findElement(findMenuItem(bot, "op_vol_sfx"), function(element) return element.onDrag ~= nil end)
+  local slider = uiTree.getElement(getMenuItem("op_vol_sfx"), function(element) return element.onDrag ~= nil end)
   local original = slider.value
   local left, top = slider:getScreenPos()
   local sliderY = top + slider.layoutRect.height / 2
@@ -108,11 +144,11 @@ local function checkSlider(bot)
   if high <= low then
     bot:fail("the drag did not raise the slider")
   end
-  if gameState.getTopScene().activeMenuName ~= "audioMenu" then
-    bot:fail("the drag left the audio menu for " .. tostring(gameState.getTopScene().activeMenuName))
+  if not isOnAudioPage() then
+    bot:fail("the drag left the audio settings: " .. bot:summarizeState())
   end
   slider:setValue(original, true)
-  menus.chooseEntry(bot, "back", true)
+  menus.leaveMenu(bot)
   bot:wait(20)
 end
 
@@ -144,7 +180,7 @@ local function checkGridScroll(bot, scene)
     return
   end
   local top = select(2, container:getScreenPos())
-  local button = uiTree.findElement(container, function(element)
+  local button = uiTree.getElement(container, function(element)
     local _, y = element:getScreenPos()
     return element.activate ~= nil and element.children ~= nil and y > top + 120 and y < top + container.layoutRect.height - 40
   end)
@@ -175,8 +211,12 @@ end
 -- its status, stays where it is and opens nothing
 ---@param bot ScriptBot
 local function checkScroll(bot)
-  menus.chooseEntry(bot, "mod_manage_title", true)
-  bot:waitForScene("ModManagementScene", 120)
+  if menus.isMainMenuNested() then
+    menus.openModManagementFromSettings(bot)
+  else
+    menus.chooseEntry(bot, "mod_manage_title", true)
+    bot:waitForScene("ModManagementScene", 120)
+  end
   bot:wait(30)
   local scene = gameState.getTopScene()
   if not scene.rowsMenu then
@@ -232,17 +272,23 @@ local function checkScroll(bot)
   end
 end
 
--- Opens the options' system info text, drags it when it is longer than its frame, and leaves it with back
+-- Returns the system info text on display: the scroller of its own scene, or the older options menu's page
+---@return table? text nil while it isn't shown
+local function findSystemInfoText()
+  local scene = gameState.getTopScene()
+  if scene.activeMenuName then
+    return scene.activeMenuName == "systemInfo" and scene.menus.systemInfo or nil
+  end
+  return scene.infoScroller
+end
+
+-- Opens the system info text, drags it when it is longer than its frame, and leaves it with back
 ---@param bot ScriptBot
 local function checkScrollingText(bot)
   menus.openOptionsPage(bot, "op_about")
-  menus.chooseEntry(bot, "op_system_info")
+  menus.chooseEntry(bot, "system_info")
   bot:wait(30)
-  local scene = gameState.getTopScene()
-  if scene.activeMenuName ~= "systemInfo" then
-    bot:fail("select on the system info entry opened " .. tostring(scene.activeMenuName))
-  end
-  local text = scene.menus.systemInfo
+  local text = assert(findSystemInfoText(), "select on the system info entry did not open its text")
   local _, maxY = text:getMaxScroll()
   if maxY > 0 then
     local x, y = mouse.getCenter(text)
@@ -253,18 +299,19 @@ local function checkScrollingText(bot)
     bot:wait(10)
     bot:log("the system info text scrolled from " .. scrolledTo .. " to " .. text.scrollY
       .. " canvas pixels with a drag of 150 up, of " .. maxY)
-    if text.scrollY >= scrolledTo then
-      bot:fail("the drag did not scroll the text up")
+    -- a scrolled text counts down from 0 on an older checkout
+    if math.abs(text.scrollY) <= math.abs(scrolledTo) then
+      bot:fail("the drag did not scroll the text")
     end
   else
     bot:log("NOT CHECKED: the system info text fits its frame, so a drag has nothing to scroll")
   end
   bot:tap("down", 10)
   bot:tapBack(20)
-  if scene.activeMenuName ~= "aboutMenu" then
-    bot:fail("back on the system info text went to " .. tostring(scene.activeMenuName))
+  if findSystemInfoText() or isOnFirstMenu(bot) then
+    bot:fail("back on the system info text did not return to the menu it was opened from: " .. bot:summarizeState())
   end
-  bot:log("select opened the system info text and back left it for the about menu")
+  bot:log("select opened the system info text and back left it for the menu it was opened from")
 end
 
 ---@param bot ScriptBot
@@ -292,7 +339,8 @@ local function checkTextField(bot)
     bot:fail("the text field did not start editing on a click")
   end
   bot:log("the text field started editing when the click was released inside it")
-  bot:tapBack(10)
+  -- the field takes typed keys, back among them, so escape, its cancel, leaves it
+  bot:tap("escape", 10)
   bot:waitForScene("MainMenuScene", 60)
 end
 
@@ -302,7 +350,7 @@ local function checkCarousel(bot)
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
   local scene = gameState.getTopScene()
-  local carousel = uiTree.findElement(scene.ui.stageSelection, function(element) return element.passengers ~= nil end)
+  local carousel = uiTree.getElement(scene.ui.stageSelection, function(element) return element.passengers ~= nil end)
   if #carousel.passengers < 2 then
     bot:log("NOT CHECKED: the stage carousel has " .. #carousel.passengers .. " passenger, so it cannot spin")
     return
@@ -355,21 +403,9 @@ return function(bot)
   checkButton(bot)
   checkSlider(bot)
   checkScroll(bot)
-  for _ = 1, 8 do
-    if bot:getSceneName() == "MainMenuScene" then
-      break
-    end
-    bot:tapBack(20)
-  end
-  bot:waitForScene("MainMenuScene", 120)
+  goBackToFirstMenu(bot)
   checkScrollingText(bot)
-  for _ = 1, 8 do
-    if bot:getSceneName() == "MainMenuScene" then
-      break
-    end
-    bot:tapBack(20)
-  end
-  bot:waitForScene("MainMenuScene", 120)
+  goBackToFirstMenu(bot)
   checkTextField(bot)
   checkCarousel(bot)
   mouse.restoreMouse()

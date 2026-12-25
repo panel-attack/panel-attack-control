@@ -48,7 +48,7 @@ local function createFilm(bot, out)
     return film
   end
   diskFiles.makeDirectory(out)
-  local tsv = io.open(out .. "/frames.tsv", "w")
+  local tsv = assert(io.open(out .. "/frames.tsv", "w"))
   function film.start()
     film.recording = true
   end

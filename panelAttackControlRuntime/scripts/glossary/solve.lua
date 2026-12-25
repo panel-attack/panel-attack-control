@@ -12,6 +12,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local DemoDriver = require("tools.panelAttackControlRuntime.scripts.glossary.DemoDriver")
 local demoMatch = require("tools.panelAttackControlRuntime.scripts.glossary.demoMatch")
 local glossaryData = require("tools.panelAttackControlRuntime.scripts.glossary.glossaryData")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local quietLogging = require("tools.panelAttackControlRuntime.scripts.lib.quietLogging")
 
 -- how long to keep watching after the last swap, so a chain it set off has finished before what it
@@ -30,7 +31,7 @@ local MAX_FRAMES = 3600
 ---@return integer matches
 local function play(puzzle, clip, steps)
   local match = demoMatch.start(puzzle, clip)
-  local engine = match.stacks[1].engine
+  local engine = matchStacks.getPlayerStack(match).engine
   local driver = DemoDriver(steps, clip.pace)
   local watcher = demoMatch.watch(engine)
   local inputs = {}
@@ -136,7 +137,8 @@ return function(bot)
           inputs, made, problems, found = solveDemo(puzzle, clip)
         end)
         if #problems == 0 then
-          glossaryData.findSetData(data, term.id)["Puzzles"][1]["Solution"] = InputCompression.compressInputString(inputs)
+          local setData = assert(glossaryData.findSetData(data, term.id), "the puzzle was loaded from this set")
+          setData["Puzzles"][1]["Solution"] = InputCompression.compressInputString(inputs)
           bot:log(string.format("%s: %d frames, made %s%s", term.id, #inputs, table.concat(made, " "),
                                 found and (", " .. found) or ""))
           solved = solved + 1

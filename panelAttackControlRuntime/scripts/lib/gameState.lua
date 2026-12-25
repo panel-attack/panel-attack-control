@@ -47,10 +47,23 @@ end
 
 ---The match the game's scene on top is showing, as the client holds it, whatever is open over it.
 ---@return table? match
-function gameState.getCurrentMatch()
+function gameState.findCurrentMatch()
   local scene = gameState.findTopGameScene()
 
   return scene and scene.match
+end
+
+---The match findCurrentMatch finds, for a script that runs while a match is on screen.
+---@return table match
+function gameState.getCurrentMatch()
+  return assert(gameState.findCurrentMatch(), "no match is on screen")
+end
+
+---The battle room the player is in, for a script that runs while one is open. Declared as a plain table since which kind
+---of room it is, such as a Challenge Mode run's, is up to the mode the script opened.
+---@return table battleRoom
+function gameState.getBattleRoom()
+  return assert(GAME.battleRoom, "no battle room is open")
 end
 
 ---The engine stack of the local human player of the match on screen, which is what a planner reads
@@ -58,7 +71,7 @@ end
 ---all fields of the engine that PlayerStack wraps.
 ---@return table? stack
 function gameState.getLocalEngineStack()
-  local match = gameState.getCurrentMatch()
+  local match = gameState.findCurrentMatch()
   local stacks = match and match.stacks or {}
   for i, player in ipairs(match and match.players or {}) do
     if player.isLocal and player.human and stacks[i] then

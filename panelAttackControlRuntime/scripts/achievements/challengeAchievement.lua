@@ -4,6 +4,7 @@
 --- a script. Checks beat-breezy and its no-continues row were saved to achievements.json.
 local achievements = require("tools.panelAttackControlRuntime.scripts.lib.achievements")
 local challengeRuns = require("tools.panelAttackControlRuntime.scripts.lib.challengeRuns")
+local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
@@ -16,7 +17,7 @@ return function(bot)
   challengeRuns.startNewRun(bot)
   bot:waitForScene("CharacterSelectChallengeScene", 60)
   menus.claimDevices(bot, {"z"})
-  local challenge = GAME.battleRoom
+  local challenge = gameState.getBattleRoom()
   bot:log(string.format("difficulty %d, %d stages, %d continues", challenge.difficulty, #challenge.stages,
                         challenge.run:getContinues()))
   if challenge.difficulty ~= 1 then

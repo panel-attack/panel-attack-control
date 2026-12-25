@@ -1,6 +1,7 @@
 local logger = require("common.lib.logger")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
+local matchStacks = require("tools.panelAttackControlRuntime.scripts.lib.matchStacks")
 local CpuPlanner = require("tools.panelAttackControlRuntime.scripts.session.CpuPlanner")
 
 -- Plays real matches with the planner to prove it clears panels on a board the engine generated,
@@ -89,9 +90,8 @@ local function mashingInput()
 end
 
 local function testThePlannerClearsPanelsOnARealBoard()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5, 1)
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5)
+  local stack = matchStacks.getEngineStack(match)
 
   play(match, stack, cpuInput(), PLAY_FRAMES)
 
@@ -102,22 +102,23 @@ local function testThePlannerClearsPanelsOnARealBoard()
 end
 
 local function testThePlannerClearsMoreThanMashingDoes()
-  local cpuMatch = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5, 1)
-  local mashMatch = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5, 1)
+  local cpuMatch = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5)
+  local mashMatch = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5)
 
-  play(cpuMatch, cpuMatch.stacks[1], cpuInput(), PLAY_FRAMES)
-  play(mashMatch, mashMatch.stacks[1], mashingInput(), PLAY_FRAMES)
+  local cpuStack, mashStack = matchStacks.getEngineStack(cpuMatch), matchStacks.getEngineStack(mashMatch)
 
-  local planned = cpuMatch.stacks[1].panels_cleared
-  local mashed = mashMatch.stacks[1].panels_cleared
+  play(cpuMatch, cpuStack, cpuInput(), PLAY_FRAMES)
+  play(mashMatch, mashStack, mashingInput(), PLAY_FRAMES)
+
+  local planned = cpuStack.panels_cleared
+  local mashed = mashStack.panels_cleared
   logger.info("in " .. PLAY_FRAMES .. " frames the planner cleared " .. planned .. " panels, mashing cleared " .. mashed)
   assert(planned > mashed, "the planner cleared " .. planned .. " panels where mashing cleared " .. mashed)
 end
 
 local function testThePlannerNeverAsksForASwapTheEngineRefuses()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5, 1)
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5)
+  local stack = matchStacks.getEngineStack(match)
   local denied = 0
   stack:connectSignal("swapDenied", stack, function()
     denied = denied + 1

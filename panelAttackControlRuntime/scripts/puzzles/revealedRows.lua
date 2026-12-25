@@ -14,6 +14,8 @@ return function(bot)
 
   local revealed = 0
   local original = PuzzleSource.getGarbagePanelRowString
+  ---@param self PuzzleSource
+  ---@param stack Stack
   PuzzleSource.getGarbagePanelRowString = function(self, stack)
     revealed = revealed + 1
     return original(self, stack)

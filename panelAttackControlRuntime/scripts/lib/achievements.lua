@@ -5,6 +5,14 @@ local SAVE_FILE = "achievements.json"
 
 local achievements = {}
 
+-- The game's own achievements, which only checkouts that have them set
+---@return table
+function achievements.getGameAchievements()
+  ---@type table
+  local game = GAME
+  return assert(game.achievements, "this checkout has no achievements")
+end
+
 -- The achievements saved to achievements.json in the save directory, by id
 ---@return table<string, boolean> unlocked
 function achievements.readSavedUnlocks()
@@ -38,7 +46,7 @@ end
 -- check starts with none unlocked and every unlock is announced again
 function achievements.forgetUnlocks()
   love.filesystem.remove(SAVE_FILE)
-  GAME.achievements.progress.unlocked = {}
+  achievements.getGameAchievements().progress.unlocked = {}
 end
 
 return achievements
