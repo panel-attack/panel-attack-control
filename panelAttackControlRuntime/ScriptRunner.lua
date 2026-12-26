@@ -102,7 +102,8 @@ function ScriptRunner.getActiveMenu(scene)
   local optionsPage = scene.menus and scene.activeMenuName and scene.menus[scene.activeMenuName]
   -- a game scene builds its pause menu up front and only shows it while paused
   if scene.pauseMenu then
-    return scene.pauseMenu.isVisible and scene.pauseMenu or nil
+    local isShown = scene.pauseMenu.isVisible and (not scene.pauseScreen or scene.pauseScreen.isVisible)
+    return isShown and scene.pauseMenu or nil
   end
 
   return scene.playerSubMenu or scene.lobbyMenu or optionsPage or scene.soundTestMenu or menus.findShownRows(scene) or scene.menu
@@ -454,6 +455,11 @@ local defaultHost = {
       if ok and element then
         snapshot.cursorElement = element.description
       end
+    end
+
+    local column = scene and gameState.findSetupColumn(scene)
+    if column then
+      snapshot.cursorElement = gameState.getSetupElement(column)
     end
 
     if scene and scene.inputDeviceOverlay then

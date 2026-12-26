@@ -137,13 +137,13 @@ local function testWaitForSceneReturnsOnceTheSceneIsOnTop()
   local host = fakeHost("MainMenuScene")
   local arrived = false
   ScriptRunner.start(function(bot)
-    bot:waitForScene("CharacterSelectScene", 600)
+    bot:waitForScene("MatchSetupScene", 600)
     arrived = true
   end, host)
 
   runFrames(10)
   assert(arrived == false)
-  host.scene = "CharacterSelectScene"
+  host.scene = "MatchSetupScene"
   runFrames(3)
   assert(arrived == true)
 end
@@ -151,13 +151,13 @@ end
 local function testWaitForSceneFailsTheScriptWhenItNeverArrives()
   local host = fakeHost("MainMenuScene")
   ScriptRunner.start(function(bot)
-    bot:waitForScene("CharacterSelectScene", 5)
+    bot:waitForScene("MatchSetupScene", 5)
   end, host)
 
   runFrames(30)
   assert(ScriptRunner.isRunning() == false)
   assert(ScriptRunner.failure ~= nil)
-  assert(string.find(ScriptRunner.failure, "CharacterSelectScene", 1, true) ~= nil)
+  assert(string.find(ScriptRunner.failure, "MatchSetupScene", 1, true) ~= nil)
 end
 
 local function testWaitForMatchEndReturnsOnceTheMatchIsOver()
@@ -286,8 +286,8 @@ local function testPadPressFailsLoudlyWhenNoPadMapsTheButton()
 end
 
 local function testTheScriptCanReadTheGameState()
-  local host = fakeHost("CharacterSelect2pScene")
-  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = true, hasDevice = false, overlayActive = true}
+  local host = fakeHost("MatchSetupScene")
+  host.gameState = {scene = "MatchSetupScene", wantsReady = true, hasDevice = false, overlayActive = true}
 
   local seen, summary
   ScriptRunner.start(function(bot)
@@ -299,16 +299,16 @@ local function testTheScriptCanReadTheGameState()
   assert(seen.wantsReady == true)
   assert(seen.overlayActive == true)
   -- the summary is what gets logged, so every field has to survive into it
-  assert(string.find(summary, "scene=CharacterSelect2pScene", 1, true) ~= nil)
+  assert(string.find(summary, "scene=MatchSetupScene", 1, true) ~= nil)
   assert(string.find(summary, "wantsReady=true", 1, true) ~= nil)
   assert(string.find(summary, "hasDevice=false", 1, true) ~= nil)
   assert(string.find(summary, "overlayActive=true", 1, true) ~= nil)
 end
 
 local function testTheStateReportsWhereTheCursorIsSitting()
-  local host = fakeHost("CharacterSelectVsSelfScene")
+  local host = fakeHost("MatchSetupScene")
   -- what the cursor is on decides whether a press readies up or walks out of the room
-  host.gameState = {scene = "CharacterSelectVsSelfScene", cursorX = 9, cursorY = 6, cursorElement = "leaveButton"}
+  host.gameState = {scene = "MatchSetupScene", cursorX = 9, cursorY = 6, cursorElement = "leaveButton"}
 
   local summary
   ScriptRunner.start(function(bot)
@@ -518,8 +518,8 @@ local function testAPadButtonLeftDownIsReleased()
 end
 
 local function testWaitForStateReturnsOnceThePredicateHolds()
-  local host = fakeHost("CharacterSelect2pScene")
-  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = false}
+  local host = fakeHost("MatchSetupScene")
+  host.gameState = {scene = "MatchSetupScene", wantsReady = false}
 
   local ready
   ScriptRunner.start(function(bot)
@@ -530,14 +530,14 @@ local function testWaitForStateReturnsOnceThePredicateHolds()
 
   runFrames(10)
   assert(ready == nil)
-  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = true}
+  host.gameState = {scene = "MatchSetupScene", wantsReady = true}
   runFrames(5)
   assert(ready == true)
 end
 
 local function testWaitForStateGivesUpAfterTheTimeout()
-  local host = fakeHost("CharacterSelect2pScene")
-  host.gameState = {scene = "CharacterSelect2pScene", wantsReady = false}
+  local host = fakeHost("MatchSetupScene")
+  host.gameState = {scene = "MatchSetupScene", wantsReady = false}
 
   local ready
   ScriptRunner.start(function(bot)
@@ -554,8 +554,8 @@ local function testWaitForStateGivesUpAfterTheTimeout()
 end
 
 local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
-  local host = fakeHost("CharacterSelectVsSelfScene")
-  host.gameState = {scene = "CharacterSelectVsSelfScene", wantsReady = false}
+  local host = fakeHost("MatchSetupScene")
+  host.gameState = {scene = "MatchSetupScene", wantsReady = false}
 
   local attempts = 0
   local succeeded
@@ -563,7 +563,7 @@ local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
     succeeded = bot:repeatUntil(function()
       attempts = attempts + 1
       if attempts == 3 then
-        host.gameState = {scene = "CharacterSelectVsSelfScene", wantsReady = true}
+        host.gameState = {scene = "MatchSetupScene", wantsReady = true}
       end
     end, function(state)
       return state.wantsReady == true
@@ -576,8 +576,8 @@ local function testRepeatUntilStopsAsSoonAsThePredicateHolds()
 end
 
 local function testRepeatUntilGivesUpAfterTheAttemptLimit()
-  local host = fakeHost("CharacterSelectVsSelfScene")
-  host.gameState = {scene = "CharacterSelectVsSelfScene", wantsReady = false}
+  local host = fakeHost("MatchSetupScene")
+  host.gameState = {scene = "MatchSetupScene", wantsReady = false}
 
   local attempts = 0
   local succeeded
@@ -766,7 +766,7 @@ end
 
 -- a device is only claimed by a key held for a quarter of a second, which a tap never is
 local function testHoldKeepsTheKeyDownForTheSeconds()
-  local host = fakeHost("CharacterSelect2pScene")
+  local host = fakeHost("MatchSetupScene")
   ScriptRunner.start(function(bot)
     bot:hold("j", 0.5)
   end, host)
@@ -971,6 +971,9 @@ local function testAShownPauseMenuIsTheActiveMenu()
   assert(ScriptRunner.getActiveMenu({pauseMenu = pause}) == pause)
   pause.isVisible = false
   assert(ScriptRunner.getActiveMenu({pauseMenu = pause}) == nil)
+  pause.isVisible = true
+  assert(ScriptRunner.getActiveMenu({pauseMenu = pause, pauseScreen = {isVisible = false}}) == nil)
+  assert(ScriptRunner.getActiveMenu({pauseMenu = pause, pauseScreen = {isVisible = true}}) == pause)
 end
 
 local function testTheMatchStateReportsTheResultAndTheStacks()

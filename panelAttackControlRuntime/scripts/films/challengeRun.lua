@@ -76,7 +76,7 @@ local function continueRun(bot)
     bot:fail("no challenge_continue entry, highlighted: " .. tostring(bot:getSelectedEntryLabel()))
   end
   bot:tapSelect(20)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
 end
 
@@ -91,9 +91,9 @@ end
 ---@param bot ScriptBot
 local function startNewRunsFirstStage(bot)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   challengeRuns.waitForCountdown(bot)
 end
 
@@ -127,7 +127,7 @@ local function filmLeave(bot, film)
   film.caption = "Continuing the saved Breezy run"
   bot:wait(LOOK_FRAMES)
   continueRun(bot)
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   film.caption = "Mid-stage: the continues and stage times in the middle come from the saved run"
   challengeRuns.waitForCountdown(bot)
   bot:wait(LOOK_FRAMES)
@@ -141,7 +141,7 @@ local function filmLeave(bot, film)
   menus.chooseEntry(bot, "leave", true)
   bot:wait(LOOK_FRAMES)
   menus.chooseEntry(bot, "leave", true)
-  bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   film.caption = "Leaving cost a continue"
   bot:wait(LOOK_FRAMES * 2)
 end
@@ -151,7 +151,7 @@ local function filmQuitBefore(bot, film)
   film.caption = "Continuing the saved Breezy run"
   bot:wait(LOOK_FRAMES)
   continueRun(bot)
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   film.caption = "Stage in progress: it costs no continue while it is played. The game is force quit next"
   challengeRuns.waitForCountdown(bot)
   bot:wait(LOOK_FRAMES * 2)
@@ -171,7 +171,7 @@ local function filmNextStage(bot, film)
   continueRun(bot)
   local run = assert(getCurrentRun(), "no run is being played or saved")
   local stage = run.stageIndex
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   challengeRuns.waitForCountdown(bot)
   film.caption = "Playing the saved stage " .. stage
   bot:wait(LOOK_FRAMES)
@@ -180,9 +180,9 @@ local function filmNextStage(bot, film)
   menus.expectResult(bot, nil, "result")
   bot:wait(LOOK_FRAMES)
   film.caption = "Won: the run moves to stage " .. (stage + 1) .. " and records stage " .. stage .. "'s time"
-  menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   bot:wait(LOOK_FRAMES)
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   film.caption = "Stage " .. (stage + 1) .. ": the times in the middle show the earlier stages' recorded times"
   challengeRuns.waitForCountdown(bot)
   bot:wait(LOOK_FRAMES * 2)
@@ -190,10 +190,10 @@ local function filmNextStage(bot, film)
   pauseAndPressLeave(bot)
   bot:wait(LOOK_FRAMES)
   menus.chooseEntry(bot, "leave", true)
-  bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   bot:wait(LOOK_FRAMES)
   film.caption = "The menu now continues from stage " .. (stage + 1)
-  menus.leaveSetup(bot, "CharacterSelectChallengeScene", "MainMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene", "MainMenuScene")
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.selectContinue(bot)
   bot:wait(LOOK_FRAMES * 2)
@@ -209,14 +209,14 @@ local function filmFinish(bot, film)
   local stageCount = #gameState.getBattleRoom().stages
   for stage = 1, stageCount do
     if stage > 1 then
-      menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+      menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
       challengeRuns.waitForCountdown(bot)
     end
     film.caption = "Test shortcut: winning stage " .. stage .. " of " .. stageCount .. " by emptying the opponent's health"
     film.recording = stage == 1
     challengeRuns.defeatOpponent(bot)
     if stage < stageCount then
-      menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
+      menus.dismissResult(bot, nil, "MatchSetupScene")
     end
   end
   film.recording = true
@@ -240,7 +240,7 @@ local function filmLastPlayedBefore(bot, film)
   film.caption = "Leaving the stage; the game is closed next"
   pauseAndPressLeave(bot)
   menus.chooseEntry(bot, "leave", true)
-  bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   bot:wait(LOOK_FRAMES)
 end
 

@@ -31,6 +31,32 @@ function gameState.getTopScene()
   return assert(gameState.findTopScene(), "the game has no scene yet")
 end
 
+---The first local human player's column of settings on match setup, nil on another scene or an older checkout's grid.
+---@param scene table
+---@return table? column
+function gameState.findSetupColumn(scene)
+  -- the scene has no columns until it is loaded
+  if scene.name ~= "MatchSetupScene" or not scene.columns then
+    return nil
+  end
+  for _, column in ipairs(scene.columns) do
+    if column.player.isLocal and column.player.human then
+      return column
+    end
+  end
+end
+
+-- what the older grid called the element of each setting that isn't named after its setting alone
+local SETUP_ELEMENTS = {ready = "readyButton", input = "changeInputButton"}
+
+---The setting whose row the player has selected, by the name the older grid gave its element, such as levelSelection.
+---@param column table
+---@return string
+function gameState.getSetupElement(column)
+  local setting = column:getSelectedSetting()
+  return SETUP_ELEMENTS[setting] or setting .. "Selection"
+end
+
 ---The scene findTopGameScene finds, for a script that runs once the game has started.
 ---@return table scene
 function gameState.getTopGameScene()

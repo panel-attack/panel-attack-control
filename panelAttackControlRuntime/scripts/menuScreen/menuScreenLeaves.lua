@@ -1,5 +1,5 @@
 --- Open leaves of the main menu's menus and come back, checking each opens its scene and back returns to the menu
---- Single Player > Endless must open EndlessMenuScene, Settings > About > System Info the system information, Settings >
+--- Single Player > Endless must open MatchSetupScene, Settings > About > System Info the system information, Settings >
 --- Profile > Name the name entry. Leaving each must land on the menu and row it was opened from. Needs a checkout whose
 --- main menu is nested menus.
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
@@ -39,9 +39,9 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  checkLeaf(bot, {"menu_single_player", "menu_endless"}, "EndlessMenuScene", function()
+  checkLeaf(bot, {"menu_single_player", "menu_endless"}, "MatchSetupScene", function()
     menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
-    menus.leaveSetup(bot, "EndlessMenuScene")
+    menus.leaveSetup(bot, "MatchSetupScene")
   end)
   checkLeaf(bot, {"menu_settings", menus.getHelpRow(), "menu_system_info"}, "SystemInfoScene", function()
     bot:tapBack(20)

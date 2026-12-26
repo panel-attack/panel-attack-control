@@ -18,7 +18,7 @@ local function leaveStage(bot, continues, difficulty)
   end
   bot:takeShot("leave-warning-" .. continues)
   bot:tapSelect(20)
-  bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   if bot:getState().continues ~= continues + 1 then
     bot:fail("leaving the stage should cost a continue: " .. bot:summarizeState())
   end
@@ -29,7 +29,7 @@ end
 ---@param bot ScriptBot
 local function playStage(bot)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
 end
 
@@ -37,12 +37,12 @@ return function(bot)
   menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   playStage(bot)
   -- starting the stage saved the run as the difficulty played last
   local difficulty = assert(GAME.challengeModeSave:getLastDifficulty(), "starting the stage saved no run")
   leaveStage(bot, 0, difficulty)
-  menus.leaveSetup(bot, "CharacterSelectChallengeScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
 
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   bot:log(challengeRuns.describe(difficulty))
@@ -56,13 +56,13 @@ return function(bot)
   bot:takeShot("continue-offered")
 
   bot:tapSelect(20)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   if bot:getState().continues ~= 1 then
     bot:fail("the continued run should carry 1 continue: " .. bot:summarizeState())
   end
   playStage(bot)
   leaveStage(bot, 1, difficulty)
 
-  menus.leaveSetup(bot, "CharacterSelectChallengeScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
   bot:quit()
 end

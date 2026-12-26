@@ -5,7 +5,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
 
   menus.chooseModernStyle(bot)
@@ -18,14 +18,14 @@ return function(bot)
   bot:takeShot("endless-menu")
 
   local replaysBefore, pathBefore = menus.countReplays(), GAME.lastReplayPath
-  menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "EndlessGameScene")
   menus.checkClockRuns(bot)
   menus.pauseAndResume(bot)
   menus.raiseToTopOut(bot, {"c"})
-  local result = menus.dismissResult(bot, loc("pl_gameover"), "EndlessMenuScene")
+  local result = menus.dismissResult(bot, loc("pl_gameover"), "MatchSetupScene")
   bot:log("game over with score " .. tostring(result.score))
   menus.checkReplaySaved(bot, replaysBefore, pathBefore)
 
-  menus.leaveSetup(bot, "EndlessMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
   bot:quit()
 end

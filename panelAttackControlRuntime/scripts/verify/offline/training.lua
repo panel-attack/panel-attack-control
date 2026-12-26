@@ -29,15 +29,15 @@ end
 ---@param bot ScriptBot
 local function playMatch(bot)
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelfScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", menus.getTrainingGameSceneName())
+  menus.startMatch(bot, "MatchSetupScene", menus.getTrainingGameSceneName())
   menus.checkClockRuns(bot)
   bot:takeShot("training-match")
   menus.raiseToTopOut(bot, {"c"})
-  local result = menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
+  local result = menus.dismissResult(bot, nil, "MatchSetupScene")
   bot:log("training result: " .. tostring(result.resultText))
-  menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene", "TrainingMenuScene")
 end
 
 return function(bot)

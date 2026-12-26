@@ -7,11 +7,11 @@ local SETTLE_FRAMES = 240
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   bot:takeShot("vs-self-character-select")
 
-  if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
-    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:summarizeState())
+  if not menus.readyUp(bot, "MatchSetupScene") then
+    bot:fail("could not ready up on MatchSetupScene: " .. bot:summarizeState())
   end
   bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
   bot:log("match started on frame " .. bot:getFrame())

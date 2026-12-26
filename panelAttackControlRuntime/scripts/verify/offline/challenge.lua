@@ -26,7 +26,7 @@ return function(bot)
   local step = difficulty < ChallengeMode.numDifficulties and 1 or -1
   challengeRuns.pickDifficulty(bot, difficulty + step)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   local startedDifficulty = gameState.getBattleRoom().difficulty
   if startedDifficulty ~= difficulty + step then
     bot:fail("the challenge started on difficulty " .. tostring(startedDifficulty) .. ", not " .. difficulty + step)
@@ -35,18 +35,18 @@ return function(bot)
   checkProgress(bot, 0, "starting the challenge")
   bot:takeShot("challenge-select")
 
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
   menus.raiseToTopOut(bot, {"c"})
-  local result = menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
+  local result = menus.dismissResult(bot, nil, "MatchSetupScene")
   bot:log("stage 1 result: " .. tostring(result.resultText))
   checkProgress(bot, 1, "losing stage 1")
 
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
-  menus.abortMatch(bot, "CharacterSelectChallengeScene")
+  menus.abortMatch(bot, "MatchSetupScene")
   checkProgress(bot, 2, "aborting the retry")
 
-  menus.leaveSetup(bot, "CharacterSelectChallengeScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
   bot:quit()
 end

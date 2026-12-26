@@ -41,8 +41,8 @@ end
 
 local function filmCopy(bot, film)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
+  menus.startMatch(bot, "MatchSetupScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
   film:start("Vs Self match")
   bot:wait(LEAD_FRAMES)

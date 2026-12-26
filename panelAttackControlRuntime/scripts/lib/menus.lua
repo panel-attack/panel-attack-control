@@ -20,6 +20,8 @@ local RESULT_FRAMES = 900
 local RESULT_HOLD_SECONDS = 0.7
 -- the input device overlay claims a device for a key held a quarter of a second
 local CLAIM_SECONDS = 0.4
+-- longer than match setup has back held before it leaves
+local LEAVE_SECONDS = 0.8
 
 -- The keys of the two keyboard configurations a fresh profile gets. Raise for player 2 is o because
 -- its second raise key, u, is also player 1's taunt; player 1's second raise key, raise2, picks a menu's next tab.
@@ -631,11 +633,21 @@ function menus.getClaimedKeys(bot)
   return menus.PLAYER_KEYS[menus.getClaimedKeyboardIndex(bot)]
 end
 
--- Moves the character select cursor with one key until it sits on the named grid element
+-- Returns whether match setup shows a column of settings for each player rather than an older checkout's grid
+---@return boolean
+local function isSetupInColumns()
+  return gameState.findSetupColumn(gameState.getTopGameScene()) ~= nil
+end
+
+-- Selects a setting on match setup: moves the grid's cursor with one key until it sits on the element, or player 1's selection up
+-- their column of settings, which goes around
 ---@param bot ScriptBot
 ---@param element string the element's grid name, such as "levelSelection"
----@param key string the direction key to press
+---@param key string the direction key to press on the grid
 function menus.moveCursorTo(bot, element, key)
+  if isSetupInColumns() then
+    key = menus.PLAYER_KEYS[1].up
+  end
   for _ = 1, 12 do
     if bot:getState().cursorElement == element then
       return
@@ -647,19 +659,23 @@ function menus.moveCursorTo(bot, element, key)
   end
 end
 
--- Changes a character select setting: selects the element the cursor is on, presses a direction and
--- confirms, the way a player picks a level or panel set
+-- Changes the selected setting of match setup with a direction, which the grid takes only between a select and a confirm
 ---@param bot ScriptBot
 ---@param key string the direction to change it in
 ---@param times integer
 ---@param keys table? the player's keys, player 1's by default
 function menus.adjustSelection(bot, key, times, keys)
   keys = keys or menus.PLAYER_KEYS[1]
-  bot:tap(keys.swap, 10)
+  local isEntered = not isSetupInColumns()
+  if isEntered then
+    bot:tap(keys.swap, 10)
+  end
   for _ = 1, times do
     bot:tap(key, 8)
   end
-  bot:tap(keys.swap, 10)
+  if isEntered then
+    bot:tap(keys.swap, 10)
+  end
 end
 
 -- Switches a classic setup to modern with the style toggle, so the level selection shows
@@ -669,7 +685,11 @@ function menus.chooseModernStyle(bot)
     return
   end
   menus.moveCursorTo(bot, "styleSelection", "left")
-  bot:tap(menus.PLAYER_KEYS[1].swap, 10)
+  if isSetupInColumns() then
+    bot:tap(menus.PLAYER_KEYS[1].right, 10)
+  else
+    bot:tap(menus.PLAYER_KEYS[1].swap, 10)
+  end
   if bot:getState().style ~= GameModes.Styles.MODERN then
     bot:fail("the style toggle did not switch to modern: " .. bot:summarizeState())
   end
@@ -840,26 +860,32 @@ function menus.readyPlayers(bot, players, gameScene)
   bot:waitForScene(gameScene, menus.SCENE_FRAMES)
 end
 
--- Walks the character select cursor to leave and takes it. Escape does nothing on a grid cursor, so
--- this uses the player's back key, which first unreadies and then jumps to leave.
+-- Leaves match setup with the player's back key: held on the columns, while on the grid it first unreadies, then jumps to leave and
+-- then takes it
 ---@param bot ScriptBot
 ---@param setupScene string
 ---@param destination string? the scene leaving returns to, the main menu by default
 ---@param backKey string? the key the cursor's player backs out with, keyboard 1's by default
 function menus.leaveSetup(bot, setupScene, destination, backKey)
   backKey = backKey or menus.PLAYER_KEYS[1].back
-  for _ = 1, 3 do
-    if bot:getState().cursorElement == "leaveButton" then
-      break
+  if isSetupInColumns() then
+    bot:hold(backKey, LEAVE_SECONDS)
+  else
+    for _ = 1, 3 do
+      if bot:getState().cursorElement == "leaveButton" then
+        break
+      end
+      bot:tap(backKey, 15)
     end
-    bot:tap(backKey, 15)
+    if bot:getState().cursorElement ~= "leaveButton" then
+      bot:fail("the back key never reached leave: " .. bot:summarizeState())
+    end
+    bot:tap(backKey, 30)
   end
-  if bot:getState().cursorElement ~= "leaveButton" then
-    bot:fail("the back key never reached leave: " .. bot:summarizeState())
-  end
-  bot:tap(backKey, 30)
   bot:waitForSceneToEnd(setupScene, menus.SCENE_FRAMES)
   bot:waitForScene(destination or "MainMenuScene", 60)
+  -- presses while the scenes change are lost
+  bot:wait(30)
 end
 
 -- Opens a mode of the old local mode menu, through the rows of the nested main menu that start it when there is one
@@ -884,14 +910,14 @@ function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   menus.waitForMainMenu(bot)
   local nested = menus.isMainMenuNested()
   menus.openLocalMode(bot, modeEntry)
-  bot:waitForScene("CharacterSelect2pScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   bot:takeShot("character-select-2p")
 
   menus.readyPlayers(bot, 2, gameScene)
   menus.checkClockRuns(bot)
   menus.raiseToTopOut(bot, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise})
-  local result = menus.dismissResult(bot, nil, "CharacterSelect2pScene")
+  local result = menus.dismissResult(bot, nil, "MatchSetupScene")
   local winners = result.winners or 0
   if winners == 1 and not string.find(result.resultText, loc("ss_p_wins", ""), 1, true) then
     bot:fail("one winner but the result reads '" .. tostring(result.resultText) .. "'")
@@ -901,9 +927,9 @@ function menus.playLocalTwoPlayer(bot, modeEntry, gameScene)
   bot:log("result: " .. tostring(result.resultText) .. ", wins " .. tostring(result.p1Wins) .. "-" .. tostring(result.p2Wins))
 
   if nested then
-    menus.leaveSetup(bot, "CharacterSelect2pScene")
+    menus.leaveSetup(bot, "MatchSetupScene")
   else
-    menus.leaveSetup(bot, "CharacterSelect2pScene", "LocalGameModeSelectionScene")
+    menus.leaveSetup(bot, "MatchSetupScene", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, "back", true)
     bot:waitForScene("MainMenuScene", 60)
   end

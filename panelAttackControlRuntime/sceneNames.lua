@@ -4,20 +4,31 @@
 local sceneNames = {}
 
 local SUFFIX = "Scene"
+-- the scenes MatchSetupScene replaced, each of which set up the matches of some modes
+local OLDER_MATCH_SETUP_SCENES = {
+  CharacterSelectScene = true, CharacterSelect2pScene = true, CharacterSelectVsSelfScene = true, CharacterSelectChallengeScene = true,
+  EndlessMenuScene = true, TimeAttackMenuScene = true
+}
 local SCENES_MODULE = "client.src.scenes."
 local SCENES_FOLDER = "client/src/scenes/"
 
--- The scene's name, ending in Scene whichever name the checkout gives it. A menu on a scene of its own, such as Settings, goes by
+-- The scene's name, ending in Scene whichever name the checkout gives it, and MatchSetupScene for every scene it replaced. A menu on a scene of its own, such as Settings, goes by
 -- the name of the scene whose menu it is, the main menu for Settings, as older checkouts showed those menus inside that scene.
 ---@param scene table?
 ---@return string?
 function sceneNames.getName(scene)
   local owner = scene and scene.getOwner and scene:getOwner() or scene
   local name = owner and owner.name
-  if name == nil or name:sub(-#SUFFIX) == SUFFIX then
-    return name
+  if name == nil then
+    return nil
   end
-  return name .. SUFFIX
+  if name:sub(-#SUFFIX) ~= SUFFIX then
+    name = name .. SUFFIX
+  end
+  if OLDER_MATCH_SETUP_SCENES[name] then
+    return "MatchSetupScene"
+  end
+  return name
 end
 
 -- The name a checkout from before the rename gives a scene named here, or nil for a name not ending in Scene

@@ -88,7 +88,7 @@ end
 -- Starts a Vs Self match and looks for an unlocking swap, raising new rows in while its board has none
 -- Returns the player's stack and, when one was found, the swap's left panel, the row it unlocks and the board searched
 local function startMatchWithUnlockingSwap(bot)
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "VsSelfGameScene")
   local stack = puzzleGames.getEngineStack()
   if not bot:waitForState(function()
     return stack.stopWatchIsRunning
@@ -111,7 +111,7 @@ end
 return function(bot)
   achievements.forgetUnlocks()
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
   menus.moveCursorTo(bot, "levelSelection", "left")
   menus.adjustSelection(bot, "left", 9)
@@ -127,9 +127,9 @@ return function(bot)
     bot:log("match " .. attempt .. " had no unlocking swap, starting another")
     -- raising may already have topped the match out, which returns to character select by itself
     if bot:getState().scene == "VsSelfGameScene" and not bot:getState().matchEnded then
-      menus.abortMatch(bot, "CharacterSelectVsSelfScene")
+      menus.abortMatch(bot, "MatchSetupScene")
     else
-      bot:waitForScene("CharacterSelectVsSelfScene", 600)
+      bot:waitForScene("MatchSetupScene", 600)
     end
     love.filesystem.remove("achievements.json")
   end
@@ -161,7 +161,7 @@ return function(bot)
     bot:fail("achievements.json was written before the match ended: " .. unlocked)
   end
 
-  menus.abortMatch(bot, "CharacterSelectVsSelfScene")
+  menus.abortMatch(bot, "MatchSetupScene")
   if not achievements.logUnlocks(bot, "after abort")[expectedId] then
     bot:fail(expectedId .. " was not unlocked")
   end

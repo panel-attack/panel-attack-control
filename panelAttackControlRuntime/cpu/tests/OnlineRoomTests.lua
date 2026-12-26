@@ -32,12 +32,12 @@ local bot, driver = botOn("LobbyScene")
 OnlineRoom.pressReady(bot, driver)
 assert(bot.presses == 0, "nothing is pressed once the room has closed: " .. bot.presses)
 
-bot, driver = botOn("CharacterSelect2pScene")
+bot, driver = botOn("MatchSetupScene")
 OnlineRoom.pressReady(bot, driver)
 assert(bot.presses > 0, "in character select it presses until the room is ready")
 
 -- Newer checkouts' character select takes Swap1 alone as select, where older ones took Start as well
-local readyState = {scene = "CharacterSelect2pScene", overlayActive = false, hasDevice = true, cursorElement = "readyButton",
+local readyState = {scene = "MatchSetupScene", overlayActive = false, hasDevice = true, cursorElement = "readyButton",
                     wantsReady = false}
 local readyBot = {log = bot.log, summarizeState = bot.summarizeState}
 function readyBot:repeatUntil(action, predicate, attempts)
@@ -198,7 +198,7 @@ assert(not isCardShowing, "a player's challenges left open over the lobby are cl
 local function captureFailureLog(action)
   local messages = {}
   local failingBot = {getSceneName = function()
-    return "EndlessMenuScene"
+    return "MatchSetupScene"
   end, getBackKey = function()
     return "escape"
   end, summarizeState = function()

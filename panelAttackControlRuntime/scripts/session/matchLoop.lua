@@ -3,13 +3,13 @@
 --- frame cost drifting.
 return function(bot)
   local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
 
   local matchNumber = 0
   while true do
     matchNumber = matchNumber + 1
 
-    menus.readyUp(bot, "CharacterSelectVsSelfScene")
+    menus.readyUp(bot, "MatchSetupScene")
 
     bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
     bot:log(string.format("match %d started on frame %d", matchNumber, bot:getFrame()))
@@ -23,7 +23,7 @@ return function(bot)
       bot:tapSelect(30)
     end
 
-    bot:waitForScene("CharacterSelectVsSelfScene", 600)
+    bot:waitForScene("MatchSetupScene", 600)
     bot:log(string.format("back in character select on frame %d", bot:getFrame()))
   end
 end

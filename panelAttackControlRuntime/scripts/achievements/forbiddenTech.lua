@@ -15,7 +15,7 @@ local function chooseWhirlwind(bot)
   -- the menu remembers the difficulty last played, so it picks Whirlwind from wherever it starts
   challengeRuns.pickDifficulty(bot, WHIRLWIND)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
 end
 
 return function(bot)
@@ -43,11 +43,11 @@ return function(bot)
   end
 
   challengeRuns.winToLastStage(challenge)
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
   bot:takeShot("whirlwind-last-stage")
   menus.raiseToTopOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "CharacterSelectChallengeScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   gameAchievements.evaluate = evaluate
 
   if not stageMeasurements or stageMeasurements.insertSwaps == nil then

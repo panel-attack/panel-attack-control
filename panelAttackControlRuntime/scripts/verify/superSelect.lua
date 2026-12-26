@@ -43,7 +43,7 @@ return function(bot)
   characters[CHARACTER].stage = stage
   local stageBefore = player.settings.selectedStageId
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {KEYS.swap})
   local scene = gameState.getTopScene()
   local button = uiTree.findElement(scene.ui.characterGrid, function(element)

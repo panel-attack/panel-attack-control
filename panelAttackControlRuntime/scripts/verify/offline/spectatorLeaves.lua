@@ -8,7 +8,7 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
   local scene = gameState.getTopGameScene()
@@ -16,10 +16,14 @@ return function(bot)
     scene.battleRoom.spectating = true
     if scene.letSpectatorsLeave then
       scene:letSpectatorsLeave()
+    elseif scene.localPlayers then
+      -- match setup knows a spectator by having no local player
+      scene.localPlayers = {}
     end
   end
   bot:takeShot("character-select")
-  bot:tap("escape", 10)
+  -- match setup leaves on a hold, an older checkout on the press
+  bot:hold("escape", 0.8)
   bot:waitForScene("MainMenuScene", 120)
   bot:log("escape left the spectated room")
   bot:quit()

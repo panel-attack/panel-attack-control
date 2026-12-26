@@ -6,9 +6,9 @@ local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState
 local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 
 local SETUPS = {
-  vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene"},
-  endless = {entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene"},
-  timeAttack = {entry = "mm_1_time", setup = "TimeAttackMenuScene", game = "TimeAttackGameScene"},
+  vsSelf = {entry = "mm_1_vs", setup = "MatchSetupScene", game = "VsSelfGameScene"},
+  endless = {entry = "mm_1_endless", setup = "MatchSetupScene", game = "EndlessGameScene"},
+  timeAttack = {entry = "mm_1_time", setup = "MatchSetupScene", game = "TimeAttackGameScene"},
 }
 
 ---@param bot ScriptBot
@@ -28,7 +28,7 @@ local function startTwoPlayer(bot)
     menus.openMainMenuEntry(bot, "mm_2_vs_local", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, "vs", true)
   end
-  bot:waitForScene("CharacterSelect2pScene", 120)
+  bot:waitForScene("MatchSetupScene", 120)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   menus.readyPlayers(bot, 2, "GameBaseScene")
 end

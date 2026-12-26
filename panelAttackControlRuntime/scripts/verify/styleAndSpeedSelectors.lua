@@ -29,7 +29,7 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "MatchSetupScene")
   menus.claimDevices(bot, {KEYS.swap})
 
   switchStyle(bot)

@@ -12,7 +12,7 @@ return function(bot)
   local takeTurn = bot:getArg("play", "random") == "cpu" and cpuPlay.takePlannedTurn or cpuPlay.takeMashingTurn
   bot:log("driving with the " .. driver.kind .. " playing " .. bot:getArg("play", "random"))
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
 
   local matchNumber = 0
   while true do
@@ -44,9 +44,9 @@ return function(bot)
       return state.wantsReady == true
     end, 5, 45)
 
-    if bot:getSceneName() == "CharacterSelectVsSelfScene" then
+    if bot:getSceneName() == "MatchSetupScene" then
       bot:waitForState(function(state)
-        return state.scene ~= "CharacterSelectVsSelfScene"
+        return state.scene ~= "MatchSetupScene"
       end, 600)
     end
 
@@ -65,6 +65,6 @@ return function(bot)
       bot:tapSelect(30)
     end
 
-    bot:waitForScene("CharacterSelectVsSelfScene", 600)
+    bot:waitForScene("MatchSetupScene", 600)
   end
 end
