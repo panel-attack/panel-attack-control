@@ -133,11 +133,15 @@ end
 local function openSettings(stack, rowIndex)
   local mainMenu = MainMenuScene()
   local settings = mainMenu:createSettingsScene()
-  local scenes = {mainMenu, settings}
+  local rowScene
   if rowIndex then
-    scenes[3] = menus.getRowsHolder(settings).shownRows[rowIndex].opens()
+    rowScene = menus.getRowsHolder(settings).shownRows[rowIndex].opens()
   end
-  stack:pushAll(scenes)
+  stack:push(mainMenu)
+  stack:push(settings)
+  if rowScene then
+    stack:push(rowScene)
+  end
 end
 
 ---@class MeasuredScreen

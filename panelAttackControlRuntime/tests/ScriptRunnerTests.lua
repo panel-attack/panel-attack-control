@@ -920,12 +920,10 @@ end
 -- the card of a player's challenges covers the lobby's tabs while it shows
 local function testTheOpenChallengesWinOverTheLobbysTab()
   local tabRows, modes = {selectedIndex = 1}, {selectedIndex = 1}
-  local isShowing = true
-  local lobby = {page = {menu = tabRows}, playersTab = {challengeOverlay = {menu = modes}, hasChallengesShowing = function()
-    return isShowing
-  end}}
+  local challengeOverlay = {menu = modes, isClosed = false}
+  local lobby = {page = {menu = tabRows}, playersTab = {challengeOverlay = challengeOverlay}}
   assert(ScriptRunner.getActiveMenu(lobby) == modes)
-  isShowing = false
+  challengeOverlay.isClosed = true
   assert(ScriptRunner.getActiveMenu(lobby) == tabRows)
 end
 
