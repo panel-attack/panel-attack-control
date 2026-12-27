@@ -235,8 +235,8 @@ end
 ---@return boolean
 function onlineLobby.isPlayerOpen()
   local scene = onlineLobby.getScene()
-  if scene.playersTab and scene.playersTab.hasChallengesShowing then
-    return scene.playersTab:hasChallengesShowing()
+  if scene.playersTab and scene.playersTab.showChallenges then
+    return menus.findOpenChallenges(scene) ~= nil
   end
   return (scene.playerSubMenu or scene.playerScene or scene.playerLevel) ~= nil
 end

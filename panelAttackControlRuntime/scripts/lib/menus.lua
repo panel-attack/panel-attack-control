@@ -139,15 +139,25 @@ function menus.getRowsHolder(scene)
   return assert(menus.findRowsHolder(scene), "the scene shows no rows")
 end
 
+-- Returns the card of a player's challenges while it is over the online lobby
+---@param scene table
+---@return table?
+function menus.findOpenChallenges(scene)
+  local challengeOverlay = scene.playersTab and scene.playersTab.challengeOverlay
+  if challengeOverlay and not challengeOverlay.isClosed then
+    return challengeOverlay
+  end
+end
+
 -- Returns the menu of rows a scene takes input in: its own rows, or its page's where the page holds them, the modes on the card
 -- of a player's challenges while it is over the online lobby, or on a checkout whose menu screen has a list with a preview pane,
 -- the list's rows or the pane's once the player entered the pane
 ---@param scene table
 ---@return table? # nil for a scene that shows no rows
 function menus.findShownRows(scene)
-  local playersTab = scene.playersTab
-  if playersTab and playersTab.hasChallengesShowing and playersTab:hasChallengesShowing() then
-    return playersTab.challengeOverlay.menu
+  local challengeOverlay = menus.findOpenChallenges(scene)
+  if challengeOverlay then
+    return challengeOverlay.menu
   end
   local list = scene.menuScreen and scene.menuScreen.listWithPreview
   if list then

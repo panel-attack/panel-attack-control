@@ -42,7 +42,7 @@ local CpuPlanner = {}
 local MATCH_LENGTH = 3
 -- how many rows the bot leaves free above the stack before it stops pulling new rows up
 local RAISE_HEADROOM_ROWS = 3
--- colors 1 to 7 are the regular panels and 8 is shock, see Panel.allPossibleColorsArray
+-- colors 1 to 7 are the regular panels and 8 is shock
 local MAX_MATCHABLE_COLOR = 8
 -- Panel states in which a panel sits still and counts towards a match, see checkMatches.canMatch.
 -- Everything else is mid animation: it is either about to move somewhere else or about to vanish,
