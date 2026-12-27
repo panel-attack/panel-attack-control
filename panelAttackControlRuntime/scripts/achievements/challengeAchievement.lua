@@ -15,7 +15,7 @@ return function(bot)
   -- the menu remembers the difficulty last played, which an earlier command in the same profile may have changed
   challengeRuns.pickDifficulty(bot, 1)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
   local challenge = gameState.getBattleRoom()
   bot:log(string.format("difficulty %d, %d stages, %d continues", challenge.difficulty, #challenge.stages,

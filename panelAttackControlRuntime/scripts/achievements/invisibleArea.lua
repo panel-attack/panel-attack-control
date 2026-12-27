@@ -26,8 +26,8 @@ end
 
 -- the modes played after Invisible Area that must show every column: the Single Player row, its setup and game scenes
 local LATER_MODES = {
-  {row = "menu_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", shot = "endless-match"},
-  {row = "menu_vs_yourself", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", shot = "vs-self-match"},
+  {row = "menu_endless", setup = "MatchSetupScene", game = "EndlessGameScene", shot = "endless-match"},
+  {row = "menu_vs_yourself", setup = "MatchSetupScene", game = "VsSelfGameScene", shot = "vs-self-match"},
 }
 
 -- Opens a Single Player row from the main menu, which leaving a mode returns to inside Single Player
@@ -75,10 +75,10 @@ return function(bot)
   end
   bot:takeShot("special-missions")
   menus.chooseEntry(bot, "special_mission_invisible_area", true)
-  bot:waitForScene("CharacterSelectVsSelfScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
   chooseLevel(bot, LEVEL)
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "TrainingGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "TrainingGameScene")
   menus.checkClockRuns(bot)
   local stack = getPlayerStack(bot)
   bot:log("hidden columns " .. tostring(stack.hiddenColumns))
@@ -88,7 +88,7 @@ return function(bot)
   bot:wait(240)
   bot:takeShot("invisible-area-match")
   menus.raiseToTopOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   gameAchievements.evaluate = evaluate
 
   if not evaluated then
@@ -103,7 +103,7 @@ return function(bot)
     bot:fail("the match was not evaluated as Invisible Area's setup")
   end
 
-  menus.leaveSetup(bot, "CharacterSelectVsSelfScene", "TrainingMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene", "TrainingMenuScene")
   -- out of Special Missions, then out of Training
   bot:tapBack(20)
   bot:tapBack(20)
@@ -129,8 +129,8 @@ return function(bot)
   openSinglePlayerMode(bot, {row = "menu_training", setup = "TrainingMenuScene"})
   training.choosePattern(bot, "factory")
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelfScene", 60)
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "TrainingGameScene")
+  bot:waitForScene("MatchSetupScene", 60)
+  menus.startMatch(bot, "MatchSetupScene", "TrainingGameScene")
   menus.checkClockRuns(bot)
   local factoryStack = getPlayerStack(bot)
   bot:log("factory hidden columns " .. tostring(factoryStack.hiddenColumns))

@@ -83,9 +83,9 @@ local function startTraining(bot, sceneName)
     local width = cpuRun.getNumberArg(bot, "width", TRAINING_WIDTH)
     local height = cpuRun.getNumberArg(bot, "height", TRAINING_HEIGHT)
     gameState.getTopScene():goToCharacterSelect(nil, width, height)
-    bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
+    bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   end
-  readyUp(bot, "CharacterSelectVsSelfScene")
+  readyUp(bot, "MatchSetupScene")
 end
 
 -- Challenge mode's menu asks for the difficulty before it opens character select, and every stage
@@ -95,9 +95,9 @@ end
 local function startChallenge(bot, sceneName)
   if sceneName == "ChallengeModeMenuScene" then
     gameState.getTopScene():goToCharacterSelect(cpuRun.getNumberArg(bot, "difficulty", cpuRun.CHALLENGE_DIFFICULTY))
-    bot:waitForScene("CharacterSelectChallengeScene", menus.SCENE_FRAMES)
+    bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   end
-  menus.readyUp(bot, "CharacterSelectChallengeScene")
+  menus.readyUp(bot, "MatchSetupScene")
 end
 
 -- Ends the watch when a stack is not playing the level it was put on, so a match is never watched
@@ -137,7 +137,7 @@ end
 ---@param bot ScriptBot
 local function openLocalVersus(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
 end
 
@@ -155,14 +155,14 @@ end
 -- returns somewhere other than the setup screen, the screen it returns to. holdsLevel marks the
 -- modes played at --level, whose stacks are checked against that level's preset.
 local MODES = {
-  timeattack = {holdsLevel = true, entry = "mm_1_time", setup = "TimeAttackMenuScene", game = "TimeAttackGameScene", start = readyUp},
-  endless = {holdsLevel = true, entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", start = readyUp},
-  vs = {holdsLevel = true, entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", start = readyUp},
-  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenuScene", rematch = "CharacterSelectVsSelfScene",
+  timeattack = {holdsLevel = true, entry = "mm_1_time", setup = "MatchSetupScene", game = "TimeAttackGameScene", start = readyUp},
+  endless = {holdsLevel = true, entry = "mm_1_endless", setup = "MatchSetupScene", game = "EndlessGameScene", start = readyUp},
+  vs = {holdsLevel = true, entry = "mm_1_vs", setup = "MatchSetupScene", game = "VsSelfGameScene", start = readyUp},
+  training = {holdsLevel = true, entry = "mm_1_training", setup = "TrainingMenuScene", rematch = "MatchSetupScene",
               game = menus.getTrainingGameSceneName(), start = startTraining},
-  challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenuScene", rematch = "CharacterSelectChallengeScene",
+  challenge = {entry = "mm_1_challenge_mode", setup = "ChallengeModeMenuScene", rematch = "MatchSetupScene",
                game = "Game1pChallengeScene", start = startChallenge, over = findChallengeEnd},
-  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "CharacterSelect2pScene", game = "GameBaseScene",
+  ["local"] = {holdsLevel = true, open = openLocalVersus, setup = "MatchSetupScene", game = "GameBaseScene",
                start = startLocalVersus},
   missions = {
     entry = "mm_1_puzzle",

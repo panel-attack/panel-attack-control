@@ -194,11 +194,11 @@ local function startTraining(bot)
   else
     trainingMenu:goToCharacterSelect(pattern)
   end
-  bot:waitForScene("CharacterSelectVsSelfScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap})
   choosePlayerMods(bot, GAME.localPlayer)
   bot:wait(30)
-  menus.readyUp(bot, "CharacterSelectVsSelfScene")
+  menus.readyUp(bot, "MatchSetupScene")
   bot:waitForScene(menus.getTrainingGameSceneName(), menus.SCENE_FRAMES)
 end
 

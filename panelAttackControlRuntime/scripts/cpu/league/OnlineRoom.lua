@@ -13,8 +13,6 @@ local OnlineRoom = {}
 -- the scene an online versus match runs in
 OnlineRoom.MATCH_SCENE = "GameBaseScene"
 local MATCH_SCENE = OnlineRoom.MATCH_SCENE
--- the scenes a room picks characters in
-local CHARACTER_SELECT_SCENES = {CharacterSelect2pScene = true, CharacterSelectVsSelfScene = true, CharacterSelectChallengeScene = true}
 -- everything a player's lobby submenu contains, used to tell an open submenu from the player list
 local SUBMENU_ENTRIES = {vs = true, gm_time_attack = true, back = true}
 -- how long a match may go without its clock moving before the bot decides the room is wedged and
@@ -62,7 +60,7 @@ end
 ---@param sceneName string?
 ---@return boolean
 function OnlineRoom.isCharacterSelect(sceneName)
-  return CHARACTER_SELECT_SCENES[sceneName] == true
+  return sceneName == "MatchSetupScene"
 end
 
 ---@param bot ScriptBot

@@ -8,14 +8,14 @@ local STUDY_REPLAY = "study-a-replay-of-one-of-your-games"
 
 ---@param bot ScriptBot
 local function recordReplay(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
   local before, pathBefore = menus.countReplays(), GAME.lastReplayPath
-  menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "EndlessGameScene")
   menus.raiseToTopOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "EndlessMenuScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   menus.checkReplaySaved(bot, before, pathBefore)
-  menus.leaveSetup(bot, "EndlessMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
   -- leaving the setup returns to the Single Player level, and the replays row is on Home
   bot:tapBack(20)
 end

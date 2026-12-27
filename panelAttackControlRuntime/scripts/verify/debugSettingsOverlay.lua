@@ -22,9 +22,9 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "VsSelfGameScene")
   menus.checkClockRuns(bot)
   bot:wait(120)
 

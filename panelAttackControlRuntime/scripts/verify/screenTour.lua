@@ -8,10 +8,10 @@ local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 -- the main menu entries photographed, with the scene each opens. On the nested main menu the input configuration and the options
 -- are pages of Settings: Controls, and General as the first page of the options.
 local SCREENS = {
-  {"mm_1_endless", "EndlessMenuScene"},
+  {"mm_1_endless", "MatchSetupScene"},
   {"mm_1_puzzle", "PuzzleMenuScene"},
-  {"mm_1_time", "TimeAttackMenuScene"},
-  {"mm_1_vs", "CharacterSelectVsSelfScene"},
+  {"mm_1_time", "MatchSetupScene"},
+  {"mm_1_vs", "MatchSetupScene"},
   {"mm_1_training", "TrainingMenuScene"},
   {"mm_1_challenge_mode", "ChallengeModeMenuScene"},
   {"mm_2_vs_local", nil},
@@ -88,19 +88,19 @@ return function(bot)
     bot:wait(settle)
     bot:takeShot(string.format("%02d-%s", index, isSettingsPage and settingsPage or bot:getSceneName()))
     if nestedLocalVs then
-      menus.leaveSetup(bot, "CharacterSelect2pScene")
+      menus.leaveSetup(bot, "MatchSetupScene")
     end
     goBackToMainMenu(bot)
   end
 
   photographDebugSwitches(bot, settle)
 
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   -- the match's panel seed comes from math.random
   math.randomseed(MATCH_SEED)
   love.math.setRandomSeed(MATCH_SEED)
-  if not menus.readyUp(bot, "CharacterSelectVsSelfScene") then
-    bot:fail("could not ready up on CharacterSelectVsSelfScene: " .. bot:summarizeState())
+  if not menus.readyUp(bot, "MatchSetupScene") then
+    bot:fail("could not ready up on MatchSetupScene: " .. bot:summarizeState())
   end
   bot:waitForScene("VsSelfGameScene", menus.SCENE_FRAMES)
   bot:wait(MATCH_SETTLE_FRAMES)

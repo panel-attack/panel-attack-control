@@ -105,10 +105,10 @@ end
 local function beatChallenge(bot, controls)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   claim(bot, controls)
 
-  while bot:getSceneName() == "CharacterSelectChallengeScene" do
+  while bot:getSceneName() == "MatchSetupScene" do
     local stage = bot:getState().challengeStage
     if not startStage(bot, controls) then
       bot:fail("could not ready into stage " .. tostring(stage) .. ": " .. bot:summarizeState())
@@ -195,7 +195,7 @@ return function(bot)
     bot:fail("no " .. startEntry .. " entry: " .. tostring(bot:getSelectedEntryLabel()))
   end
   controls.swap(60)
-  local opened = bot:getSceneName() == "CharacterSelectChallengeScene"
+  local opened = bot:getSceneName() == "MatchSetupScene"
   bot:log(name .. " on " .. startEntry .. " opens a new challenge: " .. tostring(opened) .. ", now in " .. tostring(bot:getSceneName()))
 
   local readied = false
@@ -215,7 +215,7 @@ return function(bot)
   end
   -- escape on the frame the stage scene is pushed does not reach its pause check yet
   menus.checkClockRuns(bot)
-  menus.abortMatch(bot, "CharacterSelectChallengeScene")
-  menus.leaveSetup(bot, "CharacterSelectChallengeScene", nil, controls.backKey)
+  menus.abortMatch(bot, "MatchSetupScene")
+  menus.leaveSetup(bot, "MatchSetupScene", nil, controls.backKey)
   bot:quit()
 end

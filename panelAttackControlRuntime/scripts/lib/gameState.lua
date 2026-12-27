@@ -31,6 +31,52 @@ function gameState.getTopScene()
   return assert(gameState.findTopScene(), "the game has no scene yet")
 end
 
+---The first local human player's column of settings on match setup, nil on another scene or an older checkout's grid.
+---@param scene table
+---@return table? column
+function gameState.findSetupColumn(scene)
+  -- the scene has no columns until it is loaded
+  if scene.name ~= "MatchSetupScene" or not scene.columns then
+    return nil
+  end
+  for _, column in ipairs(scene.columns) do
+    if column.player.isLocal and column.player.human then
+      return column
+    end
+  end
+end
+
+-- what the older grid called the element of each setting that isn't named after its setting alone
+local SETUP_ELEMENTS = {ready = "readyButton", input = "changeInputButton"}
+
+---The setting whose row the player has selected, by the name the older grid gave its element, such as levelSelection.
+---@param column table
+---@return string
+function gameState.getSetupElement(column)
+  local setting = column:getSelectedSetting()
+  return SETUP_ELEMENTS[setting] or setting .. "Selection"
+end
+
+---What every player's column on match setup shows: whether they are ready, the selected row, and in an open picker the folder,
+---row and tile. Nil on another scene or an older checkout's grid.
+---@param scene table
+---@return string? description
+function gameState.describeSetupSelections(scene)
+  if not gameState.findSetupColumn(scene) then
+    return nil
+  end
+  local parts = {}
+  for _, column in ipairs(scene.columns) do
+    local picker = column.picker
+    local menu = (picker or column).menu
+    local row = menu.menuItems[menu.selectedIndex]
+    parts[#parts + 1] = table.concat({tostring(column.player.settings.wantsReady), tostring(picker and picker.options.folder),
+                                      tostring(menu.selectedIndex), tostring(row and row.selectedButtonIndex)}, ":")
+  end
+
+  return table.concat(parts, ",")
+end
+
 ---The scene findTopGameScene finds, for a script that runs once the game has started.
 ---@return table scene
 function gameState.getTopGameScene()

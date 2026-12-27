@@ -84,7 +84,7 @@ local function testReturnIsReleasedWhenTheTitleScreenLeavesOnThePress()
 end
 
 local function testScenesAboveTheMainMenuAreLeft()
-  local game = fakeGame({mainMenu(), scene("CharacterSelectVsSelfScene"), scene("VsSelfGameScene")})
+  local game = fakeGame({mainMenu(), scene("MatchSetupScene"), scene("VsSelfGameScene")})
   slateFor(game).slate:update()
   assert(#game.navigationStack.scenes == 1)
 end

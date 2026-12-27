@@ -346,7 +346,7 @@ end
 
 ---@param bot ScriptBot
 local function checkCarousel(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
   bot:wait(30)
   local scene = gameState.getTopScene()
@@ -392,7 +392,7 @@ local function checkCarousel(bot)
   if carousel.selectedId ~= selected then
     bot:fail("dragging back left the carousel on " .. carousel.selectedId .. ", not " .. selected)
   end
-  if bot:getSceneName() ~= "CharacterSelectVsSelfScene" then
+  if bot:getSceneName() ~= "MatchSetupScene" then
     bot:fail("the drags left character select: " .. bot:summarizeState())
   end
 end

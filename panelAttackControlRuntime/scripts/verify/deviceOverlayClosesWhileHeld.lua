@@ -10,7 +10,7 @@ local ASSIGN_KEY = "z"
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   if not bot:waitForState(function(state) return state.overlayActive == true end, 60) then
     bot:fail("the input device overlay did not open: " .. bot:summarizeState())
   end

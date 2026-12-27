@@ -363,7 +363,7 @@ local function claimDevicesIfAsked(capture, scene)
   if capture.bot:getState().overlayActive then
     shootIfNew(capture)
     local keys = {menus.PLAYER_KEYS[1].swap}
-    if sceneNames.getName(scene) == "CharacterSelect2pScene" then
+    if sceneNames.getName(scene) == "MatchSetupScene" then
       keys[2] = menus.PLAYER_KEYS[2].swap
     end
     menus.claimDevices(capture.bot, keys)
@@ -519,7 +519,7 @@ local function shootWatchedRoom(capture)
   local bot = capture.bot
   local lobby = gameState.getTopScene()
   serverMessages.receive(serverMessages.buildWatchGrant())
-  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
   serverMessages.receive(serverMessages.buildFirstRoomRanked())
@@ -812,11 +812,11 @@ end
 ---@param capture TranslationCapture
 local function shootEndlessGame(capture)
   local bot = capture.bot
-  openSetupInClassicStyle(capture, "mm_1_endless", "EndlessMenuScene", LevelPresets.getClassicEndless)
+  openSetupInClassicStyle(capture, "mm_1_endless", "MatchSetupScene", LevelPresets.getClassicEndless)
   local player = gameState.getTopScene().battleRoom.players[1]
   local levelData = player.settings.levelData
   player:setLevelData(LevelPresets.getClassicEndless(player.settings.difficulty))
-  menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "EndlessGameScene")
   bot:wait(240)
   shootIfNew(capture)
   shootStackDebugInfo(capture)
@@ -828,9 +828,9 @@ local function shootEndlessGame(capture)
   menus.raiseToTopOut(bot, {menus.PLAYER_KEYS[1].raise})
   bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
-  menus.dismissResult(bot, nil, "EndlessMenuScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   player:setLevelData(levelData)
-  menus.leaveSetup(bot, "EndlessMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
 end
 
 -- Starts an Endless game as a touch player in the portrait game a phone plays it in, with a raise button, photographs it and
@@ -839,7 +839,7 @@ end
 ---@param capture TranslationCapture
 local function shootPortraitGame(capture)
   local bot = capture.bot
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "MatchSetupScene")
   bot:wait(SCENE_FRAMES)
   claimDevicesIfAsked(capture, gameState.getTopScene())
   local battleRoom = gameState.getTopScene().battleRoom
@@ -850,10 +850,10 @@ local function shootPortraitGame(capture)
     return PortraitGameScene(sceneParams)
   end
   local ok, failure = pcall(function()
-    menus.startMatch(bot, "EndlessMenuScene", "PortraitGameScene")
+    menus.startMatch(bot, "MatchSetupScene", "PortraitGameScene")
     bot:wait(240)
     shootIfNew(capture)
-    menus.abortMatch(bot, "EndlessMenuScene")
+    menus.abortMatch(bot, "MatchSetupScene")
   end)
   battleRoom.createScene = nil
   player:setInputMethod(inputMethod)
@@ -863,14 +863,14 @@ local function shootPortraitGame(capture)
   if not ok then
     error(failure, 0)
   end
-  menus.leaveSetup(bot, "EndlessMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
 end
 
 -- Shows Time Attack's classic difficulties and leaves
 ---@param capture TranslationCapture
 local function shootTimeAttackSetup(capture)
-  openSetupInClassicStyle(capture, "mm_1_time", "TimeAttackMenuScene", LevelPresets.getClassic)
-  menus.leaveSetup(capture.bot, "TimeAttackMenuScene")
+  openSetupInClassicStyle(capture, "mm_1_time", "MatchSetupScene", LevelPresets.getClassic)
+  menus.leaveSetup(capture.bot, "MatchSetupScene")
 end
 
 -- the names the server would list as watching a game
@@ -905,7 +905,7 @@ local function playLocalVersusMatch(capture, raiseKeys, showsSpectators)
   menus.raiseToTopOut(capture.bot, raiseKeys)
   capture.bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
-  menus.dismissResult(capture.bot, nil, "CharacterSelect2pScene")
+  menus.dismissResult(capture.bot, nil, "MatchSetupScene")
 end
 
 -- Starts a local two player match and has the net client take it for an online one the server aborts for the other player's
@@ -927,7 +927,7 @@ local function shootUnstableAbort(capture)
   bot:wait(ROW_FRAMES)
   shootIfNew(capture)
   waitForTransitionGone(bot)
-  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
 end
 
 -- Plays two local two player matches on two keyboards, photographing the setup, a match and the results that ask both to hold a
@@ -937,14 +937,14 @@ end
 local function shootLocalVersus(capture)
   local bot = capture.bot
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2pScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {menus.PLAYER_KEYS[1].swap, menus.PLAYER_KEYS[2].swap})
   bot:wait(SCENE_FRAMES)
   shootIfNew(capture)
   playLocalVersusMatch(capture, {menus.PLAYER_KEYS[1].raise, menus.PLAYER_KEYS[2].raise}, true)
   playLocalVersusMatch(capture, {menus.PLAYER_KEYS[1].raise})
   shootUnstableAbort(capture)
-  menus.leaveSetup(bot, "CharacterSelect2pScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
 end
 
 -- Returns what kind of goal box and help the puzzle shows: its type, whether it limits swaps, its kinds of goal with whether a size
@@ -1123,10 +1123,10 @@ local function shootChallengeRunInProgress(capture)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.pickDifficulty(bot, 2)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   claimDevicesIfAsked(capture, gameState.getTopScene())
   challengeRuns.winStage(gameState.getBattleRoom())
-  menus.leaveSetup(bot, "CharacterSelectChallengeScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
   capture.mainMenu = gameState.getOwningScene(gameState.getTopScene())
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   -- the difficulties' menus were walked before the run started
@@ -1142,7 +1142,7 @@ local function shootChallenge(capture)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.pickDifficulty(bot, 1)
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   claimDevicesIfAsked(capture, gameState.getTopScene())
   shootIfNew(capture)
   challengeRuns.winToLastStage(gameState.getBattleRoom())

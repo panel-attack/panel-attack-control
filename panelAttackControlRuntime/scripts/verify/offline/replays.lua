@@ -50,14 +50,14 @@ end
 -- Plays Endless to game over so the browser opens on a folder with a fresh replay in it
 ---@param bot ScriptBot
 local function recordReplay(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
   local before, pathBefore = menus.countReplays(), GAME.lastReplayPath
-  menus.startMatch(bot, "EndlessMenuScene", "EndlessGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "EndlessGameScene")
   menus.raiseToTopOut(bot, {"c"})
-  menus.dismissResult(bot, nil, "EndlessMenuScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   menus.checkReplaySaved(bot, before, pathBefore)
-  menus.leaveSetup(bot, "EndlessMenuScene")
+  menus.leaveSetup(bot, "MatchSetupScene")
 end
 
 return function(bot)

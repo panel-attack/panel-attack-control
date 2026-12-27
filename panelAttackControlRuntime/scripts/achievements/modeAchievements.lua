@@ -22,21 +22,21 @@ end
 
 ---@param bot ScriptBot
 local function checkTimeAttack(bot)
-  menus.openMainMenuEntry(bot, "mm_1_time", "TimeAttackMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_time", "MatchSetupScene")
   menus.claimDevices(bot, {"z"})
 
-  menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   bot:wait(60)
-  menus.abortMatch(bot, "TimeAttackMenuScene")
+  menus.abortMatch(bot, "MatchSetupScene")
   if achievements.logUnlocks(bot, "after the abort")["play-a-game-of-time-attack"] then
     bot:fail("an aborted time attack unlocked play-a-game-of-time-attack")
   end
 
-  menus.startMatch(bot, "TimeAttackMenuScene", "TimeAttackGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "TimeAttackGameScene")
   menus.checkClockRuns(bot)
   menus.raiseToTopOut(bot, {"c"})
-  local result = menus.dismissResult(bot, loc("pl_gameover"), "TimeAttackMenuScene")
+  local result = menus.dismissResult(bot, loc("pl_gameover"), "MatchSetupScene")
   bot:log("game over with score " .. tostring(result.score))
   local unlocked = achievements.logUnlocks(bot, "after the game over")
   if not unlocked["play-a-game-of-time-attack"] then
@@ -92,9 +92,9 @@ local function checkTraining(bot)
   end
   preset.choose(bot)
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelfScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "GameBaseScene")
+  menus.startMatch(bot, "MatchSetupScene", "GameBaseScene")
   menus.checkClockRuns(bot)
 
   local seat = getWatchedSeat(bot)
@@ -105,7 +105,7 @@ local function checkTraining(bot)
   bot:takeShot("training-" .. preset.id)
   menus.raiseToTopOut(bot, {"c"})
   bot:log("time alive " .. tostring(seat.match.stacks[1].engine.stopWatch) .. " frames")
-  menus.dismissResult(bot, nil, "CharacterSelectVsSelfScene")
+  menus.dismissResult(bot, nil, "MatchSetupScene")
   local unlocked = achievements.logUnlocks(bot, "after the game over")
   for _, id in ipairs(preset.lockedRows) do
     if unlocked[id] then

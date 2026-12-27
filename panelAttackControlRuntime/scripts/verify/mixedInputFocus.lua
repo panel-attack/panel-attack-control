@@ -64,7 +64,7 @@ local function findGridContent(scene, description)
 end
 
 local function checkCharacterSelect(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {KEYS.swap})
   local scene = waitForSceneWithField(bot, "ui")
   local cursor = scene.ui.cursors[1]
@@ -109,9 +109,9 @@ local function checkCharacterSelect(bot)
 end
 
 local function checkPause(bot)
-  menus.openMainMenuEntry(bot, "mm_1_vs", "CharacterSelectVsSelfScene")
+  menus.openMainMenuEntry(bot, "mm_1_vs", "MatchSetupScene")
   menus.claimDevices(bot, {KEYS.swap})
-  menus.startMatch(bot, "CharacterSelectVsSelfScene", "VsSelfGameScene")
+  menus.startMatch(bot, "MatchSetupScene", "VsSelfGameScene")
   bot:wait(240)
   local scene = gameState.getTopScene()
   local InputSource = package.loaded["client.src.input.InputSource"]
@@ -193,7 +193,7 @@ end
 
 local function checkTwoPlayer(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   local keys = menus.PLAYER_KEYS
   menus.claimDevices(bot, {keys[1].swap, keys[2].swap})
   local scene = waitForSceneWithField(bot, "ui")

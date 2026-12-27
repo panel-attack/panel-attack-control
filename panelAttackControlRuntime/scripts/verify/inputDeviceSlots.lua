@@ -7,7 +7,7 @@ return function(bot)
   menus.waitForMainMenu(bot)
   local nested = menus.isMainMenuNested()
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2pScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   if not bot:waitForState(function(state)
     return state.overlayActive == true
   end, 60) then
@@ -30,9 +30,9 @@ return function(bot)
   bot:wait(10)
   bot:takeShot("character-select-inputs")
   if nested then
-    menus.leaveSetup(bot, "CharacterSelect2pScene")
+    menus.leaveSetup(bot, "MatchSetupScene")
   else
-    menus.leaveSetup(bot, "CharacterSelect2pScene", "LocalGameModeSelectionScene")
+    menus.leaveSetup(bot, "MatchSetupScene", "LocalGameModeSelectionScene")
     menus.chooseEntry(bot, "back", true)
     bot:waitForScene("MainMenuScene", 60)
   end

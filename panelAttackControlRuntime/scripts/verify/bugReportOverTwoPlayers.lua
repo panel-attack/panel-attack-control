@@ -40,7 +40,7 @@ end
 return function(bot)
   menus.waitForMainMenu(bot)
   menus.openLocalMode(bot, "vs")
-  bot:waitForScene("CharacterSelect2pScene", menus.SCENE_FRAMES)
+  bot:waitForScene("MatchSetupScene", menus.SCENE_FRAMES)
   menus.claimDevices(bot, {KEYS[1].swap, KEYS[2].swap})
   local first, second = getCursor(bot, 1), getCursor(bot, 2)
 
@@ -84,7 +84,7 @@ return function(bot)
 
   bot:tap("escape", 20)
   checks.expect(bot, not GAME.overlayStack:isOpen(), "escape closed the report")
-  checks.expect(bot, gameState.getTopScene().name == "CharacterSelect2pScene", "character select was not left")
+  checks.expect(bot, gameState.getTopScene().name == "MatchSetupScene", "character select was not left")
   bot:tap(KEYS[1].left, 10)
   bot:tap(KEYS[2].left, 10)
   checks.expect(bot, describePosition(first) ~= firstAt, "player 1's cursor moves again")

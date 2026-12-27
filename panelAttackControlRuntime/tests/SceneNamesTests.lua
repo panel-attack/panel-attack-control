@@ -19,6 +19,12 @@ local function testAnOlderSceneIsReadUnderItsNameEndingInScene()
   assert(sceneNames.getName(nil) == nil, "no scene has no name")
 end
 
+local function testTheScenesMatchSetupReplacedReadAsIt()
+  for _, name in ipairs({"MatchSetupScene", "CharacterSelect2pScene", "CharacterSelectVsSelf", "EndlessMenu"}) do
+    assert(sceneNames.getName({name = name}) == "MatchSetupScene", name .. " sets up a match")
+  end
+end
+
 -- a menu on a scene of its own, such as Settings, is the menu of the scene that opened it, which older checkouts showed inside it
 local function testAMenuSceneGoesByTheNameOfTheSceneOwningIt()
   local mainMenu = {name = "MainMenuScene", getOwner = function(self) return self end}
@@ -49,6 +55,7 @@ local function testASceneExistsUnderEitherName()
 end
 
 testAnOlderSceneIsReadUnderItsNameEndingInScene()
+testTheScenesMatchSetupReplacedReadAsIt()
 testAMenuSceneGoesByTheNameOfTheSceneOwningIt()
 testAnOlderCheckoutLoadsASceneRequiredByItsNewName()
 testASceneExistsUnderEitherName()

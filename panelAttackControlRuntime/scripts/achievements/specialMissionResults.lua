@@ -20,14 +20,14 @@ local MEASUREMENTS = {
 }
 
 local MODES = {
-  timeattack = {entry = "mm_1_time", setup = "TimeAttackMenuScene", game = "TimeAttackGameScene", mode = "timeattack"},
-  endless = {entry = "mm_1_endless", setup = "EndlessMenuScene", game = "EndlessGameScene", mode = "endless"},
-  vsSelf = {entry = "mm_1_vs", setup = "CharacterSelectVsSelfScene", game = "VsSelfGameScene", mode = "vsSelf"},
-  factory = {entry = "mm_1_training", setup = "CharacterSelectVsSelfScene", game = TRAINING_GAME, mode = "training",
+  timeattack = {entry = "mm_1_time", setup = "MatchSetupScene", game = "TimeAttackGameScene", mode = "timeattack"},
+  endless = {entry = "mm_1_endless", setup = "MatchSetupScene", game = "EndlessGameScene", mode = "endless"},
+  vsSelf = {entry = "mm_1_vs", setup = "MatchSetupScene", game = "VsSelfGameScene", mode = "vsSelf"},
+  factory = {entry = "mm_1_training", setup = "MatchSetupScene", game = TRAINING_GAME, mode = "training",
              preset = "factory"},
-  training6x3 = {entry = "mm_1_training", setup = "CharacterSelectVsSelfScene", game = TRAINING_GAME, mode = "training",
+  training6x3 = {entry = "mm_1_training", setup = "MatchSetupScene", game = TRAINING_GAME, mode = "training",
                  preset = "6x3", width = 6, height = 3},
-  largeGarbage = {entry = "mm_1_training", setup = "CharacterSelectVsSelfScene", game = TRAINING_GAME, mode = "training",
+  largeGarbage = {entry = "mm_1_training", setup = "MatchSetupScene", game = TRAINING_GAME, mode = "training",
                   preset = "large_garbage", level = 8},
 }
 
@@ -60,7 +60,7 @@ local function chooseTraining(bot, setup)
     training.choosePattern(bot, setup.preset)
   end
   menus.chooseEntry(bot, "go_", true)
-  bot:waitForScene("CharacterSelectVsSelfScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
 end
 
 ---@param bot ScriptBot

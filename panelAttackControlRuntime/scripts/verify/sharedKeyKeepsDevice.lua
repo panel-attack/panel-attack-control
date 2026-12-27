@@ -19,7 +19,7 @@ end
 
 return function(bot)
   menus.waitForMainMenu(bot)
-  menus.openMainMenuEntry(bot, "mm_1_endless", "EndlessMenuScene")
+  menus.openMainMenuEntry(bot, "mm_1_endless", "MatchSetupScene")
   menus.claimDevices(bot, {"j"})
   if logDevice(bot, "after holding j") ~= 2 then
     bot:fail("holding j should claim keyboard configuration 2")

@@ -10,10 +10,10 @@ return function(bot)
   menus.waitForMainMenu(bot)
   menus.openMainMenuEntry(bot, "mm_1_challenge_mode", "ChallengeModeMenuScene")
   challengeRuns.startNewRun(bot)
-  bot:waitForScene("CharacterSelectChallengeScene", 60)
+  bot:waitForScene("MatchSetupScene", 60)
   menus.claimDevices(bot, {"z"})
 
-  menus.startMatch(bot, "CharacterSelectChallengeScene", "Game1pChallengeScene")
+  menus.startMatch(bot, "MatchSetupScene", "Game1pChallengeScene")
   menus.checkClockRuns(bot)
   bot:log(challengeRuns.describe(DIFFICULTY))
   if bot:getState().continues ~= 0 then
