@@ -175,13 +175,10 @@ end)
 assert(not loggedIn and logins == 2 and not failure, "stops trying once asked to leave: " .. logins)
 
 -- On the lobby of tabs a player's challenges are a card over the lobby with none of the older submenu's entries
-local isCardShowing = true
-local lobby = {playersTab = {}}
-function lobby.playersTab:hasChallengesShowing()
-  return isCardShowing
-end
+local challengeOverlay = {isClosed = false}
+local lobby = {playersTab = {challengeOverlay = challengeOverlay, showChallenges = function() end}}
 function lobby.playersTab:closeChallenges()
-  isCardShowing = false
+  challengeOverlay.isClosed = true
 end
 local navigationStack = GAME.navigationStack
 GAME.navigationStack = {scenes = {lobby}, getActiveScene = function()
@@ -190,7 +187,7 @@ end}
 local closed, closeFailure = pcall(OnlineRoom.closePlayerSubmenu, {wait = function() end})
 GAME.navigationStack = navigationStack
 assert(closed, closeFailure)
-assert(not isCardShowing, "a player's challenges left open over the lobby are closed")
+assert(challengeOverlay.isClosed, "a player's challenges left open over the lobby are closed")
 
 -- Runs the action with a navigation stack and a room that both fail, and returns what it logged
 ---@param action fun(bot: table)
