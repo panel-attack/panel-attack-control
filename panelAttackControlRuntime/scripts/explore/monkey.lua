@@ -2,8 +2,9 @@
 --- Every choice comes from the seed and what is on screen, and the seed also seeds the game's own random numbers, so the same
 --- seed on the same checkout and a fresh profile plays the same run. Each input is written to inputs.log in the results folder,
 --- one line per press with its frame and scene. Fails when the game logs an ERROR or WARN line, or when a screen takes no input
---- for stuckSeconds: after a third of that it backs out with escape, x, backspace and return, and a screen that still does not
---- change is stuck. Once a scene has had 90 seconds in all, every step in it tries to leave, so no screen takes the run.
+--- for stuckSeconds: after a third of that it backs out with escape, x, backspace and return, or on match setup by holding the
+--- player's back key, and a screen that still does not change is stuck. Once a scene has had 90 seconds in all, every step in
+--- it tries to leave, so no screen takes the run.
 --- A crash or the memory limit fails the run through the tool itself. Online play, quitting and opening URLs are kept out,
 --- and once the run leaves the input configuration it puts back the key bindings it started with, which mashing there
 --- can move off the keys it presses. It also keeps out the up and down, or left and right, that the game's grid cursor
@@ -13,6 +14,7 @@
 --- @arg stuckSeconds  how long a screen may take no input before the run fails, 30 if left out
 local ScriptRunner = require("tools.panelAttackControlRuntime.ScriptRunner")
 local gameState = require("tools.panelAttackControlRuntime.scripts.lib.gameState")
+local menus = require("tools.panelAttackControlRuntime.scripts.lib.menus")
 local logger = require("common.lib.logger")
 local consts = require("common.engine.consts")
 local TcpClient = require("client.src.network.TcpClient")
@@ -42,6 +44,8 @@ local CLAIM_FRAMES = 24
 local RESULT_HOLD_FRAMES = 40
 -- the keys that back out of a screen, tried in turn once a screen stops taking input
 local BACK_KEYS = {"escape", "x", "backspace", "return"}
+-- match setup leaves only on back held for longer than half a second
+local SETUP_LEAVE_FRAMES = math.ceil(menus.LEAVE_SECONDS * FRAMES_PER_SECOND)
 -- frames between back out presses, long enough for a scene transition to start
 local BACK_OUT_INTERVAL = 30
 -- a scene the run has spent this long in, over all its visits, has had its turn: from then on every step in it tries to
@@ -191,18 +195,31 @@ local function restoreKeyMap(keyMap)
   input:writeKeyConfigurationToFile()
 end
 
+-- The key that is back for the first player with a column on match setup, which takes no other device's keys. Nil on another
+-- screen, and while the player has no device.
+---@return string?
+local function getSetupBackKey()
+  local scene = gameState.findTopScene()
+  local column = scene and gameState.findSetupColumn(scene)
+  local configuration = column and column.player.inputConfiguration
+
+  return configuration and configuration.Swap2
+end
+
 -- Everything the bot can see change when an input takes effect: the scene stack, the menu and its highlighted entry and
--- value, the highlight on a screen of parts, and the whole state summary, which carries the match clock, the cursors and
--- the overlay
+-- value, the highlight on a screen of parts or in match setup's columns, and the whole state summary, which carries the
+-- match clock, the cursors and the overlay
 ---@param bot ScriptBot
 ---@return string
 local function getScreenFingerprint(bot)
   local scenes = GAME and GAME.navigationStack and GAME.navigationStack.scenes or {}
   local _, menu = getMenuEntries()
+  local topScene = gameState.findTopScene()
 
   return table.concat({tostring(#scenes), tostring(menu), tostring(menu and menu.selectedIndex),
                        tostring(bot:getSelectedEntryLabel()), tostring(bot:getSelectedEntryValue()),
-                       tostring(getFocusedPartSelection()), bot:summarizeState()}, "|")
+                       tostring(getFocusedPartSelection()),
+                       tostring(topScene and gameState.describeSetupSelections(topScene)), bot:summarizeState()}, "|")
 end
 
 -- Replaces what would reach outside the game while the bot explores, and returns how to put each back. A blocked call is
@@ -410,14 +427,17 @@ return function(bot)
     end
   end
 
-  -- Tries to leave the scene: a menu's last entry is its back, leave or abort, and escape leaves or pauses everything else.
-  -- A menu whose last entry is one the run avoids, such as the main menu's quit, is explored instead, and so is the device
+  -- Tries to leave the scene: a menu's last entry is its back, leave or abort, match setup has back held, and escape leaves or
+  -- pauses everything else. A menu whose last entry is one the run avoids, such as the main menu's quit, is explored instead, and so is the device
   -- overlay, which takes no back until a device is claimed, and the input configuration while its picked configuration is
   -- partly bound.
   local function leave(state)
     local entries, menu = getMenuEntries()
+    local setupBackKey = getSetupBackKey()
     if state.overlayActive or isInputConfigurationPartlyBound() then
       explore(state)
+    elseif setupBackKey then
+      press(setupBackKey, SETUP_LEAVE_FRAMES, 20)
     elseif not (entries and menu) then
       press("escape", 2, 20)
     elseif isAvoided(ScriptRunner.getEntryLabel(entries[#entries])) then
@@ -460,6 +480,7 @@ return function(bot)
       if unchanged > backOutFrames then
         backOutPresses = backOutPresses + 1
         local state = bot:getState()
+        local setupBackKey = getSetupBackKey()
         if backOutPresses == 1 and isInputConfigurationPartlyBound() then
           note("configuration " .. tostring(gameState.getTopScene().configIndex) .. " is partly bound, so back stays shut")
         end
@@ -467,6 +488,8 @@ return function(bot)
           -- the device overlay takes no back until a device is claimed, nor the input configuration until its picked
           -- configuration is whole or empty
           explore(state)
+        elseif setupBackKey then
+          press(setupBackKey, SETUP_LEAVE_FRAMES, BACK_OUT_INTERVAL)
         else
           press(BACK_KEYS[(backOutPresses - 1) % #BACK_KEYS + 1], state.matchEnded and RESULT_HOLD_FRAMES or 2,
                 BACK_OUT_INTERVAL)

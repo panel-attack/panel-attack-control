@@ -36,3 +36,31 @@ runWithScenes({}, {}, function()
   assert(gameState.findCurrentMatch() == nil, "and no match")
   assert(not pcall(gameState.getTopScene), "getTopScene raises an error without a scene")
 end)
+
+local rows = {selectedIndex = 1, menuItems = {{}, {}}}
+local columnPlayer = {isLocal = true, human = true, settings = {wantsReady = false}}
+local column = {player = columnPlayer, menu = rows}
+local matchSetup = {name = "MatchSetupScene", columns = {column}}
+
+assert(gameState.describeSetupSelections(gameScene) == nil, "a scene without columns has no setup selections")
+local seen = {}
+-- Fails unless the columns are described differently than at every check before
+---@param change string
+local function assertDescribedAnew(change)
+  local description = assert(gameState.describeSetupSelections(matchSetup))
+  assert(description == gameState.describeSetupSelections(matchSetup), "the description stays while nothing changes")
+  assert(not seen[description], change .. " changes the description")
+  seen[description] = true
+end
+assertDescribedAnew("nothing yet")
+rows.selectedIndex = 2
+assertDescribedAnew("another selected row")
+column.picker = {menu = {selectedIndex = 1, menuItems = {{selectedButtonIndex = 1}}}, options = {folder = {}}}
+assertDescribedAnew("an opened picker")
+column.picker.menu.menuItems[1].selectedButtonIndex = 2
+assertDescribedAnew("another selected tile")
+column.picker = nil
+columnPlayer.settings.wantsReady = true
+assertDescribedAnew("a ready player")
+matchSetup.columns[2] = {player = columnPlayer, menu = {selectedIndex = 1, menuItems = {{}}}}
+assertDescribedAnew("a second player's column")

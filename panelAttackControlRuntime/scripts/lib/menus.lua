@@ -21,7 +21,7 @@ local RESULT_HOLD_SECONDS = 0.7
 -- the input device overlay claims a device for a key held a quarter of a second
 local CLAIM_SECONDS = 0.4
 -- longer than match setup has back held before it leaves
-local LEAVE_SECONDS = 0.8
+menus.LEAVE_SECONDS = 0.8
 
 -- The keys of the two keyboard configurations a fresh profile gets. Raise for player 2 is o because
 -- its second raise key, u, is also player 1's taunt; player 1's second raise key, raise2, picks a menu's next tab.
@@ -869,7 +869,7 @@ end
 function menus.leaveSetup(bot, setupScene, destination, backKey)
   backKey = backKey or menus.PLAYER_KEYS[1].back
   if isSetupInColumns() then
-    bot:hold(backKey, LEAVE_SECONDS)
+    bot:hold(backKey, menus.LEAVE_SECONDS)
   else
     for _ = 1, 3 do
       if bot:getState().cursorElement == "leaveButton" then
