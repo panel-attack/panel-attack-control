@@ -764,10 +764,12 @@ function menus.abortMatch(bot, setupScene)
   end, 60) then
     bot:fail("start did not pause the match: " .. bot:summarizeState())
   end
-  -- a mode that counts leaving as a loss offers "leave" in place of "back" and warns before it leaves
+  -- a mode that counts leaving as a loss warns first, with a "leave" of its own; older game versions call it "back" elsewhere
   if bot:selectEntry("leave", {exact = true}) then
     bot:tapSelect(20)
-    menus.chooseEntry(bot, "leave", true)
+    if bot:getState().matchPaused and bot:selectEntry("leave", {exact = true}) then
+      bot:tapSelect(20)
+    end
   else
     menus.chooseEntry(bot, "back", true)
   end
