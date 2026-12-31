@@ -22,6 +22,7 @@ local JobQueue = require("tools.panelAttackControlRuntime.JobQueue")
 local JobRunner = require("tools.panelAttackControlRuntime.JobRunner")
 local CleanSlate = require("tools.panelAttackControlRuntime.CleanSlate")
 local sceneNames = require("tools.panelAttackControlRuntime.sceneNames")
+local secondGame = require("tools.panelAttackControlRuntime.scripts.lib.secondGame")
 
 -- how often an idle game looks for a queued script
 local POLL_FRAMES = 15
@@ -44,6 +45,8 @@ local startupCrash = hooks.wrapUnattendedCrash(nil, reportCrash)
 love.errorhandler = startupCrash
 
 sceneNames.findOlderModules(package.loaders, love.filesystem)
+
+secondGame.rememberStartingGlobals()
 
 -- loaded by its full path, because this folder's own main.lua is the one love.filesystem sees first
 assert(loadfile(repository .. "/main.lua"))()
