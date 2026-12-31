@@ -103,6 +103,14 @@ function hooks.silenceAudio(audio)
   end
 end
 
+---Has LÖVE open neither a window nor the controllers on the computer, for a windowless game. Loading its joystick module
+---opens every controller, and each game that has one open makes the others wait whenever it writes to it.
+---@param settings table what love.conf receives
+function hooks.leaveWindowAndControllersClosed(settings)
+  settings.window = false
+  settings.modules.joystick = false
+end
+
 ---@class CrashOptions
 ---@field log fun(message: string) where the tool reads a run's failure
 ---@field exit fun(status: integer)

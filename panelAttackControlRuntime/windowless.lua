@@ -1,4 +1,4 @@
--- Stands in for love.graphics and love.window in a game opened with --window=none.
+-- Stands in for love.graphics, love.window and love.joystick in a game opened with --window=none.
 -- LÖVE starts with no window and refuses to make images, canvases or fonts without one, while the
 -- game's frame loop already skips drawing whenever love.graphics is not active. So everything the
 -- game makes is a stand-in that only knows its size, and every drawing call does nothing. Images
@@ -313,25 +313,17 @@ function windowless.newWindow()
   end})
 end
 
-local CONTROLLER_EVENTS = {"joystickadded", "joystickremoved", "joystickpressed", "joystickreleased", "joystickaxis", "joystickhat",
-  "joysticksensorupdated", "gamepadpressed", "gamepadreleased", "gamepadaxis", "gamepadsensorupdated"}
+---A love.joystick with no controllers, for a game that never loads LÖVE's own
+---@return table
+function windowless.newJoystick()
+  local joystick = {
+    getJoysticks = function() return {} end,
+    getJoystickCount = function() return 0 end,
+  }
 
----Hides the controllers plugged into the computer from the game, so a player's presses never land in a run nobody watches
----@param joystick table love.joystick or a stand in
----@param handlers table love.handlers or a stand in
-function windowless.ignoreControllers(joystick, handlers)
-  joystick.getJoysticks = function()
-    return {}
-  end
-  joystick.getJoystickCount = function()
-    return 0
-  end
-  for _, name in ipairs(CONTROLLER_EVENTS) do
-    -- rawget, as love.handlers raises an error for an event this LÖVE version doesn't have
-    if rawget(handlers, name) then
-      handlers[name] = doNothing
-    end
-  end
+  return setmetatable(joystick, {__index = function()
+    return doNothing
+  end})
 end
 
 ---Puts the stand-ins in place of LÖVE's own, before the game loads
@@ -339,7 +331,7 @@ end
 function windowless.install(love)
   love.graphics = windowless.newGraphics(love.image, love.font)
   love.window = windowless.newWindow()
-  windowless.ignoreControllers(love.joystick, love.handlers)
+  love.joystick = windowless.newJoystick()
 end
 
 return windowless

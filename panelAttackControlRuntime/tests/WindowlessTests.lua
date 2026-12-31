@@ -222,25 +222,11 @@ local function testTheWindowKeepsTheFullscreenItWasGiven()
   assert(window.getFullscreen() == true, "a mode that leaves fullscreen out keeps it")
 end
 
--- A controller plugged into the computer, or pressed while a run plays, never reaches the game
-local function testAControllerOnTheComputerNeverReachesTheGame()
-  local realPad = {}
-  local joystick = {getJoysticks = function() return {realPad} end, getJoystickCount = function() return 1 end}
-  local reached = {}
-  local handlers = {}
-  for _, name in ipairs({"joystickadded", "joystickremoved", "joystickpressed", "joystickreleased", "joystickaxis", "joystickhat",
-    "gamepadpressed", "gamepadreleased", "gamepadaxis", "keypressed"}) do
-    handlers[name] = function()
-      reached[#reached + 1] = name
-    end
-  end
-  windowless.ignoreControllers(joystick, handlers)
+local function testAWindowlessGameSeesNoController()
+  local joystick = windowless.newJoystick()
   assert(#joystick.getJoysticks() == 0, "no controller is connected")
   assert(joystick.getJoystickCount() == 0)
-  for name, handler in pairs(handlers) do
-    handler(realPad, 1)
-  end
-  assert(#reached == 1 and reached[1] == "keypressed", "only the keyboard's event got through: " .. table.concat(reached, ", "))
+  assert(joystick.setGamepadMapping("guid", "a", "button", 1) == nil, "anything else does nothing")
 end
 
 testNothingIsDrawn()
@@ -264,4 +250,4 @@ testAnImageRemembersTheFilterItWasGiven()
 testACanvasRunsWhatIsRenderedToIt()
 testTheWindowIsClosed()
 testTheWindowKeepsTheFullscreenItWasGiven()
-testAControllerOnTheComputerNeverReachesTheGame()
+testAWindowlessGameSeesNoController()
