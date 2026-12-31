@@ -224,6 +224,15 @@ local function testAWindowlessRunPlaysNoSound()
   assert(audio.getVolume() == 0.8, "the game reads back the volume it set")
 end
 
+-- LÖVE opens every controller on the computer when it loads its joystick module, and a game with one open delays the others
+local function testAWindowlessGameLeavesTheControllersToOtherGames()
+  local settings = {window = {width = 1280}, modules = {joystick = true, keyboard = true}}
+  hooks.leaveWindowAndControllersClosed(settings)
+  assert(settings.window == false, "no window is opened")
+  assert(settings.modules.joystick == false, "LÖVE's joystick module is not loaded")
+  assert(settings.modules.keyboard == true, "the other modules are kept")
+end
+
 testARunningCommandCountsAsAScriptDrivingTheCpuSeat()
 testTheGamesOwnCheckStillCountsBetweenCommands()
 testNoScriptDrivesWhenNeitherIsRunning()
@@ -241,3 +250,4 @@ testACrashNeverOpensAUrl()
 testAGameHandlerThatErrorsStillEndsTheProcess()
 testAGameLinkIsLoggedAndNeverOpened()
 testAWindowlessRunPlaysNoSound()
+testAWindowlessGameLeavesTheControllersToOtherGames()
