@@ -34,6 +34,8 @@ return function(bot)
       left = {aborted = scene.match.engine.aborted, top = sceneNames.getName(scenes[#scenes])}
     end
   end
+  -- the game ignores Back for 2 seconds after a local player was last playing
+  bot:waitSeconds(2.2)
   bot:takeShot("watched-match")
   bot:tap("escape", 10)
   game.dispatchPresses = dispatchPresses
