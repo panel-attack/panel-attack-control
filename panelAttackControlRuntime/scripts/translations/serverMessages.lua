@@ -210,7 +210,7 @@ function serverMessages.buildWatchGrant()
   end
   local room = {roomNumber = 1, gameMode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), ranked = false, players = players,
                 ratings = {}, win_counts = {0, 0}}
-  return ServerProtocol.spectateRequestGranted(room, nil)
+  return ServerProtocol.spectateRequestGranted(room)
 end
 
 -- Returns the first room becoming ranked
