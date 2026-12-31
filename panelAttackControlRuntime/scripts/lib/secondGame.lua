@@ -6,6 +6,9 @@ local secondGame = {}
 
 local BOOT_FRAMES = 3000
 
+---@type table? the globals there were before the first game loaded
+local startingGlobals = nil
+
 -- Returns a copy of the table's own entries, the values themselves shared
 ---@param source table
 ---@return table
@@ -31,6 +34,21 @@ local function restoreEntries(target, entries)
   end
 end
 
+-- Remembers which globals there are, for the second game to start with only those. Called before the first game's main.lua loads.
+function secondGame.rememberStartingGlobals()
+  startingGlobals = copyEntries(_G)
+end
+
+-- Takes away every global the first game made, such as the panel sets, whose images booting would free
+local function removeFirstGameGlobals()
+  assert(startingGlobals, "secondGame.rememberStartingGlobals has to be called before the first game loads")
+  for name in pairs(copyEntries(_G)) do
+    if startingGlobals[name] == nil then
+      rawset(_G, name, nil)
+    end
+  end
+end
+
 -- Loads the game's modules, config and main.lua afresh and calls play, in which GAME and the love callbacks are the second
 -- game's. An error there is raised again with its trace once the first game is back.
 ---@param play fun()
@@ -40,7 +58,7 @@ function secondGame.run(play)
   Launcher.isolateModules("client.", function()
     Launcher.isolateModules("common.", function()
       ok, trace = xpcall(function()
-        rawset(_G, "GAME", nil)
+        removeFirstGameGlobals()
         require("client.src.config")
         readConfigFile(config)
         assert(loadfile(love.filesystem.getWorkingDirectory() .. "/main.lua"))()
